@@ -52,5 +52,44 @@
     "editorTitle": "Lesson 1",
     "editorBody": "Lesson content",
     "closeEditor": "Close the editor"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "navigation": "Main menu",
+    "search": "Search",
+    "searchPlaceholder": "Search courses, students and products",
+    "help": "Help",
+    "account": "My account: {name}",
+    "create": "Create",
+    "groups": {
+      "content": "Content",
+      "sales": "Sales",
+      "people": "People",
+      "marketing": "Marketing"
+    },
+    "nav": {
+      "dashboard": "Dashboard",
+      "courses": "Courses",
+      "products": "Products",
+      "communities": "Communities",
+      "orders": "Orders",
+      "subscriptions": "Subscriptions",
+      "coupons": "Coupons",
+      "students": "Students",
+      "bookings": "Bookings",
+      "pages": "Pages",
+      "funnels": "Funnels",
+      "settings": "Settings"
+    }
+  },
+  "dashboard": {
+    "greeting": "Hello, {name}"
+  },
+  "notFound": {
+    "title": "We couldn't find this page",
+    "description": "The link may have changed, or this section does not exist yet.",
+    "back": "Back to dashboard"
   }
 }
