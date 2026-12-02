@@ -39,14 +39,14 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [x] **Tooling.** TypeScript strict, ESLint, Prettier, Vitest and Playwright configured once in `packages/config`.
 - [x] **CI.** GitHub Actions running install → lint → typecheck → test → build → e2e on each PR, with Postgres as a service. `scripts/ci/local.sh` runs the same steps locally.
 - [x] **Local stack.** `docker compose` with Postgres, plus `pnpm dev`. (`db:migrate` and `db:seed` arrive with MikroORM in 1.1.)
-- [ ] **Initial ADRs** in `docs/adr/`:
-  - [ ] 0001 Modular monolith, framework-agnostic modules
-  - [ ] 0002 Multi-tenancy: shared DB + `tenant_id` + RLS
-  - [ ] 0003 Technology stack
-  - [ ] 0004 Open core: public AGPL core + private commercial repository
-  - [ ] 0005 Module/plugin contract `defineModule`
-  - [ ] 0006 i18n: two layers
-  - [ ] 0007 Video provider adapter, Bunny first
+- [x] **Initial ADRs** in `docs/adr/`:
+  - [x] 0001 Modular monolith, framework-agnostic modules
+  - [x] 0002 Multi-tenancy: shared DB + `tenant_id` + RLS
+  - [x] 0003 Technology stack
+  - [x] 0004 Open core: public AGPL core + private commercial repository
+  - [x] 0005 Module/plugin contract `defineModule`
+  - [x] 0006 i18n: two layers
+  - [x] 0007 Video provider adapter, Bunny first
 
 ## Phase 1 — Foundation (weeks 1–10)
 
