@@ -16,7 +16,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
-    "db:migrate": "pnpm --filter @openeduro/db migrate"
+    "db:migrate": "pnpm --filter @openeduro/db migrate && pnpm --filter @openeduro/auth migrate",
+    "db:seed": "pnpm --filter @openeduro/auth seed"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",

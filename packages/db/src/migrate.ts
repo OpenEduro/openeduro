@@ -1,5 +1,5 @@
-import { createOrm } from './orm.js';
-import { APP_ROLE } from './tenant.js';
+import { createOrm } from './orm';
+import { APP_ROLE } from './tenant';
 
 /**
  * Creates the database if needed and applies pending migrations as the owner (`adminUrl`). With `appUrl`,

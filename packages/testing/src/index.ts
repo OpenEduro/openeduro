@@ -4,6 +4,7 @@ export {
   testAppUrl,
   testDatabaseName,
   testDatabaseUrl,
+  withDatabase,
   type TestDatabase,
-} from './database.js';
-export { TenantIsolationError, expectTenantIsolation } from './tenant-isolation.js';
+} from './database';
+export { TenantIsolationError, expectTenantIsolation } from './tenant-isolation';

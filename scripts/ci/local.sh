@@ -42,6 +42,21 @@ else
   pnpm --filter @openeduro/web exec playwright install chromium
 fi
 
+step "E2E environment"
+# A dedicated database for e2e: its own migrations, never the development data.
+APP_PASSWORD="${DATABASE_APP_PASSWORD_TEST:-openeduro_app}"
+export DATABASE_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e"
+export DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@localhost:5432/openeduro_e2e"
+export BETTER_AUTH_URL="http://localhost:${E2E_PORT:-3100}"
+# `next start` runs in production mode, so e2e must pass the production checks of ADR 0009.
+export BETTER_AUTH_SECRET="$(node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64'))")"
+export EMAIL_FROM="OpenEduro E2E <e2e@localhost>"
+export SMTP_URL="smtp://localhost:1025"
+export MAILPIT_URL="http://localhost:8025"
+# Requests reach Next.js from this machine; trust the local hop so tests can set their client IP.
+export TRUSTED_PROXIES="127.0.0.1,::1"
+pnpm db:migrate
+
 step "E2E"
 pnpm test:e2e
 

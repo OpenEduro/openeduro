@@ -1,11 +1,13 @@
 import type { EntitySchema } from '@mikro-orm/core';
 import { Migrator } from '@mikro-orm/migrations';
 import { MikroORM, defineConfig } from '@mikro-orm/postgresql';
-import { Migration20261202000000AppRole } from './migrations/Migration20261202000000AppRole.js';
+import { Migration20261202000000AppRole } from './migrations/Migration20261202000000AppRole';
+import { Migration20261202010000AuthSchema } from './migrations/Migration20261202010000AuthSchema';
 
 /** Core migrations in order. Module migrations are added by the module registry (PLAN item 1.3). */
 export const coreMigrations = [
   { name: 'Migration20261202000000AppRole', class: Migration20261202000000AppRole },
+  { name: 'Migration20261202010000AuthSchema', class: Migration20261202010000AuthSchema },
 ];
 
 export interface OrmOptions {

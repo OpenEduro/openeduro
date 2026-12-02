@@ -1,5 +1,5 @@
-export { migrate } from './migrate.js';
-export { connectApp, coreMigrations, createOrm, type OrmOptions } from './orm.js';
+export { migrate } from './migrate';
+export { connectApp, coreMigrations, createOrm, type OrmOptions } from './orm';
 export {
   APP_ROLE,
   TENANT_SETTING,
@@ -7,4 +7,4 @@ export {
   tenantProperties,
   tenantScoped,
   withTenant,
-} from './tenant.js';
+} from './tenant';

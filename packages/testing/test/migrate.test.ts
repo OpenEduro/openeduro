@@ -1,6 +1,6 @@
 import { APP_ROLE, createOrm, migrate } from '@openeduro/db';
 import { afterAll, describe, expect, it } from 'vitest';
-import { dropTestDatabase, testAppUrl, testDatabaseName, testDatabaseUrl } from '../src/index.js';
+import { dropTestDatabase, testAppUrl, testDatabaseName, testDatabaseUrl } from '../src/index';
 
 const dbName = testDatabaseName();
 
@@ -13,7 +13,7 @@ describe('migrate (pnpm db:migrate)', () => {
     const first = await migrate({ adminUrl: testDatabaseUrl(), dbName });
     const second = await migrate({ adminUrl: testDatabaseUrl(), dbName });
 
-    expect(first).toEqual(['Migration20261202000000AppRole']);
+    expect(first).toEqual(['Migration20261202000000AppRole', 'Migration20261202010000AuthSchema']);
     expect(second).toEqual([]);
   });
 

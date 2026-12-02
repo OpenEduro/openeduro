@@ -20,5 +20,17 @@ services:
       timeout: 3s
       retries: 30
 
+  # Catches every email sent in development and e2e tests (UI on http://localhost:8025).
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
