@@ -85,13 +85,13 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.5 Design tokens, UI kit and app shell
 
-- [ ] **Tokens.** `packages/design-tokens` built from `docs/design-system.json`, as CSS variables for light and dark. Apply the WCAG AA contrast fixes:
+- [x] **Tokens** (1.5a). `packages/design-tokens` built from `docs/design-system.json`, as CSS variables for light, dark and system modes; a test checks WCAG AA contrast for every text/background pair. Apply the WCAG AA contrast fixes:
   - status text uses darker shades (`#166534`, `#92400E`);
   - `textMuted` is never used for text;
-  - the Warm theme primary is `#C2410C`.
+  - the Warm theme primary is `#C2410C` (public themes, Phase 4).
 - [ ] **UI kit.** `packages/ui` on shadcn/ui:
-  - Button, Input, Select, Checkbox, Radio cards, Textarea with counter;
-  - Dialog, Snackbar, Tabs, Breadcrumbs, Badge, Card, EmptyState, Skeleton, Progress;
+  - [x] (1.5a) Button, Input, Select, Checkbox, Radio cards, Textarea with counter, Badge, Card, Skeleton, Progress;
+  - (1.5b) Dialog, Snackbar, Tabs, Breadcrumbs, EmptyState;
   - **DataList** (search + pagination + no-results + empty/loading/error/limit states);
   - **Form** with inline errors, error summary and a sticky save bar;
   - **FullScreenEditor** shell.

@@ -3,3 +3,5 @@
 docs/mockups/
 docs/design-system.json
 pnpm-lock.yaml
+packages/design-tokens/tokens.css
+packages/design-tokens/theme.css

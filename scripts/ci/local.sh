@@ -55,6 +55,8 @@ export SMTP_URL="smtp://localhost:1025"
 export MAILPIT_URL="http://localhost:8025"
 # Requests reach Next.js from this machine; trust the local hop so tests can set their client IP.
 export TRUSTED_PROXIES="127.0.0.1,::1"
+# The component reference page (/dev/ui) is only served for tests.
+export ENABLE_UI_SHOWCASE=1
 pnpm db:migrate
 pnpm db:seed
 

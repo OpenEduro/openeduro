@@ -94,3 +94,33 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
 - **Review:** combined security and code review (no CRITICAL or HIGH). Fixed: regional tenant languages (`pt-BR`) can be chosen from Accept-Language (case-insensitive match); a failed first database connection is no longer cached, and texts degrade to the shipped ones if overrides cannot be loaded; prototype keys are ignored when merging; import files are validated completely with limits (5000 texts, 20 languages, depth 6) and per-tenant caps; distinct-locale query and one tenant transaction per request; sessions start in the oldest organization; the lint rule also catches template literals, conditional and logical branches, `children` and fragments. TypeScript target raised to ES2024 (Node 24).
 - **Deviations (approved by the developer):** no URL locale prefixes yet; overrides per tenant; own lint rule; the panel to edit overrides comes with the settings screens. next-intl's native helpers `@parcel/watcher` and `@swc/core` have their install scripts denied (prebuilt platform packages are used).
 - **Follow-ups:** ICU syntax validation when the override panel lands; cache overrides if measurements ask for it.
+
+## 2026-12-02 — 1.5a Design tokens and UI primitives
+
+- **Item:** 1.5 (first of three PRs, approved split: 1.5a tokens + primitives, 1.5b composite components, 1.5c creator shell).
+- **Change:** PR #11.
+- **Built:**
+  - `packages/design-tokens`: generator from `docs/design-system.json` to `tokens.css` (CSS variables for light, dark and system modes) and `theme.css` (Tailwind v4 theme). Adds the D-024 `*Foreground` status colours and dark-mode status colours, plus radii and font stacks. Both files are committed, and a test keeps them in sync with the generator.
+  - `packages/ui` (shadcn-style, our source): Button, Input, Textarea with counter, native Select, Checkbox, RadioCards, Badge, Card, Skeleton and Progress, on Radix where it adds accessibility.
+  - `apps/web`: Tailwind v4, Geist fonts, and a component reference page `/dev/ui` that is only served with `ENABLE_UI_SHOWCASE=1` (set for e2e).
+  - The Geist fonts' licence (SIL OFL 1.1) is a named exception, with the developer's approval. Tailwind is a dev dependency, because its `lightningcss` is MPL-2.0 and build-time only.
+- **Review** (`typescript-reviewer`):
+  - **HIGH (fixed):** form control borders had 1.2–2.5:1 contrast, below the 3:1 that WCAG 1.4.11 requires and invisible to axe. A new `controlBorder` token is used for inputs, selects, textareas, checkboxes and radio cards, and a 3:1 non-text contrast test covers borders, focus rings and the progress bar.
+  - **Also fixed:**
+    - dark pressed buttons (4.22:1) and `mutedForeground` on `surfaceMuted` (4.34:1), with more text pairs under test;
+    - the Textarea counter no longer announces every keystroke and recounts after a form reset;
+    - Progress honours `max` and the indeterminate state, and requires a label;
+    - radii are explicit in the Tailwind theme;
+    - `Button asChild` can really be disabled;
+    - the indeterminate checkbox;
+    - a test that every colour utility used in components exists as a token, and light/dark key parity.
+- **Tests:**
+  - `packages/design-tokens`: 74 cases, the WCAG contrast of every text/background pair in both modes plus generator sync.
+  - `packages/ui`: 14 cases (keyboard, ARIA, the counter with reset and controlled values, a disabled link button, no raw colours, and colour utilities that resolve to tokens).
+  - `apps/web/e2e/ui-showcase.spec.ts`: axe with no WCAG 2.2 AA violations in light and dark mode, and keyboard use including arrow keys in RadioCards.
+  - Manual: `docs/test-cases/1.5a-tokens-ui.md` TC-1.5a-01 … 04.
+- **Deviations:**
+  - Select is a styled native `<select>` rather than Radix Select (better keyboard and mobile behaviour).
+  - Arrow-key navigation is tested in the browser, because jsdom does not reproduce Radix's roving focus. The test checks that arrows move focus and Space selects: whether an arrow key also selects at once raced inside Radix between runs.
+  - The lint rule flagged currency codes on the reference page; they are now shown with `Intl.DisplayNames`.
+- **Follow-ups:** the theme switch in account settings (1.7); public themes with the Warm palette (Phase 4).

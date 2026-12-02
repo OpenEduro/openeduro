@@ -21,6 +21,13 @@ export const ALLOWED_LICENSES = [
 /** Approved exceptions for specific packages. Each one needs maintainer approval and a reason. */
 export const LICENSE_EXCEPTIONS = [
   {
+    // Approved by the maintainer on 2026-12-02: the Geist fonts (SIL Open Font License 1.1, allows bundling).
+    namePrefix: 'geist',
+    license: 'SIL OPEN FONT LICENSE',
+    reason:
+      'Font files bundled with the web app; OFL-1.1 permits embedding and does not apply to our code.',
+  },
+  {
     namePrefix: '@img/sharp-libvips-',
     license: 'LGPL-3.0-or-later',
     // Approved by the maintainer on 2026-12-02. Distributions (self-host package) must ship the LGPL notice.

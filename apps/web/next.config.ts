@@ -15,9 +15,11 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@openeduro/app',
     '@openeduro/auth',
+    '@openeduro/design-tokens',
     '@openeduro/db',
     '@openeduro/i18n',
     '@openeduro/platform',
+    '@openeduro/ui',
   ],
   // Database drivers and the ORM load optional modules at runtime; keep them out of the bundle.
   serverExternalPackages: [

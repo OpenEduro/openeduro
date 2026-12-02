@@ -17,19 +17,25 @@
     "@openeduro/app": "workspace:*",
     "@openeduro/auth": "workspace:*",
     "@openeduro/db": "workspace:*",
+    "@openeduro/design-tokens": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/platform": "workspace:*",
+    "@openeduro/ui": "workspace:*",
+    "geist": "^1.9.2",
     "next": "^16.4.6",
     "next-intl": "^4.16.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@openeduro/config": "workspace:*",
     "@playwright/test": "^1.65.2",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3"
   }
 }
