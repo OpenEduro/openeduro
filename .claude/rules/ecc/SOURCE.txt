@@ -1,0 +1,11 @@
+Copied from ECC (Everything Claude Code), MIT licence (see LICENSE in this directory).
+Source: https://github.com/affaan-m/ECC  version 2.2.3, commit 4adeee6
+Copied directories: rules/common, rules/typescript (unchanged).
+
+Why a copy: Claude Code plugins cannot ship rules, so the ECC plugin does not install them.
+Only common + typescript are copied, because rules always load into context.
+
+To update: install the new ECC plugin version, then replace common/ and typescript/
+with the same directories from ~/.claude/plugins/cache/ecc/ecc/<version>/rules/,
+update the version and commit above, and note the update in docs/phases/.
+Do not edit the copied files; put project rules in CLAUDE.md instead.
