@@ -36,14 +36,14 @@ function isWithin(path: string, href: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
 
-/** The item whose page is the current path or contains it; the longest match wins (/admin/courses over /admin). */
+/**
+ * The item whose page is the current path or contains it. An item that is the root of other items (the dashboard at
+ * /admin) only matches exactly, so pages without a menu item (/admin/account) mark nothing.
+ */
 function activeHref(items: readonly NavItem[], path: string): string | undefined {
-  return items
-    .filter((item) => isWithin(path, item.href))
-    .reduce<string | undefined>(
-      (best, item) => (best && best.length >= item.href.length ? best : item.href),
-      undefined,
-    );
+  const isRoot = (item: NavItem) => items.some((other) => other.href.startsWith(`${item.href}/`));
+  return items.find((item) => (isRoot(item) ? path === item.href : isWithin(path, item.href)))
+    ?.href;
 }
 
 function NavList({

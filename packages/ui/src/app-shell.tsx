@@ -2,8 +2,11 @@
 
 import { Menu, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button } from './button';
+
+/** Tailwind's `lg` breakpoint, where the sidebar replaces the drawer. */
+const WIDE_SCREEN = '(min-width: 64rem)';
 
 export interface AppShellLabels {
   skipToContent: string;
@@ -15,7 +18,7 @@ export interface AppShellLabels {
 /**
  * The creator panel's frame (mockup `Main`): a skip link, the topbar, the sidebar and the main content. Below the
  * `lg` breakpoint the sidebar moves into a drawer opened from the topbar (WCAG 1.4.10 reflow); following a link in
- * the drawer closes it.
+ * the drawer closes it. Below `sm` the topbar has no room for the search, so it moves into the drawer too.
  */
 export function AppShell({
   labels,
@@ -34,6 +37,17 @@ export function AppShell({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const mainId = useId();
+  // The drawer is a modal dialog: left open past `lg` it would stay hidden by CSS while still blocking the page.
+  useEffect(() => {
+    if (!menuOpen || typeof window.matchMedia !== 'function') return;
+    const wide = window.matchMedia(WIDE_SCREEN);
+    const closeWhenWide = () => {
+      if (wide.matches) setMenuOpen(false);
+    };
+    closeWhenWide();
+    wide.addEventListener('change', closeWhenWide);
+    return () => wide.removeEventListener('change', closeWhenWide);
+  }, [menuOpen]);
   return (
     <div className="flex min-h-screen flex-col bg-surface text-text-primary">
       <a
@@ -79,12 +93,13 @@ export function AppShell({
                   </Button>
                 </DialogPrimitive.Close>
               </div>
+              {search ? <div className="px-4 pb-2 sm:hidden">{search}</div> : null}
               {sidebar}
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>
         <div className="flex shrink-0 items-center lg:w-56">{brand}</div>
-        {search ? <div className="min-w-0 flex-[0_1_40rem]">{search}</div> : null}
+        {search ? <div className="hidden min-w-0 flex-[0_1_40rem] sm:block">{search}</div> : null}
         <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
       </header>
       <div className="flex flex-1">

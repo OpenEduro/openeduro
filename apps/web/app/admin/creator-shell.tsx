@@ -15,7 +15,7 @@ function initials(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
+    .map((part) => (Array.from(part)[0] ?? '').toUpperCase())
     .join('');
 }
 
@@ -67,7 +67,7 @@ export function CreatorShell({
             aria-label={t('account', { name: userName })}
             className={`flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${focusRing}`}
           >
-            {initials(userName)}
+            <span aria-hidden="true">{initials(userName)}</span>
           </Link>
         </>
       }

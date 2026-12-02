@@ -49,6 +49,14 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: 'Create' }).getAttribute('aria-current')).toBeNull();
   });
 
+  it('does not mark the dashboard on panel pages that have no menu item', () => {
+    render(<SidebarNav {...nav} currentPath="/admin/account" />);
+
+    expect(screen.getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual(
+      [],
+    );
+  });
+
   it('keeps element ids unique when the menu is rendered twice (sidebar and drawer)', () => {
     render(
       <>
@@ -120,6 +128,8 @@ describe('AppShell', () => {
     await user.click(open);
     const drawer = screen.getByRole('dialog', { name: 'Menu' });
     expect(within(drawer).getByRole('navigation', { name: 'Main menu' })).toBeTruthy();
+    // On the narrowest screens the topbar has no room for the search, so the drawer carries it too.
+    expect(within(drawer).getByRole('search')).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(open));

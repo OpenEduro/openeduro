@@ -17,9 +17,9 @@ Next.js layouts render in parallel with their pages and do not run again on clie
 
 **Session checks.**
 
-1. The admin layout looks up the session with Better Auth (`currentSession()`, cached once per request with React `cache`). Without a session it redirects to `/login?callbackURL=<path>`.
+1. The admin layout calls `requireSession()` (`apps/web/lib/session.ts`): the Better Auth session, looked up once per request with React `cache`, or a redirect to `/login?callbackURL=<path>`.
 2. `proxy.ts` gives the layout the requested path: on `/admin/*` requests it always overwrites the `x-openeduro-path` header. `loginUrl()` accepts only panel paths as the callback; anything else falls back to `/admin`.
-3. The layout check is for navigation only. Every page and every server action that reads or changes data checks the session (and, from Phase 2, the tenant) itself, through the same `currentSession()`. Data access never relies on the layout having run.
+3. The layout check is for navigation only. Every page and every server action that reads or changes data checks the session (and, from Phase 2, the tenant) itself, through the same `requireSession()`. Data access never relies on the layout having run.
 
 ## Alternatives considered
 

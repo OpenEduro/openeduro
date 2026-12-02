@@ -18,6 +18,12 @@ test('sends visitors without a session to the login page, keeping where they wer
   await expect(page).toHaveURL(/\/login\?callbackURL=%2Fadmin%2Fcourses%3Fstatus%3Ddraft$/);
 });
 
+test("keeps Next.js's internal _rsc parameter out of the login callback", async ({ page }) => {
+  await page.goto('/admin/courses?status=draft&_rsc=1a2b3');
+
+  await expect(page).toHaveURL(/\/login\?callbackURL=%2Fadmin%2Fcourses%3Fstatus%3Ddraft$/);
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the shell has no accessibility violations in ${colorScheme} mode`, async ({
     page,
@@ -122,4 +128,39 @@ test('narrow screens: the menu is a drawer that works with the keyboard', async 
 
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(/\/admin\/orders$/);
+});
+
+test('narrowest screens: no sideways scrolling, and the search moves into the drawer', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signInAsAnna(page, baseURL);
+  await page.goto('/admin');
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect(page.getByRole('banner').getByRole('searchbox')).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+
+  await expect(
+    page.getByRole('dialog', { name: 'Menu' }).getByRole('searchbox', { name: 'Szukaj' }),
+  ).toBeVisible();
+  expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+});
+
+test('widening the window closes an open drawer and gives the page back', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAsAnna(page, baseURL);
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
+  await mainMenu(page).getByRole('link', { name: 'Kursy' }).click();
+  await expect(page).toHaveURL(/\/admin\/courses$/);
 });
