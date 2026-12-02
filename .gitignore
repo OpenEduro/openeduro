@@ -19,3 +19,6 @@ test-results/
 
 # OS
 .DS_Store
+
+# Next.js generated types
+next-env.d.ts

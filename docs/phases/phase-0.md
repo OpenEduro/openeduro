@@ -19,3 +19,21 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** no e2e (tooling only, nothing a browser can observe). Manual: `docs/test-cases/0-setup.md` TC-0-01.
 - **Deviations:** none.
 - **Follow-ups:** none.
+
+## 2026-12-02 — Monorepo, tooling, local stack and CI
+
+- **Items:** Monorepo, Tooling, CI, Local stack.
+- **Change:** PR #2 (stacked on PR #1).
+- **Built:**
+  - pnpm 12 workspaces (`apps/*`, `modules/*`, `packages/*`) + Turborepo 2 tasks `build`, `dev`, `typecheck`, `test`, `test:e2e`.
+  - `packages/config`: `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`), flat ESLint config (typescript-eslint strict) with import-boundary rules, Prettier, Vitest defaults, Playwright preset.
+  - `apps/web`: Next.js 16 (App Router) with `/` and `/api/health` only. `apps/worker`: empty entry. `modules/`: empty.
+  - `docker-compose.yml` (Postgres 18, compose project `openeduro-dev`), `.env.example`, `pnpm dev`.
+  - `scripts/ci/local.sh` (full suite) and `scripts/ci/check-private.sh` (blocks `ee/` and `decisions.md`); `.github/workflows/ci.yml` runs `local.sh` with a Postgres 18 service.
+- **Tests:** `packages/config/test/import-boundaries.test.ts` (6 Vitest cases, written first and seen failing); `apps/web/e2e/smoke.spec.ts` (2 Playwright cases, seen failing before the app existed). Manual: TC-0-02 … TC-0-05. Full `local.sh` green locally.
+- **Deviations:**
+  - TypeScript 6.0, not 7.0: typescript-eslint 8.74 supports TypeScript `<6.1`.
+  - `db:migrate` / `db:seed` moved to 1.1 (nothing to migrate before MikroORM).
+  - The compose project is named `openeduro-dev` because the default name (`openeduro`, from the directory) reused an unrelated older Postgres volume on the maintainer's machine.
+  - `<html lang="en">` is fixed until i18n (1.4).
+- **Follow-ups:** Postgres service in CI is unused until 1.1.

@@ -1,0 +1,23 @@
+# Local development stack. `pnpm dev` starts it; override ports in `.env` (see `.env.example`).
+# Explicit project name so volumes never collide with other checkouts named `openeduro`.
+name: openeduro-dev
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: openeduro
+      POSTGRES_PASSWORD: openeduro
+      POSTGRES_DB: openeduro
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U openeduro -d openeduro']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
