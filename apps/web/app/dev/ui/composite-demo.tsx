@@ -71,12 +71,16 @@ function CourseList() {
 export function CompositeDemo() {
   const t = useTranslations('web.showcase');
   const [editorOpen, setEditorOpen] = useState(false);
+  const [saveAttempts, setSaveAttempts] = useState(0);
   return (
     <SnackbarProvider closeLabel={t('close')}>
       <Breadcrumbs
         label={t('breadcrumbs')}
         backLabel={t('back')}
-        items={[{ label: t('courses'), href: '/dev/ui' }, { label: t('currentCourse') }]}
+        items={[
+          { label: t('courses'), href: '/dev/ui?view=courses' },
+          { label: t('currentCourse') },
+        ]}
       />
       <div className="flex flex-wrap gap-2">
         <Dialog
@@ -84,11 +88,17 @@ export function CompositeDemo() {
           title={t('invite')}
           description={t('inviteDescription')}
           closeLabel={t('close')}
-          footer={<Button>{t('save')}</Button>}
+          onOpenChange={(open) => {
+            if (!open) setSaveAttempts(0);
+          }}
+          footer={
+            <Button onClick={() => setSaveAttempts((attempts) => attempts + 1)}>{t('save')}</Button>
+          }
         >
           <ErrorSummary
             title={t('errorSummary')}
             errors={[{ fieldId: 'student-name', message: t('nameError') }]}
+            focusKey={saveAttempts}
           />
           <FormField id="student-name" label={t('name')} error={t('nameError')}>
             {(field) => <Input {...field} />}

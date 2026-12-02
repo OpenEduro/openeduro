@@ -131,14 +131,28 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
 - **Change:** PR #12.
 - **Built:**
   - `packages/ui`: Dialog (Radix: focus trap, Escape, focus return), Snackbar (own status region, bottom-left, 5 s), Tabs (one level), Breadcrumbs with a back arrow, EmptyState, DataList (search, pagination, empty, loading, error, no-results, and a notice slot for limits), FormField + ErrorSummary + sticky SaveBar, and the FullScreenEditor shell.
+  - `LinkProvider` + `Link`: `@openeduro/ui` links go through the app's router component, plain `<a>` by default. `apps/web` sets `next/link` once in the root layout, so links navigate without a full page reload, while `@openeduro/ui` and the modules that build screens from it stay free of Next.js (invariant 1). Approved by the developer during review.
   - Every text comes from the caller (i18n).
-  - `apps/web`: `NextIntlClientProvider` in the root layout and a client demo on `/dev/ui`.
+  - `apps/web`: `NextIntlClientProvider` and `NextLinkProvider` in the root layout, and a client demo on `/dev/ui`.
+- **Review** (`typescript-reviewer`, accessibility focus):
+  - **Fixed:**
+    - FullScreenEditor is now a Radix modal dialog named by its title: focus moves in and is trapped, Escape and X call `onClose`, and there is no nested `<main>`. Radix returns focus only to a `Dialog.Trigger`, which the editor does not have, so the editor remembers the focused element itself and restores it on close (caught by e2e).
+    - Dialog focus starts on the first field; the close button comes last in the tab order.
+    - ErrorSummary takes focus after a failed save (`focusKey`). It moved to its own client file, so `FormField` with its render prop still works in server components.
+    - DataList has one always-present status region (loading, no results, current page), a search landmark, and keeps focus on the search after "retry".
+    - Snackbar: the 5-second timer pauses while the pointer or focus is on a message (WCAG 2.2.1); ids are per provider instead of module state.
+    - EmptyState renders an `h2` by default with a `headingLevel` option; breadcrumb links get a visible focus ring.
+  - **Not changed:**
+    - "Errors shown by colour only": every error is text, and `Input`/`Select`/`Textarea` turn `invalid` into `aria-invalid`.
+    - The close button inside the snackbar status region stays (the common toast pattern).
+    - Controlled Tabs, a `kind` for assertive snackbars and a `formId` on SaveBar wait for their first use.
 - **Tests:**
-  - `packages/ui/test/composite.test.tsx`: 9 cases, written first and seen failing.
-  - `apps/web/e2e/ui-composite.spec.ts`: axe with the dialog open and after interaction; Escape and focus return; error link to field; arrows and Space in tabs; the snackbar announcement; list paging and search; the editor.
+  - `packages/ui/test/composite.test.tsx`: 16 cases, written first and seen failing (30 in the package).
+  - `apps/web/e2e/ui-composite.spec.ts`: axe with the dialog and the editor open and after interaction; initial focus, the error summary taking focus, Escape and focus return; arrows and Space in tabs; snackbar and list announcements through status regions; the editor as a modal dialog; breadcrumbs navigating without a page reload.
   - Manual: `docs/test-cases/1.5b-composite-ui.md`.
 - **Deviations:**
   - The snackbar is our own small component instead of Radix Toast. Radix's announcements were not deterministic in tests, and it has built-in English screen-reader texts.
   - axe caught a list-semantics error in the first version (`role="status"` on a list); the status region now uses plain elements.
+  - Timer tests use Vitest fake timers with `shouldAdvanceTime`: Testing Library only advances Jest's fake timers between events, so fully frozen timers hang `userEvent`.
   - Fix from 1.5a: `Button` had a leftover unreachable second `return`. Neither lint nor typecheck caught it, because typescript-eslint turns off `no-unreachable` and `tsc` only hints by default. The duplicate `return` is removed, and `allowUnreachableCode: false` is set in `tsconfig.base.json`, so this is now error TS7027 in every package.
 - **Follow-ups:** 1.5c creator shell.

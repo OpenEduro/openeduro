@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,10 +12,12 @@ import {
   FormField,
   FullScreenEditor,
   Input,
+  LinkProvider,
   SaveBar,
   SnackbarProvider,
   Tabs,
   useSnackbar,
+  type LinkProps,
 } from '../src/index';
 
 describe('Dialog', () => {
@@ -40,6 +42,19 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite' }));
   });
+
+  it('puts focus on the first field, not on the close button', async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog trigger={<Button>Invite</Button>} title="Invite a student" closeLabel="Close">
+        <Input aria-label="Email" />
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Email' }));
+  });
 });
 
 describe('Snackbar', () => {
@@ -61,6 +76,34 @@ describe('Snackbar', () => {
     // Radix announces through a hidden live region with role="status", next to the visible message.
     const regions = await screen.findAllByRole('status');
     expect(regions.some((region) => region.textContent?.includes('Saved'))).toBe(true);
+  });
+
+  it('hides a message after 5 seconds, but not while the pointer or focus is on it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <SnackbarProvider closeLabel="Dismiss">
+          <Saver />
+        </SnackbarProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await user.hover(screen.getByText('Saved'));
+      act(() => vi.advanceTimersByTime(6000));
+      expect(screen.getByText('Saved')).toBeTruthy();
+      await user.unhover(screen.getByText('Saved'));
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }));
+      act(() => vi.advanceTimersByTime(6000));
+      expect(screen.getByText('Saved')).toBeTruthy();
+      await user.tab();
+      act(() => vi.advanceTimersByTime(5000));
+
+      expect(screen.queryByText('Saved')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -102,6 +145,25 @@ describe('Breadcrumbs', () => {
       '/courses',
     );
   });
+
+  it("navigates with the app's link component from LinkProvider", () => {
+    function RouterLink(props: LinkProps) {
+      return <a data-router="" {...props} />;
+    }
+    render(
+      <LinkProvider component={RouterLink}>
+        <Breadcrumbs
+          label="Breadcrumbs"
+          backLabel="Back to Courses"
+          items={[{ label: 'Courses', href: '/courses' }, { label: 'Mindfulness' }]}
+        />
+      </LinkProvider>,
+    );
+    const links = screen.getAllByRole('link');
+
+    expect(links).toHaveLength(2);
+    expect(links.every((link) => link.hasAttribute('data-router'))).toBe(true);
+  });
 });
 
 describe('EmptyState', () => {
@@ -116,6 +178,15 @@ describe('EmptyState', () => {
 
     expect(screen.getByRole('heading', { name: 'No courses yet' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
+  });
+
+  it('uses a second-level heading unless the page needs another level', () => {
+    const { rerender } = render(<EmptyState title="No courses yet" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
+
+    rerender(<EmptyState title="No courses yet" headingLevel={3} />);
+
+    expect(screen.getByRole('heading', { level: 3, name: 'No courses yet' })).toBeTruthy();
   });
 });
 
@@ -161,22 +232,35 @@ describe('DataList', () => {
     );
   }
 
-  it('searches, paginates and shows the no-results state', async () => {
+  it('searches, paginates and announces the page and the no-results state', async () => {
     const user = userEvent.setup();
     render(<Courses />);
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(5);
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('Page 2 of 3')).toBeTruthy();
-    await user.type(screen.getByRole('searchbox', { name: 'Search courses' }), 'zzz');
+    expect(screen.getByRole('status').textContent).toBe('Page 2 of 3');
+    const search = within(screen.getByRole('search')).getByRole('searchbox', {
+      name: 'Search courses',
+    });
+    await user.type(search, 'zzz');
 
-    expect(screen.getByText('No courses match your search')).toBeTruthy();
+    expect(within(screen.getByRole('list')).getByText('No courses match your search')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('No courses match your search');
+  });
+
+  it('keeps focus on the search after a retry', async () => {
+    const user = userEvent.setup();
+    render(<Courses state="error" />);
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search courses' }));
   });
 
   it('shows loading and error states accessibly', () => {
     const { rerender } = render(<Courses state="loading" />);
     expect(screen.getByRole('list', { busy: true })).toBeTruthy();
-    expect(screen.getByText('Loading courses')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading courses');
 
     rerender(<Courses state="error" />);
     expect(screen.getByRole('alert').textContent).toContain('Could not load courses');
@@ -209,10 +293,30 @@ describe('Form', () => {
     expect(document.activeElement).toBe(input);
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('moves focus to the error summary after each failed save', () => {
+    const errors = [{ fieldId: 'name', message: 'Enter a name' }];
+    const form = (focusKey?: number) => (
+      <>
+        <ErrorSummary title="Fix 1 problem" errors={errors} focusKey={focusKey} />
+        <Input aria-label="Other" />
+      </>
+    );
+    const { rerender } = render(form());
+    expect(document.activeElement).toBe(document.body);
+
+    rerender(form(1));
+    const summary = screen.getByRole('alert');
+    expect(document.activeElement).toBe(summary);
+    screen.getByRole('textbox', { name: 'Other' }).focus();
+    rerender(form(2));
+
+    expect(document.activeElement).toBe(summary);
+  });
 });
 
 describe('FullScreenEditor', () => {
-  it('has a labelled close button and a save action in the top bar', async () => {
+  it('is a modal dialog named by its title; X and Escape close it', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
@@ -225,11 +329,44 @@ describe('FullScreenEditor', () => {
         <p>Editor body</p>
       </FullScreenEditor>,
     );
+    const editor = screen.getByRole('dialog', { name: 'Lesson 1' });
+    expect(editor.contains(document.activeElement)).toBe(true);
 
-    await user.click(screen.getByRole('button', { name: 'Close editor' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(editor).getByRole('button', { name: 'Close editor' }));
 
-    expect(onClose).toHaveBeenCalledOnce();
-    expect(screen.getByRole('heading', { name: 'Lesson 1' })).toBeTruthy();
-    expect(screen.getByRole('main').textContent).toBe('Editor body');
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(within(editor).getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(within(editor).getByText('Editor body')).toBeTruthy();
+    expect(screen.queryByRole('main')).toBeNull();
+  });
+
+  it('returns focus to where it was when the host closes it', async () => {
+    const user = userEvent.setup();
+    function Lesson() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Edit lesson</Button>
+          {open ? (
+            <FullScreenEditor
+              title="Lesson 1"
+              closeLabel="Close editor"
+              onClose={() => setOpen(false)}
+            >
+              <p>Editor body</p>
+            </FullScreenEditor>
+          ) : null}
+        </>
+      );
+    }
+    render(<Lesson />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit lesson' }));
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit lesson' })),
+    );
   });
 });

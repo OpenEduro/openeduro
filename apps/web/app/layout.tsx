@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import './globals.css';
+import { NextLinkProvider } from './next-link-provider';
 
 export const metadata: Metadata = {
   title: 'OpenEduro',
@@ -14,7 +15,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={await getLocale()} className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-screen antialiased">
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <NextLinkProvider>{children}</NextLinkProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

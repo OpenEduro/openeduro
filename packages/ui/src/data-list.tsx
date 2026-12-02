@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { Button } from './button';
 import { Input } from './input';
 import { Skeleton } from './skeleton';
@@ -40,16 +40,25 @@ export interface DataListProps<T> {
 
 const SKELETON_ROWS = 5;
 
+/** What the always-present status region reads out: loading, no results or the current page. */
+function statusText<T>({ labels, state, items, page, pageCount }: DataListProps<T>): string {
+  if (state === 'loading') return labels.loading;
+  if (state === 'error') return '';
+  if (items.length === 0) return labels.noResults;
+  return pageCount > 1 ? labels.page(page, pageCount) : '';
+}
+
 /** Full-width list with search, pagination and the empty, loading, error, no-results and limit states (D-024). */
 export function DataList<T>(props: DataListProps<T>) {
   const { labels, state, query, page, pageCount, items } = props;
   const searchId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
   if (state === 'ready' && props.totalCount === 0 && query === '') return <>{props.empty}</>;
   return (
     <div className="flex flex-col gap-4">
       {props.notice}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-60 flex-1">
+        <div role="search" className="relative min-w-60 flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -58,6 +67,7 @@ export function DataList<T>(props: DataListProps<T>) {
             {labels.search}
           </label>
           <Input
+            ref={searchRef}
             id={searchId}
             type="search"
             value={query}
@@ -74,7 +84,15 @@ export function DataList<T>(props: DataListProps<T>) {
         >
           {props.error}
           {props.onRetry ? (
-            <Button variant="outline" size="sm" onClick={props.onRetry}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                // The retry button disappears with the error; keep focus in the list's controls.
+                searchRef.current?.focus();
+                props.onRetry?.();
+              }}
+            >
               {labels.retry}
             </Button>
           ) : null}
@@ -85,14 +103,11 @@ export function DataList<T>(props: DataListProps<T>) {
           className="divide-y divide-border rounded-lg border border-border bg-surface"
         >
           {state === 'loading' ? (
-            <>
-              <li className="sr-only">{labels.loading}</li>
-              {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-                <li key={i} aria-hidden="true" className="p-4">
-                  <Skeleton className="h-5 w-2/3" />
-                </li>
-              ))}
-            </>
+            Array.from({ length: SKELETON_ROWS }, (_, i) => (
+              <li key={i} aria-hidden="true" className="p-4">
+                <Skeleton className="h-5 w-2/3" />
+              </li>
+            ))
           ) : items.length === 0 ? (
             <li className="p-6 text-center text-sm text-text-secondary">{labels.noResults}</li>
           ) : (
@@ -104,9 +119,12 @@ export function DataList<T>(props: DataListProps<T>) {
           )}
         </ul>
       )}
+      <p role="status" className="sr-only">
+        {statusText(props)}
+      </p>
       {state === 'ready' && pageCount > 1 ? (
         <div className="flex items-center justify-end gap-2 text-sm text-text-secondary">
-          <span aria-live="polite">{labels.page(page, pageCount)}</span>
+          <span>{labels.page(page, pageCount)}</span>
           <Button
             variant="outline"
             size="icon"
