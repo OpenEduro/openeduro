@@ -1,4 +1,4 @@
-import { createOrm } from './orm';
+import { createOrm, type OrmOptions } from './orm';
 import { APP_ROLE } from './tenant';
 
 /**
@@ -9,15 +9,23 @@ export async function migrate({
   adminUrl,
   appUrl,
   dbName,
+  migrations,
 }: {
   /** Owner connection; needs CREATEROLE (or superuser) for the first core migration. */
   adminUrl: string;
   /** Runtime connection of the application; must use the `openeduro_app` role. */
   appUrl?: string;
   dbName?: string;
+  /** Migrations to run, in order; defaults to the core migrations. */
+  migrations?: OrmOptions['migrations'];
 }): Promise<string[]> {
   const login = appUrl ? appLogin(appUrl) : undefined;
-  const orm = await createOrm({ clientUrl: adminUrl, ...(dbName ? { dbName } : {}), entities: [] });
+  const orm = await createOrm({
+    clientUrl: adminUrl,
+    ...(dbName ? { dbName } : {}),
+    ...(migrations ? { migrations } : {}),
+    entities: [],
+  });
   try {
     await orm.schema.ensureDatabase();
     const applied = await orm.migrator.up();

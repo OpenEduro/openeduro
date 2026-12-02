@@ -1,4 +1,4 @@
-import type { EntitySchema } from '@mikro-orm/core';
+import type { EntitySchema, MigrationObject } from '@mikro-orm/core';
 import { Migrator } from '@mikro-orm/migrations';
 import { MikroORM, defineConfig } from '@mikro-orm/postgresql';
 import { Migration20261202000000AppRole } from './migrations/Migration20261202000000AppRole';
@@ -16,13 +16,21 @@ export interface OrmOptions {
   /** Overrides the database name from `clientUrl`. */
   dbName?: string;
   entities: EntitySchema[];
+  /** Migrations to run, in order; defaults to the core migrations. The platform adds module migrations. */
+  migrations?: MigrationObject[];
   /** Connection pool limits; defaults to the driver's. */
   pool?: { min?: number; max?: number };
 }
 
 const DB_NAME = /^[a-z0-9_]+$/;
 
-export function createOrm({ clientUrl, dbName, entities, pool }: OrmOptions): Promise<MikroORM> {
+export function createOrm({
+  clientUrl,
+  dbName,
+  entities,
+  migrations = coreMigrations,
+  pool,
+}: OrmOptions): Promise<MikroORM> {
   if (dbName !== undefined && !DB_NAME.test(dbName)) {
     throw new TypeError('dbName may contain only lowercase letters, digits and underscores');
   }
@@ -35,7 +43,7 @@ export function createOrm({ clientUrl, dbName, entities, pool }: OrmOptions): Pr
       discovery: { warnWhenNoEntities: false },
       extensions: [Migrator],
       migrations: {
-        migrationsList: coreMigrations,
+        migrationsList: migrations,
         snapshot: false,
         snapshotOnMigrate: false,
       },

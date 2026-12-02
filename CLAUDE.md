@@ -35,15 +35,16 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 
 ## Invariants (never break these; stop and ask if a task seems to require it)
 
-1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule({ id, version, dependsOn, permissions, events, routes, adminPages, settings, jobs, migrations })`.
+1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule()` from `@openeduro/platform` (ADR 0010): `id`, `version`, `dependsOn`, `entities`, `migrations`, `emits`, `listens`, `messages`; routes, admin pages, settings and permissions arrive with their first consumers. Add it to `installedModules`.
    - A module never reads or writes another module's tables.
-   - Cross-module effects go through events (e.g. `order.paid` → courses grants access).
+   - Cross-module effects go through events (e.g. `order.paid` → courses grants access): `defineEvent('module.event-name', zodSchema)`, `bus.emit()` inside `withTenant()`, and `on(event, 'sync' | 'job', handler)`. `sync` runs in the same transaction; `job` runs later in the worker with retries, so it must be idempotent. Event payloads carry ids only, never personal data: job data has no tenant RLS (ADR 0010).
 2. **No business logic in Next.js.** Components, route handlers and server actions only validate input, call module functions and render. The public REST API is a thin layer over the same module functions.
 3. **Multi-tenancy.**
    - Every business table has a `tenant_id` column and RLS enabled in its first migration.
    - Tenant context is set per transaction. Never query business data outside a tenant-scoped transaction.
    - Every new business table gets an automated cross-tenant isolation test: reading another tenant's row must fail.
    - How (ADR 0008): spread `tenantProperties` and `tenantScoped` from `@openeduro/db` into `defineEntity()`, access data only inside `withTenant()`, and test every tenant-scoped entity with `expectTenantIsolation()` from `@openeduro/testing`.
+   - Every tenant-scoped table must pass `expectRlsCoverage()` (the platform tests run it for all installed modules).
    - The app connects only through `connectApp()` as `openeduro_app` (`DATABASE_URL`); the owner connection (`DATABASE_ADMIN_URL`) is for migrations only. Never build SQL from user input: RLS does not stop code that runs arbitrary SQL.
 4. **Open core boundary.**
    - This repository is the open-source core (AGPL-3.0). Commercial features (SSO, advanced roles, audit, multiple organizations, agency white-label) and OpenEduro Cloud (hosting, billing, plan limits) live in a separate private repository.
@@ -130,7 +131,7 @@ pnpm lint
 pnpm typecheck
 pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
-pnpm db:migrate     # core migrations as the owner (DATABASE_ADMIN_URL) + app role login, then the Better Auth tables
+pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migrations, Better Auth tables, job queues; then app role login
 pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!), development only
 ```
 
