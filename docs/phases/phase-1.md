@@ -124,3 +124,20 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Arrow-key navigation is tested in the browser, because jsdom does not reproduce Radix's roving focus. The test checks that arrows move focus and Space selects: whether an arrow key also selects at once raced inside Radix between runs.
   - The lint rule flagged currency codes on the reference page; they are now shown with `Intl.DisplayNames`.
 - **Follow-ups:** the theme switch in account settings (1.7); public themes with the Warm palette (Phase 4).
+
+## 2026-12-02 — 1.5b Composite UI components
+
+- **Item:** 1.5 (second of three PRs).
+- **Change:** PR #12.
+- **Built:**
+  - `packages/ui`: Dialog (Radix: focus trap, Escape, focus return), Snackbar (own status region, bottom-left, 5 s), Tabs (one level), Breadcrumbs with a back arrow, EmptyState, DataList (search, pagination, empty, loading, error, no-results, and a notice slot for limits), FormField + ErrorSummary + sticky SaveBar, and the FullScreenEditor shell.
+  - Every text comes from the caller (i18n).
+  - `apps/web`: `NextIntlClientProvider` in the root layout and a client demo on `/dev/ui`.
+- **Tests:**
+  - `packages/ui/test/composite.test.tsx`: 9 cases, written first and seen failing.
+  - `apps/web/e2e/ui-composite.spec.ts`: axe with the dialog open and after interaction; Escape and focus return; error link to field; arrows and Space in tabs; the snackbar announcement; list paging and search; the editor.
+  - Manual: `docs/test-cases/1.5b-composite-ui.md`.
+- **Deviations:**
+  - The snackbar is our own small component instead of Radix Toast. Radix's announcements were not deterministic in tests, and it has built-in English screen-reader texts.
+  - axe caught a list-semantics error in the first version (`role="status"` on a list); the status region now uses plain elements.
+- **Follow-ups:** 1.5c creator shell.
