@@ -49,8 +49,8 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `packages/config/test/licenses.test.ts` (6 Vitest cases, written first and seen failing). Manual: TC-0-06, TC-0-07. No e2e: nothing a browser can observe.
 - **Deviations:**
   - The allowlist is the set of licenses in use today (0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, CC-BY-4.0, ISC, MIT), so any new license type fails the check and gets flagged.
-  - One named exception, **pending maintainer confirmation**: `@img/sharp-libvips-*` (LGPL-3.0-or-later), the unmodified libvips binary that sharp uses for Next.js image optimization.
-- **Follow-ups:** CLA text (lawyer); enable GitHub private vulnerability reporting (referenced in `CONTRIBUTING.md`).
+  - One named exception, **approved by the maintainer on 2026-12-02**: `@img/sharp-libvips-*` (LGPL-3.0-or-later), the unmodified, dynamically loaded libvips binary that sharp uses for Next.js image optimization. LGPL allows this in closed-source editions too; distributions must include the LGPL notice (PLAN Phase 7).
+- **Follow-ups:** CLA text (lawyer). GitHub private vulnerability reporting was enabled on 2026-12-02.
 
 ## 2026-12-02 — Initial ADRs
 

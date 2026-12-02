@@ -21,6 +21,7 @@ export const LICENSE_EXCEPTIONS = [
   {
     namePrefix: '@img/sharp-libvips-',
     license: 'LGPL-3.0-or-later',
+    // Approved by the maintainer on 2026-12-02. Distributions (self-host package) must ship the LGPL notice.
     reason:
       'Prebuilt libvips used unmodified by sharp for Next.js image optimization; dynamically linked.',
   },
