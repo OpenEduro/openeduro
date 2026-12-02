@@ -201,7 +201,7 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [ ] **Public API and webhooks.** Versioned REST API, API keys, webhooks with signatures (`SettingsIntegrations`).
 - [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them.
 - [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
-- [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required.
+- [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required. Ship third-party licence notices, including the LGPL-3.0 notice for libvips (used by sharp).
 - [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
 
 ---
