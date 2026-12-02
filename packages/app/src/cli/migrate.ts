@@ -1,14 +1,11 @@
 // `pnpm db:migrate`: everything the database needs, as the owner (DATABASE_ADMIN_URL), then the application
 // role's login from DATABASE_URL. Both come from the environment or the root `.env`.
+import { createRegistry, migrateAll } from '@openeduro/platform';
 import { installedModules } from '../installed';
-import { migrateAll } from '../migrate';
-import { createRegistry } from '../registry';
 
-try {
-  process.loadEnvFile(new URL('../../../../.env', import.meta.url));
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-}
+import { loadRootEnv } from './load-env';
+
+loadRootEnv();
 
 const adminUrl = process.env.DATABASE_ADMIN_URL;
 const appUrl = process.env.DATABASE_URL;

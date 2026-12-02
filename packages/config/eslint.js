@@ -3,6 +3,7 @@ import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import noLiteralUiText from './rules/no-literal-ui-text.js';
 
 /** Commercial and hosted-edition code lives in a private repository (CLAUDE.md, invariant 4). */
 const PRIVATE_CODE = {
@@ -49,5 +50,12 @@ export default defineConfig(
   {
     files: ['apps/web/**/*.tsx'],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // User interface code: every user-facing text goes through i18n (CLAUDE.md, invariant 7).
+    files: ['apps/web/**/*.tsx', 'modules/**/*.tsx', 'packages/ui/**/*.tsx'],
+    ignores: ['**/e2e/**', '**/*.test.tsx', '**/*.spec.tsx'],
+    plugins: { openeduro: { rules: { 'no-literal-ui-text': noLiteralUiText } } },
+    rules: { 'openeduro/no-literal-ui-text': 'error' },
   },
 );

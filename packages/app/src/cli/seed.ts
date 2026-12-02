@@ -1,7 +1,9 @@
 // `pnpm db:seed`: demo tenant "Akademia Anny" for local development.
-import { createAuth } from '../auth';
-import { authConfigFromEnv } from '../env';
-import { DEMO, seedDemo } from '../seed';
+import { authConfigFromEnv, createAuth, DEMO } from '@openeduro/auth';
+import { connectApp } from '@openeduro/db';
+import { createRegistry } from '@openeduro/platform';
+import { installedModules } from '../installed';
+import { seedAll } from '../seed';
 import { loadRootEnv } from './load-env';
 
 const REFUSAL =
@@ -20,11 +22,15 @@ if (!LOCAL_HOSTS.has(new URL(config.baseURL).hostname)) {
 }
 
 const auth = createAuth(config);
+const orm = await connectApp({
+  clientUrl: config.databaseUrl,
+  entities: [...createRegistry(installedModules).entities],
+});
 try {
-  const { created } = await seedDemo(auth);
+  const { created } = await seedAll(auth, orm);
   console.log(
     `${created ? 'Created' : 'Already present'}: ${DEMO.organization.name} — sign in as ${DEMO.email} / ${DEMO.password}`,
   );
 } finally {
-  await auth.close();
+  await Promise.allSettled([auth.close(), orm.close(true)]);
 }

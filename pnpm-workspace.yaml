@@ -13,3 +13,6 @@ minimumReleaseAgeExclude:
 # binary that its platform package already provides, so it is not needed.
 allowBuilds:
   esbuild: false
+  # Native helpers of next-intl's tooling; their platform packages ship prebuilt binaries.
+  '@parcel/watcher': false
+  '@swc/core': false

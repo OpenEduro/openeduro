@@ -35,7 +35,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 
 ## Invariants (never break these; stop and ask if a task seems to require it)
 
-1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule()` from `@openeduro/platform` (ADR 0010): `id`, `version`, `dependsOn`, `entities`, `migrations`, `emits`, `listens`, `messages`; routes, admin pages, settings and permissions arrive with their first consumers. Add it to `installedModules`.
+1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule()` from `@openeduro/platform` (ADR 0010): `id`, `version`, `dependsOn`, `entities`, `migrations`, `emits`, `listens`, `messages`; routes, admin pages, settings and permissions arrive with their first consumers. Add it to `installedModules` in `@openeduro/app`.
    - A module never reads or writes another module's tables.
    - Cross-module effects go through events (e.g. `order.paid` → courses grants access): `defineEvent('module.event-name', zodSchema)`, `bus.emit()` inside `withTenant()`, and `on(event, 'sync' | 'job', handler)`. `sync` runs in the same transaction; `job` runs later in the worker with retries, so it must be idempotent. Event payloads carry ids only, never personal data: job data has no tenant RLS (ADR 0010).
 2. **No business logic in Next.js.** Components, route handlers and server actions only validate input, call module functions and render. The public REST API is a thin layer over the same module functions.
@@ -57,7 +57,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 6. **Migrations.** MikroORM handles module schemas and the Better Auth CLI handles the `auth` schema. Never edit a migration that has already been committed; add a new one.
 7. **i18n.**
    - No hardcoded user-facing strings: UI text, emails and errors all go through i18n keys.
-   - Default messages live in each module's JSON files, with PL and EN from day one.
+   - Default messages live in each module's JSON files (`messages` in `defineModule`, namespace = module id) and in `apps/web/messages` (namespace `web`), with PL and EN from day one. Use `getTranslations()` / `useTranslations()`; the lint rule `openeduro/no-literal-ui-text` blocks literal text in JSX (ADR 0011).
    - Creator content (courses, lessons, pages) is translated through per-entity translation tables, never through i18n keys.
 8. **Money and time.**
    - Amounts are stored as integer minor units together with a currency (PLN, EUR).
@@ -132,7 +132,7 @@ pnpm typecheck
 pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
 pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migrations, Better Auth tables, job queues; then app role login
-pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!), development only
+pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!) + demo data of installed modules, local only
 ```
 
 ## Conventions

@@ -25,7 +25,8 @@
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "MAILPIT_URL",
-        "E2E_PORT"
+        "E2E_PORT",
+        "DEFAULT_TIME_ZONE"
       ]
     },
     "dev": {
@@ -40,7 +41,8 @@
         "DEFAULT_LOCALE",
         "TRUSTED_PROXIES",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "DEFAULT_TIME_ZONE"
       ]
     }
   }

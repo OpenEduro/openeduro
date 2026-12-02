@@ -56,6 +56,7 @@ export MAILPIT_URL="http://localhost:8025"
 # Requests reach Next.js from this machine; trust the local hop so tests can set their client IP.
 export TRUSTED_PROXIES="127.0.0.1,::1"
 pnpm db:migrate
+pnpm db:seed
 
 step "E2E"
 pnpm test:e2e

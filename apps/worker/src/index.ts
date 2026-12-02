@@ -1,5 +1,6 @@
 // Background worker: runs the `job` listeners of the installed modules (ADR 0010). `pnpm dev` starts it.
-import { createRegistry, installedModules, startWorker } from '@openeduro/platform';
+import { installedModules } from '@openeduro/app';
+import { createRegistry, startWorker } from '@openeduro/platform';
 
 try {
   process.loadEnvFile(new URL('../../../.env', import.meta.url));

@@ -8,7 +8,6 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "migrate": "tsx src/cli/migrate.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

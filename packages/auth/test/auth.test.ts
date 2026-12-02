@@ -460,4 +460,35 @@ describe('demo seed (pnpm db:seed)', () => {
     expect(after.organizationId).not.toBe(before.organizationId);
     expect(after.created).toBe(true);
   });
+
+  it('signs Anna in with Akademia Anny as the active organization (her tenant)', async () => {
+    const { organizationId } = await seedDemo(auth);
+    const signIn = await call('/sign-in/email', {
+      body: { email: DEMO.email, password: DEMO.password },
+    });
+    const session = (await (
+      await call('/get-session', { cookie: sessionCookie(signIn) })
+    ).json()) as Parameters<typeof tenantIdOf>[0];
+
+    expect(tenantIdOf(session)).toBe(organizationId);
+  });
+
+  it('starts a new session in the oldest of several organizations', async () => {
+    const { email, cookie } = await verifiedUser();
+    const create = async (slug: string) =>
+      (
+        (await (
+          await call('/organization/create', { body: { name: slug, slug }, cookie })
+        ).json()) as { id: string }
+      ).id;
+    const first = await create(`first-${randomUUID().slice(0, 8)}`);
+    await create(`second-${randomUUID().slice(0, 8)}`);
+
+    const signIn = await call('/sign-in/email', { body: { email, password: PASSWORD } });
+    const session = (await (
+      await call('/get-session', { cookie: sessionCookie(signIn) })
+    ).json()) as Parameters<typeof tenantIdOf>[0];
+
+    expect(tenantIdOf(session)).toBe(first);
+  });
 });
