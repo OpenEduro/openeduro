@@ -7,14 +7,20 @@ test.use({ locale: 'pl-PL' });
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
 
-test('dialog: accessible, Escape closes it and focus returns to the trigger', async ({ page }) => {
+test('dialog: focus starts inside, a failed save focuses the error summary, Escape returns focus', async ({
+  page,
+}) => {
   await page.goto('/dev/ui');
   const trigger = page.getByRole('button', { name: 'Zaproś kursanta' });
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Zaproś kursanta' });
   await expect(dialog).toBeVisible();
+  // Radix skips links when it picks the first element to focus.
+  await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toBeFocused();
 
   expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(dialog.getByRole('alert')).toBeFocused();
   await dialog.getByRole('link', { name: 'Podaj imię i nazwisko.' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -23,7 +29,7 @@ test('dialog: accessible, Escape closes it and focus returns to the trigger', as
   await expect(trigger).toBeFocused();
 });
 
-test('tabs, snackbar, list and full-screen editor work with the keyboard', async ({ page }) => {
+test('tabs, snackbar and list work with the keyboard and announce changes', async ({ page }) => {
   await page.goto('/dev/ui');
 
   await page.getByRole('tab', { name: 'Program' }).focus();
@@ -34,17 +40,53 @@ test('tabs, snackbar, list and full-screen editor work with the keyboard', async
   await expect(students).toHaveAttribute('aria-selected', 'true');
 
   await page.getByRole('button', { name: 'Pokaż komunikat' }).click();
-  await expect(page.getByRole('status')).toContainText('Zapisano');
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisano' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Następna strona' }).click();
-  await expect(page.getByText('Strona 2 z 3')).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Szukaj kursów' }).fill('xyz');
-  await expect(page.getByText('Brak kursów pasujących do wyszukiwania')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Otwórz edytor' }).click();
-  await expect(page.getByRole('heading', { name: 'Lekcja 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Zamknij edytor' }).click();
-  await expect(page.getByRole('heading', { name: 'Lekcja 1' })).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Strona 2 z 3' })).toHaveCount(1);
+  await page.getByRole('search').getByRole('searchbox', { name: 'Szukaj kursów' }).fill('xyz');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Brak kursów pasujących do wyszukiwania' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Brak kursów pasujących do wyszukiwania' }),
+  ).toHaveCount(1);
 
   expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+});
+
+test('full-screen editor is a modal dialog: Escape and X close it and focus returns', async ({
+  page,
+}) => {
+  await page.goto('/dev/ui');
+  const open = page.getByRole('button', { name: 'Otwórz edytor' });
+  await open.click();
+  const editor = page.getByRole('dialog', { name: 'Lekcja 1' });
+  await expect(editor).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Zamknij edytor' })).toBeFocused();
+
+  expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await editor.getByRole('button', { name: 'Zamknij edytor' }).click();
+
+  await expect(editor).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test('breadcrumbs navigate with the app router, without a full page reload', async ({ page }) => {
+  await page.goto('/dev/ui');
+  await page.evaluate(() => {
+    (window as { sameDocument?: boolean }).sameDocument = true;
+  });
+
+  await page
+    .getByRole('navigation', { name: 'Okruszki' })
+    .getByRole('link', { name: 'Kursy' })
+    .click();
+
+  await expect(page).toHaveURL(/\/dev\/ui\?view=courses$/);
+  expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true);
 });

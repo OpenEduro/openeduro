@@ -5,12 +5,16 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = 2,
 }: {
   icon?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /** Keeps the page outline: h2 right under the page title, deeper inside sections. */
+  headingLevel?: 2 | 3 | 4;
 }) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center">
       {icon ? (
@@ -18,7 +22,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h3 className="text-base font-semibold text-text-primary">{title}</h3>
+      <Heading className="text-base font-semibold text-text-primary">{title}</Heading>
       {description ? <p className="max-w-md text-sm text-text-secondary">{description}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

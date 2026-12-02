@@ -16,7 +16,10 @@ export interface DialogProps {
   children?: ReactNode;
 }
 
-/** A modal dialog (Google style): focus is trapped inside, Escape closes it and focus returns to the trigger. */
+/**
+ * A modal dialog (Google style): focus is trapped inside, Escape closes it and focus returns to the trigger. Focus
+ * starts on the first field; the close button sits top-right but comes last in the tab order.
+ */
 export function Dialog({
   trigger,
   title,
@@ -39,14 +42,9 @@ export function Dialog({
           className="fixed top-1/2 left-1/2 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-elevated p-6 text-text-primary shadow-lg focus-visible:outline-2 focus-visible:outline-ring"
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
-          <div className="flex items-start justify-between gap-4">
-            <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
-            <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon" aria-label={closeLabel}>
-                <X aria-hidden="true" />
-              </Button>
-            </DialogPrimitive.Close>
-          </div>
+          <DialogPrimitive.Title className="pr-10 text-lg font-semibold">
+            {title}
+          </DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="text-sm text-text-secondary">
               {description}
@@ -54,6 +52,16 @@ export function Dialog({
           ) : null}
           {children}
           {footer ? <div className="flex justify-end gap-2">{footer}</div> : null}
+          <DialogPrimitive.Close asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={closeLabel}
+              className="absolute top-4 right-4"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

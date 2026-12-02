@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -23,7 +24,6 @@ interface Message {
 
 const SnackbarContext = createContext<SnackbarApi | null>(null);
 const DURATION_MS = 5000;
-let nextId = 0;
 
 function SnackbarMessage({
   message,
@@ -34,12 +34,25 @@ function SnackbarMessage({
   closeLabel: string;
   onDismiss: (id: number) => void;
 }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
+  // The clock stops while the user is on the message and restarts in full after (WCAG 2.2.1).
   useEffect(() => {
+    if (paused) return;
     const timer = setTimeout(() => onDismiss(message.id), DURATION_MS);
     return () => clearTimeout(timer);
-  }, [message.id, onDismiss]);
+  }, [paused, message.id, onDismiss]);
   return (
-    <div className="flex items-center gap-3 rounded-md bg-text-primary px-4 py-3 text-sm text-surface shadow-lg">
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+      className="flex items-center gap-3 rounded-md bg-text-primary px-4 py-3 text-sm text-surface shadow-lg"
+    >
       <span className="flex-1">{message.text}</span>
       <Button
         variant="ghost"
@@ -56,7 +69,8 @@ function SnackbarMessage({
 
 /**
  * Provides `useSnackbar()`. Messages appear bottom-left after a dialog closes (D-024), are announced politely by a
- * status region, and disappear after 5 seconds or when closed. All texts come from the caller (i18n).
+ * status region, and disappear after 5 seconds (not while the pointer or focus is on them) or when closed. All texts
+ * come from the caller (i18n).
  */
 export function SnackbarProvider({
   closeLabel,
@@ -66,9 +80,10 @@ export function SnackbarProvider({
   children: ReactNode;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const lastId = useRef(0);
   const show = useCallback((text: string) => {
-    nextId += 1;
-    const id = nextId;
+    lastId.current += 1;
+    const id = lastId.current;
     setMessages((current) => [...current, { id, text }]);
   }, []);
   const dismiss = useCallback(

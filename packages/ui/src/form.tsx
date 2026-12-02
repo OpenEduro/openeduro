@@ -48,41 +48,6 @@ export function FormField({
   );
 }
 
-/** Lists a form's errors at the top; each links to its field (focus moves there). */
-export function ErrorSummary({
-  title,
-  errors,
-}: {
-  title: ReactNode;
-  errors: readonly { fieldId: string; message: string }[];
-}) {
-  if (errors.length === 0) return null;
-  return (
-    <div
-      role="alert"
-      className="rounded-md border border-danger-foreground bg-danger-background p-4 text-sm text-danger-foreground"
-    >
-      <p className="font-semibold">{title}</p>
-      <ul className="mt-2 list-disc pl-5">
-        {errors.map((error) => (
-          <li key={error.fieldId}>
-            <a
-              href={`#${error.fieldId}`}
-              className="underline"
-              onClick={(event) => {
-                event.preventDefault();
-                document.getElementById(error.fieldId)?.focus();
-              }}
-            >
-              {error.message}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** The form's save bar, stuck to the bottom of the screen (D-024). */
 export function SaveBar({
   saveLabel,
