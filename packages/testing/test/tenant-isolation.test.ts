@@ -7,7 +7,7 @@ import {
   expectTenantIsolation,
   testDatabaseUrl,
   type TestDatabase,
-} from '../src/index.js';
+} from '../src/index';
 
 /** Test-only tenant-scoped table: the reference for how module entities are defined. */
 const IsolationProbe = defineEntity({

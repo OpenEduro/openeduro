@@ -1,6 +1,6 @@
 // `pnpm db:migrate`: applies pending migrations with DATABASE_ADMIN_URL and lets the application role log in
 // with the credentials from DATABASE_URL. Both come from the environment or the root `.env` (ADR 0008).
-import { migrate } from '../migrate.js';
+import { migrate } from '../migrate';
 
 try {
   process.loadEnvFile(new URL('../../../../.env', import.meta.url));

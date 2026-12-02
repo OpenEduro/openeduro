@@ -7,6 +7,8 @@ const DEFAULT_TEST_URL = 'postgres://openeduro:openeduro@localhost:5432/openedur
 
 export interface TestDatabase {
   orm: MikroORM;
+  /** Name of the database, e.g. to build other connections to it with {@link withDatabase}. */
+  dbName: string;
   /** Closes the connection and drops the database. */
   drop(): Promise<void>;
 }
@@ -25,6 +27,13 @@ export function testAppUrl(): string {
   url.username = APP_ROLE;
   url.password = process.env.DATABASE_APP_PASSWORD_TEST ?? 'openeduro_app';
   return url.toString();
+}
+
+/** The same connection URL pointed at another database. */
+export function withDatabase(url: string, dbName: string): string {
+  const copy = new URL(url);
+  copy.pathname = `/${dbName}`;
+  return copy.toString();
 }
 
 /** A unique database name for one test file. */
@@ -71,6 +80,7 @@ export async function createTestDatabase({
     });
     return {
       orm,
+      dbName,
       async drop() {
         try {
           await orm.close(true);

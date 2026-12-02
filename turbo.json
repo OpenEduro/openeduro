@@ -13,11 +13,35 @@
     },
     "test:e2e": {
       "dependsOn": ["build"],
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_SECRET",
+        "SMTP_URL",
+        "EMAIL_FROM",
+        "DEFAULT_LOCALE",
+        "TRUSTED_PROXIES",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "MAILPIT_URL",
+        "E2E_PORT"
+      ]
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_SECRET",
+        "SMTP_URL",
+        "EMAIL_FROM",
+        "DEFAULT_LOCALE",
+        "TRUSTED_PROXIES",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ]
     }
   }
 }

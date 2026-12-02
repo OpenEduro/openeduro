@@ -1,0 +1,10 @@
+{
+  "verifyEmail": {
+    "subject": "Confirm your email address",
+    "text": "Hi {name},\n\nconfirm your email address to finish creating your OpenEduro account:\n{url}\n\nIf you did not create an account, ignore this email."
+  },
+  "resetPassword": {
+    "subject": "Set a new password",
+    "text": "Hi {name},\n\nset a new password for your OpenEduro account:\n{url}\n\nThe link is valid for 1 hour. If you did not ask for it, ignore this email."
+  }
+}

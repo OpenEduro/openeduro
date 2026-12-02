@@ -30,6 +30,11 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 30
+      mailpit:
+        image: axllent/mailpit:v1.34
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgres://openeduro_app:openeduro_app@localhost:5432/openeduro
       DATABASE_ADMIN_URL: postgres://openeduro:openeduro@localhost:5432/openeduro

@@ -124,14 +124,14 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 ## Commands (added as the phases deliver them; keep this list current)
 
 ```
-pnpm dev            # web + worker + postgres (docker compose)
+pnpm dev            # web + worker + postgres + Mailpit (docker compose; email UI on http://localhost:8025)
 pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
-pnpm db:migrate     # migrations as the owner (DATABASE_ADMIN_URL) + app role login from DATABASE_URL; Better Auth CLI joins in 1.2
-pnpm db:seed        # from 1.2: demo tenant "Akademia Anny" with the data used in the mockups
+pnpm db:migrate     # core migrations as the owner (DATABASE_ADMIN_URL) + app role login, then the Better Auth tables
+pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!), development only
 ```
 
 ## Conventions
@@ -139,4 +139,5 @@ pnpm db:seed        # from 1.2: demo tenant "Akademia Anny" with the data used i
 - **Language.** English for code, comments, commit messages, ADRs and docs. Polish and English for UI strings via i18n.
 - **Commits.** Conventional Commits (`feat(courses): …`, `fix(payments): …`). Never commit secrets or `.env` files.
 - **TypeScript.** Strict mode. No `any` without a comment explaining why. Prefer small pure functions in modules.
+- **Imports.** Relative imports in TypeScript packages have no file extension (`./tenant`, not `./tenant.js`): `moduleResolution` is `Bundler`, and Turbopack does not map `.js` to `.ts` in workspace packages. JSON imports keep `.json`.
 - **When unsure, ask.** If a requirement is unclear or conflicts with an ADR, ask instead of assuming. Prefer the simplest solution that keeps modules independent.

@@ -1,0 +1,463 @@
+import { randomUUID } from 'node:crypto';
+import { withTenant } from '@openeduro/db';
+import {
+  createTestDatabase,
+  testAppUrl,
+  testDatabaseUrl,
+  withDatabase,
+  type TestDatabase,
+} from '@openeduro/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  DEMO,
+  createAuth,
+  migrateAuth,
+  seedDemo,
+  tenantIdOf,
+  type Auth,
+  type EmailMessage,
+} from '../src/index';
+
+const BASE_URL = 'http://localhost:3000';
+const PASSWORD = 'Correct horse 42';
+const outbox: EmailMessage[] = [];
+
+let db: TestDatabase;
+let auth: Auth;
+let ipCounter = 0;
+
+/** A different client IP per request, so Better Auth's per-IP rate limits never couple unrelated tests. */
+function nextIp(): string {
+  ipCounter += 1;
+  return `10.${(ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
+}
+
+function call(
+  path: string,
+  { body, ip = nextIp(), cookie }: { body?: unknown; ip?: string; cookie?: string } = {},
+): Promise<Response> {
+  return auth.handler(
+    new Request(`${BASE_URL}/api/auth${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: BASE_URL,
+        'x-forwarded-for': ip,
+        ...(cookie ? { cookie } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+}
+
+function lastLinkTo(email: string): string {
+  const message = outbox.findLast((m) => m.to === email);
+  const link = message?.text.match(/https?:\/\/\S+/)?.[0];
+  if (!link) throw new Error(`No link emailed to ${email}`);
+  return link;
+}
+
+function sessionCookie(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+}
+
+async function signUp(email: string, extra: Record<string, unknown> = {}): Promise<Response> {
+  return call('/sign-up/email', {
+    body: { name: 'Anna Kowalska', email, password: PASSWORD, acceptTerms: true, ...extra },
+  });
+}
+
+async function verifiedUser(): Promise<{ email: string; cookie: string }> {
+  const email = `user-${randomUUID()}@example.com`;
+  expect((await signUp(email)).status).toBe(200);
+  await call(
+    new URL(lastLinkTo(email)).pathname.replace('/api/auth', '') +
+      new URL(lastLinkTo(email)).search,
+  );
+  const signIn = await call('/sign-in/email', { body: { email, password: PASSWORD } });
+  expect(signIn.status).toBe(200);
+  return { email, cookie: sessionCookie(signIn) };
+}
+
+beforeAll(async () => {
+  db = await createTestDatabase({ entities: [] });
+  await migrateAuth({ adminUrl: withDatabase(testDatabaseUrl(), db.dbName) });
+  auth = createAuth({
+    databaseUrl: withDatabase(testAppUrl(), db.dbName),
+    baseURL: BASE_URL,
+    secret: 'test-secret-that-is-at-least-32-characters-long',
+    email: { send: async (message) => void outbox.push(message) },
+  });
+});
+
+afterAll(async () => {
+  await auth?.close();
+  await db?.drop();
+});
+
+describe('sign up (ADR 0009)', () => {
+  it('creates a user with a UUID id and emails a verification link', async () => {
+    const email = `new-${randomUUID()}@example.com`;
+    const response = await signUp(email);
+    const { user } = (await response.json()) as { user: { id: string } };
+
+    expect(response.status).toBe(200);
+    expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(lastLinkTo(email)).toContain('/api/auth/verify-email?token=');
+  });
+
+  it.each([
+    ['too short', 'abc12', 'PASSWORD_TOO_SHORT'],
+    ['without a digit', 'onlyletters', 'PASSWORD_NEEDS_LETTER_AND_DIGIT'],
+    ['without a letter', '1234567890', 'PASSWORD_NEEDS_LETTER_AND_DIGIT'],
+  ])('rejects a password %s', async (_case, password, code) => {
+    const response = await signUp(`weak-${randomUUID()}@example.com`, { password });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code });
+  });
+
+  it('rejects a sign-up without accepting the terms', async () => {
+    const response = await signUp(`terms-${randomUUID()}@example.com`, { acceptTerms: false });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
+  });
+
+  it('records the terms acceptance on email sign-up only', async () => {
+    const email = `consent-${randomUUID()}@example.com`;
+    await signUp(email);
+    const ctx = await auth.$context;
+    const other = await ctx.internalAdapter.createUser(
+      { name: 'Created elsewhere', email: `elsewhere-${randomUUID()}@example.com` },
+      { method: 'admin' },
+    );
+    const rows = await db.orm.em
+      .getConnection()
+      .execute('select email, "termsAcceptedAt" from auth."user" where email in (?, ?)', [
+        email,
+        other.email,
+      ]);
+    const byEmail = Object.fromEntries(rows.map((r) => [r.email, r.termsAcceptedAt]));
+
+    expect(byEmail[email]).toBeTruthy();
+    expect(byEmail[other.email]).toBeNull();
+  });
+
+  it.each([
+    'https://evil.example/steal',
+    '//evil.example/steal',
+    '/\\evil.example/steal',
+    'javascript:alert(1)',
+    '/\t/evil.example',
+  ])('rejects the redirect target %j (no open redirect from our emails)', async (target) => {
+    const response = await signUp(`redirect-${randomUUID()}@example.com`, { callbackURL: target });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'INVALID_REDIRECT' });
+  });
+
+  it('rejects a verification link whose callback was swapped for another origin', async () => {
+    const email = `swap-${randomUUID()}@example.com`;
+    await signUp(email, { callbackURL: '/welcome' });
+    const link = new URL(lastLinkTo(email));
+    link.searchParams.set('callbackURL', 'https://evil.example/steal');
+
+    const response = await call(link.pathname.replace('/api/auth', '') + link.search);
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('keeps a relative callback on our own origin', async () => {
+    const email = `relative-${randomUUID()}@example.com`;
+    await signUp(email, { callbackURL: '/welcome' });
+    const link = new URL(lastLinkTo(email));
+
+    const response = await call(link.pathname.replace('/api/auth', '') + link.search);
+
+    expect(new URL(response.headers.get('location') ?? '', BASE_URL).origin).toBe(BASE_URL);
+  });
+
+  it('rejects a name shorter than 2 characters', async () => {
+    const response = await signUp(`name-${randomUUID()}@example.com`, { name: 'A' });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'NAME_LENGTH' });
+  });
+
+  it('tells that an account already exists (accepted trade-off, see ADR 0009)', async () => {
+    const email = `taken-${randomUUID()}@example.com`;
+    await signUp(email);
+
+    const response = await signUp(email);
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ code: 'USER_ALREADY_EXISTS' });
+  });
+});
+
+describe('sign in', () => {
+  it('refuses an unverified email address', async () => {
+    const email = `unverified-${randomUUID()}@example.com`;
+    await signUp(email);
+
+    const response = await call('/sign-in/email', { body: { email, password: PASSWORD } });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('does not sign in automatically when the verification link is opened', async () => {
+    const email = `noauto-${randomUUID()}@example.com`;
+    await signUp(email);
+    const link = new URL(lastLinkTo(email));
+
+    const verify = await call(link.pathname.replace('/api/auth', '') + link.search);
+
+    expect(verify.headers.getSetCookie().some((c) => c.includes('session_token'))).toBe(false);
+  });
+
+  it('signs in after the email is verified', async () => {
+    const { cookie } = await verifiedUser();
+    const session = await call('/get-session', { cookie });
+
+    expect(session.status).toBe(200);
+    expect(await session.json()).toMatchObject({ user: { emailVerified: true } });
+  });
+
+  it('allows 5 sign-in attempts per 15 minutes from one IP, then answers 429', async () => {
+    const ip = '203.0.113.7';
+    const body = { email: `nobody-${randomUUID()}@example.com`, password: 'Wrong password 1' };
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      statuses.push((await call('/sign-in/email', { body, ip })).status);
+    }
+    const otherIp = await call('/sign-in/email', { body, ip: '203.0.113.8' });
+
+    expect(statuses.slice(0, 5)).not.toContain(429);
+    expect(statuses[5]).toBe(429);
+    expect(otherIp.status).not.toBe(429);
+  });
+});
+
+describe('trusted proxies', () => {
+  it('keys the sign-in limit on the first untrusted hop, ignoring spoofed entries on the left', async () => {
+    const proxied = createAuth({
+      databaseUrl: withDatabase(testAppUrl(), db.dbName),
+      baseURL: BASE_URL,
+      secret: 'test-secret-that-is-at-least-32-characters-long',
+      email: { send: async () => undefined },
+      trustedProxies: ['127.0.0.1'],
+    });
+    try {
+      const statuses: number[] = [];
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const response = await proxied.handler(
+          new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              origin: BASE_URL,
+              'x-forwarded-for': `198.18.0.${attempt}, 203.0.113.99, 127.0.0.1`,
+            },
+            body: JSON.stringify({
+              email: `x-${randomUUID()}@example.com`,
+              password: 'Wrong password 1',
+            }),
+          }),
+        );
+        statuses.push(response.status);
+      }
+
+      expect(statuses[5]).toBe(429);
+    } finally {
+      await proxied.close();
+    }
+  });
+});
+
+describe('account settings', () => {
+  it('applies the password rules when changing the password', async () => {
+    const { cookie } = await verifiedUser();
+
+    const response = await call('/change-password', {
+      body: { currentPassword: PASSWORD, newPassword: 'onlyletters' },
+      cookie,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'PASSWORD_NEEDS_LETTER_AND_DIGIT' });
+  });
+
+  it('applies the name rules when updating the profile', async () => {
+    const { cookie } = await verifiedUser();
+
+    const response = await call('/update-user', { body: { name: 'A' }, cookie });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'NAME_LENGTH' });
+  });
+
+  it('encrypts OAuth tokens at rest', () => {
+    expect(auth.options.account?.encryptOAuthTokens).toBe(true);
+  });
+});
+
+describe('password reset', () => {
+  it('answers the same for unknown and known addresses, and emails only the known one', async () => {
+    const { email } = await verifiedUser();
+    const before = outbox.length;
+
+    const known = await call('/request-password-reset', {
+      body: { email, redirectTo: '/new-password' },
+    });
+    const unknown = await call('/request-password-reset', {
+      body: { email: `ghost-${randomUUID()}@example.com`, redirectTo: '/new-password' },
+    });
+
+    expect(known.status).toBe(unknown.status);
+    expect(await known.json()).toEqual(await unknown.json());
+    expect(outbox.slice(before).map((m) => m.to)).toEqual([email]);
+  });
+
+  it('sets a new password, rejects the old one and signs out other sessions', async () => {
+    const { email, cookie } = await verifiedUser();
+    await call('/request-password-reset', { body: { email, redirectTo: '/new-password' } });
+    const resetLink = new URL(lastLinkTo(email));
+    const redirect = await call(resetLink.pathname.replace('/api/auth', '') + resetLink.search);
+    const token = new URL(redirect.headers.get('location') ?? '', BASE_URL).searchParams.get(
+      'token',
+    );
+    const newPassword = 'Brand new secret 7';
+
+    const reset = await call('/reset-password', { body: { token, newPassword } });
+    const oldSignIn = await call('/sign-in/email', {
+      body: { email, password: PASSWORD },
+      ip: '198.51.100.9',
+    });
+    const newSignIn = await call('/sign-in/email', {
+      body: { email, password: newPassword },
+      ip: '198.51.100.9',
+    });
+    const oldSession = await call('/get-session', { cookie });
+
+    expect(reset.status).toBe(200);
+    expect(oldSignIn.status).toBe(401);
+    expect(newSignIn.status).toBe(200);
+    expect(await oldSession.json()).toBeNull();
+  });
+
+  it('accepts a reset token only once', async () => {
+    const { email } = await verifiedUser();
+    await call('/request-password-reset', { body: { email, redirectTo: '/new-password' } });
+    const resetLink = new URL(lastLinkTo(email));
+    const redirect = await call(resetLink.pathname.replace('/api/auth', '') + resetLink.search);
+    const token = new URL(redirect.headers.get('location') ?? '', BASE_URL).searchParams.get(
+      'token',
+    );
+
+    const first = await call('/reset-password', {
+      body: { token, newPassword: 'First new pass 1' },
+    });
+    const second = await call('/reset-password', {
+      body: { token, newPassword: 'Second new pass 2' },
+    });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(400);
+  });
+
+  it('applies the password rules to the new password', async () => {
+    const { email } = await verifiedUser();
+    await call('/request-password-reset', { body: { email, redirectTo: '/new-password' } });
+    const resetLink = new URL(lastLinkTo(email));
+    const redirect = await call(resetLink.pathname.replace('/api/auth', '') + resetLink.search);
+    const token = new URL(redirect.headers.get('location') ?? '', BASE_URL).searchParams.get(
+      'token',
+    );
+
+    const reset = await call('/reset-password', { body: { token, newPassword: 'onlyletters' } });
+
+    expect(reset.status).toBe(400);
+    expect(await reset.json()).toMatchObject({ code: 'PASSWORD_NEEDS_LETTER_AND_DIGIT' });
+  });
+});
+
+describe('organizations are tenants', () => {
+  it('creates an organization whose UUID works as a tenant id', async () => {
+    const { cookie } = await verifiedUser();
+    const created = await call('/organization/create', {
+      body: { name: 'Akademia Testowa', slug: `akademia-${randomUUID().slice(0, 8)}` },
+      cookie,
+    });
+    const { id } = (await created.json()) as { id: string };
+    const session = (await (await call('/get-session', { cookie })).json()) as Parameters<
+      typeof tenantIdOf
+    >[0];
+
+    expect(created.status).toBe(200);
+    expect(tenantIdOf(session)).toBe(id);
+    await expect(withTenant(db.orm, id, async () => 'ok')).resolves.toBe('ok');
+  });
+});
+
+describe('database', () => {
+  it('keeps auth tables in the auth schema and migrates idempotently', async () => {
+    const tables = await db.orm.em
+      .getConnection()
+      .execute("select table_name from information_schema.tables where table_schema = 'auth'");
+    const again = await migrateAuth({ adminUrl: withDatabase(testDatabaseUrl(), db.dbName) });
+
+    expect(tables.map((t) => t.table_name)).toEqual(
+      expect.arrayContaining([
+        'user',
+        'session',
+        'account',
+        'verification',
+        'organization',
+        'member',
+      ]),
+    );
+    expect(again).toEqual([]);
+  });
+});
+
+describe('demo seed (pnpm db:seed)', () => {
+  it('creates Anna and Akademia Anny once, verified and ready to sign in', async () => {
+    const first = await seedDemo(auth);
+    const second = await seedDemo(auth);
+    const signIn = await call('/sign-in/email', {
+      body: { email: DEMO.email, password: DEMO.password },
+    });
+    const members = await db.orm.em
+      .getConnection()
+      .execute('select role from auth.member where "userId" = ? and "organizationId" = ?', [
+        first.userId,
+        first.organizationId,
+      ]);
+
+    expect(first.created).toBe(true);
+    expect(second).toEqual({ ...first, created: false });
+    expect(signIn.status).toBe(200);
+    expect(members).toEqual([{ role: 'owner' }]);
+  });
+
+  it('recovers from a half-finished run by creating what is missing', async () => {
+    const before = await seedDemo(auth);
+    await db.orm.em
+      .getConnection()
+      .execute('delete from auth.member where "organizationId" = ?', [before.organizationId]);
+    await db.orm.em
+      .getConnection()
+      .execute('delete from auth.organization where id = ?', [before.organizationId]);
+
+    const after = await seedDemo(auth);
+
+    expect(after.userId).toBe(before.userId);
+    expect(after.organizationId).not.toBe(before.organizationId);
+    expect(after.created).toBe(true);
+  });
+});

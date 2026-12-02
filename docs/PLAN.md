@@ -60,14 +60,14 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [x] **Scripts.** `pnpm db:migrate` (MikroORM; the Better Auth CLI joins in 1.2). `pnpm db:seed` moved to 1.2.
 - [x] **Done when:** a sample table plus its isolation test pass in CI.
 
-### 1.2 Auth and organizations
+### 1.2a Auth backend and organizations
 
-- [ ] **Setup.** Better Auth + organization plugin in the `auth` schema, migrated with its CLI (added to `pnpm db:migrate`). Organization = tenant.
-- [ ] **Seed.** `pnpm db:seed`: demo tenant "Akademia Anny" with the data used in the mockups.
-- [ ] **Screens.** `Login`, `Register` (password strength, terms), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google is included.
-- [ ] **Done when:**
-  - [ ] Playwright covers sign up → verify email → log in → reset password.
-  - [ ] Rate limiting is on for login (5 failed attempts → 15 min lock).
+- [x] **Setup.** Better Auth + organization plugin in the `auth` schema, migrated by `pnpm db:migrate` with Better Auth's own migration engine. Organization = tenant (UUID ids). See ADR 0009.
+- [x] **Seed.** `pnpm db:seed`: demo tenant "Akademia Anny" (owner `anna@example.com`).
+- [x] **Email.** SMTP adapter; Mailpit catches email in development and e2e. Verification and reset emails in PL and EN.
+- [x] **Done when:**
+  - [x] Playwright (at the API level) covers sign up → verify email → log in → reset password.
+  - [x] Rate limiting is on for login: 5 attempts per 15 minutes per client IP.
 
 ### 1.3 Module system and events
 
@@ -97,6 +97,11 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [ ] **Done when:**
   - [ ] Components have tests and keyboard navigation.
   - [ ] axe checks pass in Playwright on the shell.
+
+### 1.2b Auth screens (after 1.4 and 1.5: they need i18n and the UI kit)
+
+- [ ] **Screens.** `Login`, `Register` (password strength, terms, "account already exists" message), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google. Validation reuses the rules exported by `@openeduro/auth`.
+- [ ] **Done when:** Playwright drives sign up → verify email → log in → reset password through the browser, including the error states from the mockups.
 
 ### 1.6 Onboarding and tenant setup
 

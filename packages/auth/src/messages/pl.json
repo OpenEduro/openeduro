@@ -1,0 +1,10 @@
+{
+  "verifyEmail": {
+    "subject": "Potwierdź adres e-mail",
+    "text": "Cześć {name},\n\npotwierdź adres e-mail, aby dokończyć zakładanie konta w OpenEduro:\n{url}\n\nJeśli to nie Ty zakładasz konto, zignoruj tę wiadomość."
+  },
+  "resetPassword": {
+    "subject": "Ustaw nowe hasło",
+    "text": "Cześć {name},\n\nustaw nowe hasło do konta w OpenEduro:\n{url}\n\nLink jest ważny przez 1 godzinę. Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość."
+  }
+}

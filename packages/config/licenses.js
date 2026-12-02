@@ -14,6 +14,8 @@ export const ALLOWED_LICENSES = [
   'CC-BY-4.0',
   'ISC',
   'MIT',
+  // Approved by the maintainer on 2026-12-02 (nodemailer); more permissive than MIT.
+  'MIT-0',
 ];
 
 /** Approved exceptions for specific packages. Each one needs maintainer approval and a reason. */

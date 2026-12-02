@@ -12,6 +12,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0006](0006-i18n-two-layers.md)                   | i18n in two layers                                          | Accepted |
 | [0007](0007-video-provider-adapter.md)            | Video provider adapter, Bunny Stream first                  | Accepted |
 | [0008](0008-tenant-context-and-database-roles.md) | Tenant context and database roles                           | Accepted |
+| [0009](0009-authentication-with-better-auth.md)   | Authentication with Better Auth                             | Accepted |
 
 ## Writing a new ADR
 
