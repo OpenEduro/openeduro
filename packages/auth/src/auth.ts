@@ -197,6 +197,26 @@ function buildAuth(config: AuthConfig, pool: Pool) {
     account: { encryptOAuthTokens: true },
     hooks: { before: accountRules(new URL(config.baseURL)) },
     databaseHooks: {
+      session: {
+        create: {
+          // A new session starts in the user's organization (= tenant), so tenant data is available right away.
+          before: async (session, context) => {
+            if (session.activeOrganizationId || !context) return undefined;
+            // The oldest membership, so the starting tenant is the same on every sign-in.
+            const [membership] = await context.context.adapter.findMany<{ organizationId: string }>(
+              {
+                model: 'member',
+                where: [{ field: 'userId', value: session.userId }],
+                sortBy: { field: 'createdAt', direction: 'asc' },
+                limit: 1,
+              },
+            );
+            return membership
+              ? { data: { ...session, activeOrganizationId: membership.organizationId } }
+              : undefined;
+          },
+        },
+      },
       user: {
         create: {
           // Only email sign-up shows and enforces the terms (accountRules). Other paths, such as Google,

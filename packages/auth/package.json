@@ -8,7 +8,6 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "seed": "tsx src/cli/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

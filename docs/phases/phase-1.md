@@ -78,3 +78,19 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Tests that prove what they claim: the rollback test checks the job table directly with a positive control, the retry test counts attempts per title, and the worker starts once.
 - **Deviations (approved by the developer):** routes, admin pages, settings and permissions are not part of `defineModule` yet; zod for event payloads; sample modules exist only in tests; pg-boss maintenance moves to a PLAN item before the first job module; the remaining `pgboss` exposure is an accepted risk with ids-only payloads.
 - **Follow-ups:** schedule pg-boss maintenance before production data accumulates; migration generation tooling with the first real module (Phase 2); cross-tenant jobs need their own ADR.
+
+## 2026-12-02 — 1.4 i18n
+
+- **Item:** 1.4 i18n.
+- **Change:** PR #10.
+- **Built:**
+  - `packages/i18n`, the first installed module: `MessageOverride` (tenant-scoped, forced RLS, hand-written migration), `setOverride` / `removeOverride` / `listOverrides` / `listOverrideLocales` / `exportOverrides` / `importOverrides`, `messagesFor()` (default language → requested language → tenant overrides) and `resolveLocale()` (cookie → Accept-Language → Polish).
+  - `packages/app` (`@openeduro/app`): the installed module list and the `db:migrate` / `db:seed` CLIs, moved out of `platform` and `auth` to avoid a dependency cycle. The seed now also adds a demo override for Akademia Anny.
+  - `apps/web`: next-intl with `i18n/request.ts`, `<html lang>` from the request, a translated tagline on the placeholder home page, and the app's database connection (`lib/db.ts`).
+  - `packages/auth`: new sessions start in the user's organization (`activeOrganizationId`).
+  - ESLint rule `openeduro/no-literal-ui-text`.
+  - ADR 0011; `CLAUDE.md` invariant 7 says how to add messages.
+- **Tests:** `packages/i18n` 24 Vitest cases (merging and fallback, locale choice, overrides incl. a new language, export/import, validation, tenant isolation); `packages/app` 2 cases (every installed module migrates, passes RLS coverage, and every tenant entity is isolation-tested automatically); `packages/config` 14 new cases for the lint rule; `packages/auth` 2 new cases; `apps/web/e2e/i18n.spec.ts` 3 Playwright cases (Accept-Language, cookie, Anna's override). All written first and seen failing. Manual: `docs/test-cases/1.4-i18n.md` TC-1.4-01 … 03.
+- **Review:** combined security and code review (no CRITICAL or HIGH). Fixed: regional tenant languages (`pt-BR`) can be chosen from Accept-Language (case-insensitive match); a failed first database connection is no longer cached, and texts degrade to the shipped ones if overrides cannot be loaded; prototype keys are ignored when merging; import files are validated completely with limits (5000 texts, 20 languages, depth 6) and per-tenant caps; distinct-locale query and one tenant transaction per request; sessions start in the oldest organization; the lint rule also catches template literals, conditional and logical branches, `children` and fragments. TypeScript target raised to ES2024 (Node 24).
+- **Deviations (approved by the developer):** no URL locale prefixes yet; overrides per tenant; own lint rule; the panel to edit overrides comes with the settings screens. next-intl's native helpers `@parcel/watcher` and `@swc/core` have their install scripts denied (prebuilt platform packages are used).
+- **Follow-ups:** ICU syntax validation when the override panel lands; cache overrides if measurements ask for it.

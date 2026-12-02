@@ -16,6 +16,7 @@
     "typescript": "~6.0.3"
   },
   "dependencies": {
+    "@openeduro/app": "workspace:*",
     "@openeduro/platform": "workspace:*"
   }
 }

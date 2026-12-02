@@ -1,6 +1,5 @@
 export { createEventBus, type EventBus, type JobData } from './bus';
 export { defineEvent, type EventDef, type EventPayload } from './events';
-export { installedModules } from './installed';
 export { JOB_SCHEMA, startJobQueue } from './jobs';
 export { installJobQueues, migrateAll, type MigrationReport } from './migrate';
 export {

@@ -79,8 +79,9 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.4 i18n
 
-- [ ] **Messages.** next-intl. Module JSON messages are merged with DB overrides. PL and EN, with a fallback to the default language.
-- [ ] **Done when:** a missing key falls back, a DB override wins, and nothing user-facing is hardcoded (enforced by a lint rule).
+- [x] **Messages.** next-intl. Module JSON messages are merged with tenant overrides from the database (the `i18n` module). PL and EN, with a fallback to Polish; a tenant adds a language by adding overrides (ADR 0011).
+- [x] **Done when:** a missing key falls back, a DB override wins, and nothing user-facing is hardcoded (enforced by the `openeduro/no-literal-ui-text` lint rule).
+- [ ] **Later (settings screens):** a panel to edit, export and import overrides, with ICU syntax validation.
 
 ### 1.5 Design tokens, UI kit and app shell
 

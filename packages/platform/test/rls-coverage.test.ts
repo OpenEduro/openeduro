@@ -1,7 +1,6 @@
 import { APP_ROLE, createOrm } from '@openeduro/db';
 import { expectRlsCoverage } from '@openeduro/testing';
 import { afterAll, describe, expect, it } from 'vitest';
-import { installedModules } from '../src/index';
 import {
   activityModule,
   doublePolicyModule,
@@ -25,12 +24,6 @@ async function database(modules: Parameters<typeof createPlatformTestDatabase>[0
 }
 
 describe('RLS coverage (CLAUDE.md invariant 3)', () => {
-  it('passes for the installed modules, the auth schema and the job queue', async () => {
-    const db = await database(installedModules);
-
-    await expect(expectRlsCoverage(db.adminUrl)).resolves.toBeUndefined();
-  });
-
   it('passes for tenant-scoped module tables', async () => {
     const db = await database([notesModule, activityModule]);
 
@@ -84,8 +77,4 @@ describe('job queue grants (ADR 0010)', () => {
       await admin.close(true);
     }
   });
-});
-
-it('keeps the list of installed open-source modules explicit', () => {
-  expect(Array.isArray(installedModules)).toBe(true);
 });

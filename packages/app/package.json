@@ -1,0 +1,31 @@
+{
+  "name": "@openeduro/app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "migrate": "tsx src/cli/migrate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "seed": "tsx src/cli/seed.ts"
+  },
+  "dependencies": {
+    "@openeduro/auth": "workspace:*",
+    "@openeduro/i18n": "workspace:*",
+    "@openeduro/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "@mikro-orm/postgresql": "^7.2.13",
+    "@openeduro/config": "workspace:*",
+    "@openeduro/db": "workspace:*",
+    "@openeduro/testing": "workspace:*",
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
