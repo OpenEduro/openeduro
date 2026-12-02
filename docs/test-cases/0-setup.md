@@ -109,3 +109,17 @@ Manual checks for the Phase 0 items in `docs/PLAN.md`. Mockup: none (tooling onl
 - `CONTRIBUTING.md` says a CLA is required and that external pull requests are not accepted until it is published.
 - Every `package.json` declares `"license": "AGPL-3.0-only"`.
 - GitHub shows "AGPL-3.0 license" on the repository page.
+
+## TC-0-08 — ADRs are complete and public-safe
+
+**Steps:**
+
+1. Open `docs/adr/README.md` and follow every link in the index.
+2. Read ADRs 0001–0007.
+
+**Expected result:**
+
+- Every link opens an ADR; numbers and titles match the index.
+- Every ADR has Status, Date, Context, Decision, Alternatives considered and Consequences.
+- No ADR contains prices, margins, business plans or references to private decision IDs.
+- The decisions match `CLAUDE.md` (stack, invariants) and `docs/PLAN.md`.

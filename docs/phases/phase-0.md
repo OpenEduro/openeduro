@@ -51,3 +51,12 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
   - The allowlist is the set of licenses in use today (0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, CC-BY-4.0, ISC, MIT), so any new license type fails the check and gets flagged.
   - One named exception, **pending maintainer confirmation**: `@img/sharp-libvips-*` (LGPL-3.0-or-later), the unmodified libvips binary that sharp uses for Next.js image optimization.
 - **Follow-ups:** CLA text (lawyer); enable GitHub private vulnerability reporting (referenced in `CONTRIBUTING.md`).
+
+## 2026-12-02 — Initial ADRs
+
+- **Item:** Initial ADRs 0001–0007.
+- **Change:** PR #4 (stacked on PR #3).
+- **Built:** `docs/adr/README.md` (index + how to write an ADR) and ADRs 0001 modular monolith, 0002 multi-tenancy with RLS, 0003 technology stack, 0004 open core boundary, 0005 `defineModule` contract, 0006 i18n in two layers, 0007 video provider adapter.
+- **Tests:** no e2e (docs only). Manual: TC-0-08.
+- **Deviations:** ADR 0004 is "Open core: public AGPL core + private commercial repository" instead of an `ee/` directory in this repository. ADRs carry the architectural reasoning only; business reasoning stays private.
+- **Follow-ups:** none.
