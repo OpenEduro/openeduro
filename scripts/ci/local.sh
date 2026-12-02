@@ -24,7 +24,12 @@ pnpm lint
 step "Typecheck"
 pnpm typecheck
 
-step "Unit tests"
+step "Database"
+if [[ -z "${CI:-}" ]]; then
+  docker compose up -d --wait
+fi
+
+step "Unit and integration tests"
 pnpm test
 
 step "Build"
