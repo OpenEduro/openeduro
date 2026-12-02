@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Logowanie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#4F46E5;text-decoration:none}a:hover{color:#4338CA}
+</style>
+</helmet>
+<div style="font-family: Geist, Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #0F172A; background: #F8FAFC; min-height: 100vh"><div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; box-sizing: border-box; gap: 16px"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 8px; background: #4F46E5; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">O</span><span style="font-size: 20px; font-weight: 500; color: #334155">OpenEduro</span></div><div style="width: 100%; max-width: 440px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px"><div><h1 style="margin: 0; font-size: 24px; font-weight: 600">Zaloguj się</h1><p style="margin: 4px 0 0; color: #475569">Panel twórcy OpenEduro</p></div><button type="button" style="height: 44px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; font: inherit; font-weight: 500; color: #334155">Kontynuuj z Google</button><div style="display: flex; align-items: center; gap: 12px; color: #475569; font-size: 13px"><span style="flex: 1; height: 1px; background: #E2E8F0"></span>lub<span style="flex: 1; height: 1px; background: #E2E8F0"></span></div><form noValidate onSubmit="{{submit}}" style="display: flex; flex-direction: column; gap: 16px"><sc-if value="{{authError}}" hint-placeholder-val="{{ false }}"><div role="alert" style="border: 1px solid #FECACA; background: #FEE2E2; color: #991B1B; border-radius: 8px; padding: 10px 12px">Nieprawidłowy e-mail lub hasło. Po 5 nieudanych próbach logowanie zostanie wstrzymane na 15 minut.</div></sc-if><sc-if value="{{loggedIn}}" hint-placeholder-val="{{ false }}"><div role="status" style="border: 1px solid #BBF7D0; background: #DCFCE7; color: #166534; border-radius: 8px; padding: 10px 12px">Zalogowano. Przekierowanie do <a href="Main.dc.html" style="color: #166534; font-weight: 600">pulpitu</a>…</div></sc-if><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between; gap: 8px"><label for="email" style="font-weight: 500; color: #0F172A">E-mail <span aria-hidden="true" style="color: #B91C1C">*</span></label></span><input id="email" type="email" value="{{f.email.value}}" onChange="{{f.email.onChange}}" onBlur="{{f.email.onBlur}}" aria-invalid="{{f.email.invalid}}" aria-describedby="email-err" placeholder="anna@domena.pl" style="height: 40px; padding: 0 12px; border-radius: 8px; font: inherit; background: #FFFFFF; width: 100%; box-sizing: border-box; color: #0F172A; border: 1px solid {{f.email.border}}; box-shadow: {{f.email.ring}}"><sc-if value="{{f.email.has}}" hint-placeholder-val="{{ false }}"><span id="email-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.email.err}}</span></sc-if></div><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between; gap: 8px"><label for="password" style="font-weight: 500; color: #0F172A">Hasło <span aria-hidden="true" style="color: #B91C1C">*</span></label></span><input id="password" type="password" value="{{f.password.value}}" onChange="{{f.password.onChange}}" onBlur="{{f.password.onBlur}}" aria-invalid="{{f.password.invalid}}" aria-describedby="password-err" placeholder="" style="height: 40px; padding: 0 12px; border-radius: 8px; font: inherit; background: #FFFFFF; width: 100%; box-sizing: border-box; color: #0F172A; border: 1px solid {{f.password.border}}; box-shadow: {{f.password.ring}}"><sc-if value="{{f.password.has}}" hint-placeholder-val="{{ false }}"><span id="password-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.password.err}}</span></sc-if></div><div style="display: flex; justify-content: space-between; align-items: center"><label style="display: flex; gap: 8px; align-items: center"><input type="checkbox" style="accent-color: #4F46E5">Zapamiętaj mnie</label><a href="ForgotPassword.dc.html" style="font-weight: 500">Nie pamiętasz hasła?</a></div><button type="submit" style="height: 44px; border: 0; border-radius: 8px; background: #4F46E5; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Zaloguj się</button></form></div><p style="margin: 0; color: #475569">Nie masz konta? <a href="Register.dc.html" style="font-weight: 500">Załóż konto</a></p><p style="margin: 0; font-size: 12px; color: #475569">Mockup: poprawne dane to anna@example.com / Demo1234!</p></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 980}}'>
+const CFG = {"fields": {"email": {"required": true, "email": true}, "password": {"required": true}}, "init": {"email": "", "password": ""}, "opts": {}, "extraState": {}};
+const CUSTOM = null;
+const EXTRA = function (v, e) { const ok = this.state.submitted && Object.keys(e).length === 0; const good = v.email.trim().toLowerCase() === 'anna@example.com' && v.password === 'Demo1234!'; return { authError: ok && !good, loggedIn: ok && good }; };
+class Component extends DCLogic {
+  state = Object.assign({ v: Object.assign({}, CFG.init), touched: {}, submitted: false, saved: false }, CFG.extraState || {});
+  errors(v) {
+    const e = {};
+    for (const id of Object.keys(CFG.fields)) {
+      const r = CFG.fields[id];
+      if (r.whenEq && String(v[r.whenEq[0]]) !== String(r.whenEq[1])) continue;
+      if (r.whenTrue && !v[r.whenTrue]) continue;
+      const raw = v[id]; const s = raw == null ? '' : String(raw).trim();
+      if (r.checkbox) { if (r.required && !raw) e[id] = r.msg || 'To pole jest wymagane.'; continue; }
+      if (!s) { if (r.required) e[id] = r.reqMsg || 'To pole jest wymagane.'; continue; }
+      if (r.minLen && s.length < r.minLen) { const z = r.minLen, a = z % 10, b = z % 100; e[id] = 'Minimum ' + z + ' ' + (z === 1 ? 'znak' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'znaki' : 'znaków') + '.'; continue; }
+      if (r.maxLen && s.length > r.maxLen) { e[id] = 'Maksymalnie ' + r.maxLen + ' znaków (teraz ' + s.length + ').'; continue; }
+      if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) { e[id] = 'Wpisz poprawny adres e-mail, np. anna@domena.pl.'; continue; }
+      if (r.https && !/^https:\/\/[^\s\/]+\.[^\s]+$/.test(s)) { e[id] = 'Adres musi zaczynać się od https:// i zawierać domenę.'; continue; }
+      if (r.pattern && !new RegExp(r.pattern).test(s)) { e[id] = r.patternMsg; continue; }
+      if (r.num) {
+        const n = Number(s.replace(',', '.'));
+        if (!isFinite(n)) { e[id] = 'Wpisz liczbę.'; continue; }
+        if (r.int && !Number.isInteger(n)) { e[id] = 'Wpisz liczbę całkowitą.'; continue; }
+        if (r.min != null && n < r.min) { e[id] = (r.minMsg || 'Najmniejsza wartość to ' + r.min + (r.unit || '') + '.'); continue; }
+        if (r.max != null && n > r.max) { e[id] = (r.maxMsg || 'Największa wartość to ' + r.max + (r.unit || '') + '.'); continue; }
+      }
+      if (r.taken && r.taken.indexOf(s.toLowerCase()) >= 0) { e[id] = r.takenMsg; continue; }
+      if (r.match && s !== String(v[r.match] || '').trim()) { e[id] = r.matchMsg; continue; }
+    }
+    if (CUSTOM) Object.assign(e, CUSTOM.call(this, v, e) || {});
+    if (CFG.scoped) {  // pola przypisane do zakresu (np. wybrany krok lejka) walidujemy tylko, gdy ten zakres jest aktywny
+      const sc = this.state.scope;
+      Object.keys(e).forEach(function (k) { const f = CFG.fields[k]; if (f && f.scope && f.scope !== sc) delete e[k]; });
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg(), map = CFG.fieldDlg || {};
+      Object.keys(e).forEach(function (k) { const d = map[k] || 'brak'; if (d !== cur) delete e[k]; });
+    }
+    return e;
+  }
+  curDlg() { return this.state.dlg != null ? this.state.dlg : (this.props.dialog || 'brak'); }
+  ratio(h) { const L = function (x) { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const l = 0.2126 * L(h.substr(1, 2)) + 0.7152 * L(h.substr(3, 2)) + 0.0722 * L(h.substr(5, 2)); return 1.05 / (l + 0.05); }
+  plural(n) { const a = n % 10, b = n % 100; return n === 1 ? 'pole' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'pola' : 'pól'; }
+  renderVals() {
+    const self = this, v = this.state.v, e = this.errors(v), f = {};
+    for (const id of Object.keys(CFG.init)) {
+      const show = (this.state.submitted || this.state.touched[id]) ? (e[id] || '') : '';
+      const val = v[id] == null ? '' : v[id];
+      const opt = {};
+      (CFG.opts[id] || []).forEach(function (o) { opt[o] = String(val) === o; });
+      f[id] = { value: val, checked: !!val, err: show, has: !!show, ok: !show, invalid: show ? 'true' : 'false', opt: opt,
+        border: show ? '#DC2626' : '#CBD5E1', ring: show ? '0 0 0 3px #FEE2E2' : 'none', len: String(val).length,
+        onChange: function (ev) { const t = ev.target; const nv = {}; nv[id] = t.type === 'checkbox' ? t.checked : t.value; self.setState({ v: Object.assign({}, self.state.v, nv), saved: false }); },
+        onBlur: function () { const nt = {}; nt[id] = true; self.setState({ touched: Object.assign({}, self.state.touched, nt) }); } };
+    }
+    const count = Object.keys(e).length, shown = this.state.submitted ? count : 0;
+    const view = this.props.state || 'normal';
+    const base = { f: f, view: view,
+      submit: function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); self.setState({ submitted: true, saved: count === 0 }); },
+      showSummary: shown > 0, summary: 'Popraw ' + shown + ' ' + this.plural(shown) + ', aby zapisać.',
+      saved: !!this.state.saved && count === 0 };
+    if (CFG.tabOrder) {
+      const tab = this.state.tab || CFG.tabOrder[0][0], sub = this.state.submitted;
+      base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); let first = null; CFG.tabOrder.forEach(function (t) { if (!first && Object.keys(e).some(function (k) { return CFG.tabs[k] === t[0]; })) first = t[0]; }); self.setState({ submitted: true, saved: count === 0, tab: first || tab }); };
+      base.tabBtns = CFG.tabOrder.map(function (t) { const n = sub ? Object.keys(e).filter(function (k) { return CFG.tabs[k] === t[0]; }).length : 0; const on = t[0] === tab;
+        return { label: t[1], sel: on ? 'true' : 'false', fg: on ? '#3730A3' : '#475569', bd: on ? '#4F46E5' : 'transparent', fw: on ? '600' : '500', n: n, hasErr: n > 0, go: function () { self.setState({ tab: t[0] }); } }; });
+      CFG.tabOrder.forEach(function (t) { base['isTab_' + t[0]] = t[0] === tab; });
+    }
+    if (CFG.list) {
+      const L = CFG.list, norm = function (s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'); };
+      const nq = norm((this.state.q || '').trim());
+      const all = L.rows.filter(function (r) { return !nq || L.search.some(function (k) { return norm(r[k]).indexOf(nq) >= 0; }); });
+      const ps = L.pageSize, pages = Math.max(1, Math.ceil(all.length / ps)), page = Math.min(this.state.page || 1, pages);
+      const B = { neutral: ['#F1F5F9', '#334155'], ok: ['#DCFCE7', '#166534'], warn: ['#FEF3C7', '#92400E'], bad: ['#FEE2E2', '#991B1B'], info: ['#EEF2FF', '#3730A3'] };
+      base.rows = all.slice((page - 1) * ps, page * ps).map(function (r) { const o = Object.assign({}, r); if (L.rowAct) { o.act = function () { const nv = {}; Object.keys(L.rowAct.set || {}).forEach(function (k) { nv[k] = r[L.rowAct.set[k]]; }); self.setState({ dlg: L.rowAct.dlg, v: Object.assign({}, self.state.v, nv), submitted: false, touched: {}, saved: false }); }; } (L.badges || []).forEach(function (k) { const c = B[r[k + 'K'] || 'neutral']; o[k + '_bg'] = c[0]; o[k + '_fg'] = c[1]; }); return o; });
+      base.q = this.state.q || ''; base.qTxt = (this.state.q || '').trim();
+      base.onQ = function (ev) { self.setState({ q: ev.target.value, page: 1 }); };
+      base.clearQ = function () { self.setState({ q: '', page: 1 }); };
+      base.hasRows = all.length > 0; base.noResults = all.length === 0;
+      base.rangeTxt = all.length ? ((page - 1) * ps + 1) + '–' + Math.min(page * ps, all.length) + ' z ' + all.length : '0 wyników';
+      base.pageBtns = []; for (let i = 1; i <= pages; i++) { const on = i === page, n = i; base.pageBtns.push({ n: n, cur: on ? 'page' : 'false', bg: on ? '#EEF2FF' : '#FFFFFF', fg: on ? '#3730A3' : '#334155', bd: on ? '#4F46E5' : '#CBD5E1', go: function () { self.setState({ page: n }); } }); }
+      base.prev = function () { self.setState({ page: Math.max(1, page - 1) }); }; base.next = function () { self.setState({ page: Math.min(pages, page + 1) }); };
+      base.prevDis = page === 1; base.nextDis = page === pages; base.prevOp = page === 1 ? '0.45' : '1'; base.nextOp = page === pages ? '0.45' : '1';
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg();
+      CFG.dialogs.forEach(function (n) { base['dlg_' + n] = cur === n; base['open_' + n] = function () { self.setState({ dlg: n, submitted: false, touched: {}, saved: false }); }; });
+      base.closeDlg = function () { self.setState({ dlg: 'brak', submitted: false, touched: {} }); };
+      if (cur !== 'brak') { const inner = base.submit; base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (count === 0) { self.setState({ dlg: 'brak', submitted: false, touched: {}, saved: true }); } else { inner(ev); } }; }
+    }
+    ['normal', 'empty', 'loading', 'error', 'limit'].forEach(function (k) { base['is_' + k] = view === k; });
+    base.not_limit = view !== 'limit';
+    return Object.assign(base, EXTRA ? EXTRA.call(this, v, e) : {});
+  }
+}
+</script>
+</body>
+</html>

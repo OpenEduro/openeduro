@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Zadanie (kursant)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#C2410C;text-decoration:none}a:hover{color:#9A3412}
+</style>
+</helmet>
+<form noValidate onSubmit="{{submit}}" style="font-family: Geist, Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #0F172A; background: #FFFFFF; min-height: 100vh; margin: 0"><header style="position: sticky; top: 0; z-index: 2; min-height: 64px; box-sizing: border-box; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: #FFFFFF; border-bottom: 1px solid #E2E8F0"><a href="StudentCourse.dc.html" aria-label="Zamknij i wróć: Program kursu" style="width: 40px; height: 40px; flex: none; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #334155; background: #F1F5F9; background: transparent"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></a><div style="display: flex; flex-direction: column; min-width: 0; line-height: 1.3"><strong style="font-size: 18px; font-weight: 500">Nagraj 2-minutową wypowiedź</strong><span style="font-size: 12px; color: #475569">Pewność siebie w pracy · Moduł 2 · Zadanie</span></div><div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><sc-if value="{{showSummary}}" hint-placeholder-val="{{ false }}"><span role="alert" style="color: #B91C1C; font-weight: 500">⚠ {{summary}}</span></sc-if><sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><span role="status" style="color: #166534; font-weight: 500">✓ Zapisano</span></sc-if><button type="submit" style="height: 40px; padding: 0 20px; border: 0; border-radius: 8px; background: #C2410C; color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer">Oddaj zadanie</button></div></header><main style="padding: 24px 32px 48px; box-sizing: border-box"><div style="max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px"><div role="status" style="border-radius: 12px; padding: 16px; background: {{stBg}}; color: {{stFg}}; display: flex; flex-direction: column; gap: 4px"><strong style="font-weight: 600">{{stTitle}}</strong><span>{{stText}}</span></div><section style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; "><div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Polecenie</h2></div><p style="margin: 0">Nagraj 2-minutową wypowiedź o jednym swoim sukcesie z ostatniego kwartału. Użyj schematu z lekcji: sytuacja → działanie → wynik w liczbach.</p><span style="font-size: 13px; color: #475569">Termin: 05.12 · podejście {{attemptTxt}} · ocena: zaliczone przy 6/10 pkt</span></section><sc-if value="{{showFeedback}}" hint-placeholder-val="{{ false }}"><section style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; "><div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Komentarz autorki</h2></div><div style="display: flex; gap: 12px"><span aria-hidden="true" style="width: 32px; height: 32px; flex: none; border-radius: 9999px; background: #F1F5F9; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">AK</span><p style="margin: 0">Dobry początek! Dodaj liczbę: o ile skróciłeś czas lub ile osób skorzystało. Spróbuj jeszcze raz, maks. 2 minuty. · <strong style="font-weight: 600">{{points}}</strong></p></div></section></sc-if><sc-if value="{{canSubmit}}" hint-placeholder-val="{{ true }}"><section style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; "><div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Twoja odpowiedź</h2></div><div style="border: 2px dashed {{fileBorder}}; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center"><sc-if value="{{noFile}}" hint-placeholder-val="{{ true }}"><strong style="font-weight: 500">Przeciągnij nagranie lub plik</strong><span style="font-size: 13px; color: #475569">MP4, MOV, MP3, PDF · do 500 MB</span><div style="display: flex; gap: 8px"><button type="button" onClick="{{addFile}}" style="height: 36px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer">Wybierz plik</button><button type="button" onClick="{{addFile}}" style="height: 36px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer">● Nagraj z kamery</button></div></sc-if><sc-if value="{{hasFile}}" hint-placeholder-val="{{ false }}"><span style="font-weight: 500">moja-wypowiedz.mp4 · 2:04 · 38 MB</span><button type="button" onClick="{{removeFile}}" style="border: 0; background: transparent; font: inherit; color: #B91C1C; font-weight: 500; cursor: pointer">Usuń</button></sc-if></div><span style="font-size: 13px; color: #B91C1C">{{fileErr}}</span><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between"><label for="answer" style="font-weight: 500; color: #0F172A">Odpowiedź tekstowa (opcjonalnie)</label><span style="font-size: 12px; color: #475569; font-family: 'Geist Mono', monospace">{{f.answer.len}}/3000</span></span><textarea id="answer" rows="3" value="{{f.answer.value}}" onChange="{{f.answer.onChange}}" onBlur="{{f.answer.onBlur}}" aria-invalid="{{f.answer.invalid}}" aria-describedby="answer-err" placeholder="" style="padding: 10px 12px; border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; resize: vertical; border: 1px solid {{f.answer.border}}; box-shadow: {{f.answer.ring}}"></textarea><sc-if value="{{f.answer.has}}" hint-placeholder-val="{{ false }}"><span id="answer-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.answer.err}}</span></sc-if></div><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between"><label for="msg" style="font-weight: 500; color: #0F172A">Wiadomość do autorki (opcjonalnie)</label><span style="font-size: 12px; color: #475569; font-family: 'Geist Mono', monospace">{{f.msg.len}}/500</span></span><textarea id="msg" rows="2" value="{{f.msg.value}}" onChange="{{f.msg.onChange}}" onBlur="{{f.msg.onBlur}}" aria-invalid="{{f.msg.invalid}}" aria-describedby="msg-err" placeholder="" style="padding: 10px 12px; border-radius: 8px; font: inherit; width: 100%; box-sizing: border-box; resize: vertical; border: 1px solid {{f.msg.border}}; box-shadow: {{f.msg.ring}}"></textarea><sc-if value="{{f.msg.has}}" hint-placeholder-val="{{ false }}"><span id="msg-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.msg.err}}</span></sc-if></div></section></sc-if></div></main></form>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1200}, "status": {"editor": "enum", "options": ["do oddania", "do poprawy", "zaliczone"], "default": "do oddania", "section": "Status zadania"}}'>
+const CFG = {"fields": {"answer": {"maxLen": 3000}, "msg": {"maxLen": 500}}, "init": {"answer": "", "msg": ""}, "opts": {}, "extraState": {"file": false}};
+const CUSTOM = function (v) { const e = {}; if (!this.state.file && !String(v.answer).trim()) e.answer = 'Dodaj plik lub napisz odpowiedź.'; return e; };
+const EXTRA = function (v, e) { const self = this, s = this.state.saved ? 'oddane' : (this.props.status || 'do oddania'), f = !!this.state.file, showF = this.state.submitted && !f && !String(v.answer).trim();
+  const M = { 'do oddania': ['Do oddania', 'Termin: 05.12, 23:59. Możesz oddać plik, nagranie albo tekst.', '#F1F5F9', '#334155'], 'oddane': ['Oddane — czeka na ocenę', 'Wysłane 01.12, 18:42. Dostaniesz e-mail, gdy autorka oceni zadanie.', '#FFF7ED', '#9A3412'],
+              'do poprawy': ['Do poprawy', 'Autorka prosi o poprawki. Masz jeszcze 1 podejście.', '#FEF3C7', '#92400E'], 'zaliczone': ['Zaliczone: 8/10 pkt', 'Lekcja oznaczona jako ukończona.', '#DCFCE7', '#166534'] }[s];
+  return { stTitle: M[0], stText: M[1], stBg: M[2], stFg: M[3], canSubmit: s === 'do oddania' || s === 'do poprawy', showFeedback: s === 'do poprawy' || s === 'zaliczone', points: s === 'zaliczone' ? '8/10 pkt' : '4/10 pkt',
+    attemptTxt: s === 'do poprawy' ? '2 z 2' : '1 z 2', hasFile: f, noFile: !f, fileBorder: showF ? '#DC2626' : '#CBD5E1', fileErr: showF ? 'Dodaj plik lub napisz odpowiedź.' : '',
+    addFile: function () { self.setState({ file: true }); }, removeFile: function () { self.setState({ file: false }); } }; };
+class Component extends DCLogic {
+  state = Object.assign({ v: Object.assign({}, CFG.init), touched: {}, submitted: false, saved: false }, CFG.extraState || {});
+  errors(v) {
+    const e = {};
+    for (const id of Object.keys(CFG.fields)) {
+      const r = CFG.fields[id];
+      if (r.whenEq && String(v[r.whenEq[0]]) !== String(r.whenEq[1])) continue;
+      if (r.whenTrue && !v[r.whenTrue]) continue;
+      const raw = v[id]; const s = raw == null ? '' : String(raw).trim();
+      if (r.checkbox) { if (r.required && !raw) e[id] = r.msg || 'To pole jest wymagane.'; continue; }
+      if (!s) { if (r.required) e[id] = r.reqMsg || 'To pole jest wymagane.'; continue; }
+      if (r.minLen && s.length < r.minLen) { const z = r.minLen, a = z % 10, b = z % 100; e[id] = 'Minimum ' + z + ' ' + (z === 1 ? 'znak' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'znaki' : 'znaków') + '.'; continue; }
+      if (r.maxLen && s.length > r.maxLen) { e[id] = 'Maksymalnie ' + r.maxLen + ' znaków (teraz ' + s.length + ').'; continue; }
+      if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) { e[id] = 'Wpisz poprawny adres e-mail, np. anna@domena.pl.'; continue; }
+      if (r.https && !/^https:\/\/[^\s\/]+\.[^\s]+$/.test(s)) { e[id] = 'Adres musi zaczynać się od https:// i zawierać domenę.'; continue; }
+      if (r.pattern && !new RegExp(r.pattern).test(s)) { e[id] = r.patternMsg; continue; }
+      if (r.num) {
+        const n = Number(s.replace(',', '.'));
+        if (!isFinite(n)) { e[id] = 'Wpisz liczbę.'; continue; }
+        if (r.int && !Number.isInteger(n)) { e[id] = 'Wpisz liczbę całkowitą.'; continue; }
+        if (r.min != null && n < r.min) { e[id] = (r.minMsg || 'Najmniejsza wartość to ' + r.min + (r.unit || '') + '.'); continue; }
+        if (r.max != null && n > r.max) { e[id] = (r.maxMsg || 'Największa wartość to ' + r.max + (r.unit || '') + '.'); continue; }
+      }
+      if (r.taken && r.taken.indexOf(s.toLowerCase()) >= 0) { e[id] = r.takenMsg; continue; }
+      if (r.match && s !== String(v[r.match] || '').trim()) { e[id] = r.matchMsg; continue; }
+    }
+    if (CUSTOM) Object.assign(e, CUSTOM.call(this, v, e) || {});
+    if (CFG.scoped) {  // pola przypisane do zakresu (np. wybrany krok lejka) walidujemy tylko, gdy ten zakres jest aktywny
+      const sc = this.state.scope;
+      Object.keys(e).forEach(function (k) { const f = CFG.fields[k]; if (f && f.scope && f.scope !== sc) delete e[k]; });
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg(), map = CFG.fieldDlg || {};
+      Object.keys(e).forEach(function (k) { const d = map[k] || 'brak'; if (d !== cur) delete e[k]; });
+    }
+    return e;
+  }
+  curDlg() { return this.state.dlg != null ? this.state.dlg : (this.props.dialog || 'brak'); }
+  ratio(h) { const L = function (x) { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const l = 0.2126 * L(h.substr(1, 2)) + 0.7152 * L(h.substr(3, 2)) + 0.0722 * L(h.substr(5, 2)); return 1.05 / (l + 0.05); }
+  plural(n) { const a = n % 10, b = n % 100; return n === 1 ? 'pole' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'pola' : 'pól'; }
+  renderVals() {
+    const self = this, v = this.state.v, e = this.errors(v), f = {};
+    for (const id of Object.keys(CFG.init)) {
+      const show = (this.state.submitted || this.state.touched[id]) ? (e[id] || '') : '';
+      const val = v[id] == null ? '' : v[id];
+      const opt = {};
+      (CFG.opts[id] || []).forEach(function (o) { opt[o] = String(val) === o; });
+      f[id] = { value: val, checked: !!val, err: show, has: !!show, ok: !show, invalid: show ? 'true' : 'false', opt: opt,
+        border: show ? '#DC2626' : '#CBD5E1', ring: show ? '0 0 0 3px #FEE2E2' : 'none', len: String(val).length,
+        onChange: function (ev) { const t = ev.target; const nv = {}; nv[id] = t.type === 'checkbox' ? t.checked : t.value; self.setState({ v: Object.assign({}, self.state.v, nv), saved: false }); },
+        onBlur: function () { const nt = {}; nt[id] = true; self.setState({ touched: Object.assign({}, self.state.touched, nt) }); } };
+    }
+    const count = Object.keys(e).length, shown = this.state.submitted ? count : 0;
+    const view = this.props.state || 'normal';
+    const base = { f: f, view: view,
+      submit: function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); self.setState({ submitted: true, saved: count === 0 }); },
+      showSummary: shown > 0, summary: 'Popraw ' + shown + ' ' + this.plural(shown) + ', aby zapisać.',
+      saved: !!this.state.saved && count === 0 };
+    if (CFG.tabOrder) {
+      const tab = this.state.tab || CFG.tabOrder[0][0], sub = this.state.submitted;
+      base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); let first = null; CFG.tabOrder.forEach(function (t) { if (!first && Object.keys(e).some(function (k) { return CFG.tabs[k] === t[0]; })) first = t[0]; }); self.setState({ submitted: true, saved: count === 0, tab: first || tab }); };
+      base.tabBtns = CFG.tabOrder.map(function (t) { const n = sub ? Object.keys(e).filter(function (k) { return CFG.tabs[k] === t[0]; }).length : 0; const on = t[0] === tab;
+        return { label: t[1], sel: on ? 'true' : 'false', fg: on ? '#9A3412' : '#475569', bd: on ? '#C2410C' : 'transparent', fw: on ? '600' : '500', n: n, hasErr: n > 0, go: function () { self.setState({ tab: t[0] }); } }; });
+      CFG.tabOrder.forEach(function (t) { base['isTab_' + t[0]] = t[0] === tab; });
+    }
+    if (CFG.list) {
+      const L = CFG.list, norm = function (s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'); };
+      const nq = norm((this.state.q || '').trim());
+      const all = L.rows.filter(function (r) { return !nq || L.search.some(function (k) { return norm(r[k]).indexOf(nq) >= 0; }); });
+      const ps = L.pageSize, pages = Math.max(1, Math.ceil(all.length / ps)), page = Math.min(this.state.page || 1, pages);
+      const B = { neutral: ['#F1F5F9', '#334155'], ok: ['#DCFCE7', '#166534'], warn: ['#FEF3C7', '#92400E'], bad: ['#FEE2E2', '#991B1B'], info: ['#FFF7ED', '#9A3412'] };
+      base.rows = all.slice((page - 1) * ps, page * ps).map(function (r) { const o = Object.assign({}, r); if (L.rowAct) { o.act = function () { const nv = {}; Object.keys(L.rowAct.set || {}).forEach(function (k) { nv[k] = r[L.rowAct.set[k]]; }); self.setState({ dlg: L.rowAct.dlg, v: Object.assign({}, self.state.v, nv), submitted: false, touched: {}, saved: false }); }; } (L.badges || []).forEach(function (k) { const c = B[r[k + 'K'] || 'neutral']; o[k + '_bg'] = c[0]; o[k + '_fg'] = c[1]; }); return o; });
+      base.q = this.state.q || ''; base.qTxt = (this.state.q || '').trim();
+      base.onQ = function (ev) { self.setState({ q: ev.target.value, page: 1 }); };
+      base.clearQ = function () { self.setState({ q: '', page: 1 }); };
+      base.hasRows = all.length > 0; base.noResults = all.length === 0;
+      base.rangeTxt = all.length ? ((page - 1) * ps + 1) + '–' + Math.min(page * ps, all.length) + ' z ' + all.length : '0 wyników';
+      base.pageBtns = []; for (let i = 1; i <= pages; i++) { const on = i === page, n = i; base.pageBtns.push({ n: n, cur: on ? 'page' : 'false', bg: on ? '#FFF7ED' : '#FFFFFF', fg: on ? '#9A3412' : '#334155', bd: on ? '#C2410C' : '#CBD5E1', go: function () { self.setState({ page: n }); } }); }
+      base.prev = function () { self.setState({ page: Math.max(1, page - 1) }); }; base.next = function () { self.setState({ page: Math.min(pages, page + 1) }); };
+      base.prevDis = page === 1; base.nextDis = page === pages; base.prevOp = page === 1 ? '0.45' : '1'; base.nextOp = page === pages ? '0.45' : '1';
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg();
+      CFG.dialogs.forEach(function (n) { base['dlg_' + n] = cur === n; base['open_' + n] = function () { self.setState({ dlg: n, submitted: false, touched: {}, saved: false }); }; });
+      base.closeDlg = function () { self.setState({ dlg: 'brak', submitted: false, touched: {} }); };
+      if (cur !== 'brak') { const inner = base.submit; base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (count === 0) { self.setState({ dlg: 'brak', submitted: false, touched: {}, saved: true }); } else { inner(ev); } }; }
+    }
+    ['normal', 'empty', 'loading', 'error', 'limit'].forEach(function (k) { base['is_' + k] = view === k; });
+    base.not_limit = view !== 'limit';
+    return Object.assign(base, EXTRA ? EXTRA.call(this, v, e) : {});
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Lekcja (telefon)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#C2410C;text-decoration:none}a:hover{color:#9A3412}
+</style>
+</helmet>
+<div style="font-family: Geist, Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #0F172A; background: #FFFFFF; min-height: 100vh; max-width: 390px"><header style="height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #E2E8F0"><a href="StudentCourse.dc.html" aria-label="Wróć" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #334155"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><strong style="flex: 1; font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Pewność siebie w pracy</strong><a href="StudentAccount.dc.html" aria-label="Konto" style="width: 32px; height: 32px; margin-right: 8px; border-radius: 9999px; background: #0F766E; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">TK</a></header><main style="padding: 16px; display: flex; flex-direction: column; gap: 16px"><div role="img" aria-label="Odtwarzacz wideo, 14:32, napisy PL" style="aspect-ratio: 16 / 9; border-radius: 12px; background: #0F172A; color: #FFFFFF; display: flex; flex-direction: column; justify-content: flex-end"><div style="flex: 1; display: flex; align-items: center; justify-content: center; font-size: 40px">▶</div><div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; font-size: 13px"><span>6:10 / 14:32</span><div style="flex: 1; height: 4px; border-radius: 9999px; background: #334155"><div style="width: 42%; height: 4px; border-radius: 9999px; background: #FFFFFF"></div></div><span>CC</span><span>1×</span><span>⛶</span></div></div><div><span style="font-size: 13px; color: #475569">Moduł 2 · lekcja 2 z 3</span><h1 style="margin: 0; font-size: 20px; font-weight: 600">Jak mówić o swoich sukcesach</h1></div><button type="button" style="height: 48px; border: 0; border-radius: 8px; background: #C2410C; color: #FFFFFF; font: inherit; font-weight: 500">Oznacz jako ukończoną</button><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><a href="Lesson.dc.html" style="height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #CBD5E1; border-radius: 8px; color: #334155">‹ Poprzednia</a><a href="StudentAssignment.dc.html" style="height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #CBD5E1; border-radius: 8px; color: #334155">Następna ›</a></div><section style="border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; "><div><h2 style="margin: 0; font-size: 16px; font-weight: 600">O lekcji</h2></div><p style="margin: 0">Trzy zdania, które zamieniają „zrobiłam dużo” w konkretny wynik.</p><a href="#" style="font-weight: 500">⬇ karta-pracy.pdf · 1,2 MB</a></section></main><nav aria-label="Menu" style="position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #E2E8F0; background: #FFFFFF"><a href="StudentHome.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #9A3412; font-weight: 600">Kursy</a><a href="Community.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #475569; font-weight: 500">Społeczność</a><a href="StudentBookings.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #475569; font-weight: 500">Spotkania</a><a href="StudentAccount.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #475569; font-weight: 500">Konto</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 1000}}'>
+const CFG = {"fields": {}, "init": {}, "opts": {}, "extraState": {}};
+const CUSTOM = null;
+const EXTRA = null;
+class Component extends DCLogic {
+  state = Object.assign({ v: Object.assign({}, CFG.init), touched: {}, submitted: false, saved: false }, CFG.extraState || {});
+  errors(v) {
+    const e = {};
+    for (const id of Object.keys(CFG.fields)) {
+      const r = CFG.fields[id];
+      if (r.whenEq && String(v[r.whenEq[0]]) !== String(r.whenEq[1])) continue;
+      if (r.whenTrue && !v[r.whenTrue]) continue;
+      const raw = v[id]; const s = raw == null ? '' : String(raw).trim();
+      if (r.checkbox) { if (r.required && !raw) e[id] = r.msg || 'To pole jest wymagane.'; continue; }
+      if (!s) { if (r.required) e[id] = r.reqMsg || 'To pole jest wymagane.'; continue; }
+      if (r.minLen && s.length < r.minLen) { const z = r.minLen, a = z % 10, b = z % 100; e[id] = 'Minimum ' + z + ' ' + (z === 1 ? 'znak' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'znaki' : 'znaków') + '.'; continue; }
+      if (r.maxLen && s.length > r.maxLen) { e[id] = 'Maksymalnie ' + r.maxLen + ' znaków (teraz ' + s.length + ').'; continue; }
+      if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) { e[id] = 'Wpisz poprawny adres e-mail, np. anna@domena.pl.'; continue; }
+      if (r.https && !/^https:\/\/[^\s\/]+\.[^\s]+$/.test(s)) { e[id] = 'Adres musi zaczynać się od https:// i zawierać domenę.'; continue; }
+      if (r.pattern && !new RegExp(r.pattern).test(s)) { e[id] = r.patternMsg; continue; }
+      if (r.num) {
+        const n = Number(s.replace(',', '.'));
+        if (!isFinite(n)) { e[id] = 'Wpisz liczbę.'; continue; }
+        if (r.int && !Number.isInteger(n)) { e[id] = 'Wpisz liczbę całkowitą.'; continue; }
+        if (r.min != null && n < r.min) { e[id] = (r.minMsg || 'Najmniejsza wartość to ' + r.min + (r.unit || '') + '.'); continue; }
+        if (r.max != null && n > r.max) { e[id] = (r.maxMsg || 'Największa wartość to ' + r.max + (r.unit || '') + '.'); continue; }
+      }
+      if (r.taken && r.taken.indexOf(s.toLowerCase()) >= 0) { e[id] = r.takenMsg; continue; }
+      if (r.match && s !== String(v[r.match] || '').trim()) { e[id] = r.matchMsg; continue; }
+    }
+    if (CUSTOM) Object.assign(e, CUSTOM.call(this, v, e) || {});
+    if (CFG.scoped) {  // pola przypisane do zakresu (np. wybrany krok lejka) walidujemy tylko, gdy ten zakres jest aktywny
+      const sc = this.state.scope;
+      Object.keys(e).forEach(function (k) { const f = CFG.fields[k]; if (f && f.scope && f.scope !== sc) delete e[k]; });
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg(), map = CFG.fieldDlg || {};
+      Object.keys(e).forEach(function (k) { const d = map[k] || 'brak'; if (d !== cur) delete e[k]; });
+    }
+    return e;
+  }
+  curDlg() { return this.state.dlg != null ? this.state.dlg : (this.props.dialog || 'brak'); }
+  ratio(h) { const L = function (x) { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const l = 0.2126 * L(h.substr(1, 2)) + 0.7152 * L(h.substr(3, 2)) + 0.0722 * L(h.substr(5, 2)); return 1.05 / (l + 0.05); }
+  plural(n) { const a = n % 10, b = n % 100; return n === 1 ? 'pole' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'pola' : 'pól'; }
+  renderVals() {
+    const self = this, v = this.state.v, e = this.errors(v), f = {};
+    for (const id of Object.keys(CFG.init)) {
+      const show = (this.state.submitted || this.state.touched[id]) ? (e[id] || '') : '';
+      const val = v[id] == null ? '' : v[id];
+      const opt = {};
+      (CFG.opts[id] || []).forEach(function (o) { opt[o] = String(val) === o; });
+      f[id] = { value: val, checked: !!val, err: show, has: !!show, ok: !show, invalid: show ? 'true' : 'false', opt: opt,
+        border: show ? '#DC2626' : '#CBD5E1', ring: show ? '0 0 0 3px #FEE2E2' : 'none', len: String(val).length,
+        onChange: function (ev) { const t = ev.target; const nv = {}; nv[id] = t.type === 'checkbox' ? t.checked : t.value; self.setState({ v: Object.assign({}, self.state.v, nv), saved: false }); },
+        onBlur: function () { const nt = {}; nt[id] = true; self.setState({ touched: Object.assign({}, self.state.touched, nt) }); } };
+    }
+    const count = Object.keys(e).length, shown = this.state.submitted ? count : 0;
+    const view = this.props.state || 'normal';
+    const base = { f: f, view: view,
+      submit: function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); self.setState({ submitted: true, saved: count === 0 }); },
+      showSummary: shown > 0, summary: 'Popraw ' + shown + ' ' + this.plural(shown) + ', aby zapisać.',
+      saved: !!this.state.saved && count === 0 };
+    if (CFG.tabOrder) {
+      const tab = this.state.tab || CFG.tabOrder[0][0], sub = this.state.submitted;
+      base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); let first = null; CFG.tabOrder.forEach(function (t) { if (!first && Object.keys(e).some(function (k) { return CFG.tabs[k] === t[0]; })) first = t[0]; }); self.setState({ submitted: true, saved: count === 0, tab: first || tab }); };
+      base.tabBtns = CFG.tabOrder.map(function (t) { const n = sub ? Object.keys(e).filter(function (k) { return CFG.tabs[k] === t[0]; }).length : 0; const on = t[0] === tab;
+        return { label: t[1], sel: on ? 'true' : 'false', fg: on ? '#9A3412' : '#475569', bd: on ? '#C2410C' : 'transparent', fw: on ? '600' : '500', n: n, hasErr: n > 0, go: function () { self.setState({ tab: t[0] }); } }; });
+      CFG.tabOrder.forEach(function (t) { base['isTab_' + t[0]] = t[0] === tab; });
+    }
+    if (CFG.list) {
+      const L = CFG.list, norm = function (s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'); };
+      const nq = norm((this.state.q || '').trim());
+      const all = L.rows.filter(function (r) { return !nq || L.search.some(function (k) { return norm(r[k]).indexOf(nq) >= 0; }); });
+      const ps = L.pageSize, pages = Math.max(1, Math.ceil(all.length / ps)), page = Math.min(this.state.page || 1, pages);
+      const B = { neutral: ['#F1F5F9', '#334155'], ok: ['#DCFCE7', '#166534'], warn: ['#FEF3C7', '#92400E'], bad: ['#FEE2E2', '#991B1B'], info: ['#FFF7ED', '#9A3412'] };
+      base.rows = all.slice((page - 1) * ps, page * ps).map(function (r) { const o = Object.assign({}, r); if (L.rowAct) { o.act = function () { const nv = {}; Object.keys(L.rowAct.set || {}).forEach(function (k) { nv[k] = r[L.rowAct.set[k]]; }); self.setState({ dlg: L.rowAct.dlg, v: Object.assign({}, self.state.v, nv), submitted: false, touched: {}, saved: false }); }; } (L.badges || []).forEach(function (k) { const c = B[r[k + 'K'] || 'neutral']; o[k + '_bg'] = c[0]; o[k + '_fg'] = c[1]; }); return o; });
+      base.q = this.state.q || ''; base.qTxt = (this.state.q || '').trim();
+      base.onQ = function (ev) { self.setState({ q: ev.target.value, page: 1 }); };
+      base.clearQ = function () { self.setState({ q: '', page: 1 }); };
+      base.hasRows = all.length > 0; base.noResults = all.length === 0;
+      base.rangeTxt = all.length ? ((page - 1) * ps + 1) + '–' + Math.min(page * ps, all.length) + ' z ' + all.length : '0 wyników';
+      base.pageBtns = []; for (let i = 1; i <= pages; i++) { const on = i === page, n = i; base.pageBtns.push({ n: n, cur: on ? 'page' : 'false', bg: on ? '#FFF7ED' : '#FFFFFF', fg: on ? '#9A3412' : '#334155', bd: on ? '#C2410C' : '#CBD5E1', go: function () { self.setState({ page: n }); } }); }
+      base.prev = function () { self.setState({ page: Math.max(1, page - 1) }); }; base.next = function () { self.setState({ page: Math.min(pages, page + 1) }); };
+      base.prevDis = page === 1; base.nextDis = page === pages; base.prevOp = page === 1 ? '0.45' : '1'; base.nextOp = page === pages ? '0.45' : '1';
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg();
+      CFG.dialogs.forEach(function (n) { base['dlg_' + n] = cur === n; base['open_' + n] = function () { self.setState({ dlg: n, submitted: false, touched: {}, saved: false }); }; });
+      base.closeDlg = function () { self.setState({ dlg: 'brak', submitted: false, touched: {} }); };
+      if (cur !== 'brak') { const inner = base.submit; base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (count === 0) { self.setState({ dlg: 'brak', submitted: false, touched: {}, saved: true }); } else { inner(ev); } }; }
+    }
+    ['normal', 'empty', 'loading', 'error', 'limit'].forEach(function (k) { base['is_' + k] = view === k; });
+    base.not_limit = view !== 'limit';
+    return Object.assign(base, EXTRA ? EXTRA.call(this, v, e) : {});
+  }
+}
+</script>
+</body>
+</html>

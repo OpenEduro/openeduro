@@ -1,0 +1,610 @@
+{
+  "metadata": {
+    "name": "OpenEduro Design System",
+    "version": "1.0.0",
+    "description": "Global design system for OpenEduro Open Source and Open Core education platform.",
+    "style": "Modern SaaS / Minimal",
+    "inspirations": [
+      "Linear",
+      "Stripe",
+      "Vercel"
+    ],
+    "principles": [
+      "Consistency",
+      "Accessibility",
+      "Clarity",
+      "Minimalism",
+      "Scalability",
+      "Customization",
+      "Responsive design"
+    ]
+  },
+  "architecture": {
+    "layers": [
+      {
+        "name": "OpenEduro Core UI",
+        "purpose": "Consistent administration interface, dashboards, forms and platform management."
+      },
+      {
+        "name": "Creator Experience",
+        "purpose": "Tools for creating courses, products, websites, funnels and managing customers."
+      },
+      {
+        "name": "Theme System",
+        "purpose": "Customizable public-facing websites, stores, courses and landing pages."
+      }
+    ],
+    "rules": [
+      "Core UI must remain visually consistent regardless of the active public theme.",
+      "Public themes must not override critical administration interface styles.",
+      "Design tokens must be the single source of truth.",
+      "Components must support light and dark modes.",
+      "Themes must support custom branding without modifying core code.",
+      "All components must support responsive layouts.",
+      "Prefer semantic design tokens over hardcoded colors."
+    ]
+  },
+  "colors": {
+    "brand": {
+      "primary": "#4F46E5",
+      "primaryDark": "#818CF8",
+      "primaryForeground": "#FFFFFF"
+    },
+    "light": {
+      "background": "#F8FAFC",
+      "foreground": "#0F172A",
+      "surface": "#FFFFFF",
+      "surfaceMuted": "#F1F5F9",
+      "surfaceElevated": "#FFFFFF",
+      "border": "#E2E8F0",
+      "borderStrong": "#CBD5E1",
+      "input": "#FFFFFF",
+      "muted": "#F1F5F9",
+      "mutedForeground": "#64748B",
+      "textPrimary": "#0F172A",
+      "textSecondary": "#475569",
+      "textMuted": "#94A3B8",
+      "primary": "#4F46E5",
+      "primaryHover": "#4338CA",
+      "primaryActive": "#3730A3",
+      "primaryForeground": "#FFFFFF",
+      "secondary": "#F1F5F9",
+      "secondaryForeground": "#334155",
+      "accent": "#EEF2FF",
+      "accentForeground": "#4338CA",
+      "ring": "#4F46E5",
+      "overlay": "rgba(15, 23, 42, 0.5)"
+    },
+    "dark": {
+      "background": "#0B1120",
+      "foreground": "#F8FAFC",
+      "surface": "#111827",
+      "surfaceMuted": "#1E293B",
+      "surfaceElevated": "#1E293B",
+      "border": "#334155",
+      "borderStrong": "#475569",
+      "input": "#111827",
+      "muted": "#1E293B",
+      "mutedForeground": "#94A3B8",
+      "textPrimary": "#F8FAFC",
+      "textSecondary": "#CBD5E1",
+      "textMuted": "#94A3B8",
+      "primary": "#818CF8",
+      "primaryHover": "#A5B4FC",
+      "primaryActive": "#6366F1",
+      "primaryForeground": "#0B1120",
+      "secondary": "#1E293B",
+      "secondaryForeground": "#E2E8F0",
+      "accent": "#312E81",
+      "accentForeground": "#C7D2FE",
+      "ring": "#818CF8",
+      "overlay": "rgba(0, 0, 0, 0.65)"
+    },
+    "semantic": {
+      "success": "#16A34A",
+      "successBackground": "#DCFCE7",
+      "warning": "#D97706",
+      "warningBackground": "#FEF3C7",
+      "danger": "#DC2626",
+      "dangerBackground": "#FEE2E2",
+      "info": "#0284C7",
+      "infoBackground": "#E0F2FE",
+      "neutral": "#64748B",
+      "neutralBackground": "#F1F5F9"
+    },
+    "rules": [
+      "Use semantic colors for status communication.",
+      "Never communicate status using color alone.",
+      "Use neutral surfaces for most application elements.",
+      "Use primary color for important actions and interactive states.",
+      "Avoid decorative use of success, warning and danger colors.",
+      "Validate all foreground and background combinations for WCAG contrast."
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "sans": "Geist",
+      "mono": "Geist Mono",
+      "fallbackSans": [
+        "Arial",
+        "sans-serif"
+      ],
+      "fallbackMono": [
+        "monospace"
+      ]
+    },
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "scale": {
+      "display": {
+        "fontSize": "36px",
+        "fontWeight": 650,
+        "lineHeight": 1.15
+      },
+      "h1": {
+        "fontSize": "30px",
+        "fontWeight": 650,
+        "lineHeight": 1.2
+      },
+      "h2": {
+        "fontSize": "24px",
+        "fontWeight": 600,
+        "lineHeight": 1.3
+      },
+      "h3": {
+        "fontSize": "20px",
+        "fontWeight": 600,
+        "lineHeight": 1.4
+      },
+      "h4": {
+        "fontSize": "16px",
+        "fontWeight": 600,
+        "lineHeight": 1.5
+      },
+      "bodyLarge": {
+        "fontSize": "16px",
+        "fontWeight": 400,
+        "lineHeight": 1.6
+      },
+      "body": {
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
+      "small": {
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
+      "caption": {
+        "fontSize": "12px",
+        "fontWeight": 400,
+        "lineHeight": 1.4
+      }
+    },
+    "rules": [
+      "Use 14px as the default administration interface font size.",
+      "Use 16px to 18px for long-form educational content.",
+      "Use Geist Mono for code, technical identifiers and tabular technical values.",
+      "Maintain readable line lengths.",
+      "Avoid excessive font weight variations."
+    ]
+  },
+  "spacing": {
+    "baseUnit": 4,
+    "scale": {
+      "space-1": "4px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "space-5": "20px",
+      "space-6": "24px",
+      "space-8": "32px",
+      "space-10": "40px",
+      "space-12": "48px",
+      "space-16": "64px"
+    },
+    "rules": [
+      "Use multiples of 4px for standard spacing.",
+      "Prefer existing spacing tokens over arbitrary values.",
+      "Keep component spacing consistent.",
+      "Use larger spacing between independent content sections."
+    ]
+  },
+  "radius": {
+    "none": "0px",
+    "sm": "6px",
+    "md": "8px",
+    "lg": "12px",
+    "xl": "16px",
+    "2xl": "20px",
+    "full": "9999px",
+    "usage": {
+      "badge": "sm",
+      "button": "md",
+      "input": "md",
+      "card": "lg",
+      "modal": "xl",
+      "avatar": "full"
+    }
+  },
+  "borders": {
+    "default": "1px solid var(--border)",
+    "strong": "1px solid var(--border-strong)",
+    "focus": "2px solid var(--ring)",
+    "disabled": "1px solid var(--border)",
+    "rules": [
+      "Prefer subtle borders over heavy shadows.",
+      "Use consistent border colors across components.",
+      "Focus states must remain clearly visible."
+    ]
+  },
+  "shadows": {
+    "none": "none",
+    "sm": "0 1px 2px rgba(0, 0, 0, 0.05)",
+    "md": "0 4px 8px rgba(0, 0, 0, 0.08)",
+    "lg": "0 10px 24px rgba(0, 0, 0, 0.12)",
+    "rules": [
+      "Use shadows sparingly.",
+      "Use borders and surface contrast as the primary separation method.",
+      "Use stronger shadows only for overlays and elevated elements."
+    ]
+  },
+  "layout": {
+    "sidebar": {
+      "width": "240px",
+      "collapsedWidth": "64px",
+      "mobileBehavior": "drawer"
+    },
+    "topbar": {
+      "height": "60px"
+    },
+    "content": {
+      "maxWidth": "1440px",
+      "centered": true
+    },
+    "breakpoints": {
+      "mobile": "640px",
+      "tablet": "768px",
+      "desktop": "1024px",
+      "wide": "1280px",
+      "ultraWide": "1536px"
+    },
+    "padding": {
+      "mobile": "16px",
+      "tablet": "24px",
+      "desktop": "32px"
+    },
+    "modals": {
+      "standard": "480px",
+      "large": "640px",
+      "wide": "800px",
+      "extraWide": "960px"
+    }
+  },
+  "components": {
+    "buttons": {
+      "variants": [
+        "primary",
+        "secondary",
+        "outline",
+        "ghost",
+        "destructive",
+        "link"
+      ],
+      "sizes": {
+        "sm": {
+          "height": "32px",
+          "paddingX": "12px",
+          "fontSize": "13px"
+        },
+        "md": {
+          "height": "36px",
+          "paddingX": "16px",
+          "fontSize": "14px"
+        },
+        "lg": {
+          "height": "44px",
+          "paddingX": "20px",
+          "fontSize": "15px"
+        }
+      },
+      "rules": [
+        "All buttons must support loading and disabled states.",
+        "Icon-only buttons must have accessible labels.",
+        "Primary buttons should represent the main action."
+      ]
+    },
+    "forms": [
+      "Input",
+      "Textarea",
+      "Select",
+      "Checkbox",
+      "Radio",
+      "Switch",
+      "DatePicker",
+      "TimePicker",
+      "FileUpload"
+    ],
+    "navigation": [
+      "Sidebar",
+      "Topbar",
+      "Tabs",
+      "Breadcrumbs",
+      "DropdownMenu",
+      "CommandMenu"
+    ],
+    "feedback": [
+      "Toast",
+      "Alert",
+      "Dialog",
+      "Drawer",
+      "Tooltip",
+      "Skeleton",
+      "EmptyState",
+      "Progress"
+    ],
+    "dataDisplay": [
+      "Card",
+      "Badge",
+      "Avatar",
+      "Table",
+      "DataTable",
+      "Pagination",
+      "Chart",
+      "Calendar"
+    ],
+    "content": [
+      "RichTextEditor",
+      "BlockEditor",
+      "MediaPicker",
+      "CourseCard",
+      "ProductCard",
+      "LessonCard"
+    ],
+    "componentStates": [
+      "default",
+      "hover",
+      "focus",
+      "active",
+      "disabled",
+      "loading",
+      "error",
+      "success"
+    ]
+  },
+  "icons": {
+    "library": "Lucide",
+    "style": "outline",
+    "defaultSize": "16px",
+    "sizes": {
+      "sm": "14px",
+      "md": "16px",
+      "lg": "20px",
+      "xl": "24px"
+    },
+    "rules": [
+      "Use consistent icon stroke width.",
+      "Prefer recognizable icons.",
+      "Avoid mixing icon libraries.",
+      "Provide accessible labels for icon-only actions."
+    ]
+  },
+  "themes": {
+    "default": {
+      "name": "OpenEduro Default",
+      "mode": "light",
+      "primary": "#4F46E5",
+      "font": "Geist"
+    },
+    "availableModes": [
+      "light",
+      "dark",
+      "system"
+    ],
+    "publicThemeSystem": {
+      "enabled": true,
+      "customizableProperties": [
+        "colors",
+        "typography",
+        "spacing",
+        "radius",
+        "shadows",
+        "header",
+        "footer",
+        "navigation",
+        "courseCards",
+        "productCards",
+        "forms",
+        "buttons",
+        "landingPages"
+      ],
+      "rules": [
+        "Public themes must be isolated from Core UI styles.",
+        "Themes must use semantic tokens.",
+        "Themes must support responsive layouts.",
+        "Themes must support accessibility requirements.",
+        "Theme customization must not require changes to core source code.",
+        "Themes must have version compatibility metadata."
+      ],
+      "examples": [
+        {
+          "name": "Warm",
+          "primary": "#EA580C",
+          "background": "#FFF7ED",
+          "style": "warm educational"
+        },
+        {
+          "name": "Minimal",
+          "primary": "#0F766E",
+          "background": "#F0FDFA",
+          "style": "minimal modern"
+        }
+      ]
+    }
+  },
+  "accessibility": {
+    "standard": "WCAG 2.2 AA",
+    "requirements": [
+      "Minimum contrast ratio of 4.5:1 for normal text.",
+      "Minimum contrast ratio of 3:1 for large text and relevant graphical components.",
+      "Full keyboard navigation.",
+      "Visible focus indicators.",
+      "Accessible form labels.",
+      "Accessible error messages.",
+      "Do not rely on color alone to communicate information.",
+      "Respect prefers-reduced-motion.",
+      "Support screen readers.",
+      "Maintain logical heading hierarchy.",
+      "Use semantic HTML."
+    ],
+    "touchTargets": {
+      "recommendedMinimum": "44px",
+      "rules": [
+        "Interactive mobile elements should have sufficiently large touch areas.",
+        "Provide adequate spacing between adjacent touch targets."
+      ]
+    }
+  },
+  "motion": {
+    "durations": {
+      "fast": "100ms",
+      "normal": "200ms",
+      "slow": "300ms"
+    },
+    "easing": {
+      "default": "ease-in-out",
+      "enter": "ease-out",
+      "exit": "ease-in"
+    },
+    "rules": [
+      "Use subtle transitions.",
+      "Avoid unnecessary animations.",
+      "Respect reduced motion preferences.",
+      "Avoid animations that interfere with productivity."
+    ]
+  },
+  "technology": {
+    "framework": "React",
+    "language": "TypeScript",
+    "styling": "Tailwind CSS",
+    "componentFoundation": [
+      "shadcn/ui",
+      "Radix UI"
+    ],
+    "icons": "Lucide",
+    "fonts": [
+      "Geist",
+      "Geist Mono"
+    ],
+    "theming": "CSS Variables",
+    "rules": [
+      "Keep design tokens independent from business modules.",
+      "Use CSS variables for runtime theme switching.",
+      "Use shared UI components across all application modules.",
+      "Avoid duplicating component implementations.",
+      "Use accessible primitives for complex interactions.",
+      "Keep public theme styling separate from administration styling."
+    ]
+  },
+  "repositoryStructure": {
+    "packages": {
+      "design-tokens": {
+        "description": "Primitive, semantic and component design tokens.",
+        "directories": [
+          "src/colors",
+          "src/typography",
+          "src/spacing",
+          "src/radius",
+          "src/themes"
+        ]
+      },
+      "ui": {
+        "description": "Reusable OpenEduro UI components.",
+        "directories": [
+          "src/components",
+          "src/forms",
+          "src/navigation",
+          "src/feedback",
+          "src/data-display"
+        ]
+      },
+      "theme-sdk": {
+        "description": "Public theme contracts, tokens and runtime.",
+        "directories": [
+          "src/contracts",
+          "src/tokens",
+          "src/runtime"
+        ]
+      },
+      "icons": {
+        "description": "Shared icon configuration and wrappers."
+      }
+    }
+  },
+  "implementationPriorities": [
+    {
+      "priority": 1,
+      "name": "Design tokens",
+      "scope": [
+        "Colors",
+        "Typography",
+        "Spacing",
+        "Radius",
+        "Shadows",
+        "Light and dark modes"
+      ]
+    },
+    {
+      "priority": 2,
+      "name": "Core UI primitives",
+      "scope": [
+        "Buttons",
+        "Inputs",
+        "Forms",
+        "Dialogs",
+        "Dropdowns",
+        "Navigation",
+        "Feedback components"
+      ]
+    },
+    {
+      "priority": 3,
+      "name": "Application layouts",
+      "scope": [
+        "Admin layout",
+        "Creator dashboard",
+        "Responsive sidebar",
+        "Topbar",
+        "Dashboard components"
+      ]
+    },
+    {
+      "priority": 4,
+      "name": "Theme SDK",
+      "scope": [
+        "Theme contracts",
+        "CSS variable mapping",
+        "Public page layouts",
+        "Theme isolation",
+        "Theme compatibility"
+      ]
+    },
+    {
+      "priority": 5,
+      "name": "Advanced components",
+      "scope": [
+        "Data tables",
+        "Charts",
+        "Rich text editor",
+        "Block editor",
+        "Media picker",
+        "Course builder"
+      ]
+    }
+  ]
+}

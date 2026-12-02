@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Zapis na lead magnet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#C2410C;text-decoration:none}a:hover{color:#9A3412}
+</style>
+</helmet>
+<div style="font-family: Geist, Arial, sans-serif; font-size: 15px; line-height: 1.55; color: #1C1917; background: #FFF7ED; min-height: 100vh; display: flex; flex-direction: column"><header style="border-bottom: 1px solid #FED7AA; background: #FFFFFF"><div style="max-width: 1120px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px"><a href="Storefront.dc.html" style="display: flex; align-items: center; gap: 10px; color: #1C1917"><span style="width: 32px; height: 32px; border-radius: 8px; background: #C2410C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">A</span><strong style="font-size: 18px; font-weight: 650">Akademia Anny</strong></a><nav aria-label="Strona" style="display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px"><a href="Storefront.dc.html" style="color: #44403C">Kursy</a><a href="BookingPage.dc.html" style="color: #44403C">Konsultacje</a><a href="LeadMagnet.dc.html" style="color: #44403C">Darmowy ebook</a><a href="StudentLogin.dc.html" style="color: #44403C; font-weight: 600">Zaloguj się</a></nav></div></header><main style="flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 40px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px"><div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: center"><div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 16px"><span style="align-self: flex-start; font-size: 13px; font-weight: 600; color: #9A3412; background: #FFEDD5; border-radius: 6px; padding: 4px 10px">Bezpłatnie · 5 lekcji e-mailem</span><h1 style="margin: 0; font-size: 40px; font-weight: 650; line-height: 1.15">Mini-kurs: 5 dni nawyków pewności siebie</h1><p style="margin: 0; font-size: 17px; color: #57534E">Codziennie jedna krótka lekcja i ćwiczenie na 10 minut. Bez spamu — wypiszesz się jednym kliknięciem.</p></div><div style="flex: 1 1 360px"><section style="background: #FFFFFF; border: 1px solid #FED7AA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px; "><form noValidate onSubmit="{{submit}}" style="display: flex; flex-direction: column; gap: 14px"><sc-if value="{{saved}}" hint-placeholder-val="{{ false }}"><div role="status" style="border: 1px solid #BBF7D0; background: #DCFCE7; color: #166534; border-radius: 8px; padding: 12px"><strong>Sprawdź skrzynkę.</strong> Kliknij link w e-mailu od Akademii Anny, aby potwierdzić zapis i dostać pierwszą lekcję.</div></sc-if><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between; gap: 8px"><label for="fname" style="font-weight: 500; color: #0F172A">Imię <span aria-hidden="true" style="color: #B91C1C">*</span></label><span style="font-size: 12px; color: #475569; font-family: 'Geist Mono', monospace">{{f.fname.len}}/40</span></span><input id="fname" type="text" value="{{f.fname.value}}" onChange="{{f.fname.onChange}}" onBlur="{{f.fname.onBlur}}" aria-invalid="{{f.fname.invalid}}" aria-describedby="fname-err" placeholder="" style="height: 40px; padding: 0 12px; border-radius: 8px; font: inherit; background: #FFFFFF; width: 100%; box-sizing: border-box; color: #0F172A; border: 1px solid {{f.fname.border}}; box-shadow: {{f.fname.ring}}"><sc-if value="{{f.fname.has}}" hint-placeholder-val="{{ false }}"><span id="fname-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.fname.err}}</span></sc-if></div><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="display: flex; justify-content: space-between; gap: 8px"><label for="email" style="font-weight: 500; color: #0F172A">E-mail <span aria-hidden="true" style="color: #B91C1C">*</span></label></span><input id="email" type="email" value="{{f.email.value}}" onChange="{{f.email.onChange}}" onBlur="{{f.email.onBlur}}" aria-invalid="{{f.email.invalid}}" aria-describedby="email-err" placeholder="" style="height: 40px; padding: 0 12px; border-radius: 8px; font: inherit; background: #FFFFFF; width: 100%; box-sizing: border-box; color: #0F172A; border: 1px solid {{f.email.border}}; box-shadow: {{f.email.ring}}"><sc-if value="{{f.email.has}}" hint-placeholder-val="{{ false }}"><span id="email-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.email.err}}</span></sc-if></div><div style="display: flex; flex-direction: column; gap: 4px"><label style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer"><input type="checkbox" checked="{{f.privacy.checked}}" onChange="{{f.privacy.onChange}}" aria-invalid="{{f.privacy.invalid}}" aria-describedby="privacy-err" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #C2410C; flex: none"><span>Zapoznałem(-am) się z <a href="#">polityką prywatności</a> <span style="color: #B91C1C">*</span></span></label><sc-if value="{{f.privacy.has}}" hint-placeholder-val="{{ false }}"><span id="privacy-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.privacy.err}}</span></sc-if></div><div style="display: flex; flex-direction: column; gap: 4px"><label style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer"><input type="checkbox" checked="{{f.news.checked}}" onChange="{{f.news.onChange}}" aria-invalid="{{f.news.invalid}}" aria-describedby="news-err" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #C2410C; flex: none"><span>Chcę też dostawać newsletter z nowościami (opcjonalnie)</span></label><sc-if value="{{f.news.has}}" hint-placeholder-val="{{ false }}"><span id="news-err" role="alert" style="font-size: 13px; color: #B91C1C">{{f.news.err}}</span></sc-if></div><button type="submit" style="height: 52px; border: 0; border-radius: 8px; background: #C2410C; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Wyślij mi mini-kurs</button></form></section></div></div></main><footer style="border-top: 1px solid #FED7AA; background: #FFFFFF"><div style="max-width: 1120px; margin: 0 auto; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px; color: #57534E"><span>© 2026 Akademia Anny · Anna Kowalska, NIP 525-000-00-00</span><span style="display: flex; gap: 16px; flex-wrap: wrap"><a href="#" style="color: #57534E">Regulamin</a><a href="#" style="color: #57534E">Polityka prywatności</a><a href="CertificateVerify.dc.html" style="color: #57534E">Weryfikacja certyfikatu</a><span>Działa na OpenEduro</span></span></div></footer></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+const CFG = {"fields": {"fname": {"required": true, "minLen": 2, "maxLen": 40}, "email": {"required": true, "email": true}, "privacy": {"checkbox": true, "required": true, "msg": "Potwierdź, że znasz politykę prywatności."}}, "init": {"fname": "", "email": "", "privacy": false, "news": false}, "opts": {}, "extraState": {}};
+const CUSTOM = null;
+const EXTRA = null;
+class Component extends DCLogic {
+  state = Object.assign({ v: Object.assign({}, CFG.init), touched: {}, submitted: false, saved: false }, CFG.extraState || {});
+  errors(v) {
+    const e = {};
+    for (const id of Object.keys(CFG.fields)) {
+      const r = CFG.fields[id];
+      if (r.whenEq && String(v[r.whenEq[0]]) !== String(r.whenEq[1])) continue;
+      if (r.whenTrue && !v[r.whenTrue]) continue;
+      const raw = v[id]; const s = raw == null ? '' : String(raw).trim();
+      if (r.checkbox) { if (r.required && !raw) e[id] = r.msg || 'To pole jest wymagane.'; continue; }
+      if (!s) { if (r.required) e[id] = r.reqMsg || 'To pole jest wymagane.'; continue; }
+      if (r.minLen && s.length < r.minLen) { const z = r.minLen, a = z % 10, b = z % 100; e[id] = 'Minimum ' + z + ' ' + (z === 1 ? 'znak' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'znaki' : 'znaków') + '.'; continue; }
+      if (r.maxLen && s.length > r.maxLen) { e[id] = 'Maksymalnie ' + r.maxLen + ' znaków (teraz ' + s.length + ').'; continue; }
+      if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s)) { e[id] = 'Wpisz poprawny adres e-mail, np. anna@domena.pl.'; continue; }
+      if (r.https && !/^https:\/\/[^\s\/]+\.[^\s]+$/.test(s)) { e[id] = 'Adres musi zaczynać się od https:// i zawierać domenę.'; continue; }
+      if (r.pattern && !new RegExp(r.pattern).test(s)) { e[id] = r.patternMsg; continue; }
+      if (r.num) {
+        const n = Number(s.replace(',', '.'));
+        if (!isFinite(n)) { e[id] = 'Wpisz liczbę.'; continue; }
+        if (r.int && !Number.isInteger(n)) { e[id] = 'Wpisz liczbę całkowitą.'; continue; }
+        if (r.min != null && n < r.min) { e[id] = (r.minMsg || 'Najmniejsza wartość to ' + r.min + (r.unit || '') + '.'); continue; }
+        if (r.max != null && n > r.max) { e[id] = (r.maxMsg || 'Największa wartość to ' + r.max + (r.unit || '') + '.'); continue; }
+      }
+      if (r.taken && r.taken.indexOf(s.toLowerCase()) >= 0) { e[id] = r.takenMsg; continue; }
+      if (r.match && s !== String(v[r.match] || '').trim()) { e[id] = r.matchMsg; continue; }
+    }
+    if (CUSTOM) Object.assign(e, CUSTOM.call(this, v, e) || {});
+    if (CFG.scoped) {  // pola przypisane do zakresu (np. wybrany krok lejka) walidujemy tylko, gdy ten zakres jest aktywny
+      const sc = this.state.scope;
+      Object.keys(e).forEach(function (k) { const f = CFG.fields[k]; if (f && f.scope && f.scope !== sc) delete e[k]; });
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg(), map = CFG.fieldDlg || {};
+      Object.keys(e).forEach(function (k) { const d = map[k] || 'brak'; if (d !== cur) delete e[k]; });
+    }
+    return e;
+  }
+  curDlg() { return this.state.dlg != null ? this.state.dlg : (this.props.dialog || 'brak'); }
+  ratio(h) { const L = function (x) { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; const l = 0.2126 * L(h.substr(1, 2)) + 0.7152 * L(h.substr(3, 2)) + 0.0722 * L(h.substr(5, 2)); return 1.05 / (l + 0.05); }
+  plural(n) { const a = n % 10, b = n % 100; return n === 1 ? 'pole' : (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'pola' : 'pól'; }
+  renderVals() {
+    const self = this, v = this.state.v, e = this.errors(v), f = {};
+    for (const id of Object.keys(CFG.init)) {
+      const show = (this.state.submitted || this.state.touched[id]) ? (e[id] || '') : '';
+      const val = v[id] == null ? '' : v[id];
+      const opt = {};
+      (CFG.opts[id] || []).forEach(function (o) { opt[o] = String(val) === o; });
+      f[id] = { value: val, checked: !!val, err: show, has: !!show, ok: !show, invalid: show ? 'true' : 'false', opt: opt,
+        border: show ? '#DC2626' : '#CBD5E1', ring: show ? '0 0 0 3px #FEE2E2' : 'none', len: String(val).length,
+        onChange: function (ev) { const t = ev.target; const nv = {}; nv[id] = t.type === 'checkbox' ? t.checked : t.value; self.setState({ v: Object.assign({}, self.state.v, nv), saved: false }); },
+        onBlur: function () { const nt = {}; nt[id] = true; self.setState({ touched: Object.assign({}, self.state.touched, nt) }); } };
+    }
+    const count = Object.keys(e).length, shown = this.state.submitted ? count : 0;
+    const view = this.props.state || 'normal';
+    const base = { f: f, view: view,
+      submit: function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); self.setState({ submitted: true, saved: count === 0 }); },
+      showSummary: shown > 0, summary: 'Popraw ' + shown + ' ' + this.plural(shown) + ', aby zapisać.',
+      saved: !!this.state.saved && count === 0 };
+    if (CFG.tabOrder) {
+      const tab = this.state.tab || CFG.tabOrder[0][0], sub = this.state.submitted;
+      base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); let first = null; CFG.tabOrder.forEach(function (t) { if (!first && Object.keys(e).some(function (k) { return CFG.tabs[k] === t[0]; })) first = t[0]; }); self.setState({ submitted: true, saved: count === 0, tab: first || tab }); };
+      base.tabBtns = CFG.tabOrder.map(function (t) { const n = sub ? Object.keys(e).filter(function (k) { return CFG.tabs[k] === t[0]; }).length : 0; const on = t[0] === tab;
+        return { label: t[1], sel: on ? 'true' : 'false', fg: on ? '#9A3412' : '#475569', bd: on ? '#C2410C' : 'transparent', fw: on ? '600' : '500', n: n, hasErr: n > 0, go: function () { self.setState({ tab: t[0] }); } }; });
+      CFG.tabOrder.forEach(function (t) { base['isTab_' + t[0]] = t[0] === tab; });
+    }
+    if (CFG.list) {
+      const L = CFG.list, norm = function (s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'); };
+      const nq = norm((this.state.q || '').trim());
+      const all = L.rows.filter(function (r) { return !nq || L.search.some(function (k) { return norm(r[k]).indexOf(nq) >= 0; }); });
+      const ps = L.pageSize, pages = Math.max(1, Math.ceil(all.length / ps)), page = Math.min(this.state.page || 1, pages);
+      const B = { neutral: ['#F1F5F9', '#334155'], ok: ['#DCFCE7', '#166534'], warn: ['#FEF3C7', '#92400E'], bad: ['#FEE2E2', '#991B1B'], info: ['#FFF7ED', '#9A3412'] };
+      base.rows = all.slice((page - 1) * ps, page * ps).map(function (r) { const o = Object.assign({}, r); if (L.rowAct) { o.act = function () { const nv = {}; Object.keys(L.rowAct.set || {}).forEach(function (k) { nv[k] = r[L.rowAct.set[k]]; }); self.setState({ dlg: L.rowAct.dlg, v: Object.assign({}, self.state.v, nv), submitted: false, touched: {}, saved: false }); }; } (L.badges || []).forEach(function (k) { const c = B[r[k + 'K'] || 'neutral']; o[k + '_bg'] = c[0]; o[k + '_fg'] = c[1]; }); return o; });
+      base.q = this.state.q || ''; base.qTxt = (this.state.q || '').trim();
+      base.onQ = function (ev) { self.setState({ q: ev.target.value, page: 1 }); };
+      base.clearQ = function () { self.setState({ q: '', page: 1 }); };
+      base.hasRows = all.length > 0; base.noResults = all.length === 0;
+      base.rangeTxt = all.length ? ((page - 1) * ps + 1) + '–' + Math.min(page * ps, all.length) + ' z ' + all.length : '0 wyników';
+      base.pageBtns = []; for (let i = 1; i <= pages; i++) { const on = i === page, n = i; base.pageBtns.push({ n: n, cur: on ? 'page' : 'false', bg: on ? '#FFF7ED' : '#FFFFFF', fg: on ? '#9A3412' : '#334155', bd: on ? '#C2410C' : '#CBD5E1', go: function () { self.setState({ page: n }); } }); }
+      base.prev = function () { self.setState({ page: Math.max(1, page - 1) }); }; base.next = function () { self.setState({ page: Math.min(pages, page + 1) }); };
+      base.prevDis = page === 1; base.nextDis = page === pages; base.prevOp = page === 1 ? '0.45' : '1'; base.nextOp = page === pages ? '0.45' : '1';
+    }
+    if (CFG.dialogs) {
+      const cur = this.curDlg();
+      CFG.dialogs.forEach(function (n) { base['dlg_' + n] = cur === n; base['open_' + n] = function () { self.setState({ dlg: n, submitted: false, touched: {}, saved: false }); }; });
+      base.closeDlg = function () { self.setState({ dlg: 'brak', submitted: false, touched: {} }); };
+      if (cur !== 'brak') { const inner = base.submit; base.submit = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (count === 0) { self.setState({ dlg: 'brak', submitted: false, touched: {}, saved: true }); } else { inner(ev); } }; }
+    }
+    ['normal', 'empty', 'loading', 'error', 'limit'].forEach(function (k) { base['is_' + k] = view === k; });
+    base.not_limit = view !== 'limit';
+    return Object.assign(base, EXTRA ? EXTRA.call(this, v, e) : {});
+  }
+}
+</script>
+</body>
+</html>

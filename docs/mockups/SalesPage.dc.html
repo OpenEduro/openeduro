@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Strona sprzedażowa kursu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFF7ED}
+a{color:#C2410C;text-decoration:none}a:hover{color:#9A3412}
+</style>
+</helmet>
+<div style="font-family: Geist, Arial, sans-serif; font-size: 16px; line-height: 1.6; color: #1C1917; background: #FFF7ED">
+  <header style="border-bottom: 1px solid #FED7AA; background: #FFFFFF">
+    <div style="max-width: 1120px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+      <a href="Storefront.dc.html" style="color: #1C1917; font-size: 18px; font-weight: 650">Akademia Anny</a>
+      <nav aria-label="Strona" style="display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px">
+        <a href="Storefront.dc.html" style="color: #44403C">Kursy</a><a href="BookingPage.dc.html" style="color: #44403C">Konsultacje</a><a href="LeadMagnet.dc.html" style="color: #44403C">Darmowy ebook</a><a href="StudentLogin.dc.html" style="color: #44403C; font-weight: 600">Zaloguj się</a>
+      </nav>
+    </div>
+  </header>
+  <section style="max-width: 1120px; margin: 0 auto; padding: 64px 24px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+    <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <span style="align-self: flex-start; font-size: 13px; font-weight: 600; color: #9A3412; background: #FFEDD5; border-radius: 6px; padding: 4px 10px">Kurs online · 9 lekcji · certyfikat ukończenia</span>
+      <h1 style="margin: 0; font-size: 44px; font-weight: 650; line-height: 1.12">Mów o swoich sukcesach pewnie — bez poczucia winy</h1>
+      <p style="margin: 0; font-size: 18px; color: #57534E">Praktyczny kurs dla osób, które robią świetną robotę, ale nie umieją o niej mówić na spotkaniach, w ocenach rocznych i rozmowach o podwyżce.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <a href="Checkout.dc.html" style="display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 8px; background: #C2410C; color: #FFFFFF; font-weight: 600; font-size: 16px">Dołącz za 497 zł</a>
+        <a href="#program" style="display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 8px; border: 1px solid #FDBA74; color: #9A3412; font-weight: 600; background: #FFFFFF">Zobacz program</a>
+      </div>
+      <span style="font-size: 14px; color: #57534E">Dostęp bez limitu czasu · płatność BLIK, kartą lub przelewem</span>
+    </div>
+    <div role="img" aria-label="Miejsce na zdjęcie autorki" style="flex: 1 1 360px; min-height: 360px; border-radius: 20px; background: #FFEDD5; display: flex; align-items: center; justify-content: center; color: #9A3412; font-size: 14px">[Zdjęcie autorki]</div>
+  </section>
+  <section style="background: #FFFFFF; border-block: 1px solid #FED7AA">
+    <div style="max-width: 1120px; margin: 0 auto; padding: 56px 24px; display: flex; flex-direction: column; gap: 24px">
+      <h2 style="margin: 0; font-size: 30px; font-weight: 650">Dla kogo jest ten kurs</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <sc-for list="{{forWho}}" as="f" hint-placeholder-count="3">
+          <div style="border: 1px solid #FED7AA; border-radius: 12px; padding: 20px; background: #FFF7ED"><strong style="display: block; margin-bottom: 6px; font-size: 17px">{{f.t}}</strong><span style="color: #57534E; font-size: 15px">{{f.d}}</span></div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+  <section id="program" style="max-width: 1120px; margin: 0 auto; padding: 56px 24px; display: flex; flex-wrap: wrap; gap: 40px">
+    <div style="flex: 1 1 280px; min-width: 0">
+      <h2 style="margin: 0 0 8px; font-size: 30px; font-weight: 650">Program</h2>
+      <p style="margin: 0; color: #57534E">3 moduły, 9 lekcji wideo, karty pracy, quizy i egzamin końcowy z certyfikatem.</p>
+    </div>
+    <div style="flex: 2 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{modules}}" as="m" hint-placeholder-count="3">
+        <details style="background: #FFFFFF; border: 1px solid #FED7AA; border-radius: 12px; padding: 16px 20px">
+          <summary style="cursor: pointer; font-weight: 600; font-size: 17px">{{m.t}} <span style="font-weight: 400; color: #57534E; font-size: 14px">· {{m.meta}}</span></summary>
+          <p style="margin: 10px 0 0; color: #57534E; font-size: 15px">{{m.d}}</p>
+        </details>
+      </sc-for>
+    </div>
+  </section>
+  <section style="background: #FFFFFF; border-block: 1px solid #FED7AA">
+    <div style="max-width: 1120px; margin: 0 auto; padding: 56px 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center">
+        <h2 style="margin: 0; font-size: 30px; font-weight: 650">Wybierz wariant</h2>
+        <p style="margin: 0; color: #57534E">Płacisz raz. Opinie kursantów pojawią się tutaj po pierwszej edycji.</p>
+        <blockquote style="margin: 8px 0 0; padding: 16px 20px; border-left: 0; border: 1px dashed #FDBA74; border-radius: 12px; color: #57534E; font-size: 15px">[Opinia kursanta — wstaw prawdziwą wypowiedź z imieniem i zgodą]</blockquote>
+      </div>
+      <sc-for list="{{plans}}" as="p" hint-placeholder-count="2">
+        <div style="flex: 1 1 280px; min-width: 0; border: {{p.border}}; border-radius: 16px; padding: 24px; background: #FFF7ED; display: flex; flex-direction: column; gap: 12px">
+          <span style="font-weight: 600; font-size: 17px">{{p.name}}</span>
+          <span style="font-size: 36px; font-weight: 650; line-height: 1.15">{{p.price}}</span>
+          <sc-for list="{{p.items}}" as="i" hint-placeholder-count="3"><span style="font-size: 15px; color: #44403C">✓ {{i}}</span></sc-for>
+          <a href="Checkout.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 8px; background: {{p.btnBg}}; color: {{p.btnFg}}; border: 1px solid #C2410C; font-weight: 600">{{p.cta}}</a>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+  <section style="max-width: 760px; margin: 0 auto; padding: 56px 24px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0 0 8px; font-size: 30px; font-weight: 650">Pytania</h2>
+    <sc-for list="{{faq}}" as="q" hint-placeholder-count="4">
+      <details style="border-bottom: 1px solid #FED7AA; padding: 12px 0"><summary style="cursor: pointer; font-weight: 600">{{q.q}}</summary><p style="margin: 8px 0 0; color: #57534E; font-size: 15px">{{q.a}}</p></details>
+    </sc-for>
+  </section>
+  <footer style="border-top: 1px solid #FED7AA; padding: 24px; text-align: center; font-size: 13px; color: #57534E">© Anna Kowalska · Regulamin · Polityka prywatności · <span>Działa na OpenEduro</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      forWho: [
+        { t: 'Specjaliści i specjalistki', d: 'Robisz dobrą robotę, ale na spotkaniach zabiera głos ktoś inny.' },
+        { t: 'Osoby przed oceną roczną', d: 'Chcesz pokazać efekty pracy konkretnie i bez stresu.' },
+        { t: 'Nowi liderzy zespołów', d: 'Chcesz mówić o wynikach zespołu i swoich bez umniejszania.' }
+      ],
+      modules: [
+        { t: 'Moduł 1 · Fundamenty', meta: '3 lekcje', d: 'Skąd bierze się niepewność, mapa sytuacji, krótki quiz.' },
+        { t: 'Moduł 2 · Komunikacja', meta: '4 lekcje', d: 'Asertywne „nie”, feedback, mówienie o sukcesach, zadanie nagraniowe z oceną.' },
+        { t: 'Moduł 3 · Praktyka', meta: '2 lekcje', d: 'Trudne rozmowy z przełożonym i egzamin końcowy z certyfikatem ukończenia.' }
+      ],
+      plans: [
+        { name: 'Kurs', price: '497 zł', items: ['9 lekcji wideo i karty pracy', 'Quizy i certyfikat ukończenia', 'Dostęp do społeczności kursu'], cta: 'Wybieram kurs', btnBg: '#FFFFFF', btnFg: '#9A3412', border: '1px solid #FED7AA' },
+        { name: 'Kurs + konsultacja', price: '897 zł', items: ['Wszystko z wariantu Kurs', 'Konsultacja 1:1 (60 min, online)', 'Rezerwacja terminu po zakupie'], cta: 'Wybieram z konsultacją', btnBg: '#C2410C', btnFg: '#FFFFFF', border: '2px solid #C2410C' }
+      ],
+      faq: [
+        { q: 'Jak długo mam dostęp?', a: 'Bez limitu czasu, łącznie z przyszłymi aktualizacjami kursu.' },
+        { q: 'Czy dostanę fakturę?', a: 'Tak, faktura jest wystawiana automatycznie po płatności.' },
+        { q: 'Czy certyfikat to formalne kwalifikacje?', a: 'Nie. Certyfikat potwierdza ukończenie szkolenia, nie jest dokumentem kwalifikacji zawodowych.' },
+        { q: 'Jak zarezerwować konsultację?', a: 'Po zakupie wariantu z konsultacją wybierasz termin w kalendarzu w strefie kursanta.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

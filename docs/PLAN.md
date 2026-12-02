@@ -1,0 +1,224 @@
+# OpenEduro — delivery plan
+
+This file is the scope and order of work for the open-source app. Architecture decisions behind it are in `docs/adr/`.
+Work top to bottom. Mark items `[x]` when merged. When scope changes, update this file in the same PR.
+
+**Estimate:** about 57–72 weeks of work for one person with AI assistance, ±30–50%.
+**Milestones:**
+
+- private beta after Phase 3 (around months 5–6);
+- public launch after Phase 7 (around months 16–17).
+
+| Phase | Scope                                                                                                      | Weeks (cumulative) | Exit                                                                                   |
+| ----- | ---------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| 0     | Repo, tooling, ECC, first ADRs                                                                             | — (week 1)         | CI green on empty skeleton                                                             |
+| 1     | Foundation: tenancy + RLS, auth, module system, i18n, app shell, onboarding, usage counters, Puck prototype | 1–10               | Creator can sign up, finish onboarding, see the dashboard; tenant isolation tests pass |
+| 2     | Courses + video                                                                                            | 11–17              | Creator builds a course with video lessons; student watches it                         |
+| 3     | Sales                                                                                                      | 18–22              | Student pays via Stripe Connect and gets access → **private beta**                     |
+| 4     | Page builder (Puck, per-device controls) + Theme SDK                                                       | 23–38              | Sales pages built in the builder, theme switch works                                   |
+| 4b    | Funnels (canvas editor, A/B, mailing integration, in-checkout offers)                                      | 39–50              | Reference funnel ebook → webinar → course runs end to end                              |
+| 5     | Quizzes, certificates, bookings                                                                            | 51–57              | Exam → certificate → public verification; paid 1:1 booking                             |
+| 6     | Community                                                                                                  | 58–63              | Posts, comments, reports, moderation                                                   |
+| 7     | Content translation, public API + webhooks, data export, self-host package                                 | 64–72              | `docker compose up` works on a clean machine → **public launch**                       |
+
+---
+
+## Phase 0 — Setup (week 1)
+
+- [x] **Repository bootstrap.** Open-source repo with `CLAUDE.md`, `docs/` and guards that keep private material out (`.gitignore` for `docs/decisions.md` and `ee/`).
+- [ ] **ECC (development tool only).** Install it with one method only. Do not stack a manual install on top of the plugin.
+  - [x] Inside Claude Code run `/plugin marketplace add https://github.com/affaan-m/ECC`, then `/plugin install ecc@ecc`. The alternative is the guided setup: `npx ecc-universal@2.2.3 setup`.
+  - [ ] Plugins cannot ship rules, so copy them by hand into the project: `.claude/rules/ecc/common/` and `.claude/rules/ecc/typescript/`. Copy the whole directories from a clone of the ECC repo.
+  - Plugin hooks load automatically and stay on. Never copy plugin hooks into `settings.json`, because they would run twice.
+  - Prerequisites: Node.js 18+, Git, Claude Code 2.1+.
+- [ ] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
+- [ ] **Licensing files.**
+  - [ ] `LICENSE` (AGPL-3.0) at the root.
+  - [ ] `CONTRIBUTING.md` stating that a CLA is required before the first external PR, and that external PRs are not accepted until it is in place. The CLA text needs a lawyer.
+  - [ ] Dependency license check: permissive licenses only.
+- [ ] **Tooling.** TypeScript strict, ESLint, Prettier, Vitest and Playwright configured once in `packages/config`.
+- [ ] **CI.** GitHub Actions running install → lint → typecheck → test → build → e2e on each PR, with Postgres as a service. `scripts/ci/local.sh` runs the same steps locally.
+- [ ] **Local stack.** `docker compose` with Postgres, plus `pnpm dev`. (`db:migrate` and `db:seed` arrive with MikroORM in 1.1.)
+- [ ] **Initial ADRs** in `docs/adr/`:
+  - [ ] 0001 Modular monolith, framework-agnostic modules
+  - [ ] 0002 Multi-tenancy: shared DB + `tenant_id` + RLS
+  - [ ] 0003 Technology stack
+  - [ ] 0004 Open core: public AGPL core + private commercial repository
+  - [ ] 0005 Module/plugin contract `defineModule`
+  - [ ] 0006 i18n: two layers
+  - [ ] 0007 Video provider adapter, Bunny first
+
+## Phase 1 — Foundation (weeks 1–10)
+
+### 1.1 Database and tenancy
+
+- [ ] **`packages/db`.**
+  - [ ] MikroORM setup with a base entity carrying `tenant_id`.
+  - [ ] RLS policies through MikroORM's native RLS support.
+  - [ ] Tenant context set per transaction, safe with connection pooling.
+- [ ] **Test helper.** `packages/testing` gets a helper that creates two tenants and asserts cross-tenant reads and writes fail. Every module must use it.
+- [ ] **Scripts.** `pnpm db:migrate` (MikroORM + Better Auth CLI) and `pnpm db:seed` (demo tenant "Akademia Anny").
+- [ ] **Done when:** a sample table plus its isolation test pass in CI.
+
+### 1.2 Auth and organizations
+
+- [ ] **Setup.** Better Auth + organization plugin in the `auth` schema, migrated with its CLI. Organization = tenant.
+- [ ] **Screens.** `Login`, `Register` (password strength, terms), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google is included.
+- [ ] **Done when:**
+  - [ ] Playwright covers sign up → verify email → log in → reset password.
+  - [ ] Rate limiting is on for login (5 failed attempts → 15 min lock).
+
+### 1.3 Module system and events
+
+- [ ] **`defineModule` and module registry.**
+  - [ ] Each module contributes its routes, admin pages, settings, jobs, migrations and i18n messages.
+  - [ ] Typed in-process event bus. Events that need retries or a delay go through pg-boss jobs in `apps/worker`.
+- [ ] **Done when:** a sample module registers, emits an event, and a second module reacts in a job.
+
+### 1.4 i18n
+
+- [ ] **Messages.** next-intl. Module JSON messages are merged with DB overrides. PL and EN, with a fallback to the default language.
+- [ ] **Done when:** a missing key falls back, a DB override wins, and nothing user-facing is hardcoded (enforced by a lint rule).
+
+### 1.5 Design tokens, UI kit and app shell
+
+- [ ] **Tokens.** `packages/design-tokens` built from `docs/design-system.json`, as CSS variables for light and dark. Apply the WCAG AA contrast fixes:
+  - status text uses darker shades (`#166534`, `#92400E`);
+  - `textMuted` is never used for text;
+  - the Warm theme primary is `#C2410C`.
+- [ ] **UI kit.** `packages/ui` on shadcn/ui:
+  - Button, Input, Select, Checkbox, Radio cards, Textarea with counter;
+  - Dialog, Snackbar, Tabs, Breadcrumbs, Badge, Card, EmptyState, Skeleton, Progress;
+  - **DataList** (search + pagination + no-results + empty/loading/error/limit states);
+  - **Form** with inline errors, error summary and a sticky save bar;
+  - **FullScreenEditor** shell.
+- [ ] **Creator shell.** Topbar (logo, global search, help, avatar → `Account`) and the grouped sidebar with "Utwórz" and an empty usage extension slot (filled only by a hosted edition). Mockup: `Main`.
+- [ ] **Done when:**
+  - [ ] Components have tests and keyboard navigation.
+  - [ ] axe checks pass in Playwright on the shell.
+
+### 1.6 Onboarding and tenant setup
+
+- [ ] **8 steps** (mockups `Onboarding1`–`Onboarding8`): About you → Platform (name, unique subdomain) → Brand (logo, color with contrast ≥ 4.5:1) → Language & currency → Invoice data (NIP checksum, VAT status) → Payments (Stripe Connect link) → First course or import → Done.
+  - Only Platform and Language & currency are required. Skipped steps become items in the dashboard "Dokończ konfigurację" list.
+- [ ] **Tenant resolution** by subdomain. Custom domain comes later.
+- [ ] **Done when:** e2e completes onboarding with skips, and the dashboard shows the correct checklist.
+
+### 1.7 Dashboard and account
+
+- [ ] **`Main`:** setup checklist, KPI tiles, to-do list, recent orders, courses. Use real empty states until the data exists.
+- [ ] **`Account`:** profile, password change, TOTP two-factor authentication, sessions.
+- [ ] **`SearchResults`:** global search across modules, extended phase by phase.
+- [ ] **`DataPrivacy`:** data export and account deletion.
+
+### 1.8 Usage counters and limits extension point
+
+- [ ] **Usage counters.** Active students per month, courses, products, communities, pages, funnels, watch hours, storage, seats.
+- [ ] **Limits extension point.** A typed contract that modules call before creating counted things. The open-source default allows everything; a hosted edition can implement it. Hitting a limit never cuts off access.
+- [ ] **Done when:** counters are unit-tested, and the app runs with the default (no limits) end to end.
+
+### 1.9 Puck prototype (2 weeks, time-boxed)
+
+- [ ] **Goal.** Prove per-device controls (desktop / tablet / mobile) for spacing, size, typography and alignment, implemented as custom Puck fields. Content stored as JSON and rendered with `<Render>`.
+- [ ] **Output.** ADR 0008 with the result. If it fails, propose a different builder approach before Phase 4.
+
+## Phase 2 — Courses and video (weeks 11–17)
+
+- [ ] **Course module.**
+  - Courses, modules and lessons (video / text / audio), with drag-and-drop ordering plus up/down buttons.
+  - Drip release, completion rules, free preview lessons, access duration, prerequisites, capacity.
+- [ ] **Video module.**
+  - Adapter interface with the Bunny Stream implementation: resumable direct upload (TUS), status webhooks with signature verification, signed playback.
+  - Watch-hour counter per tenant. The creator can also choose their own Bunny or Cloudflare account.
+  - Open item: one Bunny library per tenant vs a shared library.
+- [ ] **Creator screens.** `CourseList`, `NewCourse`, `CourseEditor` (Program tab), `ModuleEditor`, `LessonEditor` (full screen, upload states), `CourseStudents`, `CourseSettings`, `SettingsVideo`.
+- [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
+- [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
+
+## Phase 3 — Sales → private beta (weeks 18–22)
+
+- [ ] **Payments module.**
+  - Stripe Connect onboarding with states (not connected / verifying / connected / needs action).
+  - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
+  - Refunds, plus subscriptions and installments with card.
+- [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).
+- [ ] **Coupons**, and the **"Dodaj do koszyka teraz"** offers under the checkout summary: at most 2 offers, added to the same payment.
+- [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
+- [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
+- [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail`.
+- [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
+- [ ] **Done when:** e2e in Stripe test mode covers buying a course with a coupon and an added offer, getting access, and a refund that removes access. Then run `/security-scan` and **open the private beta**.
+
+## Phase 4 — Builder and Theme SDK (weeks 23–38)
+
+- [ ] **Pages module.**
+  - Puck editor with sections, containers and columns, plus per-device controls (based on the 1.9 result).
+  - Templates, publishing and versioning.
+- [ ] **Theme SDK.**
+  - Tokens map to CSS variables.
+  - Theme components are registered as Puck blocks, carry version metadata and are isolated from Core UI.
+  - In Cloud, only official or verified code themes are allowed.
+- [ ] **Screens.** `PagesList`, `Builder`, `SalesPage`, `LeadMagnet`, `SettingsBrand` (domain, theme, contrast check).
+
+## Phase 4b — Funnels (weeks 39–50)
+
+- [ ] **Funnels module.** A funnel is a graph of steps: page, action, wait, condition, A/B split, go-to.
+- [ ] **Canvas editor** (mockup `Funnel`, modeled on the MailerLite automation editor):
+  - vertical flow, "+" between steps, Yes/No branches;
+  - a settings panel for the selected step;
+  - stats mode and zoom;
+  - "Publish" validates every step and points to the incomplete ones.
+- [ ] **Mailing integration.** Adapter with MailerLite and ActiveCampaign. Funnel events add tags at the provider. Webhooks.
+- [ ] **Analytics and A/B.**
+  - Conversion per step. A/B tests: traffic split, minimum 100 visits per variant, automatic winner.
+  - Open item: cookie consent / ePrivacy for A/B and step tracking, to check with a lawyer.
+- [ ] **Screens.** `FunnelsList`, `Funnel`.
+
+## Phase 5 — Quizzes, certificates, bookings (weeks 51–57)
+
+- [ ] **Quizzes.** Question types single, multi, true/false and open. Question pool, attempts, time limit, pass threshold. Open answers are graded by hand.
+- [ ] **Assignments.** File, recording or text submissions. Grading with points and feedback, "needs changes" with attempts.
+- [ ] **Certificates.** Templates, numbering `PREFIX-YYYY-NNNNNN`, QR code, a public verification page (valid / revoked / expired / not found) and revocation.
+- [ ] **Bookings.**
+  - Availability, meeting types, buffers, notice period and cancellation policy.
+  - Google Calendar busy-time sync, Meet and Zoom links. Paid bookings go through checkout.
+  - No health data.
+- [ ] **Creator screens.** `AssignmentEditor`, `QuizEditor`, `Grading`, `CertificateEditor`, `CertificatesIssued`, `Bookings`, `Availability`.
+- [ ] **Student and public screens.** `StudentQuiz`, `StudentAssignment`, `StudentCertificate`, `StudentBookings`, `BookingPage`, `CertificateVerify`. Emails `EmailBooking`, `EmailGraded`, `EmailCertificate`.
+
+## Phase 6 — Community (weeks 58–63)
+
+- [ ] **Community module.**
+  - Access types: course-linked, paid (subscription) or private.
+  - Posts and comments, link policy, pre-approval option, banned words.
+  - Reports and a moderation queue.
+- [ ] **Screens.** `Communities`, `CommunitySettings` (Settings / Moderation tabs), `Community`.
+
+## Phase 7 — Completion → public launch (weeks 64–72)
+
+- [ ] **Content translation.** Per-entity translation tables, with a translation editor (`Translations`). A language cannot be published while required fields are missing.
+- [ ] **Public API and webhooks.** Versioned REST API, API keys, webhooks with signatures (`SettingsIntegrations`).
+- [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them.
+- [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
+- [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required.
+- [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
+
+---
+
+## Open items (resolve before the phase that needs them)
+
+- Bunny library per tenant vs shared. Needed in 2.
+- Puck per-device controls feasibility. Settled in 1.9.
+- **Legal:**
+  - CLA text (blocks the first external contribution);
+  - A/B tests and cookie consent;
+  - health data requirements before supporting health-related professions (psychologists, therapists).
+
+## How to use this plan with Claude Code
+
+1. **Pick the next unchecked item.** Use the item text and the mockup names as the prompt, e.g. `/ecc:plan "1.2 Auth: Login, Register, ForgotPassword, NewPassword per docs/mockups"`.
+2. **Get the plan approved** by the developer. No implementation before explicit approval.
+3. **Implement it** with the `tdd-workflow` skill. Follow the validation rules defined in each mockup's script (the `CFG.fields` object inside the `.dc.html` file).
+4. **Add Playwright e2e tests and manual test cases** (`docs/test-cases/<item>.md`) for the change, in the same PR.
+5. **Before merging,** run `/code-review`, plus `/security-scan` where `CLAUDE.md` requires it. Then run `/test-coverage` and `/update-docs`.
+6. **Tick the item** in this file and add an entry to `docs/phases/phase-<N>.md`, both within the same PR.
