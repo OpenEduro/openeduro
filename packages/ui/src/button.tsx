@@ -53,5 +53,4 @@ export function Button({
     return <Slot.Root className={classes} {...props} {...disabledProps} />;
   }
   return <button type={type ?? 'button'} className={classes} disabled={disabled} {...props} />;
-  return <button type={type ?? 'button'} className={classes} {...props} />;
 }

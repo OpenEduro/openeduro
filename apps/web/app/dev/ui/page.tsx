@@ -15,6 +15,7 @@ import {
 } from '@openeduro/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { CompositeDemo } from './composite-demo';
 
 // Component reference for e2e and accessibility checks; only served when ENABLE_UI_SHOWCASE=1.
 export default async function UiShowcasePage() {
@@ -74,6 +75,7 @@ export default async function UiShowcasePage() {
           <Skeleton className="h-4 w-1/2" />
         </CardContent>
       </Card>
+      <CompositeDemo />
     </main>
   );
 }

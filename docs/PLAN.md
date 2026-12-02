@@ -91,10 +91,10 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
   - the Warm theme primary is `#C2410C` (public themes, Phase 4).
 - [ ] **UI kit.** `packages/ui` on shadcn/ui:
   - [x] (1.5a) Button, Input, Select, Checkbox, Radio cards, Textarea with counter, Badge, Card, Skeleton, Progress;
-  - (1.5b) Dialog, Snackbar, Tabs, Breadcrumbs, EmptyState;
-  - **DataList** (search + pagination + no-results + empty/loading/error/limit states);
-  - **Form** with inline errors, error summary and a sticky save bar;
-  - **FullScreenEditor** shell.
+  - [x] (1.5b) Dialog, Snackbar, Tabs, Breadcrumbs, EmptyState;
+  - [x] **DataList** (search + pagination + no-results + empty/loading/error/limit states);
+  - [x] **Form** with inline errors, error summary and a sticky save bar;
+  - [x] **FullScreenEditor** shell.
 - [ ] **Creator shell.** Topbar (logo, global search, help, avatar → `Account`) and the grouped sidebar with "Utwórz" and an empty usage extension slot (filled only by a hosted edition). Mockup: `Main`.
 - [ ] **Done when:**
   - [ ] Components have tests and keyboard navigation.
