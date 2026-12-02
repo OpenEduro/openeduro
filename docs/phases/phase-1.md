@@ -140,4 +140,5 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
 - **Deviations:**
   - The snackbar is our own small component instead of Radix Toast. Radix's announcements were not deterministic in tests, and it has built-in English screen-reader texts.
   - axe caught a list-semantics error in the first version (`role="status"` on a list); the status region now uses plain elements.
+  - Fix from 1.5a: `Button` had a leftover unreachable second `return`. Neither lint nor typecheck caught it, because typescript-eslint turns off `no-unreachable` and `tsc` only hints by default. The duplicate `return` is removed, and `allowUnreachableCode: false` is set in `tsconfig.base.json`, so this is now error TS7027 in every package.
 - **Follow-ups:** 1.5c creator shell.
