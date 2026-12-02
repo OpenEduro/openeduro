@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e"
+    "test:e2e": "turbo run test:e2e",
+    "db:migrate": "pnpm --filter @openeduro/db migrate"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",

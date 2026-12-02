@@ -1,0 +1,25 @@
+{
+  "name": "@openeduro/testing",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mikro-orm/core": "^7.2.13",
+    "@mikro-orm/postgresql": "^7.2.13",
+    "@openeduro/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@openeduro/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

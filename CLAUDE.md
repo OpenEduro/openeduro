@@ -43,6 +43,8 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
    - Every business table has a `tenant_id` column and RLS enabled in its first migration.
    - Tenant context is set per transaction. Never query business data outside a tenant-scoped transaction.
    - Every new business table gets an automated cross-tenant isolation test: reading another tenant's row must fail.
+   - How (ADR 0008): spread `tenantProperties` and `tenantScoped` from `@openeduro/db` into `defineEntity()`, access data only inside `withTenant()`, and test every tenant-scoped entity with `expectTenantIsolation()` from `@openeduro/testing`.
+   - The app connects only through `connectApp()` as `openeduro_app` (`DATABASE_URL`); the owner connection (`DATABASE_ADMIN_URL`) is for migrations only. Never build SQL from user input: RLS does not stop code that runs arbitrary SQL.
 4. **Open core boundary.**
    - This repository is the open-source core (AGPL-3.0). Commercial features (SSO, advanced roles, audit, multiple organizations, agency white-label) and OpenEduro Cloud (hosting, billing, plan limits) live in a separate private repository.
    - The core never imports, references or assumes that code. Commercial code plugs in only through `defineModule` and explicit extension points with a working open-source default.
@@ -126,10 +128,10 @@ pnpm dev            # web + worker + postgres (docker compose)
 pnpm build
 pnpm lint
 pnpm typecheck
-pnpm test           # Vitest (unit + integration, incl. tenant isolation)
+pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
-pnpm db:migrate     # from 1.1: MikroORM migrations + Better Auth CLI for the auth schema
-pnpm db:seed        # from 1.1: demo tenant "Akademia Anny" with the data used in the mockups
+pnpm db:migrate     # migrations as the owner (DATABASE_ADMIN_URL) + app role login from DATABASE_URL; Better Auth CLI joins in 1.2
+pnpm db:seed        # from 1.2: demo tenant "Akademia Anny" with the data used in the mockups
 ```
 
 ## Conventions

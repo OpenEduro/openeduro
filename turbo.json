@@ -8,7 +8,9 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {},
+    "test": {
+      "passThroughEnv": ["DATABASE_URL_TEST", "DATABASE_APP_PASSWORD_TEST"]
+    },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false

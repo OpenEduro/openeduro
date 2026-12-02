@@ -2,15 +2,16 @@
 
 Each ADR records one architectural choice: the context, the decision, the options we rejected and the consequences. ADRs are the public source of truth for why the code looks the way it does.
 
-| ADR                                           | Title                                                       | Status   |
-| --------------------------------------------- | ----------------------------------------------------------- | -------- |
-| [0001](0001-modular-monolith.md)              | Modular monolith with framework-agnostic modules            | Accepted |
-| [0002](0002-multi-tenancy-shared-db-rls.md)   | Multi-tenancy: shared database, `tenant_id` and RLS         | Accepted |
-| [0003](0003-technology-stack.md)              | Technology stack                                            | Accepted |
-| [0004](0004-open-core-boundary.md)            | Open core: public AGPL core + private commercial repository | Accepted |
-| [0005](0005-module-contract-define-module.md) | Module and plugin contract: `defineModule`                  | Accepted |
-| [0006](0006-i18n-two-layers.md)               | i18n in two layers                                          | Accepted |
-| [0007](0007-video-provider-adapter.md)        | Video provider adapter, Bunny Stream first                  | Accepted |
+| ADR                                               | Title                                                       | Status   |
+| ------------------------------------------------- | ----------------------------------------------------------- | -------- |
+| [0001](0001-modular-monolith.md)                  | Modular monolith with framework-agnostic modules            | Accepted |
+| [0002](0002-multi-tenancy-shared-db-rls.md)       | Multi-tenancy: shared database, `tenant_id` and RLS         | Accepted |
+| [0003](0003-technology-stack.md)                  | Technology stack                                            | Accepted |
+| [0004](0004-open-core-boundary.md)                | Open core: public AGPL core + private commercial repository | Accepted |
+| [0005](0005-module-contract-define-module.md)     | Module and plugin contract: `defineModule`                  | Accepted |
+| [0006](0006-i18n-two-layers.md)                   | i18n in two layers                                          | Accepted |
+| [0007](0007-video-provider-adapter.md)            | Video provider adapter, Bunny Stream first                  | Accepted |
+| [0008](0008-tenant-context-and-database-roles.md) | Tenant context and database roles                           | Accepted |
 
 ## Writing a new ADR
 

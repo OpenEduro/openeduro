@@ -52,17 +52,18 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.1 Database and tenancy
 
-- [ ] **`packages/db`.**
-  - [ ] MikroORM setup with a base entity carrying `tenant_id`.
-  - [ ] RLS policies through MikroORM's native RLS support.
-  - [ ] Tenant context set per transaction, safe with connection pooling.
-- [ ] **Test helper.** `packages/testing` gets a helper that creates two tenants and asserts cross-tenant reads and writes fail. Every module must use it.
-- [ ] **Scripts.** `pnpm db:migrate` (MikroORM + Better Auth CLI) and `pnpm db:seed` (demo tenant "Akademia Anny").
-- [ ] **Done when:** a sample table plus its isolation test pass in CI.
+- [x] **`packages/db`.**
+  - [x] MikroORM setup with a base entity carrying `tenant_id`.
+  - [x] RLS policies through MikroORM's native RLS support.
+  - [x] Tenant context set per transaction, safe with connection pooling.
+- [x] **Test helper.** `packages/testing` gets a helper that creates two tenants and asserts cross-tenant reads and writes fail. Every module must use it.
+- [x] **Scripts.** `pnpm db:migrate` (MikroORM; the Better Auth CLI joins in 1.2). `pnpm db:seed` moved to 1.2.
+- [x] **Done when:** a sample table plus its isolation test pass in CI.
 
 ### 1.2 Auth and organizations
 
-- [ ] **Setup.** Better Auth + organization plugin in the `auth` schema, migrated with its CLI. Organization = tenant.
+- [ ] **Setup.** Better Auth + organization plugin in the `auth` schema, migrated with its CLI (added to `pnpm db:migrate`). Organization = tenant.
+- [ ] **Seed.** `pnpm db:seed`: demo tenant "Akademia Anny" with the data used in the mockups.
 - [ ] **Screens.** `Login`, `Register` (password strength, terms), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google is included.
 - [ ] **Done when:**
   - [ ] Playwright covers sign up → verify email → log in → reset password.
@@ -120,7 +121,7 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 ### 1.9 Puck prototype (2 weeks, time-boxed)
 
 - [ ] **Goal.** Prove per-device controls (desktop / tablet / mobile) for spacing, size, typography and alignment, implemented as custom Puck fields. Content stored as JSON and rendered with `<Render>`.
-- [ ] **Output.** ADR 0008 with the result. If it fails, propose a different builder approach before Phase 4.
+- [ ] **Output.** An ADR with the result. If it fails, propose a different builder approach before Phase 4.
 
 ## Phase 2 — Courses and video (weeks 11–17)
 

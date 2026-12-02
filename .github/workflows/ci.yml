@@ -31,7 +31,10 @@ jobs:
           --health-timeout 3s
           --health-retries 30
     env:
-      DATABASE_URL: postgres://openeduro:openeduro@localhost:5432/openeduro
+      DATABASE_URL: postgres://openeduro_app:openeduro_app@localhost:5432/openeduro
+      DATABASE_ADMIN_URL: postgres://openeduro:openeduro@localhost:5432/openeduro
+      DATABASE_URL_TEST: postgres://openeduro:openeduro@localhost:5432/openeduro_test
+      DATABASE_APP_PASSWORD_TEST: openeduro_app
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

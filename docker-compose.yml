@@ -10,7 +10,8 @@ services:
       POSTGRES_PASSWORD: openeduro
       POSTGRES_DB: openeduro
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      # Local machine only: the dev superuser has a well-known password.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
