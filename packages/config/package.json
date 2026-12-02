@@ -2,13 +2,15 @@
   "name": "@openeduro/config",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
     "./eslint": "./eslint.js",
     "./prettier": "./prettier.js",
     "./vitest": "./vitest.js",
     "./playwright": "./playwright.js",
-    "./tsconfig.base.json": "./tsconfig.base.json"
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./licenses": "./licenses.js"
   },
   "scripts": {
     "test": "vitest run",

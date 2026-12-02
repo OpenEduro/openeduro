@@ -80,3 +80,32 @@ Manual checks for the Phase 0 items in `docs/PLAN.md`. Mockup: none (tooling onl
 
 - The log ends with `local.sh: all checks passed`; every step ran (private material guard, install, format, lint, typecheck, unit tests, build, Playwright browser, e2e).
 - The CI job is green and runs the same script.
+
+## TC-0-06 — License check blocks copyleft dependencies
+
+**Preconditions:** dependencies installed.
+
+**Steps:**
+
+1. Run `node scripts/ci/check-licenses.mjs`.
+2. Add a GPL-licensed production dependency to a package, e.g. `pnpm --filter @openeduro/worker add gpl-licensed-package` (any package whose license is GPL-3.0).
+3. Run `node scripts/ci/check-licenses.mjs` again.
+4. Remove the dependency (`pnpm --filter @openeduro/worker remove <package>`).
+
+**Expected result:**
+
+- Step 1 prints "All N production dependency licenses are allowed."
+- Step 3 exits with an error that names the package and its license and points to `packages/config/licenses.js`.
+
+## TC-0-07 — License files are in place
+
+**Steps:**
+
+1. Open `LICENSE`, `CONTRIBUTING.md` and every `package.json`.
+
+**Expected result:**
+
+- `LICENSE` is the unmodified GNU AGPL-3.0 text (identical to https://www.gnu.org/licenses/agpl-3.0.txt).
+- `CONTRIBUTING.md` says a CLA is required and that external pull requests are not accepted until it is published.
+- Every `package.json` declares `"license": "AGPL-3.0-only"`.
+- GitHub shows "AGPL-3.0 license" on the repository page.

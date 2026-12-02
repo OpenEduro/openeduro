@@ -37,3 +37,17 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
   - The compose project is named `openeduro-dev` because the default name (`openeduro`, from the directory) reused an unrelated older Postgres volume on the maintainer's machine.
   - `<html lang="en">` is fixed until i18n (1.4).
 - **Follow-ups:** Postgres service in CI is unused until 1.1.
+
+## 2026-12-02 — Licensing files and dependency license check
+
+- **Item:** Licensing files.
+- **Change:** PR #3 (stacked on PR #2).
+- **Built:**
+  - `LICENSE`: GNU AGPL-3.0, byte-identical to the gnu.org text. `"license": "AGPL-3.0-only"` in every `package.json`.
+  - `CONTRIBUTING.md`: CLA required; external pull requests are not merged until the CLA is published.
+  - `packages/config/licenses.js` (allowlist + named exceptions) and `scripts/ci/check-licenses.mjs`, run as a step in `scripts/ci/local.sh` over production dependencies (`pnpm -r licenses list --prod`).
+- **Tests:** `packages/config/test/licenses.test.ts` (6 Vitest cases, written first and seen failing). Manual: TC-0-06, TC-0-07. No e2e: nothing a browser can observe.
+- **Deviations:**
+  - The allowlist is the set of licenses in use today (0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, CC-BY-4.0, ISC, MIT), so any new license type fails the check and gets flagged.
+  - One named exception, **pending maintainer confirmation**: `@img/sharp-libvips-*` (LGPL-3.0-or-later), the unmodified libvips binary that sharp uses for Next.js image optimization.
+- **Follow-ups:** CLA text (lawyer); enable GitHub private vulnerability reporting (referenced in `CONTRIBUTING.md`).

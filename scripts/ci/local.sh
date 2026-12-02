@@ -12,6 +12,9 @@ bash scripts/ci/check-private.sh
 step "Install"
 pnpm install --frozen-lockfile
 
+step "Dependency licenses"
+node scripts/ci/check-licenses.mjs
+
 step "Format"
 pnpm format:check
 

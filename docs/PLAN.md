@@ -32,10 +32,10 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
   - Plugin hooks load automatically and stay on. Never copy plugin hooks into `settings.json`, because they would run twice.
   - Prerequisites: Node.js 18+, Git, Claude Code 2.1+.
 - [x] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
-- [ ] **Licensing files.**
-  - [ ] `LICENSE` (AGPL-3.0) at the root.
-  - [ ] `CONTRIBUTING.md` stating that a CLA is required before the first external PR, and that external PRs are not accepted until it is in place. The CLA text needs a lawyer.
-  - [ ] Dependency license check: permissive licenses only.
+- [x] **Licensing files.**
+  - [x] `LICENSE` (AGPL-3.0) at the root.
+  - [x] `CONTRIBUTING.md` stating that a CLA is required before the first external PR, and that external PRs are not accepted until it is in place. The CLA text needs a lawyer.
+  - [x] Dependency license check: permissive licenses only.
 - [x] **Tooling.** TypeScript strict, ESLint, Prettier, Vitest and Playwright configured once in `packages/config`.
 - [x] **CI.** GitHub Actions running install → lint → typecheck → test → build → e2e on each PR, with Postgres as a service. `scripts/ci/local.sh` runs the same steps locally.
 - [x] **Local stack.** `docker compose` with Postgres, plus `pnpm dev`. (`db:migrate` and `db:seed` arrive with MikroORM in 1.1.)
