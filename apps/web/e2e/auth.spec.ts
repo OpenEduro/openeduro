@@ -1,21 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { clientIp } from './support';
 
 // PLAN item 1.2a: the auth API end to end, with real emails caught by Mailpit. The screens and a browser-driven
 // version of this flow arrive in 1.2b.
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'Correct horse 42';
-
-/**
- * A random client IP per test from the IPv6 documentation range (2001:db8::/32). Rate-limit entries live for
- * 15 minutes, so reruns must not reuse an address; the random part sits in the /64 prefix because Better Auth
- * groups IPv6 clients by /64. The app trusts the local proxy hop via TRUSTED_PROXIES in e2e.
- */
-function clientIp(): string {
-  const group = () => Math.floor(Math.random() * 0xffff).toString(16);
-  return `2001:db8:${group()}:${group()}::1`;
-}
 
 function client(request: APIRequestContext, baseURL: string, ip: string) {
   const headers = { origin: baseURL, 'x-forwarded-for': ip };

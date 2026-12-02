@@ -8,7 +8,7 @@ import './globals.css';
 import { NextLinkProvider } from './next-link-provider';
 
 export const metadata: Metadata = {
-  title: 'OpenEduro',
+  title: { default: 'OpenEduro', template: '%s · OpenEduro' },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

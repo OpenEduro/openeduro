@@ -156,3 +156,53 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Timer tests use Vitest fake timers with `shouldAdvanceTime`: Testing Library only advances Jest's fake timers between events, so fully frozen timers hang `userEvent`.
   - Fix from 1.5a: `Button` had a leftover unreachable second `return`. Neither lint nor typecheck caught it, because typescript-eslint turns off `no-unreachable` and `tsc` only hints by default. The duplicate `return` is removed, and `allowUnreachableCode: false` is set in `tsconfig.base.json`, so this is now error TS7027 in every package.
 - **Follow-ups:** 1.5c creator shell.
+
+## 2026-12-02 — 1.5c Creator shell
+
+- **Item:** 1.5 (third of three PRs); 1.5 is done.
+- **Change:** PR (this branch, `feat/1.5c-creator-shell`).
+- **Built:**
+  - `packages/ui`:
+    - `AppShell`: skip link, topbar, sidebar and main. Below `lg` the sidebar moves into a drawer opened by a "Menu" button (Radix Dialog; WCAG 1.4.10 reflow). Following a link or widening the window past `lg` closes it. Below `sm` the search moves from the topbar into the drawer.
+    - `SidebarNav`: the "create" action, groups as lists named by their labels, `aria-current` (`page`, or `true` for a page inside a section), and an empty usage slot.
+    - `TopbarSearch`: a search landmark that sends `q` with GET.
+  - `apps/web`:
+    - the creator panel under `/admin` with the shell, per mockup `Main`;
+    - `requireSession()`: the session check in the admin layout and on every page, with a redirect to `/login?callbackURL=…`; `proxy.ts` passes the requested path (ADR 0012);
+    - a catch-all 404 page inside the shell for sections not built yet;
+    - help links to `HELP_URL` (default: the project's README; a malformed value falls back to it with a warning);
+    - a dashboard greeting; the rest of the dashboard comes in 1.7;
+    - `web.shell`, `web.dashboard` and `web.notFound` messages in PL and EN, and a `%s · OpenEduro` page title template.
+  - ADR 0012: creator panel routes and session checks.
+- **Review** (`typescript-reviewer` and `security-reviewer`):
+  - **Security:** no critical, high or medium findings; the open-redirect and header-spoofing paths were checked and found safe. The low findings were fixed: `requireSession()` on pages, a `HELP_URL` fallback. A third, that `_rsc` could leak into the callback, turned out not to happen: Next.js strips `_rsc` before `proxy.ts`. An e2e test now guards it.
+  - **Fixed:**
+    - HIGH: a drawer left open while widening the window kept the whole page inert (Radix modal), so it now closes past `lg`;
+    - MEDIUM: the dashboard was marked current on panel pages without a menu item (`/admin/account`); a menu item that is the root of others now only matches exactly;
+    - LOW: the search field was unusably narrow at 320 px (now in the drawer below `sm`); initials of names with characters outside the BMP.
+  - **Accepted:** the avatar link is named "Moje konto: Anna Kowalska" (as in the mockup) while it shows the initials "AK"; the initials are treated as a graphic (`aria-hidden`).
+- **Tests:**
+  - `packages/ui/test/shell.test.tsx`: 8 cases, written first and seen failing (38 in the package). They include unique ids when the menu is rendered twice (sidebar and drawer), a gap found while writing it.
+  - `apps/web/e2e/creator-shell.spec.ts` (10 tests):
+    - redirect without a session, keeping the path;
+    - axe with no WCAG 2.2 AA violations in light and dark mode, and with the drawer open;
+    - Tab order: skip link, topbar, menu;
+    - `aria-current`;
+    - navigation without a page reload, the 404 page inside the shell with HTTP 404;
+    - search;
+    - the drawer by keyboard;
+    - 320 px without sideways scrolling, with the search in the drawer;
+    - widening the window with the drawer open;
+    - no `_rsc` in the callback.
+
+    The first specs were written before the app code, but first ran after it. The review tests were seen failing first.
+
+  - Shared e2e helpers in `apps/web/e2e/support.ts` (`clientIp`, moved from `auth.spec.ts`, and `signInAsAnna`).
+  - Manual: `docs/test-cases/1.5c-creator-shell.md`.
+- **Deviations:**
+  - The mockup has no layout for narrow screens; the drawer was added for WCAG reflow (approved in the plan).
+  - `lucide-react` is now also a dependency of `apps/web` (for the help icon); same licence as in `@openeduro/ui`.
+- **Follow-ups:**
+  - login screen and the `callbackURL` check (1.2b);
+  - dashboard content, `Account` and `SearchResults` (1.7);
+  - the usage slot's extension mechanism (1.8).

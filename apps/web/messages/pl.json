@@ -52,5 +52,44 @@
     "editorTitle": "Lekcja 1",
     "editorBody": "Treść lekcji",
     "closeEditor": "Zamknij edytor"
+  },
+  "shell": {
+    "skipToContent": "Przejdź do treści",
+    "menu": "Menu",
+    "closeMenu": "Zamknij menu",
+    "navigation": "Menu główne",
+    "search": "Szukaj",
+    "searchPlaceholder": "Szukaj w kursach, kursantach i produktach",
+    "help": "Pomoc",
+    "account": "Moje konto: {name}",
+    "create": "Utwórz",
+    "groups": {
+      "content": "Treści",
+      "sales": "Sprzedaż",
+      "people": "Ludzie",
+      "marketing": "Marketing"
+    },
+    "nav": {
+      "dashboard": "Pulpit",
+      "courses": "Kursy",
+      "products": "Produkty",
+      "communities": "Społeczności",
+      "orders": "Zamówienia",
+      "subscriptions": "Subskrypcje",
+      "coupons": "Kupony",
+      "students": "Kursanci",
+      "bookings": "Rezerwacje",
+      "pages": "Strony",
+      "funnels": "Lejki",
+      "settings": "Ustawienia"
+    }
+  },
+  "dashboard": {
+    "greeting": "Dzień dobry, {name}"
+  },
+  "notFound": {
+    "title": "Nie znaleźliśmy tej strony",
+    "description": "Link mógł się zmienić albo ta sekcja jeszcze nie istnieje.",
+    "back": "Wróć do pulpitu"
   }
 }

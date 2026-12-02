@@ -27,7 +27,8 @@
         "MAILPIT_URL",
         "E2E_PORT",
         "DEFAULT_TIME_ZONE",
-        "ENABLE_UI_SHOWCASE"
+        "ENABLE_UI_SHOWCASE",
+        "HELP_URL"
       ]
     },
     "dev": {
@@ -44,7 +45,8 @@
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "DEFAULT_TIME_ZONE",
-        "ENABLE_UI_SHOWCASE"
+        "ENABLE_UI_SHOWCASE",
+        "HELP_URL"
       ]
     }
   }
