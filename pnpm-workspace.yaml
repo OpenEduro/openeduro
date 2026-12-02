@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - modules/*
+  - packages/*
+minimumReleaseAgeExclude:
+  - '@playwright/test@1.65.2'
+  - globals@17.15.0
+  - playwright-core@1.65.2
+  - playwright@1.65.2

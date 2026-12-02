@@ -9,17 +9,17 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - private beta after Phase 3 (around months 5–6);
 - public launch after Phase 7 (around months 16–17).
 
-| Phase | Scope                                                                                                      | Weeks (cumulative) | Exit                                                                                   |
-| ----- | ---------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| 0     | Repo, tooling, ECC, first ADRs                                                                             | — (week 1)         | CI green on empty skeleton                                                             |
+| Phase | Scope                                                                                                       | Weeks (cumulative) | Exit                                                                                   |
+| ----- | ----------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| 0     | Repo, tooling, ECC, first ADRs                                                                              | — (week 1)         | CI green on empty skeleton                                                             |
 | 1     | Foundation: tenancy + RLS, auth, module system, i18n, app shell, onboarding, usage counters, Puck prototype | 1–10               | Creator can sign up, finish onboarding, see the dashboard; tenant isolation tests pass |
-| 2     | Courses + video                                                                                            | 11–17              | Creator builds a course with video lessons; student watches it                         |
-| 3     | Sales                                                                                                      | 18–22              | Student pays via Stripe Connect and gets access → **private beta**                     |
-| 4     | Page builder (Puck, per-device controls) + Theme SDK                                                       | 23–38              | Sales pages built in the builder, theme switch works                                   |
-| 4b    | Funnels (canvas editor, A/B, mailing integration, in-checkout offers)                                      | 39–50              | Reference funnel ebook → webinar → course runs end to end                              |
-| 5     | Quizzes, certificates, bookings                                                                            | 51–57              | Exam → certificate → public verification; paid 1:1 booking                             |
-| 6     | Community                                                                                                  | 58–63              | Posts, comments, reports, moderation                                                   |
-| 7     | Content translation, public API + webhooks, data export, self-host package                                 | 64–72              | `docker compose up` works on a clean machine → **public launch**                       |
+| 2     | Courses + video                                                                                             | 11–17              | Creator builds a course with video lessons; student watches it                         |
+| 3     | Sales                                                                                                       | 18–22              | Student pays via Stripe Connect and gets access → **private beta**                     |
+| 4     | Page builder (Puck, per-device controls) + Theme SDK                                                        | 23–38              | Sales pages built in the builder, theme switch works                                   |
+| 4b    | Funnels (canvas editor, A/B, mailing integration, in-checkout offers)                                       | 39–50              | Reference funnel ebook → webinar → course runs end to end                              |
+| 5     | Quizzes, certificates, bookings                                                                             | 51–57              | Exam → certificate → public verification; paid 1:1 booking                             |
+| 6     | Community                                                                                                   | 58–63              | Posts, comments, reports, moderation                                                   |
+| 7     | Content translation, public API + webhooks, data export, self-host package                                  | 64–72              | `docker compose up` works on a clean machine → **public launch**                       |
 
 ---
 
@@ -31,22 +31,22 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
   - [ ] Plugins cannot ship rules, so copy them by hand into the project: `.claude/rules/ecc/common/` and `.claude/rules/ecc/typescript/`. Copy the whole directories from a clone of the ECC repo.
   - Plugin hooks load automatically and stay on. Never copy plugin hooks into `settings.json`, because they would run twice.
   - Prerequisites: Node.js 18+, Git, Claude Code 2.1+.
-- [ ] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
-- [ ] **Licensing files.**
-  - [ ] `LICENSE` (AGPL-3.0) at the root.
-  - [ ] `CONTRIBUTING.md` stating that a CLA is required before the first external PR, and that external PRs are not accepted until it is in place. The CLA text needs a lawyer.
-  - [ ] Dependency license check: permissive licenses only.
-- [ ] **Tooling.** TypeScript strict, ESLint, Prettier, Vitest and Playwright configured once in `packages/config`.
-- [ ] **CI.** GitHub Actions running install → lint → typecheck → test → build → e2e on each PR, with Postgres as a service. `scripts/ci/local.sh` runs the same steps locally.
-- [ ] **Local stack.** `docker compose` with Postgres, plus `pnpm dev`. (`db:migrate` and `db:seed` arrive with MikroORM in 1.1.)
-- [ ] **Initial ADRs** in `docs/adr/`:
-  - [ ] 0001 Modular monolith, framework-agnostic modules
-  - [ ] 0002 Multi-tenancy: shared DB + `tenant_id` + RLS
-  - [ ] 0003 Technology stack
-  - [ ] 0004 Open core: public AGPL core + private commercial repository
-  - [ ] 0005 Module/plugin contract `defineModule`
-  - [ ] 0006 i18n: two layers
-  - [ ] 0007 Video provider adapter, Bunny first
+- [x] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
+- [x] **Licensing files.**
+  - [x] `LICENSE` (AGPL-3.0) at the root.
+  - [x] `CONTRIBUTING.md` stating that a CLA is required before the first external PR, and that external PRs are not accepted until it is in place. The CLA text needs a lawyer.
+  - [x] Dependency license check: permissive licenses only.
+- [x] **Tooling.** TypeScript strict, ESLint, Prettier, Vitest and Playwright configured once in `packages/config`.
+- [x] **CI.** GitHub Actions running install → lint → typecheck → test → build → e2e on each PR, with Postgres as a service. `scripts/ci/local.sh` runs the same steps locally.
+- [x] **Local stack.** `docker compose` with Postgres, plus `pnpm dev`. (`db:migrate` and `db:seed` arrive with MikroORM in 1.1.)
+- [x] **Initial ADRs** in `docs/adr/`:
+  - [x] 0001 Modular monolith, framework-agnostic modules
+  - [x] 0002 Multi-tenancy: shared DB + `tenant_id` + RLS
+  - [x] 0003 Technology stack
+  - [x] 0004 Open core: public AGPL core + private commercial repository
+  - [x] 0005 Module/plugin contract `defineModule`
+  - [x] 0006 i18n: two layers
+  - [x] 0007 Video provider adapter, Bunny first
 
 ## Phase 1 — Foundation (weeks 1–10)
 
