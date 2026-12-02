@@ -1,5 +1,24 @@
 {
   "home": {
     "tagline": "A platform for experts: courses, digital products, consultations and communities."
+  },
+  "showcase": {
+    "title": "Interface components",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "email": "Email address",
+    "emailError": "Enter a valid email address.",
+    "bio": "Bio",
+    "currency": "Currency",
+    "terms": "I accept the terms",
+    "plan": "Plan",
+    "planStart": "Start",
+    "planStartDescription": "For one expert",
+    "planGrowth": "Growth",
+    "planGrowthDescription": "For a growing school",
+    "progress": "Course progress",
+    "published": "Published",
+    "draft": "Draft"
   }
 }

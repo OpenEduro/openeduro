@@ -1,5 +1,24 @@
 {
   "home": {
     "tagline": "Platforma dla ekspertów: kursy, produkty cyfrowe, konsultacje i społeczności."
+  },
+  "showcase": {
+    "title": "Komponenty interfejsu",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "email": "Adres e-mail",
+    "emailError": "Podaj poprawny adres e-mail.",
+    "bio": "Opis",
+    "currency": "Waluta",
+    "terms": "Akceptuję regulamin",
+    "plan": "Plan",
+    "planStart": "Start",
+    "planStartDescription": "Dla jednego eksperta",
+    "planGrowth": "Growth",
+    "planGrowthDescription": "Dla rosnącej szkoły",
+    "progress": "Postęp kursu",
+    "published": "Opublikowany",
+    "draft": "Szkic"
   }
 }

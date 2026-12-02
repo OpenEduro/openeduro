@@ -1,0 +1,175 @@
+import designSystem from '../../../docs/design-system.json' with { type: 'json' };
+
+export type Palette = Record<string, string>;
+
+const { light, dark, semantic } = designSystem.colors;
+
+/**
+ * Status colours. The design system's status colours are too light for text (D-024), so every status gets a
+ * darker `*Foreground` for text on its background and on surfaces. Dark mode has no status colours in the design
+ * system; these are chosen to pass the same contrast checks.
+ */
+const statusLight: Palette = {
+  ...semantic,
+  successForeground: '#166534',
+  warningForeground: '#92400E',
+  dangerForeground: '#991B1B',
+  infoForeground: '#075985',
+  neutralForeground: '#334155',
+};
+
+const statusDark: Palette = {
+  success: '#4ADE80',
+  successBackground: '#052E16',
+  successForeground: '#86EFAC',
+  warning: '#FBBF24',
+  warningBackground: '#451A03',
+  warningForeground: '#FCD34D',
+  danger: '#F87171',
+  dangerBackground: '#450A0A',
+  dangerForeground: '#FCA5A5',
+  info: '#38BDF8',
+  infoBackground: '#082F49',
+  infoForeground: '#7DD3FC',
+  neutral: '#94A3B8',
+  neutralBackground: '#1E293B',
+  neutralForeground: '#CBD5E1',
+};
+
+/**
+ * Adjustments to the design system found by the contrast tests: `controlBorder` gives form controls a 3:1 boundary
+ * (WCAG 1.4.11; `border`/`borderStrong` are decorative), light `mutedForeground` reaches 4.5:1 on `surfaceMuted`, and
+ * dark `primaryActive` keeps button text at 4.5:1 while pressed.
+ */
+const adjustmentsLight: Palette = { controlBorder: '#64748B', mutedForeground: '#5B677D' };
+const adjustmentsDark: Palette = { controlBorder: '#7C8CA3', primaryActive: '#7C83F5' };
+
+/** Colour tokens per mode. `textMuted` is for decoration and borders only, never for text (D-024). */
+export const palettes: { light: Palette; dark: Palette } = {
+  light: { ...light, ...statusLight, ...adjustmentsLight },
+  dark: { ...dark, ...statusDark, ...adjustmentsDark },
+};
+
+/** Every text/background pair the UI uses; each must reach 4.5:1 in both modes (WCAG 2.2 AA). */
+export const TEXT_PAIRS: [text: string, background: string][] = [
+  ['textPrimary', 'background'],
+  ['textPrimary', 'surface'],
+  ['textPrimary', 'surfaceMuted'],
+  ['textSecondary', 'background'],
+  ['textSecondary', 'surface'],
+  ['textPrimary', 'surfaceElevated'],
+  ['textPrimary', 'accent'],
+  ['textSecondary', 'accent'],
+  ['textSecondary', 'surfaceMuted'],
+  ['mutedForeground', 'background'],
+  ['mutedForeground', 'surface'],
+  ['mutedForeground', 'surfaceMuted'],
+  ['mutedForeground', 'input'],
+  ['secondaryForeground', 'surfaceMuted'],
+  ['primaryForeground', 'primaryActive'],
+  ['surface', 'dangerForeground'],
+  ['primary', 'surface'],
+  ['primaryForeground', 'primary'],
+  ['primaryForeground', 'primaryHover'],
+  ['secondaryForeground', 'secondary'],
+  ['accentForeground', 'accent'],
+  ['successForeground', 'successBackground'],
+  ['warningForeground', 'warningBackground'],
+  ['dangerForeground', 'dangerBackground'],
+  ['dangerForeground', 'surface'],
+  ['infoForeground', 'infoBackground'],
+  ['neutralForeground', 'neutralBackground'],
+];
+
+/** Boundaries of controls and focus indicators; each must reach 3:1 in both modes (WCAG 1.4.11). */
+export const NON_TEXT_PAIRS: [element: string, background: string][] = [
+  ['controlBorder', 'surface'],
+  ['controlBorder', 'background'],
+  ['controlBorder', 'input'],
+  ['controlBorder', 'surfaceMuted'],
+  ['ring', 'background'],
+  ['ring', 'surface'],
+  ['ring', 'surfaceMuted'],
+  ['primary', 'surfaceMuted'],
+];
+
+function channel(hex: string, offset: number): number {
+  const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex: string): number {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new TypeError(`Not a #RRGGBB colour: ${hex}`);
+  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+}
+
+/** WCAG 2.x contrast ratio of two #RRGGBB colours. */
+export function contrastRatio(a: string | undefined, b: string | undefined): number {
+  if (!a || !b) throw new TypeError('Missing colour');
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const toKebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+function declarations(palette: Palette, indent: string): string {
+  return Object.entries(palette)
+    .map(([name, value]) => `${indent}--${toKebab(name)}: ${value};`)
+    .join('\n');
+}
+
+const { radius, typography } = designSystem;
+const fonts = typography.fonts;
+
+/** The CSS custom properties for light, dark and system modes; `tokens.css` is this output. */
+export function tokensCss(): string {
+  const radii = Object.entries(radius)
+    .filter(([, value]) => typeof value === 'string')
+    .map(([name, value]) => `  --radius-${name}: ${String(value)};`)
+    .join('\n');
+  return `/* Generated by @openeduro/design-tokens from docs/design-system.json. Do not edit: run
+   pnpm --filter @openeduro/design-tokens generate */
+
+:root {
+  color-scheme: light;
+${declarations(palettes.light, '  ')}
+${radii}
+  --font-sans-family: '${fonts.sans}', ${fonts.fallbackSans.join(', ')};
+  --font-mono-family: '${fonts.mono}', ${fonts.fallbackMono.join(', ')};
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+${declarations(palettes.dark, '    ')}
+  }
+}
+
+:root.dark {
+  color-scheme: dark;
+${declarations(palettes.dark, '  ')}
+}
+`;
+}
+
+/** Tailwind v4 theme: every colour token becomes a utility (`bg-surface`, `text-text-secondary`, ...). */
+export function themeCss(): string {
+  const colours = Object.keys(palettes.light)
+    .map((name) => `  --color-${toKebab(name)}: var(--${toKebab(name)});`)
+    .join('\n');
+  // Literal values: Tailwind's own radius variables have the same names, so var() would reference itself.
+  const radiusLines = Object.entries(radius)
+    .filter(([, value]) => typeof value === 'string')
+    .map(([name, value]) => `  --radius-${name}: ${String(value)};`)
+    .join('\n');
+  return `/* Generated by @openeduro/design-tokens. Do not edit: run
+   pnpm --filter @openeduro/design-tokens generate */
+
+@theme inline {
+${colours}
+${radiusLines}
+  --font-sans: var(--font-geist-sans), var(--font-sans-family);
+  --font-mono: var(--font-geist-mono), var(--font-mono-family);
+}
+`;
+}
