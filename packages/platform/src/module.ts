@@ -1,0 +1,89 @@
+import type { EntitySchema, MigrationObject } from '@mikro-orm/core';
+import type { EntityManager } from '@mikro-orm/postgresql';
+import type { EventDef, EventPayload } from './events';
+
+/** What a listener gets: the tenant's entity manager (inside its transaction) and the tenant id. */
+export interface TenantContext {
+  em: EntityManager;
+  tenantId: string;
+}
+
+/**
+ * `sync`: runs in the emitting transaction, so it commits or rolls back with it.
+ * `job`: queued in the emitting transaction and run later by the worker, with retries.
+ */
+export type Delivery = 'sync' | 'job';
+
+export interface JobOptions {
+  /** How many times a failing job is retried (default 3). */
+  retryLimit?: number;
+  /** Delay before the first retry, doubled on each attempt (default 5 seconds). */
+  retryDelaySeconds?: number;
+}
+
+export interface Listener<TEvent extends EventDef = EventDef> {
+  event: TEvent;
+  delivery: Delivery;
+  job: Required<JobOptions>;
+  // Method syntax on purpose: a listener for one specific event must fit in a list of listeners.
+  handle(payload: EventPayload<TEvent>, context: TenantContext): Promise<void>;
+}
+
+export function on<TEvent extends EventDef>(
+  event: TEvent,
+  delivery: Delivery,
+  handle: (payload: EventPayload<TEvent>, context: TenantContext) => Promise<void>,
+  { retryLimit = 3, retryDelaySeconds = 5 }: JobOptions = {},
+): Listener<TEvent> {
+  return { event, delivery, job: { retryLimit, retryDelaySeconds }, handle };
+}
+
+/** Default i18n messages of a module, in next-intl's JSON format (PLAN item 1.4). */
+export type Messages = Record<string, unknown>;
+
+export interface ModuleInput {
+  id: string;
+  version: string;
+  dependsOn?: string[];
+  entities?: EntitySchema[];
+  migrations?: MigrationObject[];
+  emits?: EventDef[];
+  listens?: Listener[];
+  messages?: { pl: Messages; en: Messages };
+}
+
+/** A module's public registration (ADR 0005, ADR 0010). Routes, admin pages, settings and permissions come later. */
+export interface ModuleDefinition extends Required<Omit<ModuleInput, 'messages'>> {
+  messages?: ModuleInput['messages'];
+}
+
+const MODULE_ID = /^[a-z][a-z0-9-]*$/;
+const VERSION = /^\d+\.\d+\.\d+$/;
+
+export function defineModule(input: ModuleInput): ModuleDefinition {
+  if (!MODULE_ID.test(input.id)) {
+    throw new TypeError(
+      `Invalid module id "${input.id}": use lowercase letters, digits and dashes`,
+    );
+  }
+  if (!VERSION.test(input.version)) {
+    throw new TypeError(`Module "${input.id}" needs a version like 1.0.0`);
+  }
+  const emits = input.emits ?? [];
+  const stray = emits.find((event) => !event.name.startsWith(`${input.id}.`));
+  if (stray) {
+    throw new TypeError(
+      `Event "${stray.name}" of module "${input.id}" must start with "${input.id}."`,
+    );
+  }
+  return {
+    id: input.id,
+    version: input.version,
+    dependsOn: input.dependsOn ?? [],
+    entities: input.entities ?? [],
+    migrations: input.migrations ?? [],
+    emits,
+    listens: input.listens ?? [],
+    ...(input.messages ? { messages: input.messages } : {}),
+  };
+}

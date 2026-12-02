@@ -58,3 +58,23 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Later: a per-address limit for reset/verification emails; removing unverified accounts after a few days.
   - 1.3: RLS coverage check with `auth` allowlisted.
   - Phase 7: document `TRUSTED_PROXIES`, SMTP, `EMAIL_FROM` and `BETTER_AUTH_SECRET` for self-hosters, and that pgBouncer in transaction mode does not accept the auth pool's `search_path` startup parameter.
+
+## 2026-12-02 — 1.3 Module system and events
+
+- **Item:** 1.3 Module system and events.
+- **Change:** PR #9.
+- **Built:**
+  - `packages/platform` (`@openeduro/platform`): `defineModule`, `defineEvent` (zod payloads), `on(event, 'sync' | 'job', handler)`, `createRegistry` (unique ids, installed dependencies, no cycles, unique events and migrations, listeners only on their own or their dependencies' events, dependency order), event bus with the outbox pattern for jobs, `startWorker`, `installJobQueues`, `migrateAll`, `installedModules` (empty until Phase 2).
+  - `pnpm db:migrate` is now one command in `@openeduro/platform` (core + module migrations, Better Auth, pg-boss schema and queues, app role login); the old CLIs in `db` and `auth` are gone.
+  - `apps/worker` runs the job listeners (`pnpm dev` starts it).
+  - `@openeduro/testing`: `expectRlsCoverage()`; `@openeduro/db`: migrations as a parameter.
+  - ADR 0010; `CLAUDE.md` invariants 1 and 3 describe how to write a module.
+- **Tests:** `packages/platform`: 28 Vitest cases (registry rules; events with sync and job delivery on a real pg-boss worker, rollback, validation, retries, tenancy; RLS coverage), written first and seen failing, with two test-only modules (`notes`, `activity`) and a leaky one. Mutation check: sending jobs outside the emitting transaction makes the rollback test fail. Manual: `docs/test-cases/1.3-modules.md` TC-1.3-01 … 04. No e2e: nothing a browser can observe.
+- **Reviews:** `typescript-reviewer` and `security-reviewer` agents (no CRITICAL). Fixed:
+  - **HIGH:** the application role could write every `pgboss` table, including `bam`, whose SQL the owner's pg-boss runs on the next migrate (SQL injection → owner rights). Grants are now least-privilege and reset on every migrate; a test asserts the control tables stay read-only or closed. The real worker in the tests found the two grants pg-boss needs beyond that (deleting job rows when retrying, worker `instance` rows).
+  - `emit` checks the transaction's tenant and the registered event definition; a refused job (`send` returning null) is an error; jobs that fail validation are logged and dropped, not retried.
+  - `expectRlsCoverage` also catches views, column grants, TRUNCATE, policies that do not check the tenant, and (after the re-review) a permissive catch-all policy next to the tenant policy.
+  - Resource cleanup in the worker; a worker shutdown with a timeout and error handling; `z.input` for emit payloads; registry lookups by map, readonly results, an exact cycle path, and listeners must use the emitter's event object.
+  - Tests that prove what they claim: the rollback test checks the job table directly with a positive control, the retry test counts attempts per title, and the worker starts once.
+- **Deviations (approved by the developer):** routes, admin pages, settings and permissions are not part of `defineModule` yet; zod for event payloads; sample modules exist only in tests; pg-boss maintenance moves to a PLAN item before the first job module; the remaining `pgboss` exposure is an accepted risk with ids-only payloads.
+- **Follow-ups:** schedule pg-boss maintenance before production data accumulates; migration generation tooling with the first real module (Phase 2); cross-tenant jobs need their own ADR.

@@ -8,3 +8,4 @@ export {
   type TestDatabase,
 } from './database';
 export { TenantIsolationError, expectTenantIsolation } from './tenant-isolation';
+export { RLS_EXEMPT_SCHEMAS, expectRlsCoverage } from './rls-coverage';

@@ -1,0 +1,7 @@
+import type { ModuleDefinition } from './module';
+
+/**
+ * The modules of the open-source app, in any order (the registry sorts them by dependency). A hosted edition
+ * builds its own list from the same API and adds its modules (ADR 0004).
+ */
+export const installedModules: ModuleDefinition[] = [];

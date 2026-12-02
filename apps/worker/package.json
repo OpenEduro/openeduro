@@ -5,11 +5,17 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",
     "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "@openeduro/platform": "workspace:*"
   }
 }

@@ -71,10 +71,11 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.3 Module system and events
 
-- [ ] **`defineModule` and module registry.**
-  - [ ] Each module contributes its routes, admin pages, settings, jobs, migrations and i18n messages.
-  - [ ] Typed in-process event bus. Events that need retries or a delay go through pg-boss jobs in `apps/worker`.
-- [ ] **Done when:** a sample module registers, emits an event, and a second module reacts in a job.
+- [x] **`defineModule` and module registry** (`@openeduro/platform`, ADR 0010).
+  - [x] Each module contributes its entities, migrations, events, job listeners and i18n messages. Routes, admin pages, settings and permissions are added with their first consumers (1.5, 1.6, Phase 7).
+  - [x] Typed in-process event bus (zod payloads). `job` listeners run through pg-boss in `apps/worker`, queued in the emitting transaction.
+- [x] **RLS coverage check** for every table the app role can reach (`auth` and `pgboss` exempt).
+- [x] **Done when:** a sample module registers, emits an event, and a second module reacts in a job.
 
 ### 1.4 i18n
 
@@ -129,6 +130,8 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [ ] **Output.** An ADR with the result. If it fails, propose a different builder approach before Phase 4.
 
 ## Phase 2 — Courses and video (weeks 11–17)
+
+- [ ] **Job queue maintenance** (before the first module with `job` listeners ships): pg-boss maintenance in the worker (expire stuck jobs, delete finished ones) with short retention per queue (ADR 0010).
 
 - [ ] **Course module.**
   - Courses, modules and lessons (video / text / audio), with drag-and-drop ordering plus up/down buttons.
