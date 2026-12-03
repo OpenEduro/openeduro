@@ -1,5 +1,6 @@
 import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
 import type { SearchHit, SearchOptions, TenantContext, UsageGate } from '@openeduro/platform';
+import { z } from 'zod';
 import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
 import {
@@ -69,6 +70,20 @@ export function oneOf<T extends string>(allowed: readonly [T, ...T[]], value: st
   return allowed.find((item) => item === value) ?? allowed[0];
 }
 
+/** Most courses on one page of the list. */
+export const LIST_PAGE_SIZE_MAX = 100;
+
+const LIST_SCHEMA = z.object({
+  query: z.string().optional(),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1).max(LIST_PAGE_SIZE_MAX),
+});
+
+/** A NUL cannot be in a title, and PostgreSQL refuses it in a text parameter: such a query matches nothing. */
+function matchesNothing(query: string): boolean {
+  return query.includes('\u0000');
+}
+
 /** `query` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */
 export function containsPattern(query: string): string {
   return `%${searchKey(query).replace(/[\\%_]/g, '\\$&')}%`;
@@ -102,12 +117,12 @@ export async function outlineOf(
   const modules = await em.find(
     CourseModule,
     { course: courseId },
-    { orderBy: { position: 'asc' } },
+    { orderBy: { position: 'asc', id: 'asc' } },
   );
   const rows = await em.find(
     CourseLesson,
     { module: { $in: modules.map((module) => module.id) } },
-    { orderBy: { position: 'asc' } },
+    { orderBy: { position: 'asc', id: 'asc' } },
   );
   const lessons = new Map<string, LessonRow[]>();
   for (const lesson of rows) {
@@ -226,14 +241,16 @@ async function copyProgram(
 /** The platform's courses by title (search compares without case or diacritics), a page at a time. */
 export async function listCourses(
   context: TenantContext,
-  { query, page, pageSize }: { query?: string; page: number; pageSize: number },
+  options: { query?: string; page: number; pageSize: number },
 ): Promise<{ courses: CourseSummary[]; total: number }> {
+  const { query, page, pageSize } = LIST_SCHEMA.parse(options);
+  if (query && matchesNothing(query)) return { courses: [], total: 0 };
   const { em } = context;
   const where = query?.trim() ? { searchKey: { $ilike: containsPattern(query.trim()) } } : {};
   const [rows, total] = await em.findAndCount(Course, where, {
     orderBy: { searchKey: 'asc', id: 'asc' },
     limit: pageSize,
-    offset: (Math.max(page, 1) - 1) * pageSize,
+    offset: (page - 1) * pageSize,
   });
   const modules = await em.find(CourseModule, { course: { $in: rows.map((row) => row.id) } });
   const lessons = await em.find(CourseLesson, {
@@ -302,6 +319,7 @@ export async function searchCourses(
   query: string,
   { limit }: SearchOptions,
 ): Promise<SearchHit[]> {
+  if (matchesNothing(query)) return [];
   const rows = await em.find(
     Course,
     { searchKey: { $ilike: containsPattern(query) } },

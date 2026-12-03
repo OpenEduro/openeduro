@@ -1,4 +1,6 @@
+import { LockMode } from '@mikro-orm/core';
 import type { TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
 import {
   lessonSummary,
   requireCourse,
@@ -6,7 +8,7 @@ import {
   type LessonSummary,
   type ModuleRow,
 } from './courses';
-import { CourseLesson, CourseModule } from './entity';
+import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
 import { completionsFor } from './rules';
 import {
@@ -43,6 +45,18 @@ async function requireLesson({ em }: TenantContext, id: string): Promise<LessonR
   return lesson;
 }
 
+/**
+ * Locks the course's row until the transaction ends, so edits of one program (adding, moving, deleting) run one
+ * after another and each sees the positions the previous one left.
+ */
+async function lockProgram({ em }: TenantContext, courseId: string): Promise<void> {
+  await em.findOne(
+    Course,
+    { id: courseId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+}
+
 /** Positions follow the order of `items`, from 0 without gaps. */
 function renumber(items: readonly { position: number }[]): void {
   items.forEach((item, index) => {
@@ -58,10 +72,10 @@ function placed<T>(items: readonly T[], item: T, index: number): T[] {
 }
 
 const modulesOf = ({ em }: TenantContext, courseId: string) =>
-  em.find(CourseModule, { course: courseId }, { orderBy: { position: 'asc' } });
+  em.find(CourseModule, { course: courseId }, { orderBy: { position: 'asc', id: 'asc' } });
 
 const lessonsOf = ({ em }: TenantContext, moduleId: string) =>
-  em.find(CourseLesson, { module: moduleId }, { orderBy: { position: 'asc' } });
+  em.find(CourseLesson, { module: moduleId }, { orderBy: { position: 'asc', id: 'asc' } });
 
 function moduleFields(input: ModuleInput) {
   const data = MODULE_SCHEMA.parse(input);
@@ -80,6 +94,7 @@ export async function addModule(
 ): Promise<string> {
   const fields = moduleFields(input);
   const course = await requireCourse(context, courseId);
+  await lockProgram(context, course.id);
   const position = await context.em.count(CourseModule, { course: course.id });
   const module = context.em.create(CourseModule, {
     tenantId: context.tenantId,
@@ -108,8 +123,10 @@ export async function moveModule(
   moduleId: string,
   index: number,
 ): Promise<void> {
+  const to = z.number().int().parse(index);
   const module = await requireModule(context, moduleId);
-  renumber(placed(await modulesOf(context, module.course.id), module, index));
+  await lockProgram(context, module.course.id);
+  renumber(placed(await modulesOf(context, module.course.id), module, to));
   await context.em.flush();
 }
 
@@ -125,6 +142,7 @@ export async function deleteModule(
   const choice = DELETE_MODULE_SCHEMA.parse(input);
   const { em } = context;
   const module = await requireModule(context, moduleId);
+  await lockProgram(context, module.course.id);
   const lessons = await lessonsOf(context, module.id);
   if (choice.lessons === 'move') {
     const target = await requireModule(context, choice.targetModuleId);
@@ -151,6 +169,7 @@ export async function addLesson(
 ): Promise<string> {
   const data = NEW_LESSON_SCHEMA.parse(input);
   const module = await requireModule(context, moduleId);
+  await lockProgram(context, module.course.id);
   const position = await context.em.count(CourseLesson, { module: module.id });
   const lesson = context.em.create(CourseLesson, {
     tenantId: context.tenantId,
@@ -207,6 +226,7 @@ export async function updateLesson(
 export async function deleteLesson(context: TenantContext, id: string): Promise<void> {
   const lesson = await requireLesson(context, id);
   const moduleId = lesson.module.id;
+  await lockProgram(context, (await requireModule(context, moduleId)).course.id);
   context.em.remove(lesson);
   await context.em.flush();
   renumber(await lessonsOf(context, moduleId));
@@ -224,6 +244,7 @@ export async function moveLesson(
   const source = await requireModule(context, lesson.module.id);
   const target = await requireModule(context, moduleId);
   if (target.course.id !== source.course.id) throw new CourseError('invalid-target');
+  await lockProgram(context, source.course.id);
   const targetLessons = placed(await lessonsOf(context, target.id), lesson, index);
   if (target.id !== source.id) {
     lesson.module = target;

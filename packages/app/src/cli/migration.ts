@@ -48,17 +48,20 @@ const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
 const dbName = testDatabaseName();
 const adminUrl = withDatabase(testDatabaseUrl(), dbName);
-let statements: string[];
+let statements: string[] = [];
+let problem: string | undefined;
 try {
   const registry = createRegistry(installedModules);
   await migrateAll({ adminUrl, appUrl: withDatabase(testAppUrl(), dbName), registry });
   statements = await schemaDrift({ adminUrl, registry });
 } catch (error) {
   // The message only; the full error may carry connection details.
-  fail(`Could not compare the schema: ${error instanceof Error ? error.message : String(error)}`);
+  problem = error instanceof Error ? error.message : String(error);
 } finally {
+  // Before any exit: `fail()` ends the process, which would skip this.
   await dropTestDatabase(dbName);
 }
+if (problem !== undefined) fail(`Could not compare the schema: ${problem}`);
 
 if (statements.length === 0) {
   console.log('No changes: the migrations already match the entities.');
