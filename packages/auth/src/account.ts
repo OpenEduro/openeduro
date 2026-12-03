@@ -56,9 +56,9 @@ export async function listUserSessions(
 }
 
 /**
- * The accounts side of deleting a platform (ADR 0015): the organization with its members and invitations, then
- * every former member who belongs to no other organization (their sessions, sign-in methods and 2FA go with them).
- * Safe to run again: a second run finds nothing left.
+ * The accounts side of deleting a platform (ADR 0015): every member who belongs to no other organization (their
+ * sessions, sign-in methods and 2FA go with them), then the organization with its members and invitations. The
+ * organization goes last, so a run that fails half-way finds the remaining members again on the retry.
  */
 export async function deletePlatformAccounts(auth: Auth, organizationId: string): Promise<void> {
   const ctx = await auth.$context;
@@ -67,23 +67,26 @@ export async function deletePlatformAccounts(auth: Auth, organizationId: string)
     model: 'member',
     where: byOrganization,
   });
+  for (const userId of new Set(members.map((member) => member.userId))) {
+    const elsewhere = await ctx.adapter.count({
+      model: 'member',
+      where: [
+        { field: 'userId', value: userId },
+        { field: 'organizationId', value: organizationId, operator: 'ne' },
+      ],
+    });
+    if (elsewhere === 0) await ctx.internalAdapter.deleteUser(userId);
+  }
   await ctx.adapter.deleteMany({ model: 'invitation', where: byOrganization });
   await ctx.adapter.deleteMany({ model: 'member', where: byOrganization });
-  await ctx.adapter.delete({
-    model: 'organization',
-    where: [{ field: 'id', value: organizationId }],
-  });
   // People who stay (members of another organization) must not keep the deleted one active.
   await ctx.adapter.updateMany({
     model: 'session',
     where: [{ field: 'activeOrganizationId', value: organizationId }],
     update: { activeOrganizationId: null },
   });
-  for (const userId of new Set(members.map((member) => member.userId))) {
-    const elsewhere = await ctx.adapter.count({
-      model: 'member',
-      where: [{ field: 'userId', value: userId }],
-    });
-    if (elsewhere === 0) await ctx.internalAdapter.deleteUser(userId);
-  }
+  await ctx.adapter.delete({
+    model: 'organization',
+    where: [{ field: 'id', value: organizationId }],
+  });
 }

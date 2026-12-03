@@ -3,7 +3,7 @@
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { postAuth } from '../../../../lib/auth-client';
 
 /** Where Better Auth returns after Google; on failure it adds `&error=…` to the error URL. */
@@ -37,6 +37,16 @@ export function GoogleSection({
   const [disconnected, setDisconnected] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  // Coming back from Google with the Back button restores this page from the browser's cache, still busy.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      pendingRef.current = false;
+      setPending(false);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
 
   async function busy(action: () => Promise<boolean>) {
     if (pendingRef.current) return;

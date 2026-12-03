@@ -176,11 +176,8 @@ const accountRules = (base: URL) =>
     if (ctx.path === '/update-user' && body.name !== undefined) {
       reject(nameProblem(String(body.name)));
     }
-    if (
-      ctx.path === '/update-user' &&
-      body.locale !== undefined &&
-      !PANEL_LOCALES.some((locale) => locale === body.locale)
-    ) {
+    // Every path that writes user fields accepts `locale` (an additional field with `input: true`).
+    if (body.locale !== undefined && !PANEL_LOCALES.some((locale) => locale === body.locale)) {
       reject('LOCALE_NOT_SUPPORTED');
     }
     if (ctx.path === '/organization/create') {

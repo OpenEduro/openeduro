@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountFailure,
+  normalizeCode,
   passwordChangeErrors,
   profileErrors,
   twoFactorLoginFailure,
@@ -76,5 +77,13 @@ describe('twoFactorLoginFailure (code screen after the password)', () => {
   it('reports rate limits and anything else as notices', () => {
     expect(twoFactorLoginFailure({ status: 429 })).toEqual({ notice: 'tooManyAttempts' });
     expect(twoFactorLoginFailure({ status: 0 })).toEqual({ notice: 'unexpected' });
+  });
+});
+
+describe('normalizeCode', () => {
+  it('drops the spaces authenticator apps show inside codes, and keeps the dash of backup codes', () => {
+    expect(normalizeCode(' 123 456 ')).toBe('123456');
+    expect(normalizeCode('a1b2c-d3e4f')).toBe('a1b2c-d3e4f');
+    expect(normalizeCode('12\u00a034')).toBe('1234');
   });
 });

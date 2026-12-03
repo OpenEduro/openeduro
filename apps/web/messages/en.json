@@ -398,7 +398,8 @@
       "disabled": "Two-step verification is off.",
       "done": "I saved the codes",
       "cancel": "Cancel",
-      "needsPassword": "You can turn on two-step verification once you set a password (via “Forgot password?” on the sign-in page)."
+      "needsPassword": "You can turn on two-step verification once you set a password (via “Forgot password?” on the sign-in page).",
+      "googleNote": "Signing in with Google does not ask for this code. Turn on 2-Step Verification in your Google account too."
     },
     "google": {
       "title": "Sign in with Google",

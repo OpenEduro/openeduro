@@ -100,6 +100,18 @@ describe('profile', () => {
     expect(await german.json()).toMatchObject({ code: 'LOCALE_NOT_SUPPORTED' });
   });
 
+  it('refuses an unknown panel language at sign-up too', async () => {
+    const response = await call('/sign-up/email', {
+      name: 'Anna Kowalska',
+      email: `locale-${randomUUID()}@example.com`,
+      password: PASSWORD,
+      locale: 'x'.repeat(5000),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'LOCALE_NOT_SUPPORTED' });
+  });
+
   it('changes the email after the link on the new address, and tells the old address', async () => {
     const { email, cookie } = await signedInUser();
     const newEmail = `new-${randomUUID()}@example.com`;

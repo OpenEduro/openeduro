@@ -114,4 +114,44 @@ describe('platform deletion job (ADR 0015)', () => {
       expect(left.user).not.toBeNull();
     }
   });
+
+  it('counts a deletion due within a few minutes as due, so a slow worker clock cannot skip it', async () => {
+    const { tenantId, userId } = await platformWithData();
+    await withTenant(db.orm, tenantId, (em) =>
+      scheduleDeletion({ em, tenantId }, new Date(Date.now() - 30 * DAY + 60 * 1000)),
+    );
+
+    await runDeletionJob(tenantId);
+
+    expect((await remains(tenantId, userId)).organization).toBeNull();
+  });
+
+  it('retries hourly for about a day, without growing delays', () => {
+    const [entry] = db.registry.listenersOf(deletionScheduled.name);
+
+    expect(entry?.listener.job).toEqual({
+      retryLimit: 24,
+      retryDelaySeconds: 60 * 60,
+      retryBackoff: false,
+    });
+  });
+
+  it('finishes the accounts on a retry after a run that stopped half-way', async () => {
+    const { tenantId, userId } = await platformWithData();
+    const ctx = await auth.$context;
+    // The first run deleted the owner, then failed before the organization.
+    await ctx.internalAdapter.deleteUser(userId);
+    await withTenant(db.orm, tenantId, (em) =>
+      scheduleDeletion({ em, tenantId }, new Date(Date.now() - 31 * DAY)),
+    );
+
+    await runDeletionJob(tenantId);
+
+    expect(await remains(tenantId, userId)).toEqual({
+      seller: null,
+      overrides: 0,
+      organization: null,
+      user: null,
+    });
+  });
 });

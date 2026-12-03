@@ -30,6 +30,7 @@ import {
   type PlatformValues,
 } from '../../../lib/onboarding-forms';
 import type { TenantContext } from '@openeduro/platform';
+import { isClosing } from '../../../lib/platform';
 import { requireSession } from '../../../lib/session';
 
 // Server actions of the onboarding wizard (ADR 0014): they validate, call @openeduro/auth and the organization
@@ -88,6 +89,8 @@ export async function savePlatform(
   const requestHeaders = await headers();
   const body = { name: platform.name, slug: platform.address };
   let tenantId = tenantIdOf(session);
+  // A platform waiting for its deletion is closed, its setup included (ADR 0015).
+  if (tenantId && (await isClosing(tenantId))) return UNEXPECTED;
   try {
     if (tenantId) {
       await getAuth().api.updateOrganization({
@@ -125,6 +128,7 @@ export async function saveLocale(values: LocaleValues): Promise<StepResult> {
   const tenantId = tenantIdOf(session);
   // Platform settings belong to its owners and admins, like its name (Better Auth's organization:update).
   if (!tenantId || !(await getAuth().canManageOrganization(await headers()))) return UNEXPECTED;
+  if (await isClosing(tenantId)) return UNEXPECTED;
   const locale = texts(values, ['locale', 'currency', 'timeZone']);
   const fields = localeErrors(locale);
   if (hasErrors(fields)) return { ok: false, fields };
@@ -138,13 +142,13 @@ export async function saveLocale(values: LocaleValues): Promise<StepResult> {
 
 /**
  * The active platform when the signed-in user may change its settings (owner or admin, Better Auth's
- * organization:update), or null.
+ * organization:update) and it is not waiting for its deletion, or null.
  */
 async function managedTenant(): Promise<string | null> {
   const session = await requireSession();
   const tenantId = tenantIdOf(session);
   if (!tenantId || !(await getAuth().canManageOrganization(await headers()))) return null;
-  return tenantId;
+  return (await isClosing(tenantId)) ? null : tenantId;
 }
 
 /** Runs a write for the tenant; a database failure becomes a generic answer, logged without personal data. */

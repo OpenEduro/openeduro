@@ -19,12 +19,15 @@ export type DeletionResult =
   { ok: true } | { ok: false; fields: DeletionErrors } | { ok: false; failure: 'forbidden' };
 
 /** Only the owner may delete the platform or take the deletion back (ADR 0015). */
-async function ownerTenant(): Promise<{ tenantId: string; requestHeaders: Headers } | null> {
-  const { tenantId } = await requirePlatform({ whileDeleting: true });
+async function ownerTenant(): Promise<{
+  tenantId: string;
+  requestHeaders: Headers;
+  deletionDueAt: Date | null;
+} | null> {
+  const { tenantId, profile } = await requirePlatform({ whileDeleting: true });
   const requestHeaders = await headers();
-  return (await getAuth().canDeleteOrganization(requestHeaders))
-    ? { tenantId, requestHeaders }
-    : null;
+  if (!(await getAuth().canDeleteOrganization(requestHeaders))) return null;
+  return { tenantId, requestHeaders, deletionDueAt: profile.deletionDueAt };
 }
 
 /**
@@ -37,6 +40,8 @@ export async function requestDeletion(values: {
 }): Promise<DeletionResult> {
   const owner = await ownerTenant();
   if (!owner) return { ok: false, failure: 'forbidden' };
+  // Already scheduled (a second tab, a repeated request): the first date stands.
+  if (owner.deletionDueAt) return { ok: true };
   const organization = await getAuth().api.getFullOrganization({
     headers: owner.requestHeaders,
     query: { organizationId: owner.tenantId },
@@ -61,6 +66,7 @@ export async function requestDeletion(values: {
 export async function cancelPlatformDeletion(): Promise<DeletionResult> {
   const owner = await ownerTenant();
   if (!owner) return { ok: false, failure: 'forbidden' };
+  if (!owner.deletionDueAt) return { ok: true };
   await withTenant(await getOrm(), owner.tenantId, (em) =>
     cancelDeletion({ em, tenantId: owner.tenantId }),
   );

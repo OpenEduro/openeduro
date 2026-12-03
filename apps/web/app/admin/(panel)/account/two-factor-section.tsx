@@ -12,9 +12,10 @@ import {
   Input,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   accountFailure,
+  normalizeCode,
   type AccountFieldError,
   type AccountNotice,
 } from '../../../../lib/account-forms';
@@ -45,9 +46,12 @@ function enableAnswer(data: unknown): { totpURI: string; backupCodes: string[] }
 export function TwoFactorSection({
   enabled: enabledAtLoad,
   hasPassword,
+  googleConnected,
 }: {
   enabled: boolean;
   hasPassword: boolean;
+  /** Better Auth asks for the code only after a password; Google sign-in relies on Google's own 2-step check. */
+  googleConnected: boolean;
 }) {
   const t = useTranslations('web.account.twoFactor');
   const tError = useTranslations('web.account.errors');
@@ -60,6 +64,17 @@ export function TwoFactorSection({
   const [result, setResult] = useState<Result>();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const backupHeadingRef = useRef<HTMLHeadingElement>(null);
+  const shownStage = useRef(stage.id);
+  // Each step replaces the focused control: the focus moves to the new step (the forms focus their first field),
+  // and back to "Włącz"/"Wyłącz" at the end, so keyboard and screen reader users never land on the page itself.
+  useEffect(() => {
+    if (shownStage.current === stage.id) return;
+    shownStage.current = stage.id;
+    if (stage.id === 'backup') backupHeadingRef.current?.focus();
+    if (stage.id === 'idle') toggleRef.current?.focus();
+  }, [stage.id]);
 
   function reset(next: Stage) {
     setStage(next);
@@ -113,8 +128,9 @@ export function TwoFactorSection({
   };
 
   const confirmCode = (backupCodes: string[]) => async () => {
-    if (!/^\d{6}$/.test(code.trim())) return setError({ key: 'code' });
-    const answer = await postAuth('/two-factor/verify-totp', { code: code.trim() });
+    const typed = normalizeCode(code);
+    if (!/^\d{6}$/.test(typed)) return setError({ key: 'code' });
+    const answer = await postAuth('/two-factor/verify-totp', { code: typed });
     if (!answer.ok) return fail(answer);
     setEnabled(true);
     reset({ id: 'backup', backupCodes });
@@ -130,6 +146,7 @@ export function TwoFactorSection({
           <Badge variant={enabled ? 'success' : 'neutral'}>{enabled ? t('on') : t('off')}</Badge>
         </div>
         <p className="text-sm text-text-secondary">{t('description')}</p>
+        {googleConnected ? <p className="text-sm text-text-secondary">{t('googleNote')}</p> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {notice ? <Alert tone="error">{tError(notice)}</Alert> : null}
@@ -138,6 +155,7 @@ export function TwoFactorSection({
           hasPassword ? (
             <div>
               <Button
+                ref={toggleRef}
                 variant="outline"
                 onClick={() => reset({ id: 'password', action: enabled ? 'disable' : 'enable' })}
               >
@@ -206,7 +224,7 @@ export function TwoFactorSection({
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   required
-                  maxLength={6}
+                  autoFocus
                   className="max-w-40 font-mono"
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
@@ -226,7 +244,9 @@ export function TwoFactorSection({
         {stage.id === 'backup' ? (
           <div className="flex flex-col gap-3">
             <Alert tone="success">{t('enabled')}</Alert>
-            <h3 className="font-semibold">{t('backupTitle')}</h3>
+            <h3 ref={backupHeadingRef} tabIndex={-1} className="font-semibold outline-none">
+              {t('backupTitle')}
+            </h3>
             <p className="text-sm text-text-secondary">{t('backupDescription')}</p>
             <ul
               aria-label={t('backupTitle')}

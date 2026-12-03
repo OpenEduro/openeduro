@@ -84,8 +84,6 @@ export function DeletionForm({ platformName }: { platformName: string }) {
           <Checkbox
             id="delete-open"
             checked={open}
-            aria-expanded={open}
-            aria-controls="delete-form"
             onCheckedChange={(state) => setOpen(state === true)}
           />
           <label htmlFor="delete-open" className="text-sm font-medium">

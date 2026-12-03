@@ -31,8 +31,9 @@ import { THEMES, type Theme } from '../../../../lib/theme';
 import { PasswordStrength, RequiredLabel } from '../../../(auth)/form-kit';
 import { savePreferences } from './actions';
 
+const ACCOUNT_PATH = '/admin/account';
 /** Where the confirmation link sent to the new address leads (Better Auth `/change-email`). */
-const EMAIL_CHANGED_CALLBACK = '/admin/account?email=changed';
+const EMAIL_CHANGED_CALLBACK = `${ACCOUNT_PATH}?email=changed`;
 
 const FIELDS = ['name', 'email', 'locale', 'theme', 'current', 'next', 'repeat'] as const;
 type Field = (typeof FIELDS)[number];
@@ -55,6 +56,10 @@ const NO_PASSWORD = { current: '', next: '', repeat: '' };
 
 function isField(field: string): field is Field {
   return FIELDS.some((known) => known === field);
+}
+
+function withoutField(errors: FieldErrors, field: Field): FieldErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field));
 }
 
 /**
@@ -86,6 +91,10 @@ export function AccountForm({
   useEffect(() => {
     if (focusField) document.getElementById(focusField.field)?.focus();
   }, [focusField]);
+  // The results of links back to this page (`?email=changed`, `?google=failed`) are shown once, not on a reload.
+  useEffect(() => {
+    if (window.location.search) router.replace(ACCOUNT_PATH, { scroll: false });
+  }, [router]);
 
   const validate = (): FieldErrors => ({
     ...profileErrors(values),
@@ -107,7 +116,8 @@ export function AccountForm({
 
   function change(field: Field, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
-    setServerErrors((current) => ({ ...current, [field]: undefined }));
+    // Removed, not set to undefined: the spread above would let it hide the field's own validation error.
+    setServerErrors((current) => withoutField(current, field));
   }
 
   function cancel() {
@@ -115,6 +125,7 @@ export function AccountForm({
     setSubmitted(false);
     setServerErrors({});
     setNotice(undefined);
+    setDone([]);
   }
 
   function showFailure(failure: AuthFailure) {
@@ -138,12 +149,20 @@ export function AccountForm({
       return { saved, done: completed };
     };
     if (name !== baseline.name || values.locale !== baseline.locale) {
-      const result = await postAuth('/update-user', { name, locale: values.locale });
+      // Only what changed: the language must not be stored just because the name was edited.
+      const result = await postAuth('/update-user', {
+        ...(name !== baseline.name ? { name } : {}),
+        ...(values.locale !== baseline.locale ? { locale: values.locale } : {}),
+      });
       if (!result.ok) return stop(result);
       saved = { ...saved, name, locale: values.locale };
     }
     if (values.theme !== baseline.theme || values.shortcuts !== baseline.shortcuts) {
-      await savePreferences({ theme: values.theme, shortcuts: values.shortcuts });
+      try {
+        await savePreferences({ theme: values.theme, shortcuts: values.shortcuts });
+      } catch {
+        return stop({ status: 0 });
+      }
       saved = { ...saved, theme: values.theme, shortcuts: values.shortcuts };
     }
     if (saved !== baseline) completed = ['saved'];

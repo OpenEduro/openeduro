@@ -353,7 +353,7 @@ test('the owner changes the sign-in address once the new one confirms it', async
   );
   await page.goto(await emailedLink(page.request, newEmail, /\/api\/auth\/verify-email\?/));
 
-  await expect(page).toHaveURL(/\/admin\/account\?email=changed$/);
+  await expect(page).toHaveURL(/\/admin\/account(\?email=changed)?$/);
   await expect(status(page, 'Adres e-mail zmieniony.')).toBeVisible();
   await expect(email).toHaveValue(newEmail);
   owner.email = newEmail;

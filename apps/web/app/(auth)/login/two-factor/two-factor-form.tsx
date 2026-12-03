@@ -4,6 +4,7 @@ import { Alert, Button, FormField, Input, Link } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  normalizeCode,
   twoFactorLoginFailure,
   type AccountFieldError,
   type AccountNotice,
@@ -46,7 +47,7 @@ export function TwoFactorForm({ callbackURL }: { callbackURL: string }) {
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingRef.current || notice === 'expired') return;
-    const value = code.trim();
+    const value = normalizeCode(code);
     if (value === '') {
       setError({ key: 'required' });
       setFocusRequest((count) => count + 1);
@@ -100,6 +101,7 @@ export function TwoFactorForm({ callbackURL }: { callbackURL: string }) {
             {...field}
             ref={inputRef}
             required
+            autoFocus
             autoComplete="one-time-code"
             inputMode={mode === 'app' ? 'numeric' : 'text'}
             className="font-mono"

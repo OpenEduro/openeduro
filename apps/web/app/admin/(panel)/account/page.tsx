@@ -1,6 +1,7 @@
 import { listUserSessions } from '@openeduro/auth';
+import { PANEL_LOCALES } from '@openeduro/auth/rules';
 import type { Metadata } from 'next';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import { getAuth, googleSignInEnabled } from '../../../../lib/auth';
 import { requirePlatform } from '../../../../lib/platform';
@@ -12,6 +13,10 @@ import { AccountForm } from './account-form';
 import { GoogleSection } from './google-section';
 import { SessionsSection } from './sessions-section';
 import { TwoFactorSection } from './two-factor-section';
+
+function panelLocale(value: string): (typeof PANEL_LOCALES)[number] {
+  return PANEL_LOCALES.find((locale) => locale === value) ?? 'pl';
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.account');
@@ -31,6 +36,8 @@ export default async function AccountPage({
   const requestHeaders = await headers();
   const accounts = await getAuth().api.listUserAccounts({ headers: requestHeaders });
   const hasPassword = accounts.some((account) => account.providerId === 'credential');
+  const googleConnected =
+    googleSignInEnabled() && accounts.some((account) => account.providerId === 'google');
   const sessions = await listUserSessions(getAuth(), session.user.id, session.session.id);
   const user = session.user as typeof session.user & {
     locale?: string | null;
@@ -51,16 +58,21 @@ export default async function AccountPage({
         initial={{
           name: user.name,
           email: user.email,
-          locale: user.locale === 'en' ? 'en' : 'pl',
+          // Without a stored choice the select shows the language the panel is in right now.
+          locale: panelLocale(user.locale ?? (await getLocale())),
           theme: parseTheme(jar.get(THEME_COOKIE)?.value),
           shortcuts: shortcutsEnabled(jar.get(SHORTCUTS_COOKIE)?.value),
         }}
         emailChanged={query.email === 'changed'}
       />
-      <TwoFactorSection enabled={user.twoFactorEnabled === true} hasPassword={hasPassword} />
+      <TwoFactorSection
+        enabled={user.twoFactorEnabled === true}
+        hasPassword={hasPassword}
+        googleConnected={googleConnected}
+      />
       {googleSignInEnabled() ? (
         <GoogleSection
-          connected={accounts.some((account) => account.providerId === 'google')}
+          connected={googleConnected}
           hasPassword={hasPassword}
           linkFailed={query.google === 'failed'}
         />

@@ -28,9 +28,11 @@ function useSearchShortcut(enabled: boolean) {
     if (!enabled) return;
     const focusSearch = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.defaultPrevented || isTypingTarget(event.target as HTMLElement | null)) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (event.defaultPrevented || isTypingTarget(target)) return;
       const input = document.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]');
-      if (!input) return;
+      // A hidden field (e.g. a collapsed topbar on a phone) cannot take the focus: keep the "/" then.
+      if (!input || input.getClientRects().length === 0) return;
       event.preventDefault();
       input.focus();
     };

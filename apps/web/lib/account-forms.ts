@@ -79,3 +79,8 @@ export function twoFactorLoginFailure(
   }
   return { notice: failure.status === 429 ? 'tooManyAttempts' : 'unexpected' };
 }
+
+/** A TOTP or backup code as typed: authenticator apps show "123 456"; Better Auth's backup codes keep their dash. */
+export function normalizeCode(value: string): string {
+  return value.replace(/\s/g, '');
+}

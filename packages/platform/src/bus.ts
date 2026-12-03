@@ -78,7 +78,7 @@ export async function createEventBus({
         db: transactionDatabase(context.em),
         retryLimit: listener.job.retryLimit,
         retryDelay: listener.job.retryDelaySeconds,
-        retryBackoff: true,
+        retryBackoff: listener.job.retryBackoff,
         ...(options.startAfter ? { startAfter: options.startAfter } : {}),
       });
       if (!jobId) throw new Error(`The job queue refused the job for "${queue}"`);

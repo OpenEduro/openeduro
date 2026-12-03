@@ -16,11 +16,13 @@ PLAN item 1.7 adds the "Dane i RODO" settings section of mockup `DataPrivacy`. P
 
 - **Deletion has a 30-day grace period.** "Zleć usunięcie konta" stores `deletion_due_at` (now + 30 days) on `organization_profile` and emits `organization.deletion-scheduled` in the same transaction, as a job that starts at that moment (`bus.emit(…, { startAfter })`, pg-boss `startAfter`).
 - **The platform closes at once.** While a deletion is scheduled, `requirePlatform()` sends every panel page to "Dane i RODO". Only that page (export and cancellation) and the account screen (sign out, password, 2FA) stay open (`requirePlatform({ whileDeleting: true })`).
-- **Cancelling clears the date.** The queued job still runs on the original date, finds no due deletion and does nothing. Scheduling again queues a new job for the new date.
+- **Cancelling clears the date.** The queued job still runs on the original date, finds no due deletion and does nothing. Scheduling again queues a new job for the new date; a request while one is scheduled keeps the first date.
+- **The job tolerates clock drift.** pg-boss starts it by the database's clock and the handler checks the due time by the worker's, so a deletion due within 5 minutes counts as due.
 - **The worker deletes everything generically.** The `platform-deletion` module in `@openeduro/app` listens to the event:
   - `deleteTenantData` from `@openeduro/platform` deletes the tenant's rows from every installed entity with a `tenant_id`, in reverse registration order, inside the job's tenant transaction (RLS applies).
-  - `deletePlatformAccounts` from `@openeduro/auth` then deletes the organization with its members and invitations, clears it from other sessions, and deletes every former member who belongs to no other organization (with their sessions, sign-in methods and 2FA).
-  - A failure is retried for about a day (24 × 1 hour). Both steps are safe to run again.
+  - `deletePlatformAccounts` from `@openeduro/auth` then deletes every member who belongs to no other organization (with their sessions, sign-in methods and 2FA), and last the organization with its members and invitations. Because the organization goes last, a retry finds the remaining members again.
+  - A failure is retried every hour for about a day (24 × 1 hour, no growing delay: `retryBackoff: false`, a new `JobOptions` field). Both steps are safe to run again.
+  - A hosted edition that adds modules creates `platformDeletionModule` over its own module list, so their tables are covered too.
 - **Owner only.** Scheduling and cancelling need Better Auth's `organization:delete` permission, which only the owner role has (`canDeleteOrganization`). Better Auth's own `/organization/delete` stays disabled (ADR 0014). The export is open to owners and admins (`canManageOrganization`).
 - **The export is a JSON file for now.** "Pobierz dane (JSON)" returns the account (name, email, language), the platform (name, address) and the `organization` module's data (`exportOrganizationData`: profile and invoice data), in a versioned format (`format: "openeduro-export"`, `version: 1`). The ZIP of the mockup, with every module's data and files and an import into a self-hosted instance, comes in Phase 7.
 

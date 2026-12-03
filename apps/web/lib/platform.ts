@@ -13,6 +13,11 @@ export const platformProfile = cache(async (tenantId: string): Promise<Profile> 
   withTenant(await getOrm(), tenantId, (em) => getProfile({ em, tenantId })),
 );
 
+/** Whether the platform waits for its scheduled deletion (ADR 0015): its settings no longer change. */
+export async function isClosing(tenantId: string): Promise<boolean> {
+  return (await platformProfile(tenantId)).deletionDueAt !== null;
+}
+
 /** Where a platform scheduled for deletion can still export its data or cancel (ADR 0015). */
 export const DATA_SETTINGS_PATH = '/admin/settings/data';
 
