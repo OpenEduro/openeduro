@@ -22,6 +22,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0016](0016-two-factor-for-google-sign-in.md)            | Two-step verification for Google sign-in                              | Accepted                                              |
 | [0017](0017-deletion-events-and-owner-notices.md)        | Deletion events and owner notices                                     | Accepted                                              |
 | [0018](0018-usage-limits-extension-point.md)             | Usage limits extension point, for the hosted edition only             | Accepted                                              |
+| [0019](0019-page-builder-puck-prototype.md)              | Page builder: Puck with per-device fields                             | Accepted                                              |
 
 ## Writing a new ADR
 

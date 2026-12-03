@@ -533,6 +533,42 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Phase 2 on: every function that creates a limited thing takes the `UsageGate` and awaits it, and its action handles `UsageLimitReached` (mockup `CourseList`); a read-only usage question for lists; a refusing gate for module tests; type-aware `no-floating-promises` lint.
   - Phase 7 Team: invitations ask for a `seat`; Better Auth's default caps (100 members, 100 pending invitations per organization) are set for the open-source app.
 
+## 2026-12-03 — 1.9 Puck prototype
+
+- **Item:** 1.9. Developer's decisions while planning: the search engine needs (semantic HTML, the page's title and description, no editor code on the public page) and measurements were added.
+- **Change:** PR (this branch, `feat/1.9-puck-prototype`).
+- **Built:**
+  - `@puckeditor/core` 0.24.2, pinned exactly; its CLI (a canary at "latest", used only by its `bin`) left out with a pnpm override.
+  - `apps/web/lib/responsive-values.ts`: per-device values (`{ desktop, tablet?, mobile? }`, the phone inherits the tablet, the tablet the desktop), the device of an editor width, and CSS custom properties from checked numbers and keywords only.
+  - `apps/web/lib/page-content.ts`: safe links, text, heading levels, and the page's title and description.
+  - `apps/web/app/dev/builder` (behind `ENABLE_UI_SHOWCASE`, like `/dev/ui`):
+    - the editor at `/dev/builder`, with the mockup's three devices as viewports, a per-device field (font size, alignment, section padding, columns), Puck's interface in PL and EN, and an accessible Publish that shows the JSON;
+    - the server render at `/dev/builder/render` (`@puckeditor/core/rsc`): one stylesheet with media queries, `<main>`, `<section>`, real links, metadata from the JSON;
+    - `renderConfig` (no client code) apart from `editorConfig` (fields), so the public page ships none of the editor.
+  - ADR 0019 with the result and the measurements.
+- **Tests:**
+  - `apps/web/lib/responsive-values.test.ts` and `page-content.test.ts`: inheritance, overrides, widths, sanitizing (also arrays, missing sides, the limits), CSS variables; links (incl. `javascript:`, `//`, `/\` and tabs or line breaks), headings, text, metadata.
+  - `apps/web/e2e/page-builder.spec.ts`:
+    - the rendered page without JavaScript at 1280, 1024, 1023, 800, 768, 767 and 390 px;
+    - title, description, `<main>`, one h1, the link and axe;
+    - no editor code on the rendered page (checked against the editor, which has it);
+    - the editor: override on the phone, inherit and restore on the tablet with the keyboard, publish with the keyboard and the focus back after closing, a number out of range brought back, alignment with the arrow keys, axe on the fields, also with an error.
+
+  The unit tests and the first specs were written first and seen failing; the review's tests too.
+  - Manual: `docs/test-cases/1.9-puck-prototype.md` TC-1.9-01 … 06.
+
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical or high security findings.
+  - **Fixed:**
+    - a path with a tab or line break (`/\t/evil.example`) passed the link check as a path on the site;
+    - typing 250 saved 25 on the way; a heading's field showed 16 when the page rendered 32;
+    - the focus was lost after closing the JSON dialog and after "Przywróć dziedziczenie"; a padding error was read as part of the field's name;
+    - line breaks of a text disappeared; a button without a valid address rendered as a dead button;
+    - the check for editor code could pass without reading every script; casts in the field were replaced by typed controls;
+    - the metadata of the render route ignored the showcase switch.
+  - **Accepted (ADR 0019):** the page's structure is not validated yet (the pages module does it); Puck's editor still inserts and moves blocks only by dragging, and has the other axe findings; both are Phase 4 conditions, on a route that only tests use.
+- **Deviations:** none from the approved 1.9 plan, beyond the search engine additions approved while planning.
+- **Follow-ups (Phase 4, ADR 0019):** non-drag insert and move and the other editor accessibility gaps; structure validation on save; a minimal public layout with the page's `lang`; canonical, Open Graph, JSON-LD, sitemap, images with `alt` and dimensions; a favicon for the app.
+
 ## 2026-12-03 — Form errors: no summary, the first invalid field takes the focus
 
 - **Item:** the form rule of 1.5b, in the forms of 1.6a, 1.6b and 1.7. Developer's decision: errors already sit under their fields, so the summary above the form goes, and a failed save takes the user to the first invalid field, as React Hook Form's `shouldFocusError` does. React Hook Form itself is not added: the developer chose one shared hook over rewriting the forms.
