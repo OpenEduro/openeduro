@@ -245,6 +245,33 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     ]);
   });
 
+  it('gives lessons added at the same moment their own positions, one after another', async () => {
+    const tenant = randomUUID();
+    const { ids } = await program(tenant);
+
+    await Promise.all(
+      ['c1', 'c2', 'c3', 'c4', 'c5'].map((title) =>
+        inTenant(tenant, (ctx) =>
+          addLesson(ctx, id(ids, 'B'), { title: `Lekcja ${title}`, kind: 'text' }),
+        ),
+      ),
+    );
+    const positions = await inTenant(tenant, async (ctx) =>
+      (await ctx.em.find(CourseLesson, { module: id(ids, 'B') })).map((lesson) => lesson.position),
+    );
+
+    expect([...positions].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('refuses a module position that is not a whole number', async () => {
+    const tenant = randomUUID();
+    const { ids } = await program(tenant);
+
+    await expect(
+      inTenant(tenant, (ctx) => moveModule(ctx, id(ids, 'A'), 1.5)),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
   it("cannot reach another platform's modules or lessons", async () => {
     const { ids } = await program(randomUUID());
     const intruder = randomUUID();

@@ -191,6 +191,30 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
     expect(pattern.total).toBe(0);
   });
 
+  it('takes a NUL in the search text as no match, not as an error', async () => {
+    const tenant = randomUUID();
+    await courseWithLesson(tenant, 'nul');
+
+    const listed = await inTenant(tenant, (ctx) =>
+      listCourses(ctx, { query: 'pew\u0000nosc', page: 1, pageSize: 10 }),
+    );
+    const hits = await inTenant(tenant, (ctx) => searchCourses(ctx, '\u0000', { limit: 5 }));
+
+    expect(listed.total).toBe(0);
+    expect(hits).toEqual([]);
+  });
+
+  it('refuses a page or page size that is not a sensible whole number', async () => {
+    const tenant = randomUUID();
+    const list = (page: number, pageSize: number) =>
+      inTenant(tenant, (ctx) => listCourses(ctx, { page, pageSize }));
+
+    await expect(list(Number.NaN, 5)).rejects.toBeInstanceOf(ZodError);
+    await expect(list(0, 5)).rejects.toBeInstanceOf(ZodError);
+    await expect(list(1, 0)).rejects.toBeInstanceOf(ZodError);
+    await expect(list(1, 1000)).rejects.toBeInstanceOf(ZodError);
+  });
+
   it('counts modules and lessons for the list', async () => {
     const tenant = randomUUID();
     await courseWithLesson(tenant, 'z-lekcja');
