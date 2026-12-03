@@ -12,7 +12,7 @@ import {
   notesModule,
   plannedFailures,
 } from './fixtures';
-import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+import { createPlatformTestDatabase, eventually, type PlatformTestDatabase } from './harness';
 
 const JOB_QUEUE = 'activity/notes.note-created';
 
@@ -24,17 +24,6 @@ async function messagesOf(tenantId: string): Promise<string[]> {
   return withTenant(db.orm, tenantId, async (em) =>
     (await em.find(ActivityEntry, {}, { orderBy: { message: 'asc' } })).map((e) => e.message),
   );
-}
-
-/** Polls until `done` holds; fails with a clear message after about 10 seconds. */
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
-  let value = await read();
-  for (let attempt = 0; attempt < 100 && !done(value); attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    value = await read();
-  }
-  if (!done(value)) throw new Error(`Timed out waiting; last value: ${JSON.stringify(value)}`);
-  return value;
 }
 
 /** Jobs in the queue whose payload has this title, read as the owner. */

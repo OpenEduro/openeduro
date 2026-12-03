@@ -3,7 +3,7 @@ import { APP_ROLE, createOrm, withTenant } from '@openeduro/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEventBus, migrateAll, startJobQueue, startWorker } from '../src/index';
 import { activityModule, Note, noteCreated, notesModule } from './fixtures';
-import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+import { createPlatformTestDatabase, eventually, type PlatformTestDatabase } from './harness';
 
 const JOB_QUEUE = 'activity/notes.note-created';
 const HOUR = 60 * 60;
@@ -156,7 +156,7 @@ describe('job queue maintenance (ADR 0021)', () => {
     expect(await jobState(db, jobs('running'))).toBe('active');
   });
 
-  it('makes a starting worker retry the jobs whose expiry passed while no worker ran', async () => {
+  it('makes a starting worker retry the jobs whose expiry passed while no worker ran, logging no errors', async () => {
     const db = await database();
     const jobs = await queueJobs(db, ['left-by-crash']);
     // A long retry delay keeps the retried job waiting, so the worker cannot run it before the check.
@@ -166,11 +166,20 @@ describe('job queue maintenance (ADR 0021)', () => {
       [HOUR, HOUR, jobs('left-by-crash')],
     );
 
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const worker = await startWorker({ registry: db.registry, databaseUrl: db.appUrl });
     try {
-      expect(await jobState(db, jobs('left-by-crash'))).toBe('retry');
+      await eventually(
+        () => jobState(db, jobs('left-by-crash')),
+        (state) => state === 'retry',
+      );
+      // pg-boss's background polls run meanwhile; none may need a right the application role lacks.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      expect(errors).not.toHaveBeenCalled();
     } finally {
       await worker.stop();
+      errors.mockRestore();
     }
   });
 
@@ -180,6 +189,10 @@ describe('job queue maintenance (ADR 0021)', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const worker = await startWorker({ registry: db.registry, databaseUrl: db.appUrl });
+      await eventually(
+        async () => errors.mock.calls.length,
+        (calls) => calls > 0,
+      );
       await worker.stop();
 
       expect(errors).toHaveBeenCalledWith(
