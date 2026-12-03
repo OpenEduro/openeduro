@@ -476,6 +476,25 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Still open from 1.7: re-entering the password to schedule the deletion; letting the old address cancel an email change.
   - After updating a database: `pnpm db:migrate` creates the new job queues before the worker starts.
 
+## 2026-12-03 — 1.6b follow-up: onboarding steps match the mockups
+
+- **Item:** 1.6b (developer's report: "Dane do faktur" opened from the setup list looked broken next to `Onboarding5`).
+- **Change:** PR (this branch, `fix/1.6-onboarding-layout`).
+- **Built:**
+  - `apps/web` onboarding: each step is a card (border, 16 px radius, 600 px at most) on the page background. The single step (`?step=`) is centred; the full wizard centres the step list and the card together. "Gotowe" loses its inner border. The NIP field uses tabular figures.
+  - `packages/ui`:
+    - `FormField` shows the hint under the control, as every mockup does, so fields in a row line up; the counter (`aside`) uses tabular figures.
+    - `RadioCards` shows a radio circle (Radix `RadioGroup.Indicator`) and marks the checked card with a primary border and ring instead of the accent fill.
+- **Tests:**
+  - Unit: `packages/ui/test/composite.test.tsx` checks that the hint follows the field and stays in `aria-describedby`; `primitives.test.tsx` checks that the circle shows in every card and the dot only in the checked one. Both were written first and seen failing.
+  - E2E: `e2e/onboarding-layout.spec.ts` (seeded database): the card is centred and at most 600 px wide, NIP and "Status VAT" start on one line with the hint under NIP, the circles are visible, axe passes; at 375 px there is no horizontal scroll and the fields stack. The desktop test failed first (the card was 144 px off centre). `e2e/auth-screens.spec.ts` also checks that the password hint on `/register` sits under the field.
+  - Manual: `docs/test-cases/1.6b-brand-invoice-setup-list.md` TC-1.6b-07.
+- **Review** (`/code-review`); five nits, no bugs.
+  - **Fixed:** below `lg` the full wizard's card and step list are centred too; a disabled radio card no longer changes on hover; the tokens-only test checks `ring-*` colours as well; `FormField`'s `aside` is documented as the counter slot.
+  - **Accepted:** the checked radio card has no tinted background any more (border, ring and dot mark it, as in the mockups).
+- **Deviations:** the progress bar stays above the steps instead of under the header as in the mockups; the tokens-only test allows the `text-pretty`, `text-balance` and `ring-inset` utilities.
+- **Follow-ups:** none.
+
 ## 2026-12-03 — 1.8 Usage limits extension point
 
 - **Item:** 1.8. Developer's decision while planning: the open-source app is never limited, and only OpenEduro Cloud limits its own installations. The usage counters and the sidebar usage block moved out of this repository (ADR 0018).

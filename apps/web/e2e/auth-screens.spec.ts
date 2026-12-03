@@ -132,6 +132,12 @@ test("shows the mockup's field errors after the first submit and focuses the fir
   );
   await password.fill('Abcdefghi1');
   await expect(password).toHaveAccessibleDescription('Min. 10 znaków, w tym litera i cyfra.');
+  // As in the mockup Register, the hint sits under the field.
+  const [field, hint] = await Promise.all([
+    password.boundingBox(),
+    page.getByText('Min. 10 znaków, w tym litera i cyfra.').boundingBox(),
+  ]);
+  expect(field && hint && hint.y >= field.y + field.height).toBe(true);
   await expect(page.getByText('Siła: dobre')).toBeVisible();
   const repeat = page.getByLabel(/^Powtórz hasło/);
   await repeat.fill('Abcdefghi2');

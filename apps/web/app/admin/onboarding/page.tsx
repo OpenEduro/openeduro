@@ -113,8 +113,8 @@ export default async function OnboardingPage({
 
 function Frame({ email, children }: { email: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-surface text-text-primary">
-      <header className="flex h-16 items-center gap-3 border-b border-border px-4 sm:px-8">
+    <div className="min-h-screen bg-background text-text-primary">
+      <header className="flex h-16 items-center gap-3 border-b border-border bg-surface px-4 sm:px-8">
         <span
           aria-hidden="true"
           className="flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground"
@@ -127,7 +127,7 @@ function Frame({ email, children }: { email: string; children: ReactNode }) {
           <SignOutButton />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">{children}</main>
     </div>
   );
 }

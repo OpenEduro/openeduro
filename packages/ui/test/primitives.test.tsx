@@ -178,6 +178,22 @@ describe('RadioCards', () => {
     expect(screen.getByRole('radio', { name: /Growth/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('radio', { name: /Start/ }).getAttribute('aria-checked')).toBe('false');
   });
+
+  // Onboarding5: every card shows a radio circle, so it reads as a choice and not as a button.
+  it('shows a radio circle in every card and a dot only in the checked one', async () => {
+    const user = userEvent.setup();
+    render(<Plan />);
+    const circle = (name: RegExp) =>
+      screen.getByRole('radio', { name }).querySelector('[data-radio-circle]');
+    const dot = (name: RegExp) => circle(name)?.querySelector('[data-state="checked"]');
+
+    await user.click(screen.getByRole('radio', { name: /Growth/ }));
+
+    expect(circle(/Start/)?.getAttribute('aria-hidden')).toBe('true');
+    expect(circle(/Growth/)).toBeTruthy();
+    expect(dot(/Growth/)).toBeTruthy();
+    expect(dot(/Start/)).toBeFalsy();
+  });
 });
 
 describe('Progress', () => {
@@ -248,13 +264,14 @@ describe('tokens only (D-024)', () => {
     const dir = join(process.cwd(), 'src');
     const theme = readFileSync(join(process.cwd(), '../design-tokens/theme.css'), 'utf8');
     const notColours =
-      /^(xs|sm|base|lg|xl|\d?xl|left|right|center|0|2|4|\d+|x|y|t|b|l|r|offset|none|dashed|transparent)$/;
+      // Sizes, sides and styles, plus text-wrap (`text-pretty`, `text-balance`) and `ring-inset`.
+      /^(xs|sm|base|lg|xl|\d?xl|left|right|center|0|2|4|\d+|x|y|t|b|l|r|offset|none|dashed|transparent|pretty|balance|inset)$/;
     const unknown = readdirSync(dir)
       .filter((file) => file.endsWith('.tsx') || file.endsWith('.ts'))
       .flatMap((file) =>
         [
           ...readFileSync(join(dir, file), 'utf8').matchAll(
-            /\b(?:bg|text|border|outline)-([a-z][a-z-]*[a-z])\b/g,
+            /\b(?:bg|text|border|outline|ring)-([a-z][a-z-]*[a-z])\b/g,
           ),
         ].map((match) => match[1] ?? ''),
       )
