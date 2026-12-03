@@ -16,6 +16,13 @@ export {
 } from './module';
 export { createRegistry, jobQueueName, type RegisteredListener, type Registry } from './registry';
 export { schemaDrift } from './schema';
+export {
+  searchModules,
+  type ModuleSearch,
+  type ModuleSearchResults,
+  type SearchHit,
+  type SearchOptions,
+} from './search';
 export { renderMigration, tablesOf } from './migration-source';
 export {
   usageGate,
