@@ -27,6 +27,7 @@ import {
   moduleValues,
   movedLesson,
   movedModule,
+  hoverPlace,
   newCourseErrors,
   newCoursePayload,
   newLessonErrors,
@@ -435,6 +436,11 @@ describe('courseBadge and pageCount', () => {
     expect(searchTerm(`${'a'.repeat(199)} b`)).toBe('a'.repeat(199));
   });
 
+  it('drops NUL characters, which PostgreSQL text cannot hold', () => {
+    expect(searchTerm('ła\u0000godny')).toBe('łagodny');
+    expect(searchTerm(' \u0000 ')).toBe('');
+  });
+
   it('pages the list five courses at a time', () => {
     expect(COURSE_LIST_PAGE_SIZE).toBe(5);
     expect(pageCount(0)).toBe(1);
@@ -487,6 +493,42 @@ describe('moduleStep (the ↑ and ↓ of a module)', () => {
     expect(moduleStep(OUTLINE, 'm2', 'down')).toBe(2);
     expect(moduleStep(OUTLINE, 'm1', 'up')).toBeNull();
     expect(moduleStep(OUTLINE, 'm3', 'down')).toBeNull();
+  });
+});
+
+describe('hoverPlace (where a dragged lesson goes while it hovers; the drop saves the same place)', () => {
+  it('goes below the last lesson of another module when it hovers its lower half', () => {
+    expect(hoverPlace(OUTLINE, 'a', { lessonId: 'c', below: true })).toEqual({
+      moduleId: 'm3',
+      index: 1,
+    });
+    expect(hoverPlace(OUTLINE, 'a', { lessonId: 'c', below: false })).toEqual({
+      moduleId: 'm3',
+      index: 0,
+    });
+  });
+
+  it('goes to the end of another module when it hovers the module but no lesson', () => {
+    expect(hoverPlace(OUTLINE, 'a', { moduleId: 'm2' })).toEqual({ moduleId: 'm2', index: 0 });
+    expect(hoverPlace(OUTLINE, 'a', { moduleId: 'm3' })).toEqual({ moduleId: 'm3', index: 1 });
+  });
+
+  it('sorts within its own module', () => {
+    expect(hoverPlace(OUTLINE, 'a', { lessonId: 'b', below: true })).toEqual({
+      moduleId: 'm1',
+      index: 1,
+    });
+    expect(hoverPlace(OUTLINE, 'b', { lessonId: 'a', below: false })).toEqual({
+      moduleId: 'm1',
+      index: 0,
+    });
+  });
+
+  it('changes nothing where it already is', () => {
+    expect(hoverPlace(OUTLINE, 'a', { lessonId: 'b', below: false })).toBeNull();
+    expect(hoverPlace(OUTLINE, 'a', { lessonId: 'a', below: true })).toBeNull();
+    expect(hoverPlace(OUTLINE, 'a', { moduleId: 'm1' })).toBeNull();
+    expect(hoverPlace(OUTLINE, 'missing', { moduleId: 'm2' })).toBeNull();
   });
 });
 

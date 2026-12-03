@@ -72,20 +72,32 @@ const lessonRows = (page: Page, moduleTitle: string) =>
   lessonList(page, moduleTitle).getByRole('listitem');
 const editorTitle = (page: Page) => page.getByRole('dialog').getByRole('heading').first();
 
-/** Drags with the mouse in small steps, as a person does; the program reacts once the pointer has moved a little. */
-async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
+/**
+ * Drags with the mouse in small steps, as a person does; the program reacts once the pointer has moved a little.
+ * `below` drops past the lower edge of the target instead of on its middle.
+ */
+async function drag(
+  page: Page,
+  from: Locator,
+  to: Locator,
+  { below = false }: { below?: boolean } = {},
+): Promise<void> {
   const start = await from.boundingBox();
   const end = await to.boundingBox();
   if (!start || !end) throw new Error('Nothing to drag');
   const x = start.x + start.width / 2;
   const y = start.y + start.height / 2;
+  const targetY = below ? end.y + end.height * 1.2 : end.y + end.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 8, { steps: 4 });
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 20 });
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2 + 2, { steps: 2 });
+  await page.mouse.move(end.x + end.width / 2, targetY, { steps: 20 });
+  await page.mouse.move(end.x + end.width / 2, targetY + 2, { steps: 2 });
   await page.mouse.up();
 }
+
+/** What the program announced after the last move (a visually hidden status). */
+const announcement = (page: Page) => page.getByRole('main').getByRole('status');
 
 const dragHandle = (row: Locator) => row.locator('[data-drag-handle]');
 
@@ -244,6 +256,9 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
     /Lekcja pierwsza/,
   ]);
   await expect(down).toBeFocused();
+  await expect(announcement(page)).toHaveText(
+    'Lekcja pierwsza: pozycja 2 z 2 w module Moduł 1 · Fundamenty',
+  );
   await page.keyboard.press('Enter');
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveText([/Lekcja druga/]);
   await expect(lessonRows(page, 'Moduł 2 · Praktyka')).toHaveText([
@@ -251,6 +266,9 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
     /Lekcja trzecia/,
   ]);
   await expect(down).toBeFocused();
+  await expect(announcement(page)).toHaveText(
+    'Lekcja pierwsza: pozycja 1 z 2 w module Moduł 2 · Praktyka',
+  );
   await page.getByRole('button', { name: 'Przenieś wyżej: Lekcja pierwsza' }).focus();
   await page.keyboard.press('Space');
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveText([
@@ -266,6 +284,7 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
   await expect(
     page.getByRole('button', { name: 'Przenieś wyżej: Moduł 1 · Fundamenty' }),
   ).toBeFocused();
+  await expect(announcement(page)).toHaveText('Moduł 1 · Fundamenty: pozycja 2 z 2');
   await orderSaved(page);
   await page.reload();
   await expect(moduleTitles(page)).toHaveText(['Moduł 2 · Praktyka', 'Moduł 1 · Fundamenty']);
@@ -300,38 +319,94 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveCount(3);
   await expect(lessonRows(page, 'Moduł 2 · Praktyka')).toHaveCount(0);
 
-  // Deleting a module and moving its lessons: they go to the end of the chosen module.
+  // Dropped below the last lesson of another module, a lesson stays there: what is shown is what is saved.
   await addLesson(page, 'Moduł 2 · Praktyka', 'Lekcja czwarta');
+  await drag(
+    page,
+    dragHandle(lessonRows(page, 'Moduł 1 · Fundamenty').filter({ hasText: 'Lekcja pierwsza' })),
+    lessonRows(page, 'Moduł 2 · Praktyka').filter({ hasText: 'Lekcja czwarta' }),
+    { below: true },
+  );
+  await expect(lessonRows(page, 'Moduł 2 · Praktyka')).toHaveText([
+    /Lekcja czwarta/,
+    /Lekcja pierwsza/,
+  ]);
+  await expect(announcement(page)).toHaveText(
+    'Lekcja pierwsza: pozycja 2 z 2 w module Moduł 2 · Praktyka',
+  );
+  await orderSaved(page);
+  await page.reload();
+  await expect(lessonRows(page, 'Moduł 2 · Praktyka')).toHaveText([
+    /Lekcja czwarta/,
+    /Lekcja pierwsza/,
+  ]);
+  await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveCount(2);
+
+  // "Zapisz moduł" only saves: a deletion chosen and then folded away is dropped.
   await page.getByRole('button', { name: 'Edytuj moduł Moduł 2 · Praktyka' }).click();
   const second = page.getByRole('dialog', { name: 'Edytuj moduł' });
-  await second.getByText('Usuń moduł', { exact: true }).click();
+  const deletion = second.locator('summary');
+  await deletion.click();
   await expect(
-    second.getByRole('radiogroup', { name: 'Co z 1 lekcją tego modułu?' }),
+    second.getByRole('radiogroup', { name: 'Co z 2 lekcjami tego modułu?' }),
   ).toBeVisible();
-  await second.getByRole('radio', { name: /^Przenieś/ }).click();
+  const keep = second.getByRole('radio', { name: /^Nie usuwaj/ });
+  await expect(keep).toBeChecked();
+  await second.getByRole('radio', { name: /^Usuń razem/ }).click();
+  // Folding the section away takes the choice back.
+  await deletion.click();
+  await deletion.click();
+  await expect(keep).toBeChecked();
+  await second.getByRole('radio', { name: /^Usuń razem/ }).click();
+  await deletion.click();
+  await second.getByRole('textbox', { name: 'Opis (opcjonalnie)' }).fill('Ćwiczenia w parach');
   await second.getByRole('button', { name: 'Zapisz moduł' }).click();
+  await expect(second).toHaveCount(0);
+  await expect(snackbar(page, 'Zapisano moduł.')).toBeVisible();
+  await expect(lessonRows(page, 'Moduł 2 · Praktyka')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Edytuj moduł Moduł 2 · Praktyka' }).click();
+  await deletion.click();
+
+  // Deleting is its own button; moving the lessons needs a target, and they go to the end of it.
+  const remove = second.getByRole('button', { name: 'Usuń moduł', exact: true });
+  await expect(remove).toHaveCount(0);
+  await second.getByRole('radio', { name: /^Przenieś/ }).click();
+  await remove.click();
   const target = second.getByRole('combobox', { name: 'Przenieś do' });
   await expect(target).toHaveAccessibleDescription('Wybierz moduł docelowy.');
   await expect(target).toBeFocused();
   await target.selectOption({ label: 'Moduł 1 · Fundamenty' });
   await expectAccessible(page, 'deleting a module');
-  await second.getByRole('button', { name: 'Zapisz moduł' }).click();
+  await remove.click();
   await expect(second).toHaveCount(0);
   await expect(snackbar(page, 'Usunięto moduł.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Moduł' })).toBeFocused();
   await expect(moduleTitles(page)).toHaveText(['Moduł 1 · Fundamenty']);
-  await expect(lessonRows(page, 'Moduł 1 · Fundamenty').last()).toHaveText(/Lekcja czwarta/);
+  await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveCount(4);
+  await expect(lessonRows(page, 'Moduł 1 · Fundamenty').last()).toHaveText(/Lekcja pierwsza/);
+
+  // A module without lessons is deleted by its button alone.
+  await addModule(page, 'Moduł 3 · Pusty');
+  await page.getByRole('button', { name: 'Edytuj moduł Moduł 3 · Pusty' }).click();
+  const empty = page.getByRole('dialog', { name: 'Edytuj moduł' });
+  await empty.locator('summary').click();
+  await expect(empty.getByRole('radio')).toHaveCount(0);
+  await empty.getByRole('button', { name: 'Usuń moduł', exact: true }).click();
+  await expect(empty).toHaveCount(0);
+  await expect(moduleTitles(page)).toHaveText(['Moduł 1 · Fundamenty']);
 
   // Deleting a module with its lessons needs its exact name.
   await page.getByRole('button', { name: 'Edytuj moduł Moduł 1 · Fundamenty' }).click();
   const first = page.getByRole('dialog', { name: 'Edytuj moduł' });
-  await first.getByText('Usuń moduł', { exact: true }).click();
+  await first.locator('summary').click();
   await first.getByRole('radio', { name: /^Usuń razem/ }).click();
   const confirmName = first.getByRole('textbox', { name: 'Wpisz nazwę modułu, aby potwierdzić' });
   await confirmName.fill('Moduł 1');
-  await first.getByRole('button', { name: 'Zapisz moduł' }).click();
+  await first.getByRole('button', { name: 'Usuń moduł', exact: true }).click();
   await expect(confirmName).toHaveAccessibleDescription('Nazwa nie zgadza się z nazwą modułu.');
+  await expect(confirmName).toBeFocused();
   await confirmName.fill('Moduł 1 · Fundamenty');
-  await first.getByRole('button', { name: 'Zapisz moduł' }).click();
+  await first.getByRole('button', { name: 'Usuń moduł', exact: true }).click();
   await expect(first).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Dodaj pierwszy moduł' })).toBeVisible();
   await expect(page.getByText(/· 0 modułów · 0 lekcji$/)).toBeVisible();
