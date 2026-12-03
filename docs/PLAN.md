@@ -157,18 +157,32 @@ Grown in the `/dev` prototype without saving; the pages module and the Theme SDK
 
 - [x] **Job queue maintenance** (before the first module with `job` listeners ships): pg-boss maintenance in the worker (expire stuck jobs, delete finished ones) with short retention per queue (ADR 0010). Run by the worker as the application role; finished jobs are kept a day (ADR 0021).
 
-- [ ] **Course module.**
-  - Courses, modules and lessons (video / text / audio), with drag-and-drop ordering plus up/down buttons.
-  - Drip release, completion rules, free preview lessons, access duration, prerequisites, capacity.
+Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3, each completing whole points; their dependencies decide the order.
+
+### 2.1 Courses
+
+- [x] **Course module.** Courses, modules and lessons (video / text / audio), ordered by drag and drop plus up/down buttons, for lessons too and between modules. Release (at once, days after enrolment, a date), completion rule and free preview are stored here and applied in 2.3. A course starts empty or as a copy of another; it is published once it has a lesson.
+- [x] **Creator screens.** `CourseList`, `NewCourse`, `CourseEditor` (Program tab), `ModuleEditor`, `LessonEditor` (title, kind, release, completion, free preview), `CourseSettings` (address, visibility). Public address `/courses/<slug>`: routes are in English (developer's decision).
+- [x] **Search contract** (from 1.7): `search` in `defineModule`; courses are the first searchable module.
+- [x] **Platform follow-ups:** migrations generated from entities (`pnpm db:migration`) with a schema drift check (ADR 0010); the read-only usage question, a refusing gate for module tests and type-aware `no-floating-promises` (ADR 0018).
+- Moved (developer's decisions): a lesson's content is edited in the page builder after 1.10 B3; price, compare-at price and installments come with payments (Phase 3); access duration, prerequisite course and capacity with enrolments (2.3); the certificate and community switches with their modules (Phases 5 and 6).
+
+### 2.2 Video and files
+
 - [ ] **Video module.**
   - Adapter interface with the Bunny Stream implementation: resumable direct upload (TUS), status webhooks with signature verification, signed playback.
   - Watch-hour counter per tenant. The creator can also choose their own Bunny or Cloudflare account.
   - Open item: one Bunny library per tenant vs a shared library.
-- [ ] **Creator screens.** `CourseList`, `NewCourse`, `CourseEditor` (Program tab), `ModuleEditor`, `LessonEditor` (full screen, upload states), `CourseStudents`, `CourseSettings`, `SettingsVideo`.
-- [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
+- [ ] **File storage** (S3-compatible): lesson audio and attachments, the logo in the Brand step (ADR 0014).
+- [ ] **Screens.** `LessonEditor` upload states, `SettingsVideo`; the "Kurs wideo" template in `NewCourse`.
+
+### 2.3 Student area
+
 - [ ] **Tenant resolution** by subdomain (moved from 1.6): the student area is served on the platform's address. Custom domain comes later. A platform with a scheduled deletion is closed there too (ADR 0015).
-- [ ] **Search contract** (from 1.7): the first searchable module (courses, then students) defines how modules add results to `/admin/search`.
-- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template, empty course or student import) and its setup list items; the logo in the Brand step once file storage exists.
+- [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
+- [ ] **Enrolments.** `CourseStudents` (adding a student by hand, welcome email), access duration, prerequisite course and capacity in `CourseSettings`; release and completion rules applied; progress. Students join the panel search.
+- [ ] **Lesson content** in the page builder, once its editor meets ADR 0019's conditions (1.10 B3), rendered for students.
+- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template, empty course or student import); the setup list item "Utwórz pierwszy kurs" came with 2.1.
 - [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
 
 ## Phase 3 — Sales → private beta (weeks 18–22)

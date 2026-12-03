@@ -25,6 +25,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0019](0019-page-builder-puck-prototype.md)              | Page builder: Puck with per-device fields                             | Accepted; rendering and hiding superseded by 0020     |
 | [0020](0020-page-styles.md)                              | Page styles: five devices, states and a compiled stylesheet           | Accepted                                              |
 | [0021](0021-job-queue-maintenance.md)                    | Job queue maintenance by the application role                         | Accepted                                              |
+| [0023](0023-courses-search-and-generated-migrations.md)  | Courses, module search and generated migrations                       | Accepted                                              |
 
 ## Writing a new ADR
 
