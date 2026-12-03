@@ -64,4 +64,10 @@ The mockups also show things whose data lives in modules that do not exist yet: 
 - Schemas without entities (`auth`, `pgboss`) are never part of the drift, as drift never drops anything.
 - The automatic isolation test of installed entities builds sample rows from the discovered metadata, planting a parent of the same tenant for child entities (`expectTenantIsolation({ owner })`).
 - Course deletion and archiving have no mockup yet; the limit message of `NewCourse` mentions archiving, which is not offered.
+- Only the platform's owners and admins change courses (as with the platform's data), until basic roles arrive with the team (PLAN Phase 7).
+- Every change of a program locks its course row, so concurrent edits (two tabs, quick moves) keep positions without gaps.
+- Typing a module's name before deleting it with its lessons is a safeguard of the screen; the module function deletes on request.
+- **Accepted for now:**
+  - a child row's tenant is not tied to its parent's by the database (no composite `(tenant_id, id)` foreign keys); the module's lookups through RLS keep them together, and a composite key can be added when a code path needs the guarantee;
+  - search is a scan of the platform's own courses (`ILIKE` on `search_key`); a trigram index comes when lists grow; the data export reads the courses one by one.
 - Phase 2 is delivered as 2.1 (this), 2.2 (video and files) and 2.3 (student area) in `docs/PLAN.md`.
