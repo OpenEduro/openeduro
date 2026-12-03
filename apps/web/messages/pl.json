@@ -91,5 +91,80 @@
     "title": "Nie znaleźliśmy tej strony",
     "description": "Link mógł się zmienić albo ta sekcja jeszcze nie istnieje.",
     "back": "Wróć do pulpitu"
+  },
+  "auth": {
+    "subtitle": "Panel twórcy OpenEduro",
+    "google": "Kontynuuj z Google",
+    "or": "lub",
+    "email": "E-mail",
+    "emailPlaceholder": "anna@domena.pl",
+    "password": "Hasło",
+    "passwordHint": "Min. 10 znaków, w tym litera i cyfra.",
+    "strength": "Siła: {level}",
+    "strengthLevels": {
+      "none": "—",
+      "tooShort": "za krótkie",
+      "weak": "słabe",
+      "fair": "średnie",
+      "good": "dobre",
+      "strong": "bardzo dobre"
+    },
+    "backToLogin": "Wróć do logowania",
+    "login": {
+      "title": "Zaloguj się",
+      "remember": "Zapamiętaj mnie",
+      "forgot": "Nie pamiętasz hasła?",
+      "submit": "Zaloguj się",
+      "signedIn": "Zalogowano. Przekierowanie do pulpitu…",
+      "noAccount": "Nie masz konta?",
+      "register": "Załóż konto"
+    },
+    "register": {
+      "title": "Załóż konto twórcy",
+      "name": "Imię i nazwisko",
+      "nameCounter": "{count}/{max}",
+      "repeatPassword": "Powtórz hasło",
+      "submit": "Załóż konto",
+      "created": "Konto utworzone. Wysłaliśmy link potwierdzający na podany e-mail.",
+      "hasAccount": "Masz konto?",
+      "login": "Zaloguj się"
+    },
+    "forgot": {
+      "title": "Nie pamiętasz hasła?",
+      "subtitle": "Wyślemy Ci link do ustawienia nowego.",
+      "email": "E-mail konta",
+      "hint": "Z powodów bezpieczeństwa nie zdradzamy, czy konto istnieje.",
+      "submit": "Wyślij link",
+      "sent": "Jeśli konto z tym adresem istnieje, wysłaliśmy link do ustawienia nowego hasła. Link jest ważny 60 minut."
+    },
+    "newPassword": {
+      "title": "Ustaw nowe hasło",
+      "password": "Nowe hasło",
+      "repeatPassword": "Powtórz nowe hasło",
+      "submit": "Ustaw hasło",
+      "changed": "Hasło zmienione. Wylogowaliśmy Cię z innych urządzeń.",
+      "login": "Zaloguj się",
+      "expired": "Link wygasł albo został już użyty. Linki są ważne 60 minut.",
+      "requestNew": "Wyślij nowy link"
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "email": "Wpisz poprawny adres e-mail, np. anna@domena.pl.",
+      "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "letterAndDigit": "Hasło musi zawierać co najmniej jedną literę i jedną cyfrę.",
+      "mismatch": "Hasła nie są takie same.",
+      "emailTaken": "Konto z tym adresem już istnieje. Zaloguj się lub zresetuj hasło."
+    },
+    "notices": {
+      "invalidCredentials": "Nieprawidłowy e-mail lub hasło. Po 5 nieudanych próbach logowanie zostanie wstrzymane na 15 minut.",
+      "emailNotVerified": "Najpierw potwierdź adres e-mail. Wysłaliśmy nowy link potwierdzający.",
+      "tooManyAttempts": "Zbyt wiele prób. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
+      "unexpected": "Coś poszło nie tak. Sprawdź połączenie i spróbuj ponownie.",
+      "verified": "E-mail potwierdzony. Możesz się zalogować.",
+      "verifyLinkInvalid": "Link potwierdzający wygasł albo jest nieprawidłowy. Zaloguj się, a wyślemy nowy.",
+      "googleAccountExists": "Konto z tym adresem już istnieje. Zaloguj się e-mailem i hasłem.",
+      "signInFailed": "Nie udało się zalogować. Spróbuj ponownie."
+    }
   }
 }

@@ -8,9 +8,12 @@ export {
   NAME_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  isEmailAddress,
   nameProblem,
   passwordProblem,
+  passwordStrength,
   type PasswordProblem,
+  type PasswordStrength,
 } from './rules';
 export { DEMO, seedDemo } from './seed';
 export { tenantIdOf } from './tenant';

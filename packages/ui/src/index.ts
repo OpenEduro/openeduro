@@ -1,3 +1,4 @@
+export { Alert, type AlertProps } from './alert';
 export { Badge, badgeVariants, type BadgeProps } from './badge';
 export { Button, buttonVariants, type ButtonProps } from './button';
 export { Card, CardContent, CardFooter, CardHeader, CardTitle } from './card';

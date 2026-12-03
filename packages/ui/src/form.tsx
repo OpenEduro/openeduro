@@ -11,12 +11,15 @@ export interface FieldProps {
 export function FormField({
   id,
   label,
+  aside,
   hint,
   error,
   children,
 }: {
   id: string;
   label: ReactNode;
+  /** Shown at the end of the label row, outside the label (e.g. a character counter). */
+  aside?: ReactNode;
   hint?: ReactNode;
   error?: string;
   children: (field: FieldProps) => ReactNode;
@@ -26,9 +29,12 @@ export function FormField({
     .join(' ');
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-text-primary">
-        {label}
-      </label>
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-medium text-text-primary">
+          {label}
+        </label>
+        {aside ? <span className="text-xs text-text-secondary">{aside}</span> : null}
+      </div>
       {hint ? (
         <p id={`${id}-hint`} className="text-sm text-text-secondary">
           {hint}

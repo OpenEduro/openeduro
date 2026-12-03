@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { clientIp } from './support';
+import { clientIp, emailedLink } from './support';
 
-// PLAN item 1.2a: the auth API end to end, with real emails caught by Mailpit. The screens and a browser-driven
-// version of this flow arrive in 1.2b.
+// PLAN item 1.2a: the auth API end to end, with real emails caught by Mailpit. The same flow through the screens
+// (1.2b) is in auth-screens.spec.ts.
 
-const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'Correct horse 42';
 
 function client(request: APIRequestContext, baseURL: string, ip: string) {
@@ -16,34 +15,6 @@ function client(request: APIRequestContext, baseURL: string, ip: string) {
   };
 }
 
-/**
- * Waits for an email to `to` in Mailpit whose link matches `linkPath`, and returns that link. Matching on the
- * link, not the subject, keeps the test independent of DEFAULT_LOCALE.
- */
-async function emailedLink(
-  request: APIRequestContext,
-  to: string,
-  linkPath: RegExp,
-): Promise<string> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
-      params: { query: `to:"${to}"` },
-    });
-    expect(search.ok(), `Mailpit search failed (${search.status()}); is Mailpit running?`).toBe(
-      true,
-    );
-    const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    for (const { ID } of messages) {
-      const message = await request.get(`${MAILPIT_URL}/api/v1/message/${ID}`);
-      const { Text } = (await message.json()) as { Text: string };
-      const link = Text.match(/https?:\/\/\S+/)?.[0];
-      if (link && linkPath.test(link)) return link;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`No email with a link matching ${linkPath} for ${to}`);
-}
-
 test('sign up, verify the email, sign in, reset the password', async ({ request, baseURL }) => {
   const api = client(request, baseURL ?? '', clientIp());
   const email = `e2e-${randomUUID()}@example.com`;
@@ -52,7 +23,6 @@ test('sign up, verify the email, sign in, reset the password', async ({ request,
     name: 'Ewa Testowa',
     email,
     password: PASSWORD,
-    acceptTerms: true,
   });
   expect(signUp.status()).toBe(200);
 

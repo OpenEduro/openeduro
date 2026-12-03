@@ -12,6 +12,19 @@ try {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The auth screens carry tokens in their URLs (reset links) and take passwords: never send their URL as a
+  // Referer, and never let another site frame them (ADR 0009 follow-up, PLAN 1.2b).
+  async headers() {
+    return [
+      {
+        source: '/:page(login|register|forgot-password|new-password)',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ];
+  },
   transpilePackages: [
     '@openeduro/app',
     '@openeduro/auth',

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -211,6 +212,24 @@ describe('Badge, Card and Skeleton', () => {
 
     expect(screen.getByText('Published')).toBeTruthy();
     expect(screen.getByTestId('loading').getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('Alert', () => {
+  it('announces errors at once and other messages politely', () => {
+    render(
+      <>
+        <Alert tone="error">Wrong password</Alert>
+        <Alert tone="success">Password changed</Alert>
+        <Alert tone="info">Link sent</Alert>
+      </>,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('Wrong password');
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([
+      'Password changed',
+      'Link sent',
+    ]);
   });
 });
 

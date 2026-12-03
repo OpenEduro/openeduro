@@ -206,3 +206,65 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - login screen and the `callbackURL` check (1.2b);
   - dashboard content, `Account` and `SearchResults` (1.7);
   - the usage slot's extension mechanism (1.8).
+
+## 2026-12-03 — 1.2b Auth screens
+
+- **Item:** 1.2b; with 1.2a, PLAN item 1.2 is done.
+- **Change:** PR (this branch, `feat/1.2b-auth-screens`).
+- **Built:**
+  - `apps/web/app/(auth)/`: `/login`, `/register`, `/forgot-password` and `/new-password` per the mockups, in one layout (the product mark above a card).
+    - The forms post to `/api/auth/*` from the browser, not through server actions, so Better Auth's rate limits and origin checks apply (ADR 0013).
+    - Field errors appear after the first submit and then follow the input; the first invalid field gets the focus, and so do success messages. Server answers become a notice (wrong password, the 5-attempt pause with the minutes left, unconfirmed address, unexpected error) or a field error ("account already exists").
+    - Login: "Zapamiętaj mnie" (`rememberMe`); `callbackURL` checked again (panel paths only, then `isSafeRedirect`, ADR 0012); signed-in users go straight to the panel; notices for `?verified=1`, a bad verification link and Google's `account_not_linked`.
+    - Register: name counter, password hint and strength meter. NewPassword: the expired-link variant, from the URL or from the reset answer.
+    - "Kontynuuj z Google" only when Google is configured.
+    - `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY` on the four pages (`next.config.ts`), a 1.2a follow-up.
+    - `web.auth` messages in PL and EN.
+  - `apps/web/lib`: `auth-forms.ts` (field rules and answer mapping), `auth-client.ts` (`postAuth`), `login-callback.ts`; Vitest set up in `apps/web` for these pure helpers.
+  - `packages/auth`:
+    - `passwordStrength()` and `isEmailAddress()`, and a browser-safe `@openeduro/auth/rules` export;
+    - sign-up no longer requires the terms and no longer writes `termsAcceptedAt`; a sign-in with the right password to an unconfirmed account sends a new link (`sendOnSignIn`); Google never joins an existing account on its own (`disableImplicitLinking`).
+  - `packages/ui`: `Alert` (errors `role="alert"`, other messages `role="status"`) and a `FormField` `aside` slot for the counter.
+  - ADR 0013 (supersedes the terms rule and the Google follow-up of ADR 0009). PLAN Phase 3 gained the creator's legal links and the students' marketing consent (developer's decision).
+- **Review** (`typescript-reviewer` and `security-reviewer`):
+  - **Security:** no critical or high findings; open redirects, enumeration, XSS, origin checks, the header pattern and the client bundle were checked and found safe.
+    - Fixed: the Google linking test now also checks that no account row is created.
+    - Accepted: the reset token stays in the address bar and history until used. It works once and for 1 hour; removing it from the URL would make a refresh show "link expired" for a valid link.
+  - **TypeScript, fixed:**
+    - HIGH: an empty success body left the Google button disabled for good; the strength meter rated short passwords as good, as the mockup did ("aB1!"), and now says "za krótkie" below 10 characters;
+    - MEDIUM: the focus on the "link sent" message depended on render batching; the double-submit guard now uses a ref; server field errors are cleared on resubmit; only the strength label is a live region; the rate-limit e2e waits for each answer;
+    - LOW: `VERIFIED_CALLBACK` moved out of a client module; the Google button resets after Back (bfcache); `aria-busy` on the forms.
+  - **Not changed:** `x-forwarded-for` on every page request in e2e (the pages make no cross-origin requests); the Google flag read from the test runner's environment (turbo passes the same variables to the server).
+  - **`/code-review`, fixed:**
+    - a `callbackURL` with dot segments (`/admin/../new-password?token=…`) passed the panel-only rule; the path is now checked as the browser resolves it;
+    - the login form could be sent again while the browser was already leaving after a successful sign-in;
+    - a signed-in user opening a link with a notice (e.g. another account's verification link) was sent to the panel without it;
+    - a failed Google sign-in lost the `callbackURL`;
+    - a double click on "Kontynuuj z Google" could start two flows;
+    - the name counter and limit counted spaces that the form trims before sending.
+  - **`/code-review`, not changed:** the product name "OpenEduro" is not translated (allowed by the lint rule, as in the shell).
+- **Tests:**
+  - `packages/auth`: `rules.test.ts` (new) and `auth.test.ts`: sign-up without terms, a new verification link only after the right password, no implicit Google linking (through `handleOAuthUserInfo`); 98 cases in the package, the new ones written first and seen failing.
+  - `apps/web`: `lib/auth-forms.test.ts` and `lib/login-callback.test.ts` (50 cases), written first and seen failing (the review cases too).
+  - `packages/ui`: `Alert` and the `FormField` aside (40 cases in the package), seen failing first.
+  - `apps/web/e2e/auth-screens.spec.ts` (15 tests), seen failing before the screens existed; the review added focus checks on the success messages and a notice for signed-in users:
+    - sign up → email → confirm → sign in → reset → a reused reset link;
+    - field errors and focus; an existing account; the 5-attempt pause; an unconfirmed address;
+    - the kept `callbackURL` and a refused foreign one; signed-in users sent to the panel;
+    - the same answer for unknown addresses; notices from the URL; the Google button only when configured;
+    - security headers; keyboard sign-in with "Zapamiętaj mnie" (a persistent cookie, a session cookie without it);
+    - axe with no WCAG 2.2 AA violations on every screen and on the error state, in light and dark mode.
+  - `auth.spec.ts` no longer sends `acceptTerms`; `emailedLink` moved to `support.ts`.
+  - Manual: `docs/test-cases/1.2b-auth-screens.md` TC-1.2b-01 … 11; the 1.2a and 1.5c cases updated for ADR 0013 and the login screen.
+- **Deviations:**
+  - From the mockups (developer's decisions, ADR 0013): no pricing subtitle, no terms or newsletter checkboxes, no "Dalej →" after sign-up (onboarding arrives in 1.6), no address under the NewPassword title.
+  - The strength meter keeps the mockup's five levels (the plan said three) and says "za krótkie" below 10 characters; Polish letters count as letters, not symbols.
+  - No "send the link again" button; signing in sends a new link instead (ADR 0013).
+  - No error summary or sticky save bar (the `CLAUDE.md` form rule for panel forms): the auth mockups show short single-card forms with inline errors only, and the approved plan kept them so; the first invalid field gets the focus instead.
+  - The 1.2a follow-ups "ask Google users to accept the terms" and "drop the password when Google is linked" are replaced by ADR 0013.
+- **Follow-ups:**
+  - 1.6: who may create a creator account (one organization per installation in the open-source app).
+  - 1.7: linking Google on purpose from the account screen.
+  - Later: a per-address limit for reset and verification emails (from 1.2a); it also covers someone who registered another person's address and signs in repeatedly to resend the link.
+  - A CSP with `frame-ancestors 'none'` when the app gets one.
+  - Phase 3: the creator's legal links and the students' marketing consent (PLAN).
