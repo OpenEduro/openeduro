@@ -1,3 +1,4 @@
+import { createRegistry, usageGate, type TenantContext } from '@openeduro/platform';
 import { expectRlsCoverage, expectTenantIsolation } from '@openeduro/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { installedModules } from '../src/index';
@@ -10,6 +11,17 @@ afterAll(async () => {
 });
 
 describe('installed open-source modules', () => {
+  it('limit nothing: a self-hosted installation is never limited (ADR 0018)', async () => {
+    const registry = createRegistry(installedModules);
+    // Unused on purpose: with no limits there is nothing to count.
+    const context = { em: undefined, tenantId: 'any' } as unknown as TenantContext;
+
+    expect(registry.usageLimits).toBeUndefined();
+    await expect(
+      usageGate(registry).assertCanCreate(context, 'seat', 1_000_000),
+    ).resolves.toBeUndefined();
+  });
+
   it('migrate cleanly and leave no table without tenant RLS (CLAUDE.md invariant 3)', async () => {
     db = await createPlatformTestDatabase(installedModules);
 

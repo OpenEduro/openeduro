@@ -1,7 +1,7 @@
 import type { PgBoss } from 'pg-boss';
 import type { EventDef, EventInput, EventPayload } from './events';
 import { startJobQueue, transactionDatabase } from './jobs';
-import type { TenantContext } from './module';
+import { assertTransactionTenant, type TenantContext } from './module';
 import type { Registry } from './registry';
 
 export interface EventBus {
@@ -29,19 +29,6 @@ export interface JobData {
   payload: unknown;
 }
 
-/** The tenant of the open `withTenant()` transaction, so a caller cannot queue work for another tenant. */
-function assertTransactionTenant(context: TenantContext): void {
-  if (!context.em.isInTransaction()) {
-    throw new Error(
-      'Emit events inside withTenant(): an event and its effects commit or roll back together',
-    );
-  }
-  const transactionTenant = context.em.getFilterParams<{ tenantId?: string }>('tenant').tenantId;
-  if (transactionTenant !== context.tenantId) {
-    throw new Error("The event's tenant is not the tenant of the withTenant() transaction");
-  }
-}
-
 export async function createEventBus({
   registry,
   databaseUrl,
@@ -59,7 +46,12 @@ export async function createEventBus({
     payload: EventInput<TEvent>,
     options: EmitOptions = {},
   ): Promise<void> {
-    assertTransactionTenant(context);
+    // A caller cannot queue work for another tenant than the transaction's.
+    assertTransactionTenant(
+      context,
+      'Emit events',
+      'an event and its effects commit or roll back together',
+    );
     if (registry.eventDefinition(event.name) !== event) {
       throw new Error(
         `"${event.name}" is not the registered definition of an installed module's event`,

@@ -9,17 +9,17 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - private beta after Phase 3 (around months 5–6);
 - public launch after Phase 7 (around months 16–17).
 
-| Phase | Scope                                                                                                       | Weeks (cumulative) | Exit                                                                                   |
-| ----- | ----------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| 0     | Repo, tooling, ECC, first ADRs                                                                              | — (week 1)         | CI green on empty skeleton                                                             |
-| 1     | Foundation: tenancy + RLS, auth, module system, i18n, app shell, onboarding, usage counters, Puck prototype | 1–10               | Creator can sign up, finish onboarding, see the dashboard; tenant isolation tests pass |
-| 2     | Courses + video                                                                                             | 11–17              | Creator builds a course with video lessons; student watches it                         |
-| 3     | Sales                                                                                                       | 18–22              | Student pays via Stripe Connect and gets access → **private beta**                     |
-| 4     | Page builder (Puck, per-device controls) + Theme SDK                                                        | 23–38              | Sales pages built in the builder, theme switch works                                   |
-| 4b    | Funnels (canvas editor, A/B, mailing integration, in-checkout offers)                                       | 39–50              | Reference funnel ebook → webinar → course runs end to end                              |
-| 5     | Quizzes, certificates, bookings                                                                             | 51–57              | Exam → certificate → public verification; paid 1:1 booking                             |
-| 6     | Community                                                                                                   | 58–63              | Posts, comments, reports, moderation                                                   |
-| 7     | Content translation, public API + webhooks, data export, self-host package                                  | 64–72              | `docker compose up` works on a clean machine → **public launch**                       |
+| Phase | Scope                                                                                                                     | Weeks (cumulative) | Exit                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| 0     | Repo, tooling, ECC, first ADRs                                                                                            | — (week 1)         | CI green on empty skeleton                                                             |
+| 1     | Foundation: tenancy + RLS, auth, module system, i18n, app shell, onboarding, usage limits extension point, Puck prototype | 1–10               | Creator can sign up, finish onboarding, see the dashboard; tenant isolation tests pass |
+| 2     | Courses + video                                                                                                           | 11–17              | Creator builds a course with video lessons; student watches it                         |
+| 3     | Sales                                                                                                                     | 18–22              | Student pays via Stripe Connect and gets access → **private beta**                     |
+| 4     | Page builder (Puck, per-device controls) + Theme SDK                                                                      | 23–38              | Sales pages built in the builder, theme switch works                                   |
+| 4b    | Funnels (canvas editor, A/B, mailing integration, in-checkout offers)                                                     | 39–50              | Reference funnel ebook → webinar → course runs end to end                              |
+| 5     | Quizzes, certificates, bookings                                                                                           | 51–57              | Exam → certificate → public verification; paid 1:1 booking                             |
+| 6     | Community                                                                                                                 | 58–63              | Posts, comments, reports, moderation                                                   |
+| 7     | Content translation, public API + webhooks, data export, self-host package                                                | 64–72              | `docker compose up` works on a clean machine → **public launch**                       |
 
 ---
 
@@ -130,11 +130,13 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - [x] **Two-step verification for Google sign-in:** a Google sign-in of someone with 2FA on goes to the code screen instead of the panel; sign-in with a Google id token is refused (ADR 0016).
 - [x] **Deletion notices:** the owners are emailed when the platform's deletion is requested and when it is cancelled; the deletion events are split into scheduled, due and cancelled (ADR 0017).
 
-### 1.8 Usage counters and limits extension point
+### 1.8 Usage limits extension point
 
-- [ ] **Usage counters.** Active students per month, courses, products, communities, pages, funnels, watch hours, storage, seats.
-- [ ] **Limits extension point.** A typed contract that modules call before creating counted things. The open-source default allows everything; a hosted edition can implement it. Hitting a limit never cuts off access.
-- [ ] **Done when:** counters are unit-tested, and the app runs with the default (no limits) end to end.
+Developer's decision (ADR 0018): the open-source app is never limited; only OpenEduro Cloud limits its own installations.
+
+- [x] **Limits extension point.** `usageLimits` in `defineModule`, asked through `usageGate(registry).assertCanCreate()` before creating a course, product, community, page, funnel, file or seat. Only creating can be limited, never access. No module in this repository provides limits.
+- Moved out: the usage counters and the sidebar usage block belong to the hosted edition, which counts through the modules' public functions. Watch hours stay with the video module (ADR 0007).
+- [x] **Done when:** the extension point is tested, and the app runs with no limits end to end.
 
 ### 1.9 Puck prototype (2 weeks, time-boxed)
 
@@ -227,7 +229,7 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 
 - [ ] **Content translation.** Per-entity translation tables, with a translation editor (`Translations`). A language cannot be published while required fields are missing.
 - [ ] **Public API and webhooks.** Versioned REST API, API keys, webhooks with signatures (`SettingsIntegrations`).
-- [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them.
+- [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them. Invitations ask the usage limits extension point for a `seat`, and Better Auth's default caps (100 members, 100 pending invitations per organization) are set for the open-source app (ADR 0018).
 - [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
 - [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required. Ship third-party licence notices, including the LGPL-3.0 notice for libvips (used by sharp).
 - [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.

@@ -1,6 +1,6 @@
 # 0012 — Creator panel routes and session checks
 
-- **Status:** Accepted
+- **Status:** Accepted. The usage slot's extension mechanism is decided by [ADR 0018](0018-usage-limits-extension-point.md), not by PLAN 1.8.
 - **Date:** 2026-12-02
 
 ## Context

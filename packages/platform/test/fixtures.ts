@@ -3,7 +3,7 @@ import { defineEntity, p } from '@mikro-orm/core';
 import { Migration } from '@mikro-orm/migrations';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
 import { z } from 'zod';
-import { defineEvent, defineModule, on } from '../src/index';
+import { defineEvent, defineModule, on, type TenantContext } from '../src/index';
 
 // Two test-only modules: `notes` emits an event, `activity` reacts to it, once in the same transaction and once
 // in a background job. They mirror how real modules use the platform (ADR 0010).
@@ -40,6 +40,9 @@ class NotesInit extends Migration {
     for (const sql of tenantTableSql('notes_note', 'title text not null')) this.addSql(sql);
   }
 }
+
+/** Part of the notes module's public contract: how many notes the tenant has (another module counts through it). */
+export const countNotes = ({ em }: TenantContext): Promise<number> => em.count(Note, {});
 
 export const notesModule = defineModule({
   id: 'notes',

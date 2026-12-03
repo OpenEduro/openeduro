@@ -35,7 +35,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 
 ## Invariants (never break these; stop and ask if a task seems to require it)
 
-1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule()` from `@openeduro/platform` (ADR 0010): `id`, `version`, `dependsOn`, `entities`, `migrations`, `emits`, `listens`, `messages`; routes, admin pages, settings and permissions arrive with their first consumers. Add it to `installedModules` in `@openeduro/app`.
+1. **Module boundaries.** Each module exposes a public contract: functions plus typed events. It is registered with `defineModule()` from `@openeduro/platform` (ADR 0010): `id`, `version`, `dependsOn`, `entities`, `migrations`, `emits`, `listens`, `messages` (and `usageLimits`, set only by a hosted edition's module, ADR 0018); routes, admin pages, settings and permissions arrive with their first consumers. Add it to `installedModules` in `@openeduro/app`.
    - A module never reads or writes another module's tables.
    - Cross-module effects go through events (e.g. `order.paid` → courses grants access): `defineEvent('module.event-name', zodSchema)`, `bus.emit()` inside `withTenant()`, and `on(event, 'sync' | 'job', handler)`. `sync` runs in the same transaction; `job` runs later in the worker with retries, so it must be idempotent. Event payloads carry ids only, never personal data: job data has no tenant RLS (ADR 0010).
 2. **No business logic in Next.js.** Components, route handlers and server actions only validate input, call module functions and render. The public REST API is a thin layer over the same module functions.
@@ -64,7 +64,8 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
    - Timestamps are stored in UTC and displayed in the user's time zone with `Intl`.
 9. **Payments and limits.**
    - Creator revenue flows only through the creator's Stripe Connect account; OpenEduro takes no application fee.
-   - The open-source app has no plan limits. Usage limits are an extension point whose default does nothing; a hosted edition may implement it. Hitting a limit must never cut off access.
+   - The open-source app is never limited; only OpenEduro Cloud limits its own installations (ADR 0018). The extension point is `usageLimits` in `defineModule`, and no module in this repository sets it.
+   - A module function that creates a limited thing (`LimitedCreation` in `@openeduro/platform`) takes a `UsageGate` and awaits `assertCanCreate` before it creates, in the same transaction. Only creating can be limited: hitting a limit must never cut off access, so never call the gate on a read or access path.
 10. **Data minimization.**
     - The booking module never stores session notes or health questions.
     - Free-text fields that creators configure must carry the hint "do not ask about health".
