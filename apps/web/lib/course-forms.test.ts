@@ -32,6 +32,7 @@ import {
   newLessonErrors,
   pageCount,
   releaseMarker,
+  searchTerm,
   withKind,
   type LessonValues,
 } from './course-forms';
@@ -429,6 +430,11 @@ describe('courseBadge and pageCount', () => {
     expect(courseBadge(status, visibility)).toBe(badge);
   });
 
+  it('searches for the trimmed start of what was typed', () => {
+    expect(searchTerm('  łagodny  ')).toBe('łagodny');
+    expect(searchTerm(`${'a'.repeat(199)} b`)).toBe('a'.repeat(199));
+  });
+
   it('pages the list five courses at a time', () => {
     expect(COURSE_LIST_PAGE_SIZE).toBe(5);
     expect(pageCount(0)).toBe(1);
@@ -452,11 +458,8 @@ describe('releaseMarker (the lesson row of the program)', () => {
 });
 
 const lesson = (id: string) => ({ id });
-const OUTLINE = [
-  { id: 'm1', lessons: [lesson('a'), lesson('b')] },
-  { id: 'm2', lessons: [] },
-  { id: 'm3', lessons: [lesson('c')] },
-];
+const FIRST_MODULE = { id: 'm1', lessons: [lesson('a'), lesson('b')] };
+const OUTLINE = [FIRST_MODULE, { id: 'm2', lessons: [] }, { id: 'm3', lessons: [lesson('c')] }];
 
 describe('lessonStep (the ↑ and ↓ of a lesson)', () => {
   it('moves within the module', () => {
@@ -467,7 +470,7 @@ describe('lessonStep (the ↑ and ↓ of a lesson)', () => {
   it('crosses into the next module at its start and the previous one at its end', () => {
     expect(lessonStep(OUTLINE, 'b', 'down')).toEqual({ moduleId: 'm2', index: 0 });
     expect(lessonStep(OUTLINE, 'c', 'up')).toEqual({ moduleId: 'm2', index: 0 });
-    const filled = [OUTLINE[0], { id: 'm2', lessons: [lesson('d')] }];
+    const filled = [FIRST_MODULE, { id: 'm2', lessons: [lesson('d')] }];
     expect(lessonStep(filled, 'd', 'up')).toEqual({ moduleId: 'm1', index: 2 });
   });
 
