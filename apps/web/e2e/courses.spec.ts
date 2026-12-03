@@ -96,8 +96,12 @@ async function drag(
   await page.mouse.up();
 }
 
-/** What the program announced after the last move (a visually hidden status). */
-const announcement = (page: Page) => page.getByRole('main').getByRole('status');
+/**
+ * What the program announced after the last move (a visually hidden status). dnd-kit keeps an empty live region of
+ * its own next to it, which the program leaves silent.
+ */
+const announcement = (page: Page) =>
+  page.getByRole('main').getByRole('status').filter({ hasText: /\S/ });
 
 const dragHandle = (row: Locator) => row.locator('[data-drag-handle]');
 

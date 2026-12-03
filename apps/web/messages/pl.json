@@ -635,14 +635,8 @@
       "releaseDays": "od {days}. dnia",
       "releaseDate": "od {date}",
       "orderFailed": "Nie udało się zapisać kolejności. Pokazujemy zapisaną.",
-      "drag": {
-        "instructions": "Przeciąganie działa myszą lub dotykiem. Z klawiatury użyj przycisków „Przenieś wyżej” i „Przenieś niżej”.",
-        "start": "Podniesiono: {title}.",
-        "over": "{title} nad: {target}.",
-        "outside": "{title} poza programem.",
-        "end": "Upuszczono: {title}.",
-        "cancel": "Anulowano przenoszenie: {title}."
-      }
+      "moved": "{title}: pozycja {position} z {count} w module {module}",
+      "movedModule": "{title}: pozycja {position} z {count}"
     },
     "module": {
       "createTitle": "Nowy moduł",
@@ -659,7 +653,7 @@
       "daysHint": "1–365.",
       "delete": "Usuń moduł",
       "deleteLessons": "Co z {count, plural, one {# lekcją} few {# lekcjami} many {# lekcjami} other {# lekcji}} tego modułu?",
-      "deleteEmpty": "Usunąć ten moduł?",
+      "deleteEmpty": "Ten moduł nie ma lekcji, więc nic nie trzeba przenosić.",
       "choices": {
         "keep": {
           "title": "Nie usuwaj",
@@ -672,10 +666,6 @@
         "delete": {
           "title": "Usuń razem",
           "description": "z postępem kursantów"
-        },
-        "deleteEmpty": {
-          "title": "Usuń moduł",
-          "description": "nie ma lekcji"
         }
       },
       "target": "Przenieś do",

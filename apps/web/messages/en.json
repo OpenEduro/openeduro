@@ -635,14 +635,8 @@
       "releaseDays": "from day {days}",
       "releaseDate": "from {date}",
       "orderFailed": "We could not save the order. Showing the saved one.",
-      "drag": {
-        "instructions": "Dragging works with a mouse or touch. With a keyboard, use the “Move up” and “Move down” buttons.",
-        "start": "Picked up: {title}.",
-        "over": "{title} over: {target}.",
-        "outside": "{title} outside the program.",
-        "end": "Dropped: {title}.",
-        "cancel": "Moving cancelled: {title}."
-      }
+      "moved": "{title}: position {position} of {count} in module {module}",
+      "movedModule": "{title}: position {position} of {count}"
     },
     "module": {
       "createTitle": "New module",
@@ -659,7 +653,7 @@
       "daysHint": "1–365.",
       "delete": "Delete module",
       "deleteLessons": "What happens to {count, plural, one {the # lesson} other {the # lessons}} of this module?",
-      "deleteEmpty": "Delete this module?",
+      "deleteEmpty": "This module has no lessons, so nothing needs to move.",
       "choices": {
         "keep": {
           "title": "Do not delete",
@@ -672,10 +666,6 @@
         "delete": {
           "title": "Delete together",
           "description": "with the students' progress"
-        },
-        "deleteEmpty": {
-          "title": "Delete module",
-          "description": "it has no lessons"
         }
       },
       "target": "Move to",

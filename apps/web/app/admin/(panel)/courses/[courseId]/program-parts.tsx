@@ -1,11 +1,11 @@
 'use client';
 
 import { useDroppable } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, useSortable, type SortingStrategy } from '@dnd-kit/sortable';
 import type { LessonSummary, ModuleDetail } from '@openeduro/courses';
 import { Button, cn, Link } from '@openeduro/ui';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { CSSProperties, Ref } from 'react';
+import type { CSSProperties, Ref, RefObject } from 'react';
 import {
   lessonStep,
   moduleStep,
@@ -22,12 +22,19 @@ export type DragData =
   | { type: 'lesson'; lessonId: string; moduleId: string }
   | { type: 'lessons'; moduleId: string };
 
-type Commit = (
-  move:
-    | { type: 'module'; id: string; index: number }
-    | { type: 'lesson'; id: string; place: LessonPlace },
-  focus: { id: string; direction: Direction },
-) => void;
+/** A change of order: shown at once, then saved; the server's answer replaces it. */
+export type Move =
+  | { type: 'module'; id: string; index: number }
+  | { type: 'lesson'; id: string; place: LessonPlace };
+
+/** Shows, announces and saves a move; `focus` keeps the focus on the moved item's ↑ or ↓. */
+type Commit = (move: Move, focus: Direction) => void;
+
+/**
+ * Lessons are not displaced while one is dragged: the program shows the dragged lesson where it would go (see
+ * `hoverPlace`), so what is shown is what is saved.
+ */
+const stayInPlace: SortingStrategy = () => null;
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -109,13 +116,14 @@ export function ModuleSection({
   module,
   modules,
   onMove,
-  onModuleDone,
+  fallbackFocus,
 }: {
   courseId: string;
   module: ModuleDetail;
   modules: readonly ModuleDetail[];
   onMove: Commit;
-  onModuleDone: () => void;
+  /** Takes the focus when this module is deleted from its dialog. */
+  fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('web.courses.program');
   const sortable = useSortable({
@@ -157,7 +165,7 @@ export function ModuleSection({
           onMove={(direction) => {
             const index = step(direction);
             if (index !== null) {
-              onMove({ type: 'module', id: module.id, index }, { id: module.id, direction });
+              onMove({ type: 'module', id: module.id, index }, direction);
             }
           }}
         />
@@ -165,7 +173,7 @@ export function ModuleSection({
           courseId={courseId}
           module={module}
           modules={modules}
-          onDone={onModuleDone}
+          fallbackFocus={fallbackFocus}
           trigger={
             <Button
               variant="ghost"
@@ -180,7 +188,7 @@ export function ModuleSection({
       <div ref={area.setNodeRef} className="min-h-12 py-1">
         <SortableContext
           items={module.lessons.map((lesson) => `lesson:${lesson.id}`)}
-          strategy={verticalListSortingStrategy}
+          strategy={stayInPlace}
         >
           {module.lessons.length > 0 ? (
             <ul aria-label={t('lessonsOf', { title: module.title })}>
@@ -287,7 +295,7 @@ function LessonRow({
         canMove={{ up: step('up') !== null, down: step('down') !== null }}
         onMove={(direction) => {
           const place = step(direction);
-          if (place) onMove({ type: 'lesson', id: lesson.id, place }, { id: lesson.id, direction });
+          if (place) onMove({ type: 'lesson', id: lesson.id, place }, direction);
         }}
       />
     </li>
