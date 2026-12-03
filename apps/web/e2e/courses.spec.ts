@@ -409,9 +409,11 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
   await first.getByRole('button', { name: 'Usuń moduł', exact: true }).click();
   await expect(confirmName).toHaveAccessibleDescription('Nazwa nie zgadza się z nazwą modułu.');
   await expect(confirmName).toBeFocused();
+  // Enter in the deletion's fields presses its own button, not "Zapisz moduł".
   await confirmName.fill('Moduł 1 · Fundamenty');
-  await first.getByRole('button', { name: 'Usuń moduł', exact: true }).click();
+  await confirmName.press('Enter');
   await expect(first).toHaveCount(0);
+  await expect(snackbar(page, 'Usunięto moduł.')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Dodaj pierwszy moduł' })).toBeVisible();
   await expect(page.getByText(/· 0 modułów · 0 lekcji$/)).toBeVisible();
 });
