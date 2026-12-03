@@ -56,3 +56,56 @@ export function nameProblem(name: string): 'NAME_LENGTH' | null {
     ? 'NAME_LENGTH'
     : null;
 }
+
+// Platform (organization) rules from the Onboarding mockups (ADR 0014).
+
+export const PLATFORM_NAME_MIN_LENGTH = 2;
+export const PLATFORM_NAME_MAX_LENGTH = 60;
+export const PLATFORM_ADDRESS_MIN_LENGTH = 3;
+export const PLATFORM_ADDRESS_MAX_LENGTH = 32;
+
+/** Lower-case letters, digits and hyphens, not at either end: a valid DNS label for the platform's subdomain. */
+const PLATFORM_ADDRESS = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
+
+/** Subdomains the product itself uses or that would pass for it. */
+export const RESERVED_PLATFORM_ADDRESSES: ReadonlySet<string> = new Set([
+  'admin',
+  'api',
+  'app',
+  'assets',
+  'auth',
+  'billing',
+  'blog',
+  'cdn',
+  'dashboard',
+  'docs',
+  'help',
+  'login',
+  'mail',
+  'openeduro',
+  'register',
+  'smtp',
+  'static',
+  'status',
+  'support',
+  'www',
+]);
+
+/** Control characters and text-direction overrides, which could disguise the name in the UI and in emails. */
+const HIDDEN_CHARACTERS = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u;
+
+export type PlatformNameProblem = 'PLATFORM_NAME_LENGTH' | 'PLATFORM_NAME_CHARACTERS';
+
+export function platformNameProblem(name: string): PlatformNameProblem | null {
+  if (name.trim().length < PLATFORM_NAME_MIN_LENGTH || name.length > PLATFORM_NAME_MAX_LENGTH) {
+    return 'PLATFORM_NAME_LENGTH';
+  }
+  return HIDDEN_CHARACTERS.test(name) ? 'PLATFORM_NAME_CHARACTERS' : null;
+}
+
+export type PlatformAddressProblem = 'PLATFORM_ADDRESS_FORMAT' | 'PLATFORM_ADDRESS_RESERVED';
+
+export function platformAddressProblem(address: string): PlatformAddressProblem | null {
+  if (!PLATFORM_ADDRESS.test(address)) return 'PLATFORM_ADDRESS_FORMAT';
+  return RESERVED_PLATFORM_ADDRESSES.has(address) ? 'PLATFORM_ADDRESS_RESERVED' : null;
+}

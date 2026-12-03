@@ -166,5 +166,113 @@
       "googleAccountExists": "An account with this address already exists. Sign in with your email and password.",
       "signInFailed": "Signing in did not work. Please try again."
     }
+  },
+  "onboarding": {
+    "title": "Platform setup",
+    "signOut": "Sign out",
+    "progress": "Setup progress",
+    "stepsNav": "Setup steps",
+    "stepCount": "Step {current} of {total}",
+    "finished": "Setup finished",
+    "optional": "optional",
+    "skipped": "skipped",
+    "completed": "completed",
+    "back": "Back",
+    "skip": "Skip for now",
+    "next": "Next",
+    "finish": "Finish",
+    "summary": "{count, plural, one {Fix # field to continue.} other {Fix # fields to continue.}}",
+    "steps": {
+      "about": {
+        "title": "About you",
+        "description": "We will tailor the start to what you do."
+      },
+      "platform": {
+        "title": "Your platform",
+        "description": "The name and address where students will find your courses."
+      },
+      "locale": {
+        "title": "Language and currency",
+        "description": "Settings for students and prices."
+      },
+      "done": {
+        "title": "Done"
+      }
+    },
+    "about": {
+      "role": "What do you do?",
+      "roles": {
+        "coach": "Coach",
+        "trainer": "Trainer",
+        "consultant": "Consultant / advisor",
+        "other": "Other"
+      },
+      "roleOther": "Tell us what you do",
+      "offers": "What do you want to sell?",
+      "offerOptions": {
+        "courses": "Online courses",
+        "consultations": "1:1 consultations",
+        "community": "Community",
+        "digital": "Ebooks and files"
+      },
+      "offersHint": "We will prepare your “First steps” list from this. You can change it at any time.",
+      "origin": "Where are you coming from?",
+      "origins": {
+        "new": "Starting from scratch",
+        "moving": "Moving from another platform"
+      }
+    },
+    "platform": {
+      "name": "Platform name",
+      "namePlaceholder": "Anna's Academy",
+      "nameHint": "Students see it in the header and in emails.",
+      "address": "Platform address",
+      "addressPlaceholder": "anna",
+      "addressHint": "3–32 characters: lower-case letters, digits and hyphens. You can connect your own domain later in Settings.",
+      "counter": "{count}/{max}"
+    },
+    "locale": {
+      "language": "Default language",
+      "languageHint": "You can add more languages in the settings.",
+      "choose": "Choose…",
+      "languages": {
+        "pl": "Polski",
+        "en": "English"
+      },
+      "currency": "Currency",
+      "currencies": {
+        "PLN": "PLN — Polish złoty",
+        "EUR": "EUR — euro"
+      },
+      "timeZone": "Time zone",
+      "timeZoneHint": "Used for bookings and lesson schedules."
+    },
+    "done": {
+      "ready": "{name} is ready",
+      "address": "Address: {address}",
+      "dashboard": "Go to the dashboard"
+    },
+    "blocked": {
+      "title": "This installation already has a platform",
+      "description": "Ask its owner to invite you to the team."
+    },
+    "notReady": {
+      "title": "The platform is not ready yet",
+      "description": "Its owner has to finish the setup. Come back later."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+      "maxLength": "At most {max} characters (now {count}).",
+      "offers": "Choose at least one.",
+      "nameLength": "The name must have 2 to 60 characters.",
+      "nameCharacters": "The name contains characters that are not allowed.",
+      "addressFormat": "3 to 32 characters: lower-case letters, digits and hyphens (not at the start or end).",
+      "addressTaken": "This address is taken. Choose another one.",
+      "chooseLocale": "Choose a language.",
+      "chooseCurrency": "Choose a currency.",
+      "chooseTimeZone": "Choose a time zone.",
+      "unexpected": "Saving failed. Check your connection and try again."
+    }
   }
 }

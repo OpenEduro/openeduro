@@ -166,5 +166,113 @@
       "googleAccountExists": "Konto z tym adresem już istnieje. Zaloguj się e-mailem i hasłem.",
       "signInFailed": "Nie udało się zalogować. Spróbuj ponownie."
     }
+  },
+  "onboarding": {
+    "title": "Konfiguracja platformy",
+    "signOut": "Wyloguj",
+    "progress": "Postęp konfiguracji",
+    "stepsNav": "Kroki konfiguracji",
+    "stepCount": "Krok {current} z {total}",
+    "finished": "Konfiguracja zakończona",
+    "optional": "opcjonalny",
+    "skipped": "pominięty",
+    "completed": "ukończony",
+    "back": "Wstecz",
+    "skip": "Pomiń na razie",
+    "next": "Dalej",
+    "finish": "Zakończ",
+    "summary": "{count, plural, one {Popraw # pole, aby przejść dalej.} few {Popraw # pola, aby przejść dalej.} many {Popraw # pól, aby przejść dalej.} other {Popraw # pola, aby przejść dalej.}}",
+    "steps": {
+      "about": {
+        "title": "O Tobie",
+        "description": "Dopasujemy start do tego, co robisz."
+      },
+      "platform": {
+        "title": "Twoja platforma",
+        "description": "Nazwa i adres, pod którym kursanci znajdą Twoje kursy."
+      },
+      "locale": {
+        "title": "Język i waluta",
+        "description": "Ustawienia dla kursantów i cen."
+      },
+      "done": {
+        "title": "Gotowe"
+      }
+    },
+    "about": {
+      "role": "Czym się zajmujesz?",
+      "roles": {
+        "coach": "Coach",
+        "trainer": "Trener / szkoleniowiec",
+        "consultant": "Konsultant / doradca",
+        "other": "Inne"
+      },
+      "roleOther": "Napisz, czym się zajmujesz",
+      "offers": "Co chcesz sprzedawać?",
+      "offerOptions": {
+        "courses": "Kursy online",
+        "consultations": "Konsultacje 1:1",
+        "community": "Społeczność",
+        "digital": "Ebooki i pliki"
+      },
+      "offersHint": "Na tej podstawie przygotujemy listę „Pierwsze kroki”. Zmienisz to w każdej chwili.",
+      "origin": "Skąd przychodzisz?",
+      "origins": {
+        "new": "Zaczynam od zera",
+        "moving": "Przenoszę się z innej platformy"
+      }
+    },
+    "platform": {
+      "name": "Nazwa platformy",
+      "namePlaceholder": "Akademia Anny",
+      "nameHint": "Widoczna dla kursantów w nagłówku i e-mailach.",
+      "address": "Adres platformy",
+      "addressPlaceholder": "anna",
+      "addressHint": "3–32 znaki: małe litery, cyfry i myślniki. Własną domenę podłączysz później w Ustawieniach.",
+      "counter": "{count}/{max}"
+    },
+    "locale": {
+      "language": "Język domyślny",
+      "languageHint": "Kolejne języki dodasz w ustawieniach.",
+      "choose": "Wybierz…",
+      "languages": {
+        "pl": "Polski",
+        "en": "English"
+      },
+      "currency": "Waluta",
+      "currencies": {
+        "PLN": "PLN — złoty",
+        "EUR": "EUR — euro"
+      },
+      "timeZone": "Strefa czasowa",
+      "timeZoneHint": "Używana w rezerwacjach i harmonogramie lekcji."
+    },
+    "done": {
+      "ready": "{name} jest gotowa",
+      "address": "Adres: {address}",
+      "dashboard": "Przejdź do pulpitu"
+    },
+    "blocked": {
+      "title": "Ta instalacja ma już platformę",
+      "description": "Poproś jej właściciela o zaproszenie do zespołu."
+    },
+    "notReady": {
+      "title": "Platforma nie jest jeszcze gotowa",
+      "description": "Jej właściciel musi dokończyć konfigurację. Zajrzyj tu później."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "offers": "Zaznacz co najmniej jedną rzecz.",
+      "nameLength": "Nazwa musi mieć od 2 do 60 znaków.",
+      "nameCharacters": "Nazwa zawiera niedozwolone znaki.",
+      "addressFormat": "Od 3 do 32 znaków: małe litery, cyfry i myślniki (nie na początku ani na końcu).",
+      "addressTaken": "Ten adres jest zajęty. Wybierz inny.",
+      "chooseLocale": "Wybierz język.",
+      "chooseCurrency": "Wybierz walutę.",
+      "chooseTimeZone": "Wybierz strefę czasową.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    }
   }
 }

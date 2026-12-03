@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
     '@openeduro/design-tokens',
     '@openeduro/db',
     '@openeduro/i18n',
+    '@openeduro/organization',
     '@openeduro/platform',
     '@openeduro/ui',
   ],

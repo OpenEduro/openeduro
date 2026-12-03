@@ -17,6 +17,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0011](0011-interface-messages-and-overrides.md)         | Interface messages and tenant overrides                               | Accepted                                              |
 | [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted                                              |
 | [0013](0013-creator-sign-up-terms-and-google-linking.md) | Creator sign-up: terms, Google account linking and verification links | Accepted                                              |
+| [0014](0014-platform-setup-and-onboarding.md)            | Platform setup and onboarding                                         | Accepted                                              |
 
 ## Writing a new ADR
 

@@ -63,8 +63,12 @@ test('signs up, confirms the email, signs in and sets a new password, all throug
   await expect(page).toHaveURL(/\/login\?verified=1$/);
   await expect(page.getByRole('status')).toHaveText('E-mail potwierdzony. Możesz się zalogować.');
   await signIn(page, email, PASSWORD);
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
+  // Signed in. This installation already has a platform (Akademia Anny) and the open-source app allows one, so the
+  // panel sends a new creator to onboarding, which says so (ADR 0014; the wizard itself is in fresh-install/).
+  await expect(page).toHaveURL(/\/admin\/onboarding$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Ta instalacja ma już platformę' }),
+  ).toBeVisible();
   // "Zapamiętaj mnie" was left unticked: the session ends with the browser.
   expect((await sessionCookie(page))?.expires).toBe(-1);
 
@@ -90,7 +94,7 @@ test('signs up, confirms the email, signs in and sets a new password, all throug
   await page.getByRole('link', { name: 'Zaloguj się' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, email, NEW_PASSWORD);
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/onboarding$/);
 
   // A reset link works once.
   await page.goto(resetLink);

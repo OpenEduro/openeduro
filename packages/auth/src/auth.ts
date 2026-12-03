@@ -4,7 +4,14 @@ import { organization } from 'better-auth/plugins';
 import { Pool } from 'pg';
 import type { EmailSender } from './email';
 import { authEmail, type Locale } from './emails';
-import { nameProblem, passwordProblem, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './rules';
+import {
+  nameProblem,
+  passwordProblem,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  platformAddressProblem,
+  platformNameProblem,
+} from './rules';
 
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
 const SIGN_IN_MAX_ATTEMPTS = 5;
@@ -51,6 +58,29 @@ export interface AuthConfig {
   /** Reverse proxies whose X-Forwarded-For entries are trusted for rate limiting (TRUSTED_PROXIES). */
   trustedProxies?: string[];
   google?: { clientId: string; clientSecret: string };
+  /** Who may create an organization (platform); the open-source default allows one per installation. */
+  organizationPolicy?: OrganizationPolicy;
+}
+
+/**
+ * Decides whether a user may create an organization. An extension point (ADR 0004, 0014): a hosted edition with
+ * many creators per installation passes its own.
+ */
+export type OrganizationPolicy = (input: {
+  userId: string;
+  /** Organizations that already exist in the installation. */
+  organizations: number;
+}) => boolean | Promise<boolean>;
+
+/** Open source: one platform per installation; several are a commercial feature (ADR 0002, 0004). */
+export const onePlatformPerInstallation: OrganizationPolicy = ({ organizations }) =>
+  organizations === 0;
+
+async function countOrganizations(pool: Pool): Promise<number> {
+  const result = await pool.query<{ count: number }>(
+    'select count(*)::int as count from organization',
+  );
+  return result.rows[0]?.count ?? 0;
 }
 
 function reject(code: string | null): void {
@@ -117,6 +147,13 @@ function rejectUnsafeRedirects(sources: Record<string, unknown>[], base: URL): v
   }
 }
 
+/** The logo comes with file storage and nothing reads metadata yet: refuse values no one checks (ADR 0014). */
+function rejectUnsupportedPlatformFields(fields: Record<string, unknown>): void {
+  if (fields.logo !== undefined || fields.metadata !== undefined) {
+    reject('PLATFORM_FIELD_NOT_SUPPORTED');
+  }
+}
+
 /** Enforces the redirect rule on every endpoint and the account rules of the mockups where names or passwords are set. */
 const accountRules = (base: URL) =>
   createAuthMiddleware(async (ctx) => {
@@ -134,6 +171,17 @@ const accountRules = (base: URL) =>
     if (ctx.path === '/update-user' && body.name !== undefined) {
       reject(nameProblem(String(body.name)));
     }
+    if (ctx.path === '/organization/create') {
+      reject(platformNameProblem(String(body.name ?? '')));
+      reject(platformAddressProblem(String(body.slug ?? '')));
+      rejectUnsupportedPlatformFields(body);
+    }
+    if (ctx.path === '/organization/update') {
+      const data = (body.data ?? {}) as Record<string, unknown>;
+      if (data.name !== undefined) reject(platformNameProblem(String(data.name)));
+      if (data.slug !== undefined) reject(platformAddressProblem(String(data.slug)));
+      rejectUnsupportedPlatformFields(data);
+    }
   });
 
 /** Sends without making the caller wait, so response times do not reveal whether an address has an account. */
@@ -147,20 +195,58 @@ function sendInBackground(email: EmailSender, message: Parameters<EmailSender['s
 
 export function createAuth(config: AuthConfig) {
   const pool = authPool(config.databaseUrl);
+  const policy = config.organizationPolicy ?? onePlatformPerInstallation;
+  const mayCreate = async (userId: string) =>
+    policy({ userId, organizations: await countOrganizations(pool) });
   try {
-    return Object.assign(buildAuth(config, pool), { close: () => pool.end() });
+    const auth = buildAuth(config, pool, mayCreate);
+    return Object.assign(auth, {
+      close: () => pool.end(),
+      /** The organization policy for this user, e.g. to explain on screen why they cannot create one. */
+      canCreateOrganization: mayCreate,
+      /**
+       * Whether the signed-in user may change their active organization's settings: a current member with the
+       * `organization:update` permission (owner or admin).
+       */
+      canManageOrganization: async (headers: Headers): Promise<boolean> => {
+        try {
+          const result = await auth.api.hasPermission({
+            headers,
+            body: { permissions: { organization: ['update'] } },
+          });
+          return result.success;
+        } catch {
+          // Not signed in, no active organization, or no longer a member.
+          return false;
+        }
+      },
+    });
   } catch (error) {
     void pool.end();
     throw error;
   }
 }
 
-function buildAuth(config: AuthConfig, pool: Pool) {
+function buildAuth(
+  config: AuthConfig,
+  pool: Pool,
+  mayCreateOrganization: (userId: string) => Promise<boolean>,
+) {
   const locale = config.locale ?? 'pl';
   const schema = schemaOptions(pool);
 
   return betterAuth({
     ...schema,
+    // Same plugin as the schema options (the policy does not change tables), plus who may create an organization.
+    // Server calls without a session (the seed) are system actions and skip it.
+    plugins: [
+      organization({
+        allowUserToCreateOrganization: (user) => mayCreateOrganization(user.id),
+        // Deleting a platform would orphan its tenant data and free the installation for another one; account
+        // and data deletion come with the DataPrivacy screen (PLAN 1.7, ADR 0014).
+        disableOrganizationDeletion: true,
+      }),
+    ],
     appName: 'OpenEduro',
     baseURL: config.baseURL,
     secret: config.secret,
