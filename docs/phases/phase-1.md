@@ -318,3 +318,57 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Phase 2: subdomain resolution, the first-course step, the logo. Phase 3: the payments step.
   - Phase 7 (team): check membership on every panel request, and give invited members an active organization.
   - `/organization/check-slug` does not know the reserved addresses; the wizard does not use it.
+
+## 2026-12-03 — 1.6b Brand, invoice data and the setup list
+
+- **Item:** 1.6b; with 1.6a, PLAN item 1.6 is done.
+- **Change:** PR (this branch, `feat/1.6b-brand-invoice-setup-list`).
+- **Built:**
+  - `modules/organization`:
+    - migration `Migration20261203120000OrganizationBrandAndSeller`: the brand colour and the setup list's "hidden" mark on the profile, and `organization_seller` with tenant RLS;
+    - `saveBrand` (a #RRGGBB colour with at least 4.5:1 contrast to white text, WCAG), `saveSeller` / `getSeller` (other modules, e.g. invoicing, read the seller through it), `setupTasks`, `hideSetupList`;
+    - rules shared with the browser: the WCAG contrast with white, the NIP check digit (spaces and dashes removed, all zeros refused).
+  - Seller types: sole trader, company, and a private person selling as unregistered activity (no NIP, always exempt from VAT, no PESEL collected; developer's decision).
+  - `apps/web`:
+    - the wizard has five steps: O Tobie → Twoja platforma → Marka → Język i waluta → Dane do faktur → Gotowe;
+    - "Marka" has swatches, the live contrast line and a student-page preview; "Dane do faktur" has the three seller types with their notes; "Gotowe" lists what is left;
+    - the dashboard's "Dokończ konfigurację · X z 2" (owners and admins), with progress, "Ukryj" remembered for the platform, and tasks that open their step on its own (`/admin/onboarding?step=brand|invoice`) until settings screens exist;
+    - PL/EN messages.
+  - Seed: Akademia Anny gets a brand colour and no invoice data, so the demo shows the list.
+  - PLAN: receipts, the sales record and the revenue-limit warning for private sellers (Phase 3); a legal open item for unregistered activity.
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical or high findings.
+  - **Fixed:**
+    - the setup list showed to members who cannot act on it;
+    - after resuming, an optional step that was never saved read as done;
+    - switching a saved private seller to a business kept "exempt" as a VAT status nobody chose;
+    - the server actions failed on non-text input;
+    - database failures in the new actions now give a generic answer;
+    - a stored brand colour is checked again when read (it ends up in inline styles);
+    - all-zero NIPs are refused.
+  - **Not changed:**
+    - the contrast shown is rounded down, so a failing colour never reads as 4,50:1;
+    - the preview's white text is a raw colour because the contrast is measured against white;
+    - one extra query per wizard visit.
+- **Tests:**
+  - `modules/organization`: `rules.test.ts` and `seller.test.ts`, 40 cases in the module, including the isolation of `organization_seller`.
+  - `apps/web` unit tests: 90 cases, including checks that the browser and the server schema agree for the seller.
+
+  Both were written first and seen failing.
+  - `apps/web/e2e/fresh-install/onboarding.spec.ts`, rewritten first and seen failing:
+    - five steps, the contrast error and a swatch, resuming with saved answers, the private-seller note, skipping the invoice data;
+    - "Gotowe" with the list; the dashboard's "1 z 2" with the task link; "Ukryj" surviving a reload;
+    - the invoice step on its own with a wrong NIP, then saving back to the dashboard;
+    - axe in light and dark mode on every new screen.
+  - Manual: `docs/test-cases/1.6b-brand-invoice-setup-list.md` TC-1.6b-01 … 06.
+
+- **Deviations:**
+  - From the mockups (ADR 0014):
+    - no logo;
+    - the preview shows the button but not a brand-coloured link (a link's contrast on dark backgrounds is not checked);
+    - the list has the two tasks this module owns.
+  - A third seller type that the mockup does not have.
+- **Follow-ups:**
+  - 1.7 DataPrivacy: deleting a platform's data must include `organization_seller` (a private seller's name and address).
+  - Phase 3: receipts and the sales record for private sellers; foreign sellers (EU VAT).
+  - Phase 4: `SettingsBrand` replaces the single-step brand page.
+  - Phase 3: invoice settings replace the single-step invoice page.

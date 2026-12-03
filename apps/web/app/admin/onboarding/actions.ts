@@ -4,22 +4,32 @@ import { tenantIdOf } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
 import {
   ABOUT_SCHEMA,
+  BRAND_SCHEMA,
   LOCALE_SETTINGS_SCHEMA,
+  SELLER_SCHEMA,
   saveAbout,
+  saveBrand,
   saveLocaleSettings,
+  saveSeller,
   type AboutInput,
 } from '@openeduro/organization';
 import { headers } from 'next/headers';
 import { getAuth } from '../../../lib/auth';
 import { getOrm } from '../../../lib/db';
 import {
+  brandErrors,
   localeErrors,
   platformErrors,
   platformFailure,
+  sellerErrors,
+  sellerPayload,
+  type BrandValues,
   type LocaleValues,
+  type SellerValues,
   type OnboardingFieldError,
   type PlatformValues,
 } from '../../../lib/onboarding-forms';
+import type { TenantContext } from '@openeduro/platform';
 import { requireSession } from '../../../lib/session';
 
 // Server actions of the onboarding wizard (ADR 0014): they validate, call @openeduro/auth and the organization
@@ -35,6 +45,20 @@ const UNEXPECTED: StepResult = { ok: false, failure: 'unexpected' };
 function errorCode(error: unknown): string {
   const code = (error as { body?: { code?: unknown } } | null)?.body?.code;
   return typeof code === 'string' ? code : '';
+}
+
+/** A text field of an action's input: server actions are public endpoints, so anything else counts as empty. */
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** The object's fields as text, whatever the client sent. */
+function texts<K extends string>(input: unknown, keys: readonly K[]): Record<K, string> {
+  const record = (typeof input === 'object' && input !== null ? input : {}) as Record<
+    string,
+    unknown
+  >;
+  return Object.fromEntries(keys.map((key) => [key, text(record[key])])) as Record<K, string>;
 }
 
 function errorKind(error: unknown): string {
@@ -54,7 +78,8 @@ export async function savePlatform(
   about: AboutInput | null,
 ): Promise<StepResult> {
   const session = await requireSession();
-  const platform = { name: String(values.name).trim(), address: String(values.address) };
+  const input = texts(values, ['name', 'address']);
+  const platform = { name: input.name.trim(), address: input.address };
   const fields = platformErrors(platform);
   if (hasErrors(fields)) return { ok: false, fields };
   const answers = about === null ? null : ABOUT_SCHEMA.safeParse(about);
@@ -100,12 +125,70 @@ export async function saveLocale(values: LocaleValues): Promise<StepResult> {
   const tenantId = tenantIdOf(session);
   // Platform settings belong to its owners and admins, like its name (Better Auth's organization:update).
   if (!tenantId || !(await getAuth().canManageOrganization(await headers()))) return UNEXPECTED;
-  const fields = localeErrors(values);
+  const locale = texts(values, ['locale', 'currency', 'timeZone']);
+  const fields = localeErrors(locale);
   if (hasErrors(fields)) return { ok: false, fields };
-  const settings = LOCALE_SETTINGS_SCHEMA.safeParse(values);
+  const settings = LOCALE_SETTINGS_SCHEMA.safeParse(locale);
   if (!settings.success) return UNEXPECTED;
   await withTenant(await getOrm(), tenantId, (em) =>
     saveLocaleSettings({ em, tenantId }, settings.data),
   );
   return { ok: true };
+}
+
+/**
+ * The active platform when the signed-in user may change its settings (owner or admin, Better Auth's
+ * organization:update), or null.
+ */
+async function managedTenant(): Promise<string | null> {
+  const session = await requireSession();
+  const tenantId = tenantIdOf(session);
+  if (!tenantId || !(await getAuth().canManageOrganization(await headers()))) return null;
+  return tenantId;
+}
+
+/** Runs a write for the tenant; a database failure becomes a generic answer, logged without personal data. */
+async function inTenant(
+  tenantId: string,
+  work: (context: TenantContext) => Promise<void>,
+): Promise<StepResult> {
+  try {
+    await withTenant(await getOrm(), tenantId, (em) => work({ em, tenantId }));
+    return { ok: true };
+  } catch (error) {
+    console.error('Saving an onboarding step failed:', errorKind(error));
+    return UNEXPECTED;
+  }
+}
+
+/** Step "Marka": a colour white text stays readable on. */
+export async function saveBrandStep(values: BrandValues): Promise<StepResult> {
+  const tenantId = await managedTenant();
+  if (!tenantId) return UNEXPECTED;
+  const brand = texts(values, ['color']);
+  const fields = brandErrors(brand);
+  if (hasErrors(fields)) return { ok: false, fields };
+  const parsed = BRAND_SCHEMA.safeParse({ brandColor: brand.color.trim() });
+  if (!parsed.success) return UNEXPECTED;
+  return inTenant(tenantId, (context) => saveBrand(context, parsed.data));
+}
+
+/** Step "Dane do faktur": the seller, including a private person without a NIP. */
+export async function saveSellerStep(values: SellerValues): Promise<StepResult> {
+  const tenantId = await managedTenant();
+  if (!tenantId) return UNEXPECTED;
+  const input = texts(values, [
+    'kind',
+    'name',
+    'taxId',
+    'vatStatus',
+    'street',
+    'postalCode',
+    'city',
+  ]);
+  const fields = sellerErrors(input);
+  if (hasErrors(fields)) return { ok: false, fields };
+  const seller = SELLER_SCHEMA.safeParse(sellerPayload(input));
+  if (!seller.success) return UNEXPECTED;
+  return inTenant(tenantId, (context) => saveSeller(context, seller.data));
 }

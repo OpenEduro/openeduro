@@ -6,8 +6,10 @@ import {
   getProfile,
   isSetUp,
   saveAbout,
+  saveBrand,
   saveLocaleSettings,
   type AboutInput,
+  type BrandInput,
   type LocaleSettingsInput,
 } from '@openeduro/organization';
 
@@ -23,7 +25,9 @@ export const DEMO_OVERRIDE = {
 export const DEMO_PROFILE = {
   about: { role: 'coach', offers: ['courses', 'consultations'], origin: 'new' },
   locale: { locale: 'pl', currency: 'PLN', timeZone: 'Europe/Warsaw' },
-} satisfies { about: AboutInput; locale: LocaleSettingsInput };
+  // No invoice data, so the demo dashboard shows the "Dokończ konfigurację" list.
+  brand: { brandColor: '#0F766E' },
+} satisfies { about: AboutInput; locale: LocaleSettingsInput; brand: BrandInput };
 
 /** `pnpm db:seed`: the demo tenant "Akademia Anny" (ADR 0009) and its demo data from the installed modules. */
 export async function seedAll(auth: Auth, orm: MikroORM): Promise<{ created: boolean }> {
@@ -33,10 +37,12 @@ export async function seedAll(auth: Auth, orm: MikroORM): Promise<{ created: boo
     await setOverride(context, DEMO_OVERRIDE);
     // A finished onboarding (ADR 0014), so the demo creator lands on the dashboard. Only when it is incomplete:
     // seeding again keeps a developer's own settings.
-    if (!isSetUp(await getProfile(context))) {
+    const profile = await getProfile(context);
+    if (!isSetUp(profile)) {
       await saveAbout(context, DEMO_PROFILE.about);
       await saveLocaleSettings(context, DEMO_PROFILE.locale);
     }
+    if (!profile.brandColor) await saveBrand(context, DEMO_PROFILE.brand);
   });
   return { created };
 }

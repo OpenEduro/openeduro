@@ -4,8 +4,22 @@ import {
   platformAddressProblem,
   platformNameProblem,
 } from '@openeduro/auth/rules';
-import type { AboutInput } from '@openeduro/organization';
-import { ROLE_OTHER_MAX_LENGTH, ROLE_OTHER_MIN_LENGTH } from '@openeduro/organization/rules';
+import type { AboutInput, SellerInput } from '@openeduro/organization';
+import {
+  CITY_MAX_LENGTH,
+  CITY_MIN_LENGTH,
+  MIN_BRAND_CONTRAST,
+  POSTAL_CODE,
+  ROLE_OTHER_MAX_LENGTH,
+  ROLE_OTHER_MIN_LENGTH,
+  SELLER_NAME_MAX_LENGTH,
+  SELLER_NAME_MIN_LENGTH,
+  STREET_MAX_LENGTH,
+  STREET_MIN_LENGTH,
+  contrastWithWhite,
+  isHexColor,
+  isNip,
+} from '@openeduro/organization/rules';
 
 // What the onboarding wizard (PLAN 1.6, ADR 0014) shows for each field and each answer of the server. Messages
 // live under `web.onboarding.errors`; these helpers only pick the key and its ICU values.
@@ -21,7 +35,12 @@ export type OnboardingErrorKey =
   | 'addressTaken'
   | 'chooseLocale'
   | 'chooseCurrency'
-  | 'chooseTimeZone';
+  | 'chooseTimeZone'
+  | 'colorFormat'
+  | 'colorContrast'
+  | 'nip'
+  | 'chooseVat'
+  | 'postalCode';
 
 export interface OnboardingFieldError {
   key: OnboardingErrorKey;
@@ -40,6 +59,20 @@ export interface AboutValues {
 export interface PlatformValues {
   name: string;
   address: string;
+}
+
+export interface BrandValues {
+  color: string;
+}
+
+export interface SellerValues {
+  kind: string;
+  name: string;
+  taxId: string;
+  vatStatus: string;
+  street: string;
+  postalCode: string;
+  city: string;
 }
 
 export interface LocaleValues {
@@ -142,4 +175,60 @@ export function platformFailure(
   if (ADDRESS_TAKEN.has(code)) return { field: 'address', error: { key: 'addressTaken' } };
   if (code === 'YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION') return 'blocked';
   return 'unexpected';
+}
+
+/** The contrast shown to the creator, rounded down so a failing colour never reads as 4.50:1. */
+export function shownContrast(color: string): number {
+  return Math.floor(contrastWithWhite(color) * 100) / 100;
+}
+
+export function brandErrors(values: BrandValues): Errors<'color'> {
+  const color = values.color.trim();
+  if (color === '') return { color: { key: 'required' } };
+  if (!isHexColor(color)) return { color: { key: 'colorFormat' } };
+  return contrastWithWhite(color) < MIN_BRAND_CONTRAST
+    ? { color: { key: 'colorContrast', values: { ratio: shownContrast(color) } } }
+    : {};
+}
+
+function taxIdError(taxId: string): OnboardingFieldError | undefined {
+  if (taxId.trim() === '') return { key: 'required' };
+  return isNip(taxId) ? undefined : { key: 'nip' };
+}
+
+function postalCodeError(postalCode: string): OnboardingFieldError | undefined {
+  if (postalCode.trim() === '') return { key: 'required' };
+  return POSTAL_CODE.test(postalCode.trim()) ? undefined : { key: 'postalCode' };
+}
+
+/** A private person (unregistered activity) has no NIP and no VAT choice; businesses need both. */
+export function sellerErrors(
+  values: SellerValues,
+): Errors<'name' | 'taxId' | 'vatStatus' | 'street' | 'postalCode' | 'city'> {
+  const business = values.kind !== 'private';
+  return only({
+    name: lengthError(values.name, SELLER_NAME_MIN_LENGTH, SELLER_NAME_MAX_LENGTH),
+    taxId: business ? taxIdError(values.taxId) : undefined,
+    vatStatus: business && !values.vatStatus ? { key: 'chooseVat' } : undefined,
+    street: lengthError(values.street, STREET_MIN_LENGTH, STREET_MAX_LENGTH),
+    postalCode: postalCodeError(values.postalCode),
+    city: lengthError(values.city, CITY_MIN_LENGTH, CITY_MAX_LENGTH),
+  });
+}
+
+/** What the invoice step sends; SELLER_SCHEMA validates it again on the server. */
+export function sellerPayload(values: SellerValues): SellerInput {
+  const address = { street: values.street, postalCode: values.postalCode, city: values.city };
+  // The kind and the VAT status come from the module's own option lists; the server schema checks them.
+  return (
+    values.kind === 'private'
+      ? { kind: 'private', name: values.name, ...address }
+      : {
+          kind: values.kind,
+          name: values.name,
+          taxId: values.taxId,
+          vatStatus: values.vatStatus,
+          ...address,
+        }
+  ) as SellerInput;
 }

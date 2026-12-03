@@ -87,6 +87,23 @@
   "dashboard": {
     "greeting": "Dzień dobry, {name}"
   },
+  "setup": {
+    "title": "Dokończ konfigurację · {done} z {total}",
+    "hide": "Ukryj",
+    "progress": "Postęp konfiguracji",
+    "done": "zrobione",
+    "todo": "do zrobienia",
+    "tasks": {
+      "brand": {
+        "title": "Ustaw kolor marki",
+        "description": "Kolor zobaczą kursanci na stronie, w lekcjach i e-mailach."
+      },
+      "invoiceData": {
+        "title": "Dodaj dane do faktur",
+        "description": "Nazwa firmy albo imię i nazwisko, NIP i status VAT."
+      }
+    }
+  },
   "notFound": {
     "title": "Nie znaleźliśmy tej strony",
     "description": "Link mógł się zmienić albo ta sekcja jeszcze nie istnieje.",
@@ -181,6 +198,8 @@
     "skip": "Pomiń na razie",
     "next": "Dalej",
     "finish": "Zakończ",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
     "summary": "{count, plural, one {Popraw # pole, aby przejść dalej.} few {Popraw # pola, aby przejść dalej.} many {Popraw # pól, aby przejść dalej.} other {Popraw # pola, aby przejść dalej.}}",
     "steps": {
       "about": {
@@ -191,9 +210,17 @@
         "title": "Twoja platforma",
         "description": "Nazwa i adres, pod którym kursanci znajdą Twoje kursy."
       },
+      "brand": {
+        "title": "Marka",
+        "description": "Kolor zobaczą kursanci na stronie, w lekcjach i e-mailach."
+      },
       "locale": {
         "title": "Język i waluta",
         "description": "Ustawienia dla kursantów i cen."
+      },
+      "invoice": {
+        "title": "Dane do faktur",
+        "description": "Dane sprzedawcy na fakturach i rachunkach dla kursantów."
       },
       "done": {
         "title": "Gotowe"
@@ -231,6 +258,18 @@
       "addressHint": "3–32 znaki: małe litery, cyfry i myślniki. Własną domenę podłączysz później w Ustawieniach.",
       "counter": "{count}/{max}"
     },
+    "brand": {
+      "swatches": "Gotowe kolory",
+      "swatch": "Kolor {color}",
+      "color": "Kolor główny",
+      "colorPlaceholder": "#C2410C",
+      "colorHint": "Format #RRGGBB. Białe napisy na tym kolorze muszą mieć kontrast min. 4,5:1 (WCAG AA).",
+      "contrast": "Kontrast z białym tekstem: {ratio, number, ::.00}:1 {enough, select, true {✓ wystarczający} other {✕ za niski}}",
+      "contrastUnknown": "Kontrast z białym tekstem: —",
+      "preview": "Podgląd strony kursanta",
+      "previewText": "Tak zobaczą to kursanci",
+      "previewButton": "Kontynuuj lekcję"
+    },
     "locale": {
       "language": "Język domyślny",
       "languageHint": "Kolejne języki dodasz w ustawieniach.",
@@ -247,10 +286,36 @@
       "timeZone": "Strefa czasowa",
       "timeZoneHint": "Używana w rezerwacjach i harmonogramie lekcji."
     },
+    "invoice": {
+      "kind": "Kto wystawia faktury?",
+      "kinds": {
+        "sole_trader": "Jednoosobowa działalność",
+        "company": "Spółka",
+        "private": "Osoba prywatna (działalność nierejestrowana)"
+      },
+      "privateNote": "Działalność nierejestrowana: do limitu przychodu nie rejestrujesz firmy, wystawiasz rachunki zamiast faktur i prowadzisz uproszczoną ewidencję sprzedaży. Po przekroczeniu limitu zarejestruj działalność i zmień dane w Ustawieniach.",
+      "name": "Nazwa firmy",
+      "personName": "Imię i nazwisko",
+      "counter": "{count}/{max}",
+      "taxId": "NIP",
+      "taxIdHint": "10 cyfr, bez kresek.",
+      "vatStatus": "Status VAT",
+      "choose": "Wybierz…",
+      "vatStatuses": {
+        "active": "Czynny podatnik VAT",
+        "exempt": "Zwolniony z VAT (art. 113)"
+      },
+      "exemptNote": "Przy zwolnieniu z VAT faktury będą bez podatku, z adnotacją o podstawie zwolnienia. Pilnuj limitu przychodów — po jego przekroczeniu zmień status w Ustawieniach.",
+      "street": "Ulica i numer",
+      "postalCode": "Kod pocztowy",
+      "postalCodePlaceholder": "00-001",
+      "city": "Miejscowość"
+    },
     "done": {
       "ready": "{name} jest gotowa",
       "address": "Adres: {address}",
-      "dashboard": "Przejdź do pulpitu"
+      "dashboard": "Przejdź do pulpitu",
+      "firstSteps": "Na pulpicie czeka lista „Pierwsze kroki”"
     },
     "blocked": {
       "title": "Ta instalacja ma już platformę",
@@ -272,6 +337,11 @@
       "chooseLocale": "Wybierz język.",
       "chooseCurrency": "Wybierz walutę.",
       "chooseTimeZone": "Wybierz strefę czasową.",
+      "colorFormat": "Wpisz kolor w formacie #RRGGBB, np. #C2410C.",
+      "colorContrast": "Za jasny: kontrast {ratio, number, ::.00}:1. Wybierz ciemniejszy odcień (min. 4,5:1).",
+      "nip": "Nieprawidłowy NIP (błędna cyfra kontrolna).",
+      "chooseVat": "Wybierz status VAT.",
+      "postalCode": "Format: 00-000.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
     }
   }

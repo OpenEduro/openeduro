@@ -87,6 +87,23 @@
   "dashboard": {
     "greeting": "Hello, {name}"
   },
+  "setup": {
+    "title": "Finish the setup · {done} of {total}",
+    "hide": "Hide",
+    "progress": "Setup progress",
+    "done": "done",
+    "todo": "to do",
+    "tasks": {
+      "brand": {
+        "title": "Set the brand colour",
+        "description": "Students see it on your site, in lessons and in emails."
+      },
+      "invoiceData": {
+        "title": "Add invoice details",
+        "description": "Company or full name, NIP and VAT status."
+      }
+    }
+  },
   "notFound": {
     "title": "We couldn't find this page",
     "description": "The link may have changed, or this section does not exist yet.",
@@ -181,6 +198,8 @@
     "skip": "Skip for now",
     "next": "Next",
     "finish": "Finish",
+    "save": "Save",
+    "cancel": "Cancel",
     "summary": "{count, plural, one {Fix # field to continue.} other {Fix # fields to continue.}}",
     "steps": {
       "about": {
@@ -191,9 +210,17 @@
         "title": "Your platform",
         "description": "The name and address where students will find your courses."
       },
+      "brand": {
+        "title": "Brand",
+        "description": "Students see the colour on your site, in lessons and in emails."
+      },
       "locale": {
         "title": "Language and currency",
         "description": "Settings for students and prices."
+      },
+      "invoice": {
+        "title": "Invoice details",
+        "description": "The seller's details on invoices and receipts for students."
       },
       "done": {
         "title": "Done"
@@ -231,6 +258,18 @@
       "addressHint": "3–32 characters: lower-case letters, digits and hyphens. You can connect your own domain later in Settings.",
       "counter": "{count}/{max}"
     },
+    "brand": {
+      "swatches": "Ready-made colours",
+      "swatch": "Colour {color}",
+      "color": "Main colour",
+      "colorPlaceholder": "#C2410C",
+      "colorHint": "Format #RRGGBB. White text on this colour needs a contrast of at least 4.5:1 (WCAG AA).",
+      "contrast": "Contrast with white text: {ratio, number, ::.00}:1 {enough, select, true {✓ enough} other {✕ too low}}",
+      "contrastUnknown": "Contrast with white text: —",
+      "preview": "Preview of the student page",
+      "previewText": "This is what students will see",
+      "previewButton": "Continue the lesson"
+    },
     "locale": {
       "language": "Default language",
       "languageHint": "You can add more languages in the settings.",
@@ -247,10 +286,36 @@
       "timeZone": "Time zone",
       "timeZoneHint": "Used for bookings and lesson schedules."
     },
+    "invoice": {
+      "kind": "Who issues the invoices?",
+      "kinds": {
+        "sole_trader": "Sole trader",
+        "company": "Company",
+        "private": "Private person (unregistered activity)"
+      },
+      "privateNote": "Unregistered activity: below the revenue limit you do not register a business, you issue receipts instead of invoices and keep a simple sales record. Above the limit, register a business and update these details in Settings.",
+      "name": "Company name",
+      "personName": "Full name",
+      "counter": "{count}/{max}",
+      "taxId": "NIP (tax id)",
+      "taxIdHint": "10 digits, no dashes.",
+      "vatStatus": "VAT status",
+      "choose": "Choose…",
+      "vatStatuses": {
+        "active": "Active VAT payer",
+        "exempt": "VAT-exempt (art. 113)"
+      },
+      "exemptNote": "When exempt from VAT, invoices carry no tax and a note on the exemption. Watch the revenue limit: above it, change the status in Settings.",
+      "street": "Street and number",
+      "postalCode": "Postal code",
+      "postalCodePlaceholder": "00-001",
+      "city": "City"
+    },
     "done": {
       "ready": "{name} is ready",
       "address": "Address: {address}",
-      "dashboard": "Go to the dashboard"
+      "dashboard": "Go to the dashboard",
+      "firstSteps": "Your “First steps” list is waiting on the dashboard"
     },
     "blocked": {
       "title": "This installation already has a platform",
@@ -272,6 +337,11 @@
       "chooseLocale": "Choose a language.",
       "chooseCurrency": "Choose a currency.",
       "chooseTimeZone": "Choose a time zone.",
+      "colorFormat": "Enter the colour as #RRGGBB, e.g. #C2410C.",
+      "colorContrast": "Too light: contrast {ratio, number, ::.00}:1. Choose a darker shade (at least 4.5:1).",
+      "nip": "Invalid NIP (wrong check digit).",
+      "chooseVat": "Choose a VAT status.",
+      "postalCode": "Format: 00-000.",
       "unexpected": "Saving failed. Check your connection and try again."
     }
   }

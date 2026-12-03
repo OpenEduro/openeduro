@@ -24,5 +24,29 @@ export const OrganizationProfile = defineEntity({
     locale: p.string().length(16).nullable(),
     currency: p.string().length(3).nullable(),
     timeZone: p.string().length(64).nullable(),
+    brandColor: p.string().length(7).nullable(),
+    setupListHiddenAt: p.datetime().nullable(),
+  },
+});
+
+/** Who sells on the platform, for invoices and receipts (step "Dane do faktur", ADR 0014). One row per tenant. */
+export const OrganizationSeller = defineEntity({
+  name: 'OrganizationSeller',
+  tableName: 'organization_seller',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    kind: p.string().length(16),
+    name: p.string().length(200),
+    taxId: p.string().length(10).nullable(),
+    vatStatus: p.string().length(16),
+    street: p.string().length(120),
+    postalCode: p.string().length(16),
+    city: p.string().length(80),
   },
 });
