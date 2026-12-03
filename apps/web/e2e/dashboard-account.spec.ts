@@ -15,7 +15,7 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const topbarSearch = (page: Page) =>
   page.getByRole('search').getByRole('searchbox', { name: 'Szukaj' });
 
-test('the dashboard shows the date, the platform, the KPIs and empty lists', async ({ page }) => {
+test('the dashboard shows the date, the platform, the KPIs and the lists', async ({ page }) => {
   await page.goto('/admin');
 
   await expect(heading(page)).toHaveText('Dzień dobry, Anna');
@@ -30,10 +30,10 @@ test('the dashboard shows the date, the platform, the KPIs and empty lists', asy
     'Średnie ukończenie',
   ]);
   await expect(kpis.getByRole('definition')).toHaveText([/^0,00\s(zł|€)$/, '0', '0', '—']);
+  // "Twoje kursy" depends on the courses other specs create: e2e/courses.spec.ts and e2e/fresh-install check it.
   for (const [list, empty] of [
     ['Do zrobienia', 'Nic do zrobienia'],
     ['Ostatnie zamówienia', 'Jeszcze nie ma sprzedaży'],
-    ['Twoje kursy', 'Nie masz jeszcze kursów'],
   ] as const) {
     const card = page.getByRole('region', { name: list });
     await expect(card.getByRole('heading', { level: 3 })).toHaveText(empty);
