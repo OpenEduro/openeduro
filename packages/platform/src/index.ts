@@ -15,6 +15,7 @@ export {
   type TenantContext,
 } from './module';
 export { createRegistry, jobQueueName, type RegisteredListener, type Registry } from './registry';
+export { schemaDrift } from './schema';
 export {
   usageGate,
   UsageLimitReached,

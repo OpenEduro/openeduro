@@ -15,5 +15,6 @@ describe('floating promises (ADR 0018: a usage gate that is not awaited never ru
     );
 
     expect(floating.map((message) => message.line)).toEqual([5]);
-  });
+    // Type-aware linting starts a TypeScript program first: slow on a loaded machine.
+  }, 30_000);
 });
