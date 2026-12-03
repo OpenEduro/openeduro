@@ -204,16 +204,18 @@ export interface ModuleDeletionValues {
   confirmName: string;
 }
 
+/** Deleting a module with lessons asks for its name; one without lessons is deleted at once. */
 export function moduleDeletionErrors(
   values: ModuleDeletionValues,
   moduleTitle: string,
+  lessonCount = 1,
 ): FieldErrors<'targetModuleId' | 'confirmName'> {
   const typed = values.confirmName.trim();
   return only({
     targetModuleId:
       values.choice === 'move' && !values.targetModuleId ? { key: 'chooseTarget' } : undefined,
     confirmName:
-      values.choice !== 'delete'
+      values.choice !== 'delete' || lessonCount === 0
         ? undefined
         : typed === ''
           ? { key: 'required' }
