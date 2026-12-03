@@ -259,7 +259,7 @@ test('a new platform has no courses yet: the empty course list and dashboard car
       'Kurs składa się z modułów i lekcji. Możesz zacząć od szablonu albo od pustego kursu.',
     ),
   ).toBeVisible();
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
   await expect(page.getByRole('link', { name: '+ Nowy kurs' })).not.toHaveAttribute(
     'aria-disabled',
     'true',

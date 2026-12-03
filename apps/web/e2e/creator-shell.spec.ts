@@ -79,13 +79,14 @@ test('menu links navigate inside the shell; unbuilt sections show the 404 page t
     (window as { sameDocument?: boolean }).sameDocument = true;
   });
 
-  await mainMenu(page).getByRole('link', { name: 'Kursy' }).click();
+  // Courses exist since PLAN 2.1 (e2e/courses.spec.ts); products do not yet.
+  await mainMenu(page).getByRole('link', { name: 'Produkty' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await expect(page).toHaveURL(/\/admin\/products$/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nie znaleźliśmy tej strony' }),
   ).toBeVisible();
-  await expect(mainMenu(page).getByRole('link', { name: 'Kursy' })).toHaveAttribute(
+  await expect(mainMenu(page).getByRole('link', { name: 'Produkty' })).toHaveAttribute(
     'aria-current',
     'page',
   );

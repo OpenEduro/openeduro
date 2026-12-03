@@ -89,6 +89,11 @@ async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
 
 const dragHandle = (row: Locator) => row.locator('[data-drag-handle]');
 
+/** Waits until the program has saved its new order (it is busy meanwhile). */
+async function orderSaved(page: Page): Promise<void> {
+  await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
+}
+
 test('a new course: inline errors, a taken address and a copy of another course', async ({
   page,
 }) => {
@@ -261,6 +266,7 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
   await expect(
     page.getByRole('button', { name: 'Przenieś wyżej: Moduł 1 · Fundamenty' }),
   ).toBeFocused();
+  await orderSaved(page);
   await page.reload();
   await expect(moduleTitles(page)).toHaveText(['Moduł 2 · Praktyka', 'Moduł 1 · Fundamenty']);
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveText([
@@ -288,6 +294,7 @@ test('the program: module dialog, lessons, order by keyboard and by dragging, de
     moduleSection(page, 'Moduł 2 · Praktyka').getByRole('heading'),
   );
   await expect(moduleTitles(page)).toHaveText(['Moduł 1 · Fundamenty', 'Moduł 2 · Praktyka']);
+  await orderSaved(page);
   await page.reload();
   await expect(moduleTitles(page)).toHaveText(['Moduł 1 · Fundamenty', 'Moduł 2 · Praktyka']);
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveCount(3);
@@ -511,10 +518,10 @@ test('the list: search without diacritics, no results and pages', async ({ page 
   await expect(rows).toHaveText([1, 2, 3, 4, 5].map((n) => new RegExp(`Strony ${run} ${n}`)));
   await expect(rows.first()).toContainText('Szkic');
   await expect(rows.first()).toContainText('0 lekcji');
-  await expect(page.getByText('Strona 1 z 2')).toBeVisible();
+  await expect(page.locator('span', { hasText: /^Strona 1 z 2$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Następna strona' }).click();
   await expect(rows).toHaveText([new RegExp(`Strony ${run} 6`)]);
-  await expect(page.getByText('Strona 2 z 2')).toBeVisible();
+  await expect(page.locator('span', { hasText: /^Strona 2 z 2$/ })).toBeVisible();
   await expectAccessible(page, 'course list');
 
   // Case and Polish letters do not matter.
@@ -522,8 +529,9 @@ test('the list: search without diacritics, no results and pages', async ({ page 
   await expect(rows).toHaveText([new RegExp(`Łagodny start ${run}`)]);
 
   await search.fill(`brak-${run}`);
-  await expect(page.getByText(`Brak wyników dla „brak-${run}”`)).toBeVisible();
-  await expect(page.getByText('Sprawdź pisownię albo wyszukaj po innym polu.')).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(`Brak wyników dla „brak-${run}”`);
+  await expect(rows).toContainText('Sprawdź pisownię albo wyszukaj po innym polu.');
   await expectAccessible(page, 'course list without results');
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();
   await expect(search).toHaveValue('');
@@ -531,11 +539,13 @@ test('the list: search without diacritics, no results and pages', async ({ page 
   await expect(page).toHaveURL(/\/admin\/courses$/);
   await expect(rows.first()).toBeVisible();
 
+  await search.fill(`łagodny start ${run}`);
   await rows
     .filter({ hasText: `Łagodny start ${run}` })
     .getByRole('link')
     .click();
   await expect(page).toHaveURL(COURSE_URL);
+  await expect(heading(page)).toHaveText(`Łagodny start ${run}`);
 });
 
 test('the panel search, the dashboard and the data export include courses', async ({ page }) => {
