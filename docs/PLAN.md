@@ -26,9 +26,9 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 ## Phase 0 — Setup (week 1)
 
 - [x] **Repository bootstrap.** Open-source repo with `CLAUDE.md`, `docs/` and guards that keep private material out (`.gitignore` for `docs/decisions.md` and `ee/`).
-- [ ] **ECC (development tool only).** Install it with one method only. Do not stack a manual install on top of the plugin.
+- [x] **ECC (development tool only).** Install it with one method only. Do not stack a manual install on top of the plugin.
   - [x] Inside Claude Code run `/plugin marketplace add https://github.com/affaan-m/ECC`, then `/plugin install ecc@ecc`. The alternative is the guided setup: `npx ecc-universal@2.2.3 setup`.
-  - [ ] Plugins cannot ship rules, so copy them by hand into the project: `.claude/rules/ecc/common/` and `.claude/rules/ecc/typescript/`. Copy the whole directories from a clone of the ECC repo.
+  - [x] Plugins cannot ship rules, so copy them by hand into the project: `.claude/rules/ecc/common/` and `.claude/rules/ecc/typescript/`. Copy the whole directories from a clone of the ECC repo.
   - Plugin hooks load automatically and stay on. Never copy plugin hooks into `settings.json`, because they would run twice.
   - Prerequisites: Node.js 18+, Git, Claude Code 2.1+.
 - [x] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
@@ -155,7 +155,7 @@ Grown in the `/dev` prototype without saving; the pages module and the Theme SDK
 
 ## Phase 2 — Courses and video (weeks 11–17)
 
-- [ ] **Job queue maintenance** (before the first module with `job` listeners ships): pg-boss maintenance in the worker (expire stuck jobs, delete finished ones) with short retention per queue (ADR 0010).
+- [x] **Job queue maintenance** (before the first module with `job` listeners ships): pg-boss maintenance in the worker (expire stuck jobs, delete finished ones) with short retention per queue (ADR 0010). Run by the worker as the application role; finished jobs are kept a day (ADR 0021).
 
 - [ ] **Course module.**
   - Courses, modules and lessons (video / text / audio), with drag-and-drop ordering plus up/down buttons.

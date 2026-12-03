@@ -77,4 +77,67 @@ describe('job queue grants (ADR 0010)', () => {
       await admin.close(true);
     }
   });
+
+  it("lets maintenance update the queue list's counters and claims, never a queue's settings (ADR 0021)", async () => {
+    const db = await database([notesModule, activityModule]);
+    const admin = await createOrm({ clientUrl: db.adminUrl, entities: [] });
+    try {
+      const connection = admin.em.getConnection();
+      const columns = await connection.execute<{ name: string; updatable: boolean }[]>(
+        `select attname as name, has_column_privilege(?, 'pgboss.queue'::regclass, attname, 'UPDATE') as updatable
+           from pg_attribute
+          where attrelid = 'pgboss.queue'::regclass and attnum > 0 and not attisdropped`,
+        [APP_ROLE],
+      );
+      const updatable = columns.filter((column) => column.updatable).map((column) => column.name);
+      const [maintenanceTables] = await connection.execute<
+        { queue_rows: boolean; dependencies: boolean }[]
+      >(
+        `select has_table_privilege(?, 'pgboss.queue', 'INSERT, DELETE, TRUNCATE') as queue_rows,
+                has_table_privilege(?, 'pgboss.job_dependency', 'DELETE') as dependencies`,
+        [APP_ROLE, APP_ROLE],
+      );
+
+      // Exactly the claims and cached counters a pass writes; a column added by a pg-boss upgrade stays closed.
+      expect([...updatable].sort()).toEqual([
+        'active_count',
+        'blocked_count',
+        'deferred_count',
+        'failed_count',
+        'maintain_on',
+        'monitor_claim_on',
+        'monitor_on',
+        'queued_count',
+        'ready_count',
+        'ready_history',
+        'retained_count',
+        'retained_on',
+        'singletons_active',
+        'total_count',
+      ]);
+      for (const setting of [
+        'name',
+        'policy',
+        'retry_limit',
+        'retry_delay',
+        'retry_backoff',
+        'retry_delay_max',
+        'expire_seconds',
+        'retention_seconds',
+        'deletion_seconds',
+        'dead_letter',
+        'partition',
+        'table_name',
+        'heartbeat_seconds',
+        'warning_queued',
+        'notify',
+        'paused_on',
+      ]) {
+        expect(updatable).not.toContain(setting);
+      }
+      expect(maintenanceTables).toEqual({ queue_rows: false, dependencies: true });
+    } finally {
+      await admin.close(true);
+    }
+  });
 });
