@@ -31,6 +31,8 @@ export interface DataListProps<T> {
   empty: ReactNode;
   /** Items before searching; 0 shows `empty`. */
   totalCount: number;
+  /** What the list shows when a search finds nothing (e.g. a hint and a button to clear it); `labels.noResults` by default. */
+  noResults?: ReactNode;
   error?: ReactNode;
   onRetry?: () => void;
   /** A plan-limit notice above the list (Cloud only; filled through an extension slot). */
@@ -109,7 +111,9 @@ export function DataList<T>(props: DataListProps<T>) {
               </li>
             ))
           ) : items.length === 0 ? (
-            <li className="p-6 text-center text-sm text-text-secondary">{labels.noResults}</li>
+            <li className="p-6 text-center text-sm text-text-secondary">
+              {props.noResults ?? labels.noResults}
+            </li>
           ) : (
             items.map((item) => (
               <li key={props.getKey(item)} className="p-4">
