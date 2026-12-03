@@ -87,7 +87,7 @@ test('the account screen shows the profile, two-step verification and this sessi
   await expect(page.getByRole('combobox', { name: 'Język panelu' })).toHaveValue('pl');
   await expect(page.getByRole('combobox', { name: 'Motyw' })).toHaveValue('system');
   const twoFactor = page.getByRole('region', { name: 'Weryfikacja dwuetapowa' });
-  await expect(twoFactor.getByText('Wyłączona')).toBeVisible();
+  await expect(twoFactor.getByText('Wyłączona', { exact: true })).toBeVisible();
   const sessions = page.getByRole('region', { name: 'Aktywne sesje' });
   await expect(sessions.getByRole('row').filter({ hasText: '(to urządzenie)' })).toHaveCount(1);
   await expectAccessible(page, 'account');

@@ -403,7 +403,7 @@ test('the owner turns on two-step verification and signs in with a code or a bac
   await expect(twoFactor.getByRole('heading', { name: 'Kody zapasowe' })).toBeFocused();
   const backupCodes = await backupList.allTextContents();
   await twoFactor.getByRole('button', { name: 'Zapisałem kody' }).click();
-  await expect(twoFactor.getByText('Włączona')).toBeVisible();
+  await expect(twoFactor.getByText('Włączona', { exact: true })).toBeVisible();
 
   // Signing in now asks for a code after the password.
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
@@ -443,7 +443,7 @@ test('the owner turns on two-step verification and signs in with a code or a bac
   await twoFactor.getByLabel('Hasło').fill(owner.password);
   await twoFactor.getByRole('button', { name: 'Wyłącz' }).click();
   await expect(status(page, 'Weryfikacja dwuetapowa wyłączona.')).toBeVisible();
-  await expect(twoFactor.getByText('Wyłączona')).toBeVisible();
+  await expect(twoFactor.getByText('Wyłączona', { exact: true })).toBeVisible();
 });
 
 test('the owner schedules the deletion, which closes the panel until it is cancelled', async ({
