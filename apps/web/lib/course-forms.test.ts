@@ -242,6 +242,12 @@ describe('moduleDeletionErrors and moduleDeletionPayload', () => {
     expect(moduleDeletionErrors({ ...drop, confirmName: ` ${NAME} ` }, NAME)).toEqual({});
     expect(moduleDeletionPayload(drop)).toEqual({ lessons: 'delete' });
   });
+
+  it('deletes a module without lessons without asking for its name', () => {
+    const drop = { choice: 'delete', targetModuleId: '', confirmName: '' } as const;
+    expect(moduleDeletionErrors(drop, NAME, 0)).toEqual({});
+    expect(moduleDeletionErrors(drop, NAME, 2)).toEqual({ confirmName: { key: 'required' } });
+  });
 });
 
 describe('newLessonErrors (the "Dodaj lekcję" dialog)', () => {
