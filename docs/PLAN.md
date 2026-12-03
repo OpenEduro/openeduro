@@ -140,8 +140,8 @@ Developer's decision (ADR 0018): the open-source app is never limited; only Open
 
 ### 1.9 Puck prototype (2 weeks, time-boxed)
 
-- [ ] **Goal.** Prove per-device controls (desktop / tablet / mobile) for spacing, size, typography and alignment, implemented as custom Puck fields. Content stored as JSON and rendered with `<Render>`.
-- [ ] **Output.** An ADR with the result. If it fails, propose a different builder approach before Phase 4.
+- [x] **Goal.** Prove per-device controls (desktop / tablet / mobile) for spacing, size, typography and alignment, implemented as custom Puck fields. Content stored as JSON and rendered with `<Render>`. Added (developer's decision): search engine needs (semantic HTML, the page's title and description, no editor code on the public page) and measurements.
+- [x] **Output.** ADR 0019: Puck works, with conditions for Phase 4 (prototype at `/dev/builder`, behind `ENABLE_UI_SHOWCASE`).
 
 ## Phase 2 — Courses and video (weeks 11–17)
 
@@ -183,7 +183,12 @@ Developer's decision (ADR 0018): the open-source app is never limited; only Open
 ## Phase 4 — Builder and Theme SDK (weeks 23–38)
 
 - [ ] **Pages module.**
-  - Puck editor with sections, containers and columns, plus per-device controls (based on the 1.9 result).
+  - Puck editor with sections, containers and columns, plus per-device controls (based on the 1.9 result, ADR 0019).
+  - From the prototype (ADR 0019):
+    - move its code into the module and the Theme SDK, and validate the JSON on save;
+    - add non-drag ways to insert and move blocks, and fix the other accessibility gaps of Puck's editor;
+    - give public pages their own minimal root layout, with the page's `lang`.
+  - Search engines (developer's decision in 1.9): canonical URL, Open Graph, structured data (JSON-LD `Course`), a sitemap, images with `alt` and dimensions.
   - Templates, publishing and versioning.
 - [ ] **Theme SDK.**
   - Tokens map to CSS variables.

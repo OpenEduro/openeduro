@@ -23,6 +23,7 @@
     "@openeduro/organization": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/ui": "workspace:*",
+    "@puckeditor/core": "0.24.2",
     "geist": "^1.9.2",
     "lucide-react": "^1.86.0",
     "next": "^16.4.6",

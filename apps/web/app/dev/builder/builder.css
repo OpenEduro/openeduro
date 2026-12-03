@@ -1,0 +1,106 @@
+/*
+ * The page builder prototype (PLAN 1.9, ADR 0019). Each block carries its per-device values as custom properties
+ * (`--oe-font-size-d`, `-t`, `-m`, all three always set); these rules pick the device's value. Desktop is the base,
+ * the tablet range starts below 1024 px and the phone below 768 px (docs/design-system.json). No JavaScript and no
+ * style element per block: the same HTML works on every device and for search engines.
+ *
+ * Colours are the panel's tokens as a stand-in; public pages get the creator's theme (Theme SDK, Phase 4).
+ */
+.oe-page {
+  color: var(--text-primary);
+}
+
+.oe-section {
+  display: block;
+  padding: var(--oe-padding-d);
+}
+
+.oe-columns {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(var(--oe-columns-d), minmax(0, 1fr));
+}
+
+.oe-heading {
+  margin: 0 0 16px;
+  font-size: var(--oe-font-size-d);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: var(--oe-align-d);
+}
+
+.oe-text {
+  margin: 0 0 16px;
+  font-size: var(--oe-font-size-d);
+  line-height: 1.5;
+  /* The text field is multi-line: its line breaks are kept. */
+  white-space: pre-line;
+  text-align: var(--oe-align-d);
+}
+
+.oe-button-row {
+  margin: 0;
+  text-align: var(--oe-align-d);
+}
+
+.oe-button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 20px;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* A button without a valid address, shown only in the editor. */
+.oe-button-unlinked {
+  outline: 2px dashed var(--border-strong);
+  outline-offset: 2px;
+}
+
+.oe-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023.98px) {
+  .oe-section {
+    padding: var(--oe-padding-t);
+  }
+
+  .oe-columns {
+    grid-template-columns: repeat(var(--oe-columns-t), minmax(0, 1fr));
+  }
+
+  .oe-heading,
+  .oe-text {
+    font-size: var(--oe-font-size-t);
+    text-align: var(--oe-align-t);
+  }
+
+  .oe-button-row {
+    text-align: var(--oe-align-t);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .oe-section {
+    padding: var(--oe-padding-m);
+  }
+
+  .oe-columns {
+    grid-template-columns: repeat(var(--oe-columns-m), minmax(0, 1fr));
+  }
+
+  .oe-heading,
+  .oe-text {
+    font-size: var(--oe-font-size-m);
+    text-align: var(--oe-align-m);
+  }
+
+  .oe-button-row {
+    text-align: var(--oe-align-m);
+  }
+}

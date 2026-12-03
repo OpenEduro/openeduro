@@ -12,6 +12,11 @@ minimumReleaseAgeExclude:
   - tailwind-merge@3.7.3
   - '@testing-library/user-event@14.6.14'
 
+# @puckeditor/core depends on its CLI at "latest" (a canary build) only for its `bin`; the editor and
+# renderer never import it, so it is left out instead of installing an unpinned canary (ADR 0019).
+overrides:
+  '@puckeditor/cli': '-'
+
 # Dependency install scripts are blocked unless listed here (pnpm). esbuild's script only copies the
 # binary that its platform package already provides, so it is not needed.
 allowBuilds:
