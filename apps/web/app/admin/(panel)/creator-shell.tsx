@@ -1,6 +1,6 @@
 'use client';
 
-import { AppShell, Button, Link, SidebarNav, TopbarSearch } from '@openeduro/ui';
+import { AppShell, Button, Link, SidebarNav, SnackbarProvider, TopbarSearch } from '@openeduro/ui';
 import { CircleHelp } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -41,7 +41,10 @@ function useSearchShortcut(enabled: boolean) {
   }, [enabled]);
 }
 
-/** The creator panel's shell (mockup `Main`): topbar and grouped menu around every `/admin` page. */
+/**
+ * The creator panel's shell (mockup `Main`): topbar and grouped menu around every `/admin` page, and the snackbar
+ * that confirms what a dialog or a screen did (it stays across navigations).
+ */
 export function CreatorShell({
   userName,
   helpUrl,
@@ -59,90 +62,101 @@ export function CreatorShell({
   const query = pathname === SEARCH_PATH ? (searchParams.get('q') ?? '') : '';
   useSearchShortcut(searchShortcut);
   return (
-    <AppShell
-      labels={{ skipToContent: t('skipToContent'), openMenu: t('menu'), closeMenu: t('closeMenu') }}
-      brand={
-        <Link
-          href="/admin"
-          className={`flex items-center gap-2.5 rounded-md text-text-secondary ${focusRing}`}
-        >
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground"
-          >
-            {PRODUCT_NAME.charAt(0)}
-          </span>
-          <span className="sr-only text-lg font-medium sm:not-sr-only">{PRODUCT_NAME}</span>
-        </Link>
-      }
-      search={
-        <TopbarSearch
-          key={query}
-          action={SEARCH_PATH}
-          label={t('search')}
-          placeholder={t('searchPlaceholder')}
-          defaultValue={query}
-        />
-      }
-      actions={
-        <>
-          <Button asChild variant="ghost" size="icon" className="rounded-full text-text-secondary">
-            <a href={helpUrl} aria-label={t('help')}>
-              <CircleHelp aria-hidden="true" />
-            </a>
-          </Button>
+    <SnackbarProvider closeLabel={t('closeMessage')}>
+      <AppShell
+        labels={{
+          skipToContent: t('skipToContent'),
+          openMenu: t('menu'),
+          closeMenu: t('closeMenu'),
+        }}
+        brand={
           <Link
-            href="/admin/account"
-            aria-label={t('account', { name: userName })}
-            className={`flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${focusRing}`}
+            href="/admin"
+            className={`flex items-center gap-2.5 rounded-md text-text-secondary ${focusRing}`}
           >
-            <span aria-hidden="true">{initials(userName)}</span>
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground"
+            >
+              {PRODUCT_NAME.charAt(0)}
+            </span>
+            <span className="sr-only text-lg font-medium sm:not-sr-only">{PRODUCT_NAME}</span>
           </Link>
-        </>
-      }
-      sidebar={
-        <SidebarNav
-          label={t('navigation')}
-          currentPath={pathname}
-          create={{ label: t('create'), href: '/admin/courses/new' }}
-          top={[{ label: t('nav.dashboard'), href: '/admin' }]}
-          groups={[
-            {
-              label: t('groups.content'),
-              items: [
-                { label: t('nav.courses'), href: '/admin/courses' },
-                { label: t('nav.products'), href: '/admin/products' },
-                { label: t('nav.communities'), href: '/admin/communities' },
-              ],
-            },
-            {
-              label: t('groups.sales'),
-              items: [
-                { label: t('nav.orders'), href: '/admin/orders' },
-                { label: t('nav.subscriptions'), href: '/admin/subscriptions' },
-                { label: t('nav.coupons'), href: '/admin/coupons' },
-              ],
-            },
-            {
-              label: t('groups.people'),
-              items: [
-                { label: t('nav.students'), href: '/admin/students' },
-                { label: t('nav.bookings'), href: '/admin/bookings' },
-              ],
-            },
-            {
-              label: t('groups.marketing'),
-              items: [
-                { label: t('nav.pages'), href: '/admin/pages' },
-                { label: t('nav.funnels'), href: '/admin/funnels' },
-              ],
-            },
-          ]}
-          bottom={[{ label: t('nav.settings'), href: '/admin/settings' }]}
-        />
-      }
-    >
-      {children}
-    </AppShell>
+        }
+        search={
+          <TopbarSearch
+            key={query}
+            action={SEARCH_PATH}
+            label={t('search')}
+            placeholder={t('searchPlaceholder')}
+            defaultValue={query}
+          />
+        }
+        actions={
+          <>
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="rounded-full text-text-secondary"
+            >
+              <a href={helpUrl} aria-label={t('help')}>
+                <CircleHelp aria-hidden="true" />
+              </a>
+            </Button>
+            <Link
+              href="/admin/account"
+              aria-label={t('account', { name: userName })}
+              className={`flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${focusRing}`}
+            >
+              <span aria-hidden="true">{initials(userName)}</span>
+            </Link>
+          </>
+        }
+        sidebar={
+          <SidebarNav
+            label={t('navigation')}
+            currentPath={pathname}
+            create={{ label: t('create'), href: '/admin/courses/new' }}
+            top={[{ label: t('nav.dashboard'), href: '/admin' }]}
+            groups={[
+              {
+                label: t('groups.content'),
+                items: [
+                  { label: t('nav.courses'), href: '/admin/courses' },
+                  { label: t('nav.products'), href: '/admin/products' },
+                  { label: t('nav.communities'), href: '/admin/communities' },
+                ],
+              },
+              {
+                label: t('groups.sales'),
+                items: [
+                  { label: t('nav.orders'), href: '/admin/orders' },
+                  { label: t('nav.subscriptions'), href: '/admin/subscriptions' },
+                  { label: t('nav.coupons'), href: '/admin/coupons' },
+                ],
+              },
+              {
+                label: t('groups.people'),
+                items: [
+                  { label: t('nav.students'), href: '/admin/students' },
+                  { label: t('nav.bookings'), href: '/admin/bookings' },
+                ],
+              },
+              {
+                label: t('groups.marketing'),
+                items: [
+                  { label: t('nav.pages'), href: '/admin/pages' },
+                  { label: t('nav.funnels'), href: '/admin/funnels' },
+                ],
+              },
+            ]}
+            bottom={[{ label: t('nav.settings'), href: '/admin/settings' }]}
+          />
+        }
+      >
+        {children}
+      </AppShell>
+    </SnackbarProvider>
   );
 }

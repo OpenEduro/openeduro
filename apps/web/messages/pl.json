@@ -81,7 +81,8 @@
       "pages": "Strony",
       "funnels": "Lejki",
       "settings": "Ustawienia"
-    }
+    },
+    "closeMessage": "Zamknij powiadomienie"
   },
   "dashboard": {
     "greeting": "Dzień dobry, {name}"
@@ -100,6 +101,10 @@
       "invoiceData": {
         "title": "Dodaj dane do faktur",
         "description": "Nazwa firmy albo imię i nazwisko, NIP i status VAT."
+      },
+      "firstCourse": {
+        "title": "Utwórz pierwszy kurs",
+        "description": "Zacznij od szablonu albo pustego kursu."
       }
     }
   },
@@ -466,7 +471,10 @@
     "courses": {
       "title": "Twoje kursy",
       "empty": "Nie masz jeszcze kursów",
-      "emptyDescription": "Tu pojawią się kursy z liczbą kursantów i ukończeniem."
+      "emptyDescription": "Tu pojawią się kursy z liczbą kursantów i ukończeniem.",
+      "all": "Wszystkie ({count})",
+      "create": "Utwórz kurs",
+      "meta": "{status} · {lessons}"
     }
   },
   "search": {
@@ -475,7 +483,10 @@
     "noQuery": "Wpisz, czego szukasz",
     "noQueryDescription": "Użyj pola wyszukiwania u góry. Skrót: /",
     "empty": "Brak wyników",
-    "emptyDescription": "Wyszukiwanie obejmie kursantów, zamówienia, kursy i posty społeczności, gdy pojawią się w panelu."
+    "emptyDescription": "Wyszukiwanie obejmuje kursy. Kursanci, zamówienia i posty społeczności dojdą, gdy pojawią się w panelu.",
+    "modules": {
+      "courses": "Kursy"
+    }
   },
   "settings": {
     "title": "Ustawienia",
@@ -508,6 +519,270 @@
       "acknowledge": "Potwierdź, że rozumiesz skutki.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
       "forbidden": "Tylko właściciel platformy może ją usunąć."
+    }
+  },
+  "courses": {
+    "title": "Kursy",
+    "newCourse": "+ Nowy kurs",
+    "breadcrumbs": "Okruszki",
+    "backToList": "Wróć: Kursy",
+    "counter": "{count}/{max}",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "status": {
+      "draft": "Szkic",
+      "published": "Opublikowany",
+      "hidden": "Ukryty",
+      "private": "Prywatny"
+    },
+    "list": {
+      "search": "Szukaj kursu…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
+      "empty": "Utwórz swój pierwszy kurs",
+      "emptyDescription": "Kurs składa się z modułów i lekcji. Możesz zacząć od szablonu albo od pustego kursu.",
+      "create": "Utwórz kurs",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}",
+      "limit": "Osiągnięto limit planu.",
+      "limitDescription": "Twój plan pozwala na {limit, plural, one {# kurs} few {# kursy} many {# kursów} other {# kursu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+    },
+    "new": {
+      "title": "Nowy kurs",
+      "basics": "Podstawy",
+      "name": "Nazwa kursu",
+      "namePlaceholder": "np. Asertywna komunikacja",
+      "slug": "Adres kursu",
+      "language": "Język kursu",
+      "languageHint": "Tłumaczenia dodasz później w Ustawieniach kursu.",
+      "languages": {
+        "pl": "Polski",
+        "en": "English"
+      },
+      "startSection": "Na czym oprzeć kurs",
+      "start": "Start",
+      "starts": {
+        "empty": {
+          "title": "Pusty kurs",
+          "description": "zaczynasz od zera"
+        },
+        "copy": {
+          "title": "Kopia kursu",
+          "description": "z istniejącego kursu"
+        }
+      },
+      "source": "Kurs do skopiowania",
+      "sourcePlaceholder": "Wybierz…",
+      "sourceHint": "Kopiujemy program i ustawienia, bez kursantów i sprzedaży.",
+      "submit": "Utwórz kurs",
+      "created": "Utworzono kurs.",
+      "limit": "Masz {used} z {limit, plural, one {# kursu} other {# kursów}} w swoim planie.",
+      "limitDescription": "Aby utworzyć nowy kurs, zmień plan."
+    },
+    "header": {
+      "subtitle": "Kurs online · {status} · {modules} · {lessons}",
+      "status": {
+        "draft": "szkic",
+        "published": "opublikowany",
+        "hidden": "ukryty",
+        "private": "prywatny"
+      },
+      "modules": "{count, plural, one {# moduł} few {# moduły} many {# modułów} other {# modułu}}",
+      "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
+      "tabs": "Sekcje kursu",
+      "program": "Program",
+      "settings": "Ustawienia",
+      "publish": "Opublikuj",
+      "unpublish": "Cofnij publikację",
+      "published": "Kurs jest opublikowany.",
+      "unpublished": "Kurs wrócił do szkiców."
+    },
+    "program": {
+      "addModule": "+ Moduł",
+      "help": "Przeciągnij moduł lub lekcję za uchwyt ⋮⋮, aby zmienić kolejność (lekcje także między modułami). Bez myszy: strzałki ↑ ↓ przy module i przy lekcji. Kolejność zapisuje się automatycznie.",
+      "empty": "Dodaj pierwszy moduł",
+      "emptyDescription": "Kurs składa się z modułów, a moduły z lekcji. Zacznij od modułu, potem dodaj do niego lekcje.",
+      "emptyAction": "Dodaj moduł",
+      "dragHandle": "Przeciągnij, aby zmienić kolejność",
+      "moveUp": "Przenieś wyżej: {title}",
+      "moveDown": "Przenieś niżej: {title}",
+      "editModule": "Edytuj moduł",
+      "editModuleLabel": "Edytuj moduł {title}",
+      "addLesson": "+ Dodaj lekcję",
+      "addLessonLabel": "Dodaj lekcję do modułu {title}",
+      "lessonsOf": "Lekcje modułu {title}",
+      "noLessons": "Ten moduł nie ma jeszcze lekcji.",
+      "moduleRelease": "Dostępny od {days}. dnia",
+      "kinds": {
+        "video": "Wideo",
+        "text": "Tekst",
+        "audio": "Audio"
+      },
+      "kindLetters": {
+        "video": "W",
+        "text": "T",
+        "audio": "A"
+      },
+      "lessonMeta": "{kind} · {release}",
+      "releaseDays": "od {days}. dnia",
+      "releaseDate": "od {date}",
+      "orderFailed": "Nie udało się zapisać kolejności. Pokazujemy zapisaną.",
+      "drag": {
+        "instructions": "Przeciąganie działa myszą lub dotykiem. Z klawiatury użyj przycisków „Przenieś wyżej” i „Przenieś niżej”.",
+        "start": "Podniesiono: {title}.",
+        "over": "{title} nad: {target}.",
+        "outside": "{title} poza programem.",
+        "end": "Upuszczono: {title}.",
+        "cancel": "Anulowano przenoszenie: {title}."
+      }
+    },
+    "module": {
+      "createTitle": "Nowy moduł",
+      "editTitle": "Edytuj moduł",
+      "name": "Nazwa modułu",
+      "description": "Opis (opcjonalnie)",
+      "release": "Dostępny",
+      "releases": {
+        "immediately": "Od razu",
+        "days": "X dni po zapisie"
+      },
+      "days": "Liczba dni po zapisie",
+      "daysUnit": "dni",
+      "daysHint": "1–365.",
+      "delete": "Usuń moduł",
+      "deleteLessons": "Co z {count, plural, one {# lekcją} few {# lekcjami} many {# lekcjami} other {# lekcji}} tego modułu?",
+      "deleteEmpty": "Usunąć ten moduł?",
+      "choices": {
+        "keep": {
+          "title": "Nie usuwaj",
+          "description": "zostaw moduł"
+        },
+        "move": {
+          "title": "Przenieś",
+          "description": "do innego modułu"
+        },
+        "delete": {
+          "title": "Usuń razem",
+          "description": "z postępem kursantów"
+        },
+        "deleteEmpty": {
+          "title": "Usuń moduł",
+          "description": "nie ma lekcji"
+        }
+      },
+      "target": "Przenieś do",
+      "targetPlaceholder": "Wybierz…",
+      "confirmName": "Wpisz nazwę modułu, aby potwierdzić",
+      "confirmHint": "Operacji nie można cofnąć. Kursanci stracą postęp w tych lekcjach.",
+      "create": "Dodaj moduł",
+      "save": "Zapisz moduł",
+      "created": "Dodano moduł.",
+      "saved": "Zapisano moduł.",
+      "deleted": "Usunięto moduł."
+    },
+    "newLesson": {
+      "title": "Nowa lekcja",
+      "name": "Tytuł lekcji",
+      "kind": "Typ lekcji",
+      "submit": "Dodaj lekcję",
+      "created": "Dodano lekcję."
+    },
+    "lesson": {
+      "close": "Zamknij i wróć: Program kursu",
+      "context": "{course} · {module} · Lekcja",
+      "save": "Zapisz lekcję",
+      "saved": "✓ Zapisano",
+      "basics": "Podstawowe",
+      "name": "Tytuł lekcji",
+      "kind": "Typ lekcji",
+      "kinds": {
+        "video": {
+          "title": "Wideo",
+          "description": "z treścią pod spodem"
+        },
+        "text": {
+          "title": "Tekst",
+          "description": "artykuł, ćwiczenia"
+        },
+        "audio": {
+          "title": "Audio",
+          "description": "nagranie MP3"
+        }
+      },
+      "access": "Dostęp i ukończenie",
+      "release": "Kiedy dostępna",
+      "releases": {
+        "immediately": "Od razu po zapisie",
+        "days": "X dni po zapisie",
+        "date": "Od konkretnej daty"
+      },
+      "completion": "Kiedy ukończona",
+      "completions": {
+        "watch": "Obejrzenie 90% wideo",
+        "button": "Kliknięcie „Ukończ”"
+      },
+      "days": "Liczba dni po zapisie",
+      "daysUnit": "dni",
+      "daysHint": "Od 1 do 365.",
+      "date": "Data udostępnienia",
+      "freePreview": "Darmowy podgląd",
+      "freePreviewHint": "Lekcja widoczna na stronie sprzedażowej przed zakupem.",
+      "delete": "Usuń lekcję",
+      "deleteTitle": "Usunąć lekcję?",
+      "deleteDescription": "Lekcja „{title}” zniknie z programu kursu. Tej operacji nie można cofnąć.",
+      "deleted": "Usunięto lekcję."
+    },
+    "settings": {
+      "section": "Adres i widoczność",
+      "slug": "Adres kursu",
+      "slugHint": "{address} · małe litery, cyfry, myślniki",
+      "visibility": "Widoczność",
+      "visibilities": {
+        "public": {
+          "title": "Publiczny",
+          "description": "w katalogu i na stronie"
+        },
+        "hidden": {
+          "title": "Ukryty",
+          "description": "tylko z linkiem"
+        },
+        "private": {
+          "title": "Prywatny",
+          "description": "tylko dodani ręcznie"
+        }
+      },
+      "save": "Zapisz zmiany",
+      "saved": "✓ Zapisano zmiany"
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "slugFormat": "Tylko małe litery, cyfry i pojedyncze myślniki.",
+      "slugFormatExample": "Tylko małe litery, cyfry i pojedyncze myślniki, np. pewnosc-siebie.",
+      "slugTaken": "Ten adres ma już inny kurs.",
+      "chooseSource": "Wybierz kurs do skopiowania.",
+      "number": "Wpisz liczbę.",
+      "integer": "Wpisz liczbę całkowitą.",
+      "daysMin": "{min, plural, one {Najmniejsza wartość to # dzień.} other {Najmniejsza wartość to # dni.}}",
+      "daysMax": "{max, plural, one {Największa wartość to # dzień.} other {Największa wartość to # dni.}}",
+      "chooseTarget": "Wybierz moduł docelowy.",
+      "nameMismatch": "Nazwa nie zgadza się z nazwą modułu.",
+      "chooseDate": "Wybierz datę.",
+      "date": "Wpisz prawdziwą datę.",
+      "invalid": "Sprawdź tę wartość.",
+      "limitReached": "Osiągnięto limit kursów w planie.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "notFound": "Tego elementu już nie ma. Odśwież stronę.",
+      "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie."
     }
   },
   "builder": {

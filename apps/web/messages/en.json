@@ -81,7 +81,8 @@
       "pages": "Pages",
       "funnels": "Funnels",
       "settings": "Settings"
-    }
+    },
+    "closeMessage": "Close message"
   },
   "dashboard": {
     "greeting": "Hello, {name}"
@@ -100,6 +101,10 @@
       "invoiceData": {
         "title": "Add invoice details",
         "description": "Company or full name, NIP and VAT status."
+      },
+      "firstCourse": {
+        "title": "Create your first course",
+        "description": "Start from a template or an empty course."
       }
     }
   },
@@ -466,7 +471,10 @@
     "courses": {
       "title": "Your courses",
       "empty": "No courses yet",
-      "emptyDescription": "Your courses will show up here with their students and completion."
+      "emptyDescription": "Your courses will show up here with their students and completion.",
+      "all": "All ({count})",
+      "create": "Create course",
+      "meta": "{status} · {lessons}"
     }
   },
   "search": {
@@ -475,7 +483,10 @@
     "noQuery": "Type what you are looking for",
     "noQueryDescription": "Use the search field at the top. Shortcut: /",
     "empty": "No results",
-    "emptyDescription": "Search will cover students, orders, courses and community posts once they are in the panel."
+    "emptyDescription": "The search covers courses. Students, orders and community posts join once they arrive in the panel.",
+    "modules": {
+      "courses": "Courses"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -508,6 +519,270 @@
       "acknowledge": "Confirm that you understand the consequences.",
       "unexpected": "Saving failed. Check your connection and try again.",
       "forbidden": "Only the platform owner can delete it."
+    }
+  },
+  "courses": {
+    "title": "Courses",
+    "newCourse": "+ New course",
+    "breadcrumbs": "Breadcrumbs",
+    "backToList": "Back: Courses",
+    "counter": "{count}/{max}",
+    "cancel": "Cancel",
+    "close": "Close",
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "hidden": "Hidden",
+      "private": "Private"
+    },
+    "list": {
+      "search": "Search courses…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search for something else.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "empty": "Create your first course",
+      "emptyDescription": "A course is made of modules and lessons. You can start from a template or from an empty course.",
+      "create": "Create course",
+      "error": "We could not load the data.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}",
+      "limit": "Plan limit reached.",
+      "limitDescription": "Your plan allows {limit, plural, one {# course} other {# courses}} (you have {used}/{limit}). Everything you already have keeps working."
+    },
+    "new": {
+      "title": "New course",
+      "basics": "Basics",
+      "name": "Course name",
+      "namePlaceholder": "e.g. Assertive communication",
+      "slug": "Course address",
+      "language": "Course language",
+      "languageHint": "You can add translations later in the course settings.",
+      "languages": {
+        "pl": "Polski",
+        "en": "English"
+      },
+      "startSection": "What to start from",
+      "start": "Start",
+      "starts": {
+        "empty": {
+          "title": "Empty course",
+          "description": "start from scratch"
+        },
+        "copy": {
+          "title": "Copy of a course",
+          "description": "from an existing course"
+        }
+      },
+      "source": "Course to copy",
+      "sourcePlaceholder": "Choose…",
+      "sourceHint": "We copy the program and the settings, without students or sales.",
+      "submit": "Create course",
+      "created": "Course created.",
+      "limit": "You have {used} of {limit, plural, one {# course} other {# courses}} in your plan.",
+      "limitDescription": "To create a new course, change your plan."
+    },
+    "header": {
+      "subtitle": "Online course · {status} · {modules} · {lessons}",
+      "status": {
+        "draft": "draft",
+        "published": "published",
+        "hidden": "hidden",
+        "private": "private"
+      },
+      "modules": "{count, plural, one {# module} other {# modules}}",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "tabs": "Course sections",
+      "program": "Program",
+      "settings": "Settings",
+      "publish": "Publish",
+      "unpublish": "Unpublish",
+      "published": "The course is published.",
+      "unpublished": "The course is a draft again."
+    },
+    "program": {
+      "addModule": "+ Module",
+      "help": "Drag a module or a lesson by its ⋮⋮ handle to change the order (lessons also between modules). Without a mouse: the ↑ ↓ arrows next to a module and a lesson. The order saves automatically.",
+      "empty": "Add the first module",
+      "emptyDescription": "A course is made of modules, and modules of lessons. Start with a module, then add lessons to it.",
+      "emptyAction": "Add module",
+      "dragHandle": "Drag to change the order",
+      "moveUp": "Move up: {title}",
+      "moveDown": "Move down: {title}",
+      "editModule": "Edit module",
+      "editModuleLabel": "Edit module {title}",
+      "addLesson": "+ Add lesson",
+      "addLessonLabel": "Add lesson to module {title}",
+      "lessonsOf": "Lessons of module {title}",
+      "noLessons": "This module has no lessons yet.",
+      "moduleRelease": "Available from day {days}",
+      "kinds": {
+        "video": "Video",
+        "text": "Text",
+        "audio": "Audio"
+      },
+      "kindLetters": {
+        "video": "V",
+        "text": "T",
+        "audio": "A"
+      },
+      "lessonMeta": "{kind} · {release}",
+      "releaseDays": "from day {days}",
+      "releaseDate": "from {date}",
+      "orderFailed": "We could not save the order. Showing the saved one.",
+      "drag": {
+        "instructions": "Dragging works with a mouse or touch. With a keyboard, use the “Move up” and “Move down” buttons.",
+        "start": "Picked up: {title}.",
+        "over": "{title} over: {target}.",
+        "outside": "{title} outside the program.",
+        "end": "Dropped: {title}.",
+        "cancel": "Moving cancelled: {title}."
+      }
+    },
+    "module": {
+      "createTitle": "New module",
+      "editTitle": "Edit module",
+      "name": "Module name",
+      "description": "Description (optional)",
+      "release": "Available",
+      "releases": {
+        "immediately": "Right away",
+        "days": "X days after enrolment"
+      },
+      "days": "Days after enrolment",
+      "daysUnit": "days",
+      "daysHint": "1–365.",
+      "delete": "Delete module",
+      "deleteLessons": "What happens to {count, plural, one {the # lesson} other {the # lessons}} of this module?",
+      "deleteEmpty": "Delete this module?",
+      "choices": {
+        "keep": {
+          "title": "Do not delete",
+          "description": "keep the module"
+        },
+        "move": {
+          "title": "Move",
+          "description": "to another module"
+        },
+        "delete": {
+          "title": "Delete together",
+          "description": "with the students' progress"
+        },
+        "deleteEmpty": {
+          "title": "Delete module",
+          "description": "it has no lessons"
+        }
+      },
+      "target": "Move to",
+      "targetPlaceholder": "Choose…",
+      "confirmName": "Type the module name to confirm",
+      "confirmHint": "This cannot be undone. Students lose their progress in these lessons.",
+      "create": "Add module",
+      "save": "Save module",
+      "created": "Module added.",
+      "saved": "Module saved.",
+      "deleted": "Module deleted."
+    },
+    "newLesson": {
+      "title": "New lesson",
+      "name": "Lesson title",
+      "kind": "Lesson type",
+      "submit": "Add lesson",
+      "created": "Lesson added."
+    },
+    "lesson": {
+      "close": "Close and return: Course program",
+      "context": "{course} · {module} · Lesson",
+      "save": "Save lesson",
+      "saved": "✓ Saved",
+      "basics": "Basics",
+      "name": "Lesson title",
+      "kind": "Lesson type",
+      "kinds": {
+        "video": {
+          "title": "Video",
+          "description": "with content below it"
+        },
+        "text": {
+          "title": "Text",
+          "description": "article, exercises"
+        },
+        "audio": {
+          "title": "Audio",
+          "description": "MP3 recording"
+        }
+      },
+      "access": "Access and completion",
+      "release": "Available",
+      "releases": {
+        "immediately": "Right after enrolment",
+        "days": "X days after enrolment",
+        "date": "From a specific date"
+      },
+      "completion": "Completed when",
+      "completions": {
+        "watch": "90% of the video is watched",
+        "button": "“Complete” is clicked"
+      },
+      "days": "Days after enrolment",
+      "daysUnit": "days",
+      "daysHint": "From 1 to 365.",
+      "date": "Release date",
+      "freePreview": "Free preview",
+      "freePreviewHint": "The lesson is visible on the sales page before purchase.",
+      "delete": "Delete lesson",
+      "deleteTitle": "Delete the lesson?",
+      "deleteDescription": "The lesson “{title}” will disappear from the course program. This cannot be undone.",
+      "deleted": "Lesson deleted."
+    },
+    "settings": {
+      "section": "Address and visibility",
+      "slug": "Course address",
+      "slugHint": "{address} · lowercase letters, digits, hyphens",
+      "visibility": "Visibility",
+      "visibilities": {
+        "public": {
+          "title": "Public",
+          "description": "in the catalogue and on the site"
+        },
+        "hidden": {
+          "title": "Hidden",
+          "description": "only with the link"
+        },
+        "private": {
+          "title": "Private",
+          "description": "only students added by hand"
+        }
+      },
+      "save": "Save changes",
+      "saved": "✓ Changes saved"
+    },
+    "errors": {
+      "required": "This field is required.",
+      "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+      "maxLength": "At most {max} characters (now {count}).",
+      "slugFormat": "Only lowercase letters, digits and single hyphens.",
+      "slugFormatExample": "Only lowercase letters, digits and single hyphens, e.g. self-confidence.",
+      "slugTaken": "Another course already has this address.",
+      "chooseSource": "Choose a course to copy.",
+      "number": "Enter a number.",
+      "integer": "Enter a whole number.",
+      "daysMin": "{min, plural, one {The smallest value is # day.} other {The smallest value is # days.}}",
+      "daysMax": "{max, plural, one {The largest value is # day.} other {The largest value is # days.}}",
+      "chooseTarget": "Choose the target module.",
+      "nameMismatch": "The name does not match the module name.",
+      "chooseDate": "Choose a date.",
+      "date": "Enter a real date.",
+      "invalid": "Check this value.",
+      "limitReached": "Your plan's course limit is reached.",
+      "unexpected": "We could not save. Check your connection and try again.",
+      "notFound": "This item no longer exists. Refresh the page.",
+      "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again."
     }
   },
   "builder": {
