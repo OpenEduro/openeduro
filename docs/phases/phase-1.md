@@ -487,7 +487,10 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
     - `RadioCards` shows a radio circle (Radix `RadioGroup.Indicator`) and marks the checked card with a primary border and ring instead of the accent fill.
 - **Tests:**
   - Unit: `packages/ui/test/composite.test.tsx` checks that the hint follows the field and stays in `aria-describedby`; `primitives.test.tsx` checks that the circle shows in every card and the dot only in the checked one. Both were written first and seen failing.
-  - E2E: `e2e/onboarding-layout.spec.ts` (seeded database): the card is centred and at most 600 px wide, NIP and "Status VAT" start on one line with the hint under NIP, the circles are visible, axe passes; at 375 px there is no horizontal scroll and the fields stack. The desktop test failed first (the card was 144 px off centre).
+  - E2E: `e2e/onboarding-layout.spec.ts` (seeded database): the card is centred and at most 600 px wide, NIP and "Status VAT" start on one line with the hint under NIP, the circles are visible, axe passes; at 375 px there is no horizontal scroll and the fields stack. The desktop test failed first (the card was 144 px off centre). `e2e/auth-screens.spec.ts` also checks that the password hint on `/register` sits under the field.
   - Manual: `docs/test-cases/1.6b-brand-invoice-setup-list.md` TC-1.6b-07.
-- **Deviations:** the progress bar stays above the steps instead of under the header as in the mockups; the tokens-only test allows the `text-pretty` / `text-balance` utilities.
+- **Review** (`/code-review`); five nits, no bugs.
+  - **Fixed:** below `lg` the full wizard's card and step list are centred too; a disabled radio card no longer changes on hover; the tokens-only test checks `ring-*` colours as well; `FormField`'s `aside` is documented as the counter slot.
+  - **Accepted:** the checked radio card has no tinted background any more (border, ring and dot mark it, as in the mockups).
+- **Deviations:** the progress bar stays above the steps instead of under the header as in the mockups; the tokens-only test allows the `text-pretty`, `text-balance` and `ring-inset` utilities.
 - **Follow-ups:** none.

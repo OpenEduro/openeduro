@@ -21,7 +21,7 @@ export function FormField({
 }: {
   id: string;
   label: ReactNode;
-  /** Shown at the end of the label row, outside the label (e.g. a character counter). */
+  /** A character counter at the end of the label row, outside the label; shown in tabular figures. */
   aside?: ReactNode;
   hint?: ReactNode;
   error?: string;

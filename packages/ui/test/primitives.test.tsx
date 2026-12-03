@@ -264,14 +264,14 @@ describe('tokens only (D-024)', () => {
     const dir = join(process.cwd(), 'src');
     const theme = readFileSync(join(process.cwd(), '../design-tokens/theme.css'), 'utf8');
     const notColours =
-      // Sizes, sides and styles, plus text-wrap (`text-pretty`, `text-balance`).
-      /^(xs|sm|base|lg|xl|\d?xl|left|right|center|0|2|4|\d+|x|y|t|b|l|r|offset|none|dashed|transparent|pretty|balance)$/;
+      // Sizes, sides and styles, plus text-wrap (`text-pretty`, `text-balance`) and `ring-inset`.
+      /^(xs|sm|base|lg|xl|\d?xl|left|right|center|0|2|4|\d+|x|y|t|b|l|r|offset|none|dashed|transparent|pretty|balance|inset)$/;
     const unknown = readdirSync(dir)
       .filter((file) => file.endsWith('.tsx') || file.endsWith('.ts'))
       .flatMap((file) =>
         [
           ...readFileSync(join(dir, file), 'utf8').matchAll(
-            /\b(?:bg|text|border|outline)-([a-z][a-z-]*[a-z])\b/g,
+            /\b(?:bg|text|border|outline|ring)-([a-z][a-z-]*[a-z])\b/g,
           ),
         ].map((match) => match[1] ?? ''),
       )

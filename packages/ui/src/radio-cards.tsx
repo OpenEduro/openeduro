@@ -24,7 +24,7 @@ export function RadioCards({ options, className, ...props }: RadioCardsProps) {
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="group flex items-start gap-3 rounded-lg border border-control-border bg-surface p-3 text-left transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:ring-1 data-[state=checked]:ring-primary data-[state=checked]:ring-inset"
+          className="group flex items-start gap-3 rounded-lg border border-control-border bg-surface p-3 text-left transition-colors duration-150 ease-out enabled:hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:ring-1 data-[state=checked]:ring-primary data-[state=checked]:ring-inset"
         >
           <span
             aria-hidden="true"
