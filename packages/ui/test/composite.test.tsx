@@ -254,6 +254,31 @@ describe('DataList', () => {
     expect(screen.getByRole('status').textContent).toBe('No courses match your search');
   });
 
+  it('shows its own content when a search finds nothing, and announces the label', () => {
+    render(
+      <DataList
+        labels={labels}
+        state="ready"
+        query="zzz"
+        onQueryChange={vi.fn()}
+        page={1}
+        pageCount={1}
+        onPageChange={vi.fn()}
+        items={[]}
+        getKey={(item: { id: string }) => item.id}
+        renderItem={() => null}
+        empty={<EmptyState title="No courses yet" />}
+        totalCount={12}
+        noResults={<button type="button">Clear search</button>}
+      />,
+    );
+
+    expect(
+      within(screen.getByRole('list')).getByRole('button', { name: 'Clear search' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('No courses match your search');
+  });
+
   it('keeps focus on the search after a retry', async () => {
     const user = userEvent.setup();
     render(<Courses state="error" />);
