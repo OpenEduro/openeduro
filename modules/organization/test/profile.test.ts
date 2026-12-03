@@ -55,6 +55,7 @@ describe('organization profile (Onboarding mockups, ADR 0014)', () => {
       timeZone: 'Europe/Warsaw',
       brandColor: null,
       setupListHidden: false,
+      deletionDueAt: null,
     });
     expect(isSetUp(afterLocale)).toBe(true);
   });

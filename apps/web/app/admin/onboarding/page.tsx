@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { getAuth } from '../../../lib/auth';
 import { getOrm } from '../../../lib/db';
 import type { AboutValues, PlatformValues } from '../../../lib/onboarding-forms';
-import { platformProfile } from '../../../lib/platform';
+import { DATA_SETTINGS_PATH, platformProfile } from '../../../lib/platform';
 import { platformDomain } from '../../../lib/platform-domain';
 import { requireSession } from '../../../lib/session';
 import { OnboardingWizard } from './onboarding-wizard';
@@ -60,6 +60,8 @@ export default async function OnboardingPage({
   }
 
   const profile = await platformProfile(tenantId);
+  // A platform waiting for its deletion is closed, its setup included (ADR 0015).
+  if (profile.deletionDueAt) redirect(DATA_SETTINGS_PATH);
   const only = singleStep((await searchParams).step);
   if (isSetUp(profile) && !only) redirect('/admin');
   const requestHeaders = await headers();

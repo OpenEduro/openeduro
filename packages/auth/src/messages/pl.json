@@ -6,5 +6,13 @@
   "resetPassword": {
     "subject": "Ustaw nowe hasło",
     "text": "Cześć {name},\n\nustaw nowe hasło do konta w OpenEduro:\n{url}\n\nLink jest ważny przez 1 godzinę. Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość."
+  },
+  "confirmNewEmail": {
+    "subject": "Potwierdź nowy adres e-mail",
+    "text": "Cześć {name},\n\npotwierdź, że to Twój nowy adres e-mail do logowania w OpenEduro:\n{url}\n\nAdres zmieni się dopiero po kliknięciu linku. Jeśli to nie Ty zmieniasz adres, zignoruj tę wiadomość."
+  },
+  "emailChangeRequested": {
+    "subject": "Zmiana adresu e-mail konta",
+    "text": "Cześć {name},\n\nktoś zalogowany na Twoje konto w OpenEduro poprosił o zmianę adresu e-mail na {newEmail}. Adres zmieni się, gdy ktoś kliknie link wysłany na nowy adres.\n\nJeśli to nie Ty, od razu zmień hasło i wyloguj inne urządzenia w ustawieniach konta."
   }
 }

@@ -10,8 +10,14 @@ export interface EventBus {
     context: TenantContext,
     event: TEvent,
     payload: EventInput<TEvent>,
+    options?: EmitOptions,
   ): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface EmitOptions {
+  /** `job` listeners run no earlier than this (e.g. a deletion due in 30 days); `sync` listeners run now. */
+  startAfter?: Date;
 }
 
 /**
@@ -51,6 +57,7 @@ export async function createEventBus({
     context: TenantContext,
     event: TEvent,
     payload: EventInput<TEvent>,
+    options: EmitOptions = {},
   ): Promise<void> {
     assertTransactionTenant(context);
     if (registry.eventDefinition(event.name) !== event) {
@@ -71,7 +78,8 @@ export async function createEventBus({
         db: transactionDatabase(context.em),
         retryLimit: listener.job.retryLimit,
         retryDelay: listener.job.retryDelaySeconds,
-        retryBackoff: true,
+        retryBackoff: listener.job.retryBackoff,
+        ...(options.startAfter ? { startAfter: options.startAfter } : {}),
       });
       if (!jobId) throw new Error(`The job queue refused the job for "${queue}"`);
     }

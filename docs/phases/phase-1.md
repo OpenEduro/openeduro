@@ -372,3 +372,66 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Phase 3: receipts and the sales record for private sellers; foreign sellers (EU VAT).
   - Phase 4: `SettingsBrand` replaces the single-step brand page.
   - Phase 3: invoice settings replace the single-step invoice page.
+
+## 2026-12-03 — 1.7 Dashboard and account
+
+- **Item:** 1.7 (one PR, developer's decision).
+- **Change:** PR (this branch, `feat/1.7-dashboard-account`).
+- **Built:**
+  - `packages/auth`:
+    - the panel language on the user (`locale`, checked on every path), email change (link to the new address, notice to the old one), `twoFactor` (TOTP, 10 backup codes);
+    - `listUserSessions` (server-side, no tokens; the current session first, then the 20 newest), `deletePlatformAccounts`, `canDeleteOrganization` (owner only).
+  - `packages/platform`: `bus.emit(…, { startAfter })` for delayed jobs, `JobOptions.retryBackoff`, `deleteTenantData` (every installed entity with a `tenant_id`).
+  - `modules/organization`: migration `Migration20261203130000OrganizationDeletion` (`deletion_due_at`), `scheduleDeletion` / `cancelDeletion`, the `organization.deletion-scheduled` event, `exportOrganizationData`.
+  - `packages/app`: the `platform-deletion` module, a delayed job that deletes the platform 30 days after it was scheduled (ADR 0015).
+  - `packages/testing`: `totpCode` / `totpSecretOf` for tests.
+  - `apps/web`:
+    - "Moje konto": profile with counter, panel language, theme (cookie, `.light`/`.dark` on `<html>`), password change (other devices signed out), email change, two-step verification (password → QR code and key → code → backup codes; turning it off takes the password), Google link/unlink when Google is configured, sessions with "Wyloguj inne urządzenia", sign out;
+    - `/login/two-factor`: the code or a backup code after the password;
+    - the dashboard: date and platform, four KPI tiles (zero values, "—"), empty "Do zrobienia", "Ostatnie zamówienia", "Twoje kursy";
+    - `/admin/search` with its empty states and the "/" shortcut (with an off switch on the account screen, WCAG 2.1.4);
+    - "Ustawienia" → "Dane i RODO": JSON export (owners and admins), the owner's deletion form, the scheduled state with "Anuluj usunięcie"; while a deletion is scheduled the rest of the panel (onboarding included) leads there;
+    - `X-Frame-Options: DENY` for `/admin/*` and `/login/two-factor`;
+    - `qrcode` (MIT) dependency.
+  - ADR 0015.
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical findings.
+  - **Fixed:**
+    - a retry after a half-finished account deletion could miss users (the organization now goes last);
+    - retries of the deletion job grew to months (pg-boss backoff; now hourly for a day);
+    - a worker clock slightly behind could turn the job into a no-op (5-minute tolerance);
+    - saving the name alone stored the select's language for users without one;
+    - scheduling again moved the date (now kept); cancelling with nothing scheduled is a no-op;
+    - the onboarding steps and unknown panel paths stayed open during a scheduled deletion;
+    - sign-up accepted any `locale`;
+    - typing in a field hid its own validation error;
+    - a failure saving the theme lost what was already saved;
+    - focus moves through the 2FA steps; codes typed as "123 456" work;
+    - the result parameters (`?email=changed`, `?google=failed`) are removed from the address after showing;
+    - the "/" shortcut ignores a hidden search field;
+    - the hosted edition builds `platformDeletionModule` over its own module list (documented, exported).
+  - **Found while testing:** Better Auth's session listing stops at 100 sessions, so the current one could be missing; the JSON export moved from a route handler to a server action, because route handlers are bundled apart from the pages and the shared ORM did not know their entity classes.
+  - **Not changed (follow-ups):**
+    - Google sign-in does not ask for the TOTP code (Better Auth only checks it after a password); the 2FA section says so and recommends Google's own 2-step verification;
+    - no email to the owner when a deletion is scheduled or cancelled, and no re-entry of the password for it;
+    - the old address is told about an email change but cannot cancel it;
+    - `deleteTenantData` relies on the `tenantId` property name (all tenant entities use `tenantProperties`).
+- **Tests:**
+  - `packages/auth`: `account.test.ts` (language, email change, 2FA with TOTP and a backup code used once, sessions incl. more than 100, platform accounts) and the owner-only permission in `auth.test.ts`; 139 cases in the package.
+  - `packages/platform`: delayed emit (`start_after`), `deleteTenantData`; `modules/organization`: `deletion.test.ts`; `packages/app`: `platform-deletion.test.ts` (due, cancelled, not due, clock tolerance, retries, a retry after a partial run).
+  - `apps/web` unit tests: account and privacy form rules, 2FA sign-in answers, theme, shortcut, user agent; 121 cases.
+
+  All were written first and seen failing.
+  - E2E:
+    - `apps/web/e2e/dashboard-account.spec.ts` (Anna, read-only): dashboard, "/" and search, account screen with errors, theme and shortcut cookies, export and the guarded deletion form, axe in light and dark mode;
+    - `apps/web/e2e/fresh-install/onboarding.spec.ts`, extended for the platform's owner: name and language (the panel switches to English), password, sessions of a second device, email change through Mailpit with the notice to the old address, 2FA with a wrong and a right code, sign-in with a TOTP code and with a backup code, turning it off, scheduling and cancelling the deletion with the closed panel and the export;
+    - `e2e/support.ts`: `expectAccessible`, `emailedSubject` and `hydrated` (a click before React hydrates is lost).
+  - Manual: `docs/test-cases/1.7-dashboard-account.md` TC-1.7-01 … 12.
+
+- **Deviations:**
+  - From the mockups (developer's decisions): no "Zobacz swoją stronę", no plan or usage block, no CTAs to missing sections; settings list only "Dane i RODO"; JSON instead of the ZIP export; no DPA or "data in the EU" text; no "Miejsce" column in sessions; the 2FA sign-in screen has no mockup.
+  - Added: the theme select and the "/" shortcut switch on the account screen.
+- **Follow-ups:**
+  - Phase 2: the search contract with the first searchable module; the student area treats a platform with a scheduled deletion as closed.
+  - Phase 3: payments cancel students' subscriptions when a deletion is scheduled.
+  - Phase 7: the full ZIP export and import.
+  - The 1.6b follow-up (`organization_seller` in the deletion) is covered by `deleteTenantData`.

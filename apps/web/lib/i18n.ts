@@ -48,7 +48,8 @@ async function tenantTexts(
 }
 
 /**
- * Locale and messages for one request: NEXT_LOCALE cookie, then Accept-Language, then Polish; shipped messages with
+ * Locale and messages for one request: the signed-in user's chosen language (account screen, PLAN 1.7), then the
+ * NEXT_LOCALE cookie, then Accept-Language, then Polish; shipped messages with
  * the default language as fallback, and the signed-in tenant's overrides on top (ADR 0011). Overrides are cosmetic:
  * if they cannot be loaded, the page still renders with the shipped texts.
  */
@@ -59,16 +60,26 @@ export async function requestMessages({
   requestHeaders: Headers;
   cookieLocale: string | undefined;
 }): Promise<{ locale: string; messages: Messages }> {
+  let session: Awaited<ReturnType<ReturnType<typeof getAuth>['api']['getSession']>> = null;
+  try {
+    session = await getAuth().api.getSession({ headers: requestHeaders });
+  } catch (error) {
+    console.error(
+      'Loading the session for the language failed:',
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+  const userLocale = typeof session?.user.locale === 'string' ? session.user.locale : undefined;
   const pick = (available: string[]) =>
     resolveLocale({
-      cookie: cookieLocale,
+      cookie: userLocale ?? cookieLocale,
       acceptLanguage: requestHeaders.get('accept-language') ?? undefined,
       available,
       fallback: DEFAULT_LOCALE,
     });
   let texts: TenantTexts = { locale: pick([...SHIPPED_LOCALES]), overrides: [] };
   try {
-    const tenantId = tenantIdOf(await getAuth().api.getSession({ headers: requestHeaders }));
+    const tenantId = tenantIdOf(session);
     if (tenantId) texts = await tenantTexts(tenantId, pick);
   } catch (error) {
     console.error(

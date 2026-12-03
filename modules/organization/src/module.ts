@@ -1,7 +1,9 @@
 import { defineModule } from '@openeduro/platform';
 import { OrganizationProfile, OrganizationSeller } from './entity';
 import { Migration20261203100000OrganizationProfile } from './migrations/Migration20261203100000OrganizationProfile';
+import { deletionScheduled } from './events';
 import { Migration20261203120000OrganizationBrandAndSeller } from './migrations/Migration20261203120000OrganizationBrandAndSeller';
+import { Migration20261203130000OrganizationDeletion } from './migrations/Migration20261203130000OrganizationDeletion';
 
 /** A platform's settings from onboarding (ADR 0014). */
 export const organizationModule = defineModule({
@@ -17,5 +19,10 @@ export const organizationModule = defineModule({
       name: 'Migration20261203120000OrganizationBrandAndSeller',
       class: Migration20261203120000OrganizationBrandAndSeller,
     },
+    {
+      name: 'Migration20261203130000OrganizationDeletion',
+      class: Migration20261203130000OrganizationDeletion,
+    },
   ],
+  emits: [deletionScheduled],
 });

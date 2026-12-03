@@ -1,4 +1,10 @@
 export {
+  deletePlatformAccounts,
+  listUserSessions,
+  MAX_LISTED_SESSIONS,
+  type ListedSession,
+} from './account';
+export {
   createAuth,
   isSafeRedirect,
   onePlatformPerInstallation,
@@ -15,6 +21,7 @@ export {
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
+  PANEL_LOCALES,
   PASSWORD_MIN_LENGTH,
   isEmailAddress,
   nameProblem,

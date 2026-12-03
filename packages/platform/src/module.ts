@@ -17,8 +17,10 @@ export type Delivery = 'sync' | 'job';
 export interface JobOptions {
   /** How many times a failing job is retried (default 3). */
   retryLimit?: number;
-  /** Delay before the first retry, doubled on each attempt (default 5 seconds). */
+  /** Delay before the first retry (default 5 seconds). */
   retryDelaySeconds?: number;
+  /** Whether the delay doubles on each attempt (default true); off for jobs that retry on a fixed rhythm. */
+  retryBackoff?: boolean;
 }
 
 export interface Listener<TEvent extends EventDef = EventDef> {
@@ -33,9 +35,9 @@ export function on<TEvent extends EventDef>(
   event: TEvent,
   delivery: Delivery,
   handle: (payload: EventPayload<TEvent>, context: TenantContext) => Promise<void>,
-  { retryLimit = 3, retryDelaySeconds = 5 }: JobOptions = {},
+  { retryLimit = 3, retryDelaySeconds = 5, retryBackoff = true }: JobOptions = {},
 ): Listener<TEvent> {
-  return { event, delivery, job: { retryLimit, retryDelaySeconds }, handle };
+  return { event, delivery, job: { retryLimit, retryDelaySeconds, retryBackoff }, handle };
 }
 
 /** Default i18n messages of a module, in next-intl's JSON format (PLAN item 1.4). */

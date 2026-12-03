@@ -14,6 +14,14 @@ import {
 import { TEXT_LINK } from '../auth-page';
 import { GoogleSignIn, NoticeAlert, RequiredLabel, useAuthForm, useErrorText } from '../form-kit';
 
+function needsSecondStep(data: unknown): boolean {
+  return (data as { twoFactorRedirect?: unknown } | null)?.twoFactorRedirect === true;
+}
+
+function twoFactorUrl(callbackURL: string): string {
+  return `/login/two-factor?${new URLSearchParams({ callbackURL }).toString()}`;
+}
+
 /** The Login mockup. `callbackURL` was already checked by the page (ADR 0012). */
 export function LoginForm({
   callbackURL,
@@ -46,8 +54,13 @@ export function LoginForm({
         form.setNotice(failureNotice(result));
         return;
       }
-      setSignedIn(true);
       form.leave();
+      // Two-step verification on: Better Auth set its short-lived challenge cookie instead of a session.
+      if (needsSecondStep(result.data)) {
+        window.location.assign(twoFactorUrl(callbackURL));
+        return;
+      }
+      setSignedIn(true);
       // A full load, so the panel's server components see the new session cookie.
       window.location.assign(callbackURL);
     });

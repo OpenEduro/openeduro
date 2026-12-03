@@ -1,9 +1,24 @@
+import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
-import type { ModuleDefinition } from '@openeduro/platform';
+import { createRegistry, type ModuleDefinition, type Registry } from '@openeduro/platform';
+import { platformDeletionModule } from './platform-deletion';
+
+// Created on first use by the deletion job, in the worker: building them here would need the auth environment in
+// every process that only reads the module list.
+let registry: Registry | undefined;
+let auth: Auth | undefined;
 
 /**
  * The modules of the open-source app, in any order (the registry sorts them by dependency). A hosted edition
- * builds its own list from the same API and adds its modules (ADR 0004).
+ * builds its own list from the same API and adds its modules (ADR 0004); it creates `platformDeletionModule` over
+ * that list, so a platform's deletion covers every installed module (ADR 0015).
  */
-export const installedModules: ModuleDefinition[] = [i18nModule, organizationModule];
+export const installedModules: ModuleDefinition[] = [
+  i18nModule,
+  organizationModule,
+  platformDeletionModule({
+    registry: () => (registry ??= createRegistry(installedModules)),
+    auth: () => (auth ??= createAuth(authConfigFromEnv())),
+  }),
+];

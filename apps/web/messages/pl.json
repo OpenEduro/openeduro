@@ -344,5 +344,175 @@
       "postalCode": "Format: 00-000.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
     }
+  },
+  "account": {
+    "title": "Moje konto",
+    "profile": "Profil",
+    "name": "Imię i nazwisko",
+    "counter": "{count}/{max}",
+    "email": "E-mail logowania",
+    "emailHint": "Po zmianie wyślemy link potwierdzający na nowy adres.",
+    "emailPending": "Wysłaliśmy link na {email}. Adres zmieni się po jego kliknięciu.",
+    "emailChanged": "Adres e-mail zmieniony.",
+    "language": "Język panelu",
+    "languages": {
+      "pl": "Polski",
+      "en": "English"
+    },
+    "theme": "Motyw",
+    "themes": {
+      "system": "Systemowy",
+      "light": "Jasny",
+      "dark": "Ciemny"
+    },
+    "password": "Zmiana hasła",
+    "currentPassword": "Obecne hasło",
+    "currentPasswordHint": "Wymagane tylko przy zmianie hasła.",
+    "newPassword": "Nowe hasło",
+    "repeatPassword": "Powtórz nowe hasło",
+    "passwordChanged": "Hasło zmienione. Wylogowaliśmy inne urządzenia.",
+    "cancel": "Anuluj",
+    "save": "Zapisz zmiany",
+    "saved": "Zapisano zmiany",
+    "summary": "{count, plural, one {Popraw # pole, aby zapisać.} few {Popraw # pola, aby zapisać.} many {Popraw # pól, aby zapisać.} other {Popraw # pola, aby zapisać.}}",
+    "signOut": "Wyloguj",
+    "twoFactor": {
+      "title": "Weryfikacja dwuetapowa",
+      "description": "Logowanie z kodem z aplikacji (TOTP). Zalecane dla kont z dostępem do płatności.",
+      "on": "Włączona",
+      "off": "Wyłączona",
+      "enable": "Włącz",
+      "disable": "Wyłącz",
+      "password": "Hasło",
+      "passwordHint": "Potwierdź zmianę hasłem.",
+      "continue": "Dalej",
+      "scan": "Zeskanuj kod QR w Google Authenticator lub podobnej aplikacji albo wpisz klucz ręcznie.",
+      "qr": "Kod QR do aplikacji uwierzytelniającej",
+      "secret": "Klucz: {secret}",
+      "code": "Kod z aplikacji",
+      "codeHint": "6 cyfr.",
+      "confirm": "Potwierdź",
+      "backupTitle": "Kody zapasowe",
+      "backupDescription": "Zapisz je w bezpiecznym miejscu. Każdy działa raz, gdy nie masz telefonu. Nie pokażemy ich ponownie.",
+      "enabled": "Weryfikacja dwuetapowa włączona.",
+      "disabled": "Weryfikacja dwuetapowa wyłączona.",
+      "done": "Zapisałem kody",
+      "cancel": "Anuluj",
+      "needsPassword": "Weryfikację dwuetapową włączysz po ustawieniu hasła (przez „Nie pamiętasz hasła?” na stronie logowania).",
+      "googleNote": "Logowanie przez Google nie prosi o ten kod. Włącz weryfikację dwuetapową także w koncie Google."
+    },
+    "google": {
+      "title": "Logowanie przez Google",
+      "connected": "Połączone z kontem Google.",
+      "notConnected": "Niepołączone.",
+      "connect": "Połącz z Google",
+      "disconnect": "Odłącz",
+      "disconnected": "Odłączyliśmy Google.",
+      "needsPassword": "Aby odłączyć Google, najpierw ustaw hasło przez „Nie pamiętasz hasła?” na stronie logowania.",
+      "linkFailed": "Nie udało się połączyć z Google. Użyj konta Google z tym samym adresem e-mail co konto OpenEduro."
+    },
+    "sessions": {
+      "title": "Aktywne sesje",
+      "device": "Urządzenie",
+      "lastActive": "Ostatnio",
+      "current": "to urządzenie",
+      "unknownDevice": "Nieznane urządzenie",
+      "signOutOthers": "Wyloguj inne urządzenia",
+      "signedOutOthers": "Wylogowaliśmy inne urządzenia."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "email": "Wpisz poprawny adres e-mail, np. anna@domena.pl.",
+      "letterAndDigit": "Hasło musi zawierać co najmniej jedną literę i jedną cyfrę.",
+      "mismatch": "Hasła nie są takie same.",
+      "wrongPassword": "Nieprawidłowe hasło.",
+      "sameEmail": "To jest Twój obecny adres.",
+      "code": "Nieprawidłowy kod. Sprawdź czas w telefonie i spróbuj ponownie.",
+      "tooManyAttempts": "Zbyt wiele prób. Spróbuj ponownie za chwilę.",
+      "sessionNotFresh": "Ze względów bezpieczeństwa zaloguj się ponownie i spróbuj jeszcze raz.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    },
+    "shortcuts": "Skrót klawiszowy „/” przenosi do wyszukiwania"
+  },
+  "twoFactorLogin": {
+    "title": "Weryfikacja dwuetapowa",
+    "subtitle": "Wpisz kod z aplikacji uwierzytelniającej.",
+    "code": "Kod z aplikacji",
+    "backupCode": "Kod zapasowy",
+    "useBackup": "Użyj kodu zapasowego",
+    "useApp": "Użyj kodu z aplikacji",
+    "submit": "Zweryfikuj",
+    "expired": "Logowanie wygasło lub było zbyt wiele prób.",
+    "signInAgain": "Zaloguj się ponownie"
+  },
+  "dashboardHome": {
+    "header": "{date} · {platform}",
+    "kpis": {
+      "title": "Wskaźniki",
+      "revenue": "Przychód · 30 dni",
+      "orders": "Zamówienia · 30 dni",
+      "students": "Aktywni kursanci",
+      "completion": "Średnie ukończenie",
+      "none": "—"
+    },
+    "todo": {
+      "title": "Do zrobienia",
+      "empty": "Nic do zrobienia",
+      "emptyDescription": "Tu pojawią się zadania do oceny, zgłoszenia i spotkania."
+    },
+    "orders": {
+      "title": "Ostatnie zamówienia",
+      "empty": "Jeszcze nie ma sprzedaży",
+      "emptyDescription": "Tu pojawią się zamówienia kursantów."
+    },
+    "courses": {
+      "title": "Twoje kursy",
+      "empty": "Nie masz jeszcze kursów",
+      "emptyDescription": "Tu pojawią się kursy z liczbą kursantów i ukończeniem."
+    }
+  },
+  "search": {
+    "title": "Wyszukiwanie",
+    "results": "Wyniki dla „{query}”",
+    "noQuery": "Wpisz, czego szukasz",
+    "noQueryDescription": "Użyj pola wyszukiwania u góry. Skrót: /",
+    "empty": "Brak wyników",
+    "emptyDescription": "Wyszukiwanie obejmie kursantów, zamówienia, kursy i posty społeczności, gdy pojawią się w panelu."
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "subtitle": "Twoje dane należą do Ciebie — eksport w każdej chwili",
+    "nav": "Sekcje ustawień",
+    "sections": {
+      "data": "Dane i RODO"
+    }
+  },
+  "privacy": {
+    "title": "Dane i RODO",
+    "export": {
+      "title": "Eksport danych",
+      "description": "Pobierzesz plik JSON z danymi konta i platformy. Archiwum z kursami, kursantami i plikami dojdzie razem z tymi danymi.",
+      "download": "Pobierz dane (JSON)"
+    },
+    "delete": {
+      "title": "Usuń konto",
+      "description": "Usunięcie konta wyłączy platformę i usunie wszystkie dane po 30 dniach. Najpierw zrób eksport.",
+      "confirmToggle": "Chcę usunąć konto",
+      "platformName": "Wpisz nazwę platformy: {name}",
+      "acknowledge": "Rozumiem, że po 30 dniach dane zostaną nieodwracalnie usunięte.",
+      "submit": "Zleć usunięcie konta",
+      "scheduled": "Konto i platforma zostaną usunięte {date, date, long}. Do tego czasu możesz anulować usunięcie.",
+      "cancel": "Anuluj usunięcie"
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "nameMismatch": "Wpisz dokładnie nazwę platformy.",
+      "acknowledge": "Potwierdź, że rozumiesz skutki.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "forbidden": "Tylko właściciel platformy może ją usunąć."
+    },
+    "summary": "{count, plural, one {Popraw # pole, aby kontynuować.} few {Popraw # pola, aby kontynuować.} many {Popraw # pól, aby kontynuować.} other {Popraw # pola, aby kontynuować.}}"
   }
 }

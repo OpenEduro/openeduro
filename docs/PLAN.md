@@ -120,10 +120,10 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 
 ### 1.7 Dashboard and account
 
-- [ ] **`Main`:** setup checklist, KPI tiles, to-do list, recent orders, courses. Use real empty states until the data exists.
-- [ ] **`Account`:** profile, password change, TOTP two-factor authentication, sessions.
-- [ ] **`SearchResults`:** global search across modules, extended phase by phase.
-- [ ] **`DataPrivacy`:** data export and account deletion.
+- [x] **`Main`:** setup checklist, KPI tiles, to-do list, recent orders, courses. Use real empty states until the data exists.
+- [x] **`Account`:** profile, password change, TOTP two-factor authentication, sessions.
+- [x] **`SearchResults`:** global search across modules, extended phase by phase. (1.7: the page, its empty states and the "/" shortcut; the module search contract arrives with the first searchable module in Phase 2.)
+- [x] **`DataPrivacy`:** data export and account deletion. (1.7: JSON export and the 30-day scheduled deletion, ADR 0015; the full ZIP export in Phase 7.)
 
 ### 1.8 Usage counters and limits extension point
 
@@ -149,7 +149,8 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
   - Open item: one Bunny library per tenant vs a shared library.
 - [ ] **Creator screens.** `CourseList`, `NewCourse`, `CourseEditor` (Program tab), `ModuleEditor`, `LessonEditor` (full screen, upload states), `CourseStudents`, `CourseSettings`, `SettingsVideo`.
 - [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
-- [ ] **Tenant resolution** by subdomain (moved from 1.6): the student area is served on the platform's address. Custom domain comes later.
+- [ ] **Tenant resolution** by subdomain (moved from 1.6): the student area is served on the platform's address. Custom domain comes later. A platform with a scheduled deletion is closed there too (ADR 0015).
+- [ ] **Search contract** (from 1.7): the first searchable module (courses, then students) defines how modules add results to `/admin/search`.
 - [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template, empty course or student import) and its setup list items; the logo in the Brand step once file storage exists.
 - [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
 
@@ -158,6 +159,7 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - [ ] **Payments module.**
   - Stripe Connect onboarding with states (not connected / verifying / connected / needs action).
   - The onboarding step "Płatności" and the setup list item "Połącz Stripe" (ADR 0014).
+  - Listens to `organization.deletion-scheduled`: cancels the students' active subscriptions (ADR 0015).
   - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
   - Refunds, plus subscriptions and installments with card.
 - [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).

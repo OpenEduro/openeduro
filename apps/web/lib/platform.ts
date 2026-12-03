@@ -13,16 +13,26 @@ export const platformProfile = cache(async (tenantId: string): Promise<Profile> 
   withTenant(await getOrm(), tenantId, (em) => getProfile({ em, tenantId })),
 );
 
+/** Whether the platform waits for its scheduled deletion (ADR 0015): its settings no longer change. */
+export async function isClosing(tenantId: string): Promise<boolean> {
+  return (await platformProfile(tenantId)).deletionDueAt !== null;
+}
+
+/** Where a platform scheduled for deletion can still export its data or cancel (ADR 0015). */
+export const DATA_SETTINGS_PATH = '/admin/settings/data';
+
 /**
  * The signed-in creator's session and platform, or a redirect: to the login page without a session (ADR 0012), to
- * onboarding until the platform exists and its required steps are done (ADR 0014). Use it instead of
- * `requireSession()` in every panel layout, page and server action.
+ * onboarding until the platform exists and its required steps are done (ADR 0014), and to the data settings while
+ * its deletion is scheduled (ADR 0015). Use it instead of `requireSession()` in every panel layout, page and server
+ * action; only the screens that stay open during the deletion pass `whileDeleting`.
  */
-export async function requirePlatform() {
+export async function requirePlatform(options: { whileDeleting?: boolean } = {}) {
   const session = await requireSession();
   const tenantId = tenantIdOf(session);
   if (!tenantId) redirect(ONBOARDING_PATH);
   const profile = await platformProfile(tenantId);
   if (!isSetUp(profile)) redirect(ONBOARDING_PATH);
+  if (profile.deletionDueAt && !options.whileDeleting) redirect(DATA_SETTINGS_PATH);
   return { session, tenantId, profile };
 }

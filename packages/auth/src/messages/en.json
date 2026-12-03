@@ -6,5 +6,13 @@
   "resetPassword": {
     "subject": "Set a new password",
     "text": "Hi {name},\n\nset a new password for your OpenEduro account:\n{url}\n\nThe link is valid for 1 hour. If you did not ask for it, ignore this email."
+  },
+  "confirmNewEmail": {
+    "subject": "Confirm your new email address",
+    "text": "Hi {name},\n\nconfirm that this is your new email address for signing in to OpenEduro:\n{url}\n\nThe address changes only after you open the link. If you are not changing your address, ignore this email."
+  },
+  "emailChangeRequested": {
+    "subject": "Your account's email address is changing",
+    "text": "Hi {name},\n\nsomeone signed in to your OpenEduro account asked to change its email address to {newEmail}. It changes once the link sent to the new address is opened.\n\nIf this was not you, change your password right away and sign out your other devices in the account settings."
   }
 }

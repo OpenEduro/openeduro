@@ -344,5 +344,175 @@
       "postalCode": "Format: 00-000.",
       "unexpected": "Saving failed. Check your connection and try again."
     }
+  },
+  "account": {
+    "title": "My account",
+    "profile": "Profile",
+    "name": "Full name",
+    "counter": "{count}/{max}",
+    "email": "Sign-in email",
+    "emailHint": "After a change we send a confirmation link to the new address.",
+    "emailPending": "We sent a link to {email}. The address changes once it is opened.",
+    "emailChanged": "Email address changed.",
+    "language": "Panel language",
+    "languages": {
+      "pl": "Polski",
+      "en": "English"
+    },
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "password": "Change password",
+    "currentPassword": "Current password",
+    "currentPasswordHint": "Only needed to change the password.",
+    "newPassword": "New password",
+    "repeatPassword": "Repeat the new password",
+    "passwordChanged": "Password changed. We signed out your other devices.",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "summary": "{count, plural, one {Fix # field to save.} other {Fix # fields to save.}}",
+    "signOut": "Sign out",
+    "twoFactor": {
+      "title": "Two-step verification",
+      "description": "Sign in with a code from an app (TOTP). Recommended for accounts with access to payments.",
+      "on": "On",
+      "off": "Off",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "password": "Password",
+      "passwordHint": "Confirm the change with your password.",
+      "continue": "Continue",
+      "scan": "Scan the QR code with Google Authenticator or a similar app, or type the key.",
+      "qr": "QR code for the authenticator app",
+      "secret": "Key: {secret}",
+      "code": "Code from the app",
+      "codeHint": "6 digits.",
+      "confirm": "Confirm",
+      "backupTitle": "Backup codes",
+      "backupDescription": "Keep them somewhere safe. Each works once when you do not have your phone. We will not show them again.",
+      "enabled": "Two-step verification is on.",
+      "disabled": "Two-step verification is off.",
+      "done": "I saved the codes",
+      "cancel": "Cancel",
+      "needsPassword": "You can turn on two-step verification once you set a password (via “Forgot password?” on the sign-in page).",
+      "googleNote": "Signing in with Google does not ask for this code. Turn on 2-Step Verification in your Google account too."
+    },
+    "google": {
+      "title": "Sign in with Google",
+      "connected": "Connected to a Google account.",
+      "notConnected": "Not connected.",
+      "connect": "Connect Google",
+      "disconnect": "Disconnect",
+      "disconnected": "We disconnected Google.",
+      "needsPassword": "To disconnect Google, first set a password with “Forgot your password?” on the sign-in page.",
+      "linkFailed": "Could not connect Google. Use the Google account with the same email address as your OpenEduro account."
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "device": "Device",
+      "lastActive": "Last active",
+      "current": "this device",
+      "unknownDevice": "Unknown device",
+      "signOutOthers": "Sign out other devices",
+      "signedOutOthers": "We signed out your other devices."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+      "maxLength": "At most {max} characters (now {count}).",
+      "email": "Enter a valid email address, e.g. anna@domain.com.",
+      "letterAndDigit": "The password needs at least one letter and one digit.",
+      "mismatch": "The passwords do not match.",
+      "wrongPassword": "Wrong password.",
+      "sameEmail": "This is your current address.",
+      "code": "Wrong code. Check the time on your phone and try again.",
+      "tooManyAttempts": "Too many attempts. Try again in a moment.",
+      "sessionNotFresh": "For your security, sign in again and retry.",
+      "unexpected": "Saving failed. Check your connection and try again."
+    },
+    "shortcuts": "Keyboard shortcut “/” moves to the search"
+  },
+  "twoFactorLogin": {
+    "title": "Two-step verification",
+    "subtitle": "Enter the code from your authenticator app.",
+    "code": "Code from the app",
+    "backupCode": "Backup code",
+    "useBackup": "Use a backup code",
+    "useApp": "Use a code from the app",
+    "submit": "Verify",
+    "expired": "The sign-in expired or there were too many attempts.",
+    "signInAgain": "Sign in again"
+  },
+  "dashboardHome": {
+    "header": "{date} · {platform}",
+    "kpis": {
+      "title": "Key figures",
+      "revenue": "Revenue · 30 days",
+      "orders": "Orders · 30 days",
+      "students": "Active students",
+      "completion": "Average completion",
+      "none": "—"
+    },
+    "todo": {
+      "title": "To do",
+      "empty": "Nothing to do",
+      "emptyDescription": "Assignments to grade, reports and meetings will show up here."
+    },
+    "orders": {
+      "title": "Recent orders",
+      "empty": "No sales yet",
+      "emptyDescription": "Students' orders will show up here."
+    },
+    "courses": {
+      "title": "Your courses",
+      "empty": "No courses yet",
+      "emptyDescription": "Your courses will show up here with their students and completion."
+    }
+  },
+  "search": {
+    "title": "Search",
+    "results": "Results for “{query}”",
+    "noQuery": "Type what you are looking for",
+    "noQueryDescription": "Use the search field at the top. Shortcut: /",
+    "empty": "No results",
+    "emptyDescription": "Search will cover students, orders, courses and community posts once they are in the panel."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Your data belongs to you — export it at any time",
+    "nav": "Settings sections",
+    "sections": {
+      "data": "Data and privacy"
+    }
+  },
+  "privacy": {
+    "title": "Data and privacy",
+    "export": {
+      "title": "Data export",
+      "description": "You get a JSON file with your account and platform data. An archive with courses, students and files comes together with that data.",
+      "download": "Download data (JSON)"
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Deleting the account turns the platform off and deletes all data after 30 days. Export first.",
+      "confirmToggle": "I want to delete the account",
+      "platformName": "Type the platform name: {name}",
+      "acknowledge": "I understand that after 30 days the data is deleted for good.",
+      "submit": "Schedule the deletion",
+      "scheduled": "The account and the platform will be deleted on {date, date, long}. Until then you can cancel.",
+      "cancel": "Cancel the deletion"
+    },
+    "errors": {
+      "required": "This field is required.",
+      "nameMismatch": "Type the platform name exactly.",
+      "acknowledge": "Confirm that you understand the consequences.",
+      "unexpected": "Saving failed. Check your connection and try again.",
+      "forbidden": "Only the platform owner can delete it."
+    },
+    "summary": "{count, plural, one {Fix # field to continue.} other {Fix # fields to continue.}}"
   }
 }

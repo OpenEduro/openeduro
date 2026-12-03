@@ -1,8 +1,13 @@
 export { OrganizationProfile, OrganizationSeller } from './entity';
+export { deletionScheduled } from './events';
+export { exportOrganizationData, type OrganizationExport } from './export';
 export { organizationModule } from './module';
 export {
   ABOUT_SCHEMA,
   BRAND_SCHEMA,
+  DELETION_GRACE_DAYS,
+  cancelDeletion,
+  scheduleDeletion,
   LOCALE_SETTINGS_SCHEMA,
   getProfile,
   hideSetupList,

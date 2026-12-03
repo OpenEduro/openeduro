@@ -2,9 +2,10 @@
 
 import { AppShell, Button, Link, SidebarNav, TopbarSearch } from '@openeduro/ui';
 import { CircleHelp } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { isTypingTarget } from '../../../lib/shortcuts';
 
 const PRODUCT_NAME = 'OpenEduro';
 const focusRing =
@@ -19,18 +20,44 @@ function initials(name: string): string {
     .join('');
 }
 
+const SEARCH_PATH = '/admin/search';
+
+/** "/" moves the focus to the topbar search, unless the user is typing or turned the shortcut off (WCAG 2.1.4). */
+function useSearchShortcut(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (event.defaultPrevented || isTypingTarget(target)) return;
+      const input = document.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]');
+      // A hidden field (e.g. a collapsed topbar on a phone) cannot take the focus: keep the "/" then.
+      if (!input || input.getClientRects().length === 0) return;
+      event.preventDefault();
+      input.focus();
+    };
+    document.addEventListener('keydown', focusSearch);
+    return () => document.removeEventListener('keydown', focusSearch);
+  }, [enabled]);
+}
+
 /** The creator panel's shell (mockup `Main`): topbar and grouped menu around every `/admin` page. */
 export function CreatorShell({
   userName,
   helpUrl,
+  searchShortcut,
   children,
 }: {
   userName: string;
   helpUrl: string;
+  searchShortcut: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('web.shell');
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const query = pathname === SEARCH_PATH ? (searchParams.get('q') ?? '') : '';
+  useSearchShortcut(searchShortcut);
   return (
     <AppShell
       labels={{ skipToContent: t('skipToContent'), openMenu: t('menu'), closeMenu: t('closeMenu') }}
@@ -50,9 +77,11 @@ export function CreatorShell({
       }
       search={
         <TopbarSearch
-          action="/admin/search"
+          key={query}
+          action={SEARCH_PATH}
           label={t('search')}
           placeholder={t('searchPlaceholder')}
+          defaultValue={query}
         />
       }
       actions={
