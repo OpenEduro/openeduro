@@ -14,5 +14,13 @@
   "emailChangeRequested": {
     "subject": "Zmiana adresu e-mail konta",
     "text": "Cześć {name},\n\nktoś zalogowany na Twoje konto w OpenEduro poprosił o zmianę adresu e-mail na {newEmail}. Adres zmieni się, gdy ktoś kliknie link wysłany na nowy adres.\n\nJeśli to nie Ty, od razu zmień hasło i wyloguj inne urządzenia w ustawieniach konta."
+  },
+  "deletionScheduled": {
+    "subject": "Zlecono usunięcie platformy {platform}",
+    "text": "Cześć {name},\n\nzlecono usunięcie platformy {platform} w OpenEduro. Platforma jest już zamknięta. Usuniemy ją na stałe, razem z kontami i wszystkimi danymi.\n\nTermin usunięcia: {date}.\n\nDo tego czasu możesz anulować usunięcie i pobrać dane:\n{url}\n\nJeśli to nie Ty, od razu anuluj usunięcie i zmień hasło."
+  },
+  "deletionCancelled": {
+    "subject": "Anulowano usunięcie platformy {platform}",
+    "text": "Cześć {name},\n\nusunięcie platformy {platform} w OpenEduro zostało anulowane. Platforma znów działa, a dane zostają.\n\nJeśli to nie Ty, zmień hasło i sprawdź aktywne sesje w ustawieniach konta."
   }
 }

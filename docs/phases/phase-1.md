@@ -435,3 +435,43 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Phase 3: payments cancel students' subscriptions when a deletion is scheduled.
   - Phase 7: the full ZIP export and import.
   - The 1.6b follow-up (`organization_seller` in the deletion) is covered by `deleteTenantData`.
+
+## 2026-12-03 — 1.7b Account follow-ups: Google 2FA and deletion notices
+
+- **Item:** 1.7b (developer's decisions after the 1.7 review: "2FA także przy Google", an email when the deletion is requested or cancelled).
+- **Change:** PR (this branch, `feat/1.7b-google-2fa-deletion-notices`).
+- **Built:**
+  - `packages/auth`:
+    - `requireSecondFactorAfterSocialSignIn`: after a Google callback for someone with 2FA on, the new session is removed and the plugin's pending second step is started, then the browser goes to `/login/two-factor` (ADR 0016); `twoFactorCookieMaxAge` set to the same 10 minutes;
+    - sign-in with a Google id token is refused (`ID_TOKEN_SIGN_IN_DISABLED`);
+    - `auth.sendDeletionNotice()`: emails every owner (not admins or members) in their panel language, with the due time in the platform's time zone and a link to "Dane i RODO"; templates `deletionScheduled` / `deletionCancelled` in PL and EN;
+    - `authEmail` passes the values to the subject too.
+  - `modules/organization`: the events `organization.deletion-scheduled` (at once), `organization.deletion-due` (delayed) and `organization.deletion-cancelled`, without payloads (ADR 0017, superseding the event part of ADR 0015).
+  - `packages/app`: `platform-deletion` deletes on `deletion-due` and emails the owners on `deletion-scheduled` and `deletion-cancelled`.
+  - `apps/web`: the data actions emit the new events; the 2FA section no longer says that Google sign-in skips the code.
+  - `packages/config`: `freshInstall.workerCommand` in the Playwright config starts a worker on the fresh database.
+  - ADR 0016, ADR 0017.
+- **Tests:**
+  - `packages/auth/test/google-two-factor.test.ts`: the real OAuth callback with Google's token endpoint replaced: code screen instead of a session, the code then signs in, the 5-attempt limit, no 2FA → straight in, linking unaffected, id token refused.
+  - `packages/auth/test/account.test.ts`: notices go to every owner in their language and time zone, not to admins or members.
+  - `packages/auth/test/account.test.ts` also: one failed send does not stop the others and the error has no address; an unknown time zone falls back to UTC.
+  - `packages/app/test/platform-deletion.test.ts`: the deletion runs on `deletion-due`; the notice jobs email the owner; no notice for a state that changed before the job ran.
+
+  All were written first and seen failing.
+  - E2E: `e2e/fresh-install/onboarding.spec.ts` checks both notices in Mailpit, sent by the worker the Playwright config now starts for the fresh installation. Google's own sign-in page cannot be driven by Playwright; the callback is covered by the integration test above and by TC-1.7-13 with a real Google account.
+  - Manual: `docs/test-cases/1.7-dashboard-account.md` TC-1.7-09 and 11 updated, TC-1.7-13 added.
+
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical findings.
+  - **Fixed:**
+    - a late or retried notice could contradict a newer state (requested after cancelled); notices now check the current deletion;
+    - one failed send stopped the notices to the other owners; all are tried, then the job fails with the SMTP codes only;
+    - an unknown time zone would fail every retry; the date falls back to UTC;
+    - a failure storing the pending 2FA state now fails the sign-in (the session is already gone);
+    - the id-token check refuses any `idToken` key; the redirect target is read with `Headers`;
+    - the request event carried the due time; events carry ids only (CLAUDE.md), so the listener reads it from the profile;
+    - a test fails when a plugin is added, because a plugin that creates sessions needs the 2FA check (ADR 0016).
+  - **Accepted (ADR 0016, 0017):** a retry can send an owner the same notice twice; deletions scheduled before this change (development databases only) must be scheduled again; a plugin that creates sessions another way needs the same 2FA check before it is installed.
+- **Deviations:** none from the approved 1.7b plan.
+- **Follow-ups:**
+  - Still open from 1.7: re-entering the password to schedule the deletion; letting the old address cancel an email change.
+  - After updating a database: `pnpm db:migrate` creates the new job queues before the worker starts.

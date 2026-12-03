@@ -46,12 +46,9 @@ function enableAnswer(data: unknown): { totpURI: string; backupCodes: string[] }
 export function TwoFactorSection({
   enabled: enabledAtLoad,
   hasPassword,
-  googleConnected,
 }: {
   enabled: boolean;
   hasPassword: boolean;
-  /** Better Auth asks for the code only after a password; Google sign-in relies on Google's own 2-step check. */
-  googleConnected: boolean;
 }) {
   const t = useTranslations('web.account.twoFactor');
   const tError = useTranslations('web.account.errors');
@@ -146,7 +143,6 @@ export function TwoFactorSection({
           <Badge variant={enabled ? 'success' : 'neutral'}>{enabled ? t('on') : t('off')}</Badge>
         </div>
         <p className="text-sm text-text-secondary">{t('description')}</p>
-        {googleConnected ? <p className="text-sm text-text-secondary">{t('googleNote')}</p> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {notice ? <Alert tone="error">{tError(notice)}</Alert> : null}

@@ -14,5 +14,13 @@
   "emailChangeRequested": {
     "subject": "Your account's email address is changing",
     "text": "Hi {name},\n\nsomeone signed in to your OpenEduro account asked to change its email address to {newEmail}. It changes once the link sent to the new address is opened.\n\nIf this was not you, change your password right away and sign out your other devices in the account settings."
+  },
+  "deletionScheduled": {
+    "subject": "Deletion of {platform} requested",
+    "text": "Hi {name},\n\nsomeone asked to delete the platform {platform} on OpenEduro. The platform is closed now. It will be deleted for good, with its accounts and all its data.\n\nDeletion date: {date}.\n\nUntil then you can cancel the deletion and download the data:\n{url}\n\nIf this was not you, cancel the deletion right away and change your password."
+  },
+  "deletionCancelled": {
+    "subject": "Deletion of {platform} cancelled",
+    "text": "Hi {name},\n\nthe deletion of the platform {platform} on OpenEduro was cancelled. The platform is open again and its data stays.\n\nIf this was not you, change your password and check the active sessions in the account settings."
   }
 }

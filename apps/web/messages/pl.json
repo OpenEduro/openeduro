@@ -398,8 +398,7 @@
       "disabled": "Weryfikacja dwuetapowa wyłączona.",
       "done": "Zapisałem kody",
       "cancel": "Anuluj",
-      "needsPassword": "Weryfikację dwuetapową włączysz po ustawieniu hasła (przez „Nie pamiętasz hasła?” na stronie logowania).",
-      "googleNote": "Logowanie przez Google nie prosi o ten kod. Włącz weryfikację dwuetapową także w koncie Google."
+      "needsPassword": "Weryfikację dwuetapową włączysz po ustawieniu hasła (przez „Nie pamiętasz hasła?” na stronie logowania)."
     },
     "google": {
       "title": "Logowanie przez Google",

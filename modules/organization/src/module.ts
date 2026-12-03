@@ -1,7 +1,7 @@
 import { defineModule } from '@openeduro/platform';
 import { OrganizationProfile, OrganizationSeller } from './entity';
 import { Migration20261203100000OrganizationProfile } from './migrations/Migration20261203100000OrganizationProfile';
-import { deletionScheduled } from './events';
+import { deletionCancelled, deletionDue, deletionScheduled } from './events';
 import { Migration20261203120000OrganizationBrandAndSeller } from './migrations/Migration20261203120000OrganizationBrandAndSeller';
 import { Migration20261203130000OrganizationDeletion } from './migrations/Migration20261203130000OrganizationDeletion';
 
@@ -24,5 +24,5 @@ export const organizationModule = defineModule({
       class: Migration20261203130000OrganizationDeletion,
     },
   ],
-  emits: [deletionScheduled],
+  emits: [deletionScheduled, deletionDue, deletionCancelled],
 });

@@ -1,6 +1,6 @@
 # 0015 — Platform deletion and data export
 
-- **Status:** Accepted
+- **Status:** Accepted. The event decision (one delayed `organization.deletion-scheduled`) is superseded by [ADR 0017](0017-deletion-events-and-owner-notices.md).
 - **Date:** 2026-12-03
 
 ## Context

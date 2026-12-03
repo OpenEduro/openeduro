@@ -18,6 +18,7 @@ import {
   type Auth,
   type EmailMessage,
 } from '../src/index';
+import { sendDeletionNotice } from '../src/deletion-notice';
 
 // PLAN 1.7, the account screen (mockup Account) and platform deletion (ADR 0015).
 
@@ -244,5 +245,99 @@ describe('deletePlatformAccounts (platform deletion, ADR 0015)', () => {
       }),
     ).not.toBeNull();
     expect(await session(owner.cookie)).toBeNull();
+  });
+});
+
+describe('sendDeletionNotice (owners hear about their platform deletion, ADR 0017)', () => {
+  async function platformWithTeam() {
+    const owner = await signedInUser();
+    const coOwner = await signedInUser();
+    const admin = await signedInUser();
+    const member = await signedInUser();
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.updateUser(coOwner.userId, { locale: 'en' });
+    const created = await call(
+      '/organization/create',
+      { name: 'Akademia Anny', slug: `notice-${randomUUID().slice(0, 8)}` },
+      owner.cookie,
+    );
+    const { id: organizationId } = (await created.json()) as { id: string };
+    for (const [person, role] of [
+      [coOwner, 'owner'],
+      [admin, 'admin'],
+      [member, 'member'],
+    ] as const) {
+      await auth.api.addMember({ body: { userId: person.userId, organizationId, role } });
+    }
+    return { organizationId, owner, coOwner, admin, member };
+  }
+
+  // Only what the notice sent: signing up emailed everyone a verification link before.
+  let sentBefore = 0;
+  const mailTo = (email: string) =>
+    outbox.slice(sentBefore).filter((message) => message.to === email);
+
+  it('tells every owner, in their language and the platform time zone, when the platform goes', async () => {
+    const { organizationId, owner, coOwner, admin, member } = await platformWithTeam();
+    sentBefore = outbox.length;
+
+    await auth.sendDeletionNotice(organizationId, {
+      kind: 'deletionScheduled',
+      dueAt: new Date('2027-01-02T11:00:00Z'),
+      timeZone: 'Europe/Warsaw',
+    });
+
+    const [polish] = mailTo(owner.email);
+    const [english] = mailTo(coOwner.email);
+    expect(polish?.subject).toBe('Zlecono usunięcie platformy Akademia Anny');
+    expect(polish?.text).toContain('2 stycznia 2027');
+    expect(polish?.text).toContain('12:00');
+    expect(polish?.text).toContain(`${BASE_URL}/admin/settings/data`);
+    expect(english?.subject).toBe('Deletion of Akademia Anny requested');
+    expect(english?.text).toContain('January 2, 2027');
+    expect(mailTo(admin.email)).toEqual([]);
+    expect(mailTo(member.email)).toEqual([]);
+  });
+
+  it('tells every owner when the deletion is cancelled', async () => {
+    const { organizationId, owner, coOwner, admin } = await platformWithTeam();
+    sentBefore = outbox.length;
+
+    await auth.sendDeletionNotice(organizationId, { kind: 'deletionCancelled' });
+
+    expect(mailTo(owner.email).map((message) => message.subject)).toEqual([
+      'Anulowano usunięcie platformy Akademia Anny',
+    ]);
+    expect(mailTo(coOwner.email).map((message) => message.subject)).toEqual([
+      'Deletion of Akademia Anny cancelled',
+    ]);
+    expect(mailTo(admin.email)).toEqual([]);
+  });
+
+  it('still tells the other owners when one send fails, then fails without the address', async () => {
+    const { organizationId, owner, coOwner } = await platformWithTeam();
+    const delivered: EmailMessage[] = [];
+    const email = {
+      send: async (message: EmailMessage) => {
+        if (message.to === owner.email) {
+          throw Object.assign(new Error(`550 mailbox ${owner.email} unavailable`), {
+            code: 'EENVELOPE',
+          });
+        }
+        delivered.push(message);
+      },
+    };
+
+    const sending = sendDeletionNotice(
+      { context: auth.$context, email, baseURL: BASE_URL, locale: 'pl' },
+      organizationId,
+      { kind: 'deletionScheduled', dueAt: new Date('2027-01-02T11:00:00Z'), timeZone: 'Mars/Base' },
+    );
+
+    await expect(sending).rejects.toThrow('Sending 1 deletion notice(s) failed (EENVELOPE)');
+    await expect(sending).rejects.not.toThrow(owner.email);
+    expect(delivered.map((message) => message.to)).toEqual([coOwner.email]);
+    // An unknown time zone falls back to UTC instead of failing every retry.
+    expect(delivered[0]?.text).toContain('UTC');
   });
 });

@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { createAuth, type Auth } from '@openeduro/auth';
+import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
 import { i18nModule, listOverrides, setOverride } from '@openeduro/i18n';
 import {
+  deletionCancelled,
+  deletionDue,
   deletionScheduled,
   getSeller,
   organizationModule,
+  saveLocaleSettings,
   saveSeller,
   scheduleDeletion,
 } from '@openeduro/organization';
@@ -13,11 +16,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platformDeletionModule } from '../src/platform-deletion';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
-// ADR 0015: the platform is deleted when the scheduled time comes, unless the deletion was cancelled.
+// ADR 0015, 0017: the platform is deleted when the scheduled time comes, unless the deletion was cancelled; its
+// owners hear about the request and the cancellation right away.
 
 let db: PlatformTestDatabase;
 let auth: Auth;
 const DAY = 24 * 60 * 60 * 1000;
+const outbox: EmailMessage[] = [];
 
 beforeAll(async () => {
   db = await createPlatformTestDatabase([
@@ -29,7 +34,7 @@ beforeAll(async () => {
     databaseUrl: db.appUrl,
     baseURL: 'http://localhost:3000',
     secret: 'test-secret-that-is-at-least-32-characters-long',
-    email: { send: async () => undefined },
+    email: { send: async (message) => void outbox.push(message) },
     organizationPolicy: () => true,
   });
 });
@@ -40,7 +45,7 @@ afterAll(async () => {
 });
 
 /** A creator with a platform that has data in two modules. */
-async function platformWithData(): Promise<{ tenantId: string; userId: string }> {
+async function platformWithData(): Promise<{ tenantId: string; userId: string; email: string }> {
   const email = `owner-${randomUUID()}@example.com`;
   const { user } = await auth.api.signUpEmail({
     body: { name: 'Anna Kowalska', email, password: 'Correct horse 42' },
@@ -60,15 +65,19 @@ async function platformWithData(): Promise<{ tenantId: string; userId: string }>
       city: 'Warszawa',
     });
   });
-  return { tenantId, userId: user.id };
+  return { tenantId, userId: user.id, email };
 }
 
-/** Runs the deletion job's listener the way the worker would, for the tenant that scheduled it. */
-async function runDeletionJob(tenantId: string): Promise<void> {
-  const [entry] = db.registry.listenersOf(deletionScheduled.name);
-  if (!entry) throw new Error('No listener for the deletion');
-  await withTenant(db.orm, tenantId, (em) => entry.listener.handle({}, { em, tenantId }));
+/** Runs this module's job listener for an event the way the worker would, for the tenant that emitted it. */
+async function runJob(eventName: string, tenantId: string, payload: unknown = {}): Promise<void> {
+  const entry = db.registry
+    .listenersOf(eventName)
+    .find((candidate) => candidate.moduleId === 'platform-deletion');
+  if (!entry) throw new Error(`No platform-deletion listener for ${eventName}`);
+  await withTenant(db.orm, tenantId, (em) => entry.listener.handle(payload, { em, tenantId }));
 }
+
+const runDeletionJob = (tenantId: string) => runJob(deletionDue.name, tenantId);
 
 async function remains(tenantId: string, userId: string) {
   const ctx = await auth.$context;
@@ -127,7 +136,7 @@ describe('platform deletion job (ADR 0015)', () => {
   });
 
   it('retries hourly for about a day, without growing delays', () => {
-    const [entry] = db.registry.listenersOf(deletionScheduled.name);
+    const [entry] = db.registry.listenersOf(deletionDue.name);
 
     expect(entry?.listener.job).toEqual({
       retryLimit: 24,
@@ -153,5 +162,54 @@ describe('platform deletion job (ADR 0015)', () => {
       organization: null,
       user: null,
     });
+  });
+});
+
+describe('deletion notices (ADR 0017)', () => {
+  it('emails the owner when the deletion is requested, with the date in the platform time zone', async () => {
+    const { tenantId, email } = await platformWithData();
+    // Due on 2 January 2027, 11:00 UTC: 12:00 in Warsaw.
+    await withTenant(db.orm, tenantId, async (em) => {
+      await saveLocaleSettings(
+        { em, tenantId },
+        { locale: 'pl', currency: 'PLN', timeZone: 'Europe/Warsaw' },
+      );
+      await scheduleDeletion({ em, tenantId }, new Date('2026-12-03T11:00:00Z'));
+    });
+    const sentBefore = outbox.length;
+
+    await runJob(deletionScheduled.name, tenantId);
+
+    const [notice, ...more] = outbox.slice(sentBefore);
+    expect(more).toEqual([]);
+    expect(notice).toMatchObject({ to: email, subject: 'Zlecono usunięcie platformy Akademia' });
+    expect(notice?.text).toContain('2 stycznia 2027 12:00');
+  });
+
+  it('emails the owner when the deletion is cancelled', async () => {
+    const { tenantId, email } = await platformWithData();
+    const sentBefore = outbox.length;
+
+    await runJob(deletionCancelled.name, tenantId);
+
+    expect(outbox.slice(sentBefore)).toMatchObject([
+      { to: email, subject: 'Anulowano usunięcie platformy Akademia' },
+    ]);
+  });
+
+  it('sends no stale notice when the deletion changed before the job ran', async () => {
+    const cancelled = await platformWithData();
+    const scheduledAgain = await platformWithData();
+    await withTenant(db.orm, scheduledAgain.tenantId, (em) =>
+      scheduleDeletion({ em, tenantId: scheduledAgain.tenantId }),
+    );
+    const sentBefore = outbox.length;
+
+    // Requested, then cancelled before the request's notice went out.
+    await runJob(deletionScheduled.name, cancelled.tenantId);
+    // Cancelled, then requested again before the cancellation's notice went out.
+    await runJob(deletionCancelled.name, scheduledAgain.tenantId);
+
+    expect(outbox.slice(sentBefore)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 export { OrganizationProfile, OrganizationSeller } from './entity';
-export { deletionScheduled } from './events';
+export { deletionCancelled, deletionDue, deletionScheduled } from './events';
 export { exportOrganizationData, type OrganizationExport } from './export';
 export { organizationModule } from './module';
 export {
