@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderMigration, tablesOf } from '../src/migration-source';
 
 // The statements MikroORM emits for a tenant-scoped entity (seen in `schemaDrift()`'s output).
-const NEW_TABLE = [
+const NEW_TABLE: [string, string, string, string, string, string] = [
   'create table "course" ("id" uuid not null, "tenant_id" uuid not null, "slug" varchar(80) not null, primary key ("id"))',
   'create index "course_tenant_id_index" on "course" ("tenant_id")',
   'alter table "course" add constraint "course_tenant_id_slug_unique" unique ("tenant_id", "slug")',
@@ -35,7 +35,7 @@ describe('renderMigration (ADR 0023)', () => {
   it('writes a migration class that adds each statement, quoting it safely', () => {
     const source = renderMigration({
       className: 'Migration20261204120000CourseInit',
-      statements: [NEW_TABLE[0]!, NEW_TABLE[5]!, 'select `${x}` as "back\\slash"'],
+      statements: [NEW_TABLE[0], NEW_TABLE[5], 'select `${x}` as "back\\slash"'],
     });
 
     expect(source).toContain("import { Migration } from '@mikro-orm/migrations';");

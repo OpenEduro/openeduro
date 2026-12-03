@@ -9,6 +9,7 @@
   },
   "scripts": {
     "migrate": "tsx src/cli/migrate.ts",
+    "migration": "tsx src/cli/migration.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/cli/seed.ts",
