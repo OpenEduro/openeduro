@@ -1,0 +1,486 @@
+// Browser-safe: client forms import this file, so it takes only types from the module and the platform (their
+// entry points load the database layer) and the rules from `@openeduro/courses/rules`.
+import type {
+  DeleteModuleInput,
+  LessonInput,
+  ModuleInput,
+  NewCourseInput,
+} from '@openeduro/courses';
+import {
+  COURSE_SLUG,
+  COURSE_SLUG_MAX_LENGTH,
+  COURSE_TITLE_MAX_LENGTH,
+  COURSE_TITLE_MIN_LENGTH,
+  LESSON_TITLE_MAX_LENGTH,
+  LESSON_TITLE_MIN_LENGTH,
+  MODULE_DESCRIPTION_MAX_LENGTH,
+  MODULE_TITLE_MAX_LENGTH,
+  MODULE_TITLE_MIN_LENGTH,
+  RELEASE_DAYS_MAX,
+  RELEASE_DAYS_MIN,
+  completionsFor,
+  coursePath,
+  isCalendarDate,
+  type CourseLanguage,
+  type CourseStatus,
+  type CourseVisibility,
+  type LessonCompletion,
+  type LessonKind,
+} from '@openeduro/courses/rules';
+import type { LimitDecision } from '@openeduro/platform';
+
+// What the course screens (PLAN 2.1, mockups NewCourse, CourseSettings, ModuleEditor, LessonEditor) show for each
+// field and each refusal of the courses module. Messages live under `web.courses.errors`; these helpers only pick
+// the key and its ICU values, and build what the module's schemas accept. The module checks everything again.
+
+export type CourseErrorKey =
+  | 'required'
+  | 'minLength'
+  | 'maxLength'
+  | 'slugFormat'
+  | 'slugFormatExample'
+  | 'slugTaken'
+  | 'chooseSource'
+  | 'number'
+  | 'integer'
+  | 'daysMin'
+  | 'daysMax'
+  | 'chooseTarget'
+  | 'nameMismatch'
+  | 'chooseDate'
+  | 'date'
+  | 'invalid'
+  | 'limitReached';
+
+export interface CourseFieldError {
+  key: CourseErrorKey;
+  values?: Record<string, number>;
+}
+
+export type FieldErrors<F extends string = string> = Partial<Record<F, CourseFieldError>>;
+
+/** Drops fields without an error, so `{}` means the form is valid. */
+function only<F extends string>(errors: Record<F, CourseFieldError | undefined>): FieldErrors<F> {
+  return Object.fromEntries(
+    Object.entries(errors).filter(([, error]) => error !== undefined),
+  ) as FieldErrors<F>;
+}
+
+/** A trimmed text with a length range; empty means "required" (the mockups' rule order). */
+function lengthError(value: string, min: number, max: number): CourseFieldError | undefined {
+  const text = value.trim();
+  if (text === '') return { key: 'required' };
+  if (text.length < min) return { key: 'minLength', values: { min } };
+  if (text.length > max) return { key: 'maxLength', values: { max, count: text.length } };
+  return undefined;
+}
+
+function optionalLengthError(value: string, max: number): CourseFieldError | undefined {
+  const length = value.trim().length;
+  return length > max ? { key: 'maxLength', values: { max, count: length } } : undefined;
+}
+
+function slugError(
+  slug: string,
+  formatKey: 'slugFormat' | 'slugFormatExample',
+): CourseFieldError | undefined {
+  const text = slug.trim();
+  if (text === '') return { key: 'required' };
+  if (text.length > COURSE_SLUG_MAX_LENGTH) {
+    return { key: 'maxLength', values: { max: COURSE_SLUG_MAX_LENGTH, count: text.length } };
+  }
+  return COURSE_SLUG.test(text) ? undefined : { key: formatKey };
+}
+
+/** Days typed by the creator, with a decimal comma read as a point (mockup rule `num`). */
+function daysNumber(value: string): number {
+  return Number(value.trim().replace(',', '.'));
+}
+
+function daysError(value: string): CourseFieldError | undefined {
+  if (value.trim() === '') return { key: 'required' };
+  const days = daysNumber(value);
+  if (!Number.isFinite(days)) return { key: 'number' };
+  if (!Number.isInteger(days)) return { key: 'integer' };
+  if (days < RELEASE_DAYS_MIN) return { key: 'daysMin', values: { min: RELEASE_DAYS_MIN } };
+  if (days > RELEASE_DAYS_MAX) return { key: 'daysMax', values: { max: RELEASE_DAYS_MAX } };
+  return undefined;
+}
+
+// ---- NewCourse -------------------------------------------------------------------------------------------------
+
+export interface NewCourseValues {
+  title: string;
+  slug: string;
+  language: string;
+  /** `empty` or `copy`. */
+  start: string;
+  /** The course to copy, when `start` is `copy`. */
+  sourceId: string;
+}
+
+export function newCourseErrors(
+  values: NewCourseValues,
+): FieldErrors<'title' | 'slug' | 'sourceId'> {
+  return only({
+    title: lengthError(values.title, COURSE_TITLE_MIN_LENGTH, COURSE_TITLE_MAX_LENGTH),
+    slug: slugError(values.slug, 'slugFormat'),
+    sourceId: values.start === 'copy' && !values.sourceId ? { key: 'chooseSource' } : undefined,
+  });
+}
+
+/** What `createCourse` gets; NEW_COURSE_SCHEMA checks the language and the source again. */
+export function newCoursePayload(values: NewCourseValues): NewCourseInput {
+  const course = {
+    title: values.title.trim(),
+    slug: values.slug.trim(),
+    language: values.language as CourseLanguage,
+  };
+  return values.start === 'copy'
+    ? { start: 'copy', ...course, sourceId: values.sourceId }
+    : { start: 'empty', ...course };
+}
+
+// ---- CourseSettings --------------------------------------------------------------------------------------------
+
+export interface CourseSettingsValues {
+  slug: string;
+  visibility: string;
+}
+
+export function courseSettingsErrors(values: CourseSettingsValues): FieldErrors<'slug'> {
+  return only({ slug: slugError(values.slug, 'slugFormatExample') });
+}
+
+/** The public address of a course as the creator will share it, e.g. `anna.openeduro.app/courses/kurs`. */
+export function courseAddressPreview(platformHost: string, slug: string): string {
+  return `${platformHost}${coursePath(slug.trim() || '…')}`;
+}
+
+// ---- ModuleEditor ----------------------------------------------------------------------------------------------
+
+export interface ModuleValues {
+  title: string;
+  description: string;
+  /** `immediately` or `days`. */
+  release: string;
+  days: string;
+}
+
+export function moduleErrors(values: ModuleValues): FieldErrors<'title' | 'description' | 'days'> {
+  return only({
+    title: lengthError(values.title, MODULE_TITLE_MIN_LENGTH, MODULE_TITLE_MAX_LENGTH),
+    description: optionalLengthError(values.description, MODULE_DESCRIPTION_MAX_LENGTH),
+    days: values.release === 'days' ? daysError(values.days) : undefined,
+  });
+}
+
+export function modulePayload(values: ModuleValues): ModuleInput {
+  const description = values.description.trim();
+  const module = { title: values.title.trim(), ...(description ? { description } : {}) };
+  return values.release === 'days'
+    ? { ...module, release: 'days', days: daysNumber(values.days) }
+    : { ...module, release: 'immediately' };
+}
+
+export function moduleValues(module: {
+  title: string;
+  description: string | null;
+  releaseAfterDays: number | null;
+}): ModuleValues {
+  return {
+    title: module.title,
+    description: module.description ?? '',
+    release: module.releaseAfterDays === null ? 'immediately' : 'days',
+    days: module.releaseAfterDays === null ? '' : String(module.releaseAfterDays),
+  };
+}
+
+export interface ModuleDeletionValues {
+  /** Keep the module, delete it moving its lessons, or delete it with its lessons. */
+  choice: 'keep' | 'move' | 'delete';
+  targetModuleId: string;
+  /** The module's name typed again before its lessons go too. */
+  confirmName: string;
+}
+
+export function moduleDeletionErrors(
+  values: ModuleDeletionValues,
+  moduleTitle: string,
+): FieldErrors<'targetModuleId' | 'confirmName'> {
+  const typed = values.confirmName.trim();
+  return only({
+    targetModuleId:
+      values.choice === 'move' && !values.targetModuleId ? { key: 'chooseTarget' } : undefined,
+    confirmName:
+      values.choice !== 'delete'
+        ? undefined
+        : typed === ''
+          ? { key: 'required' }
+          : typed === moduleTitle.trim()
+            ? undefined
+            : { key: 'nameMismatch' },
+  });
+}
+
+/** What `deleteModule` gets, or null when the module stays. */
+export function moduleDeletionPayload(values: ModuleDeletionValues): DeleteModuleInput | null {
+  if (values.choice === 'move') return { lessons: 'move', targetModuleId: values.targetModuleId };
+  return values.choice === 'delete' ? { lessons: 'delete' } : null;
+}
+
+// ---- Lessons ---------------------------------------------------------------------------------------------------
+
+export interface NewLessonValues {
+  title: string;
+  kind: string;
+}
+
+export function newLessonErrors(values: NewLessonValues): FieldErrors<'title'> {
+  return only({
+    title: lengthError(values.title, LESSON_TITLE_MIN_LENGTH, LESSON_TITLE_MAX_LENGTH),
+  });
+}
+
+export interface LessonValues {
+  title: string;
+  kind: LessonKind;
+  release: 'immediately' | 'days' | 'date';
+  days: string;
+  date: string;
+  completion: LessonCompletion;
+  freePreview: boolean;
+}
+
+export function lessonErrors(values: LessonValues): FieldErrors<'title' | 'days' | 'date'> {
+  const date = values.date.trim();
+  return only({
+    title: lengthError(values.title, LESSON_TITLE_MIN_LENGTH, LESSON_TITLE_MAX_LENGTH),
+    days: values.release === 'days' ? daysError(values.days) : undefined,
+    date:
+      values.release !== 'date'
+        ? undefined
+        : date === ''
+          ? { key: 'chooseDate' }
+          : isCalendarDate(date)
+            ? undefined
+            : { key: 'date' },
+  });
+}
+
+export function lessonPayload(values: LessonValues): LessonInput {
+  const lesson = {
+    title: values.title.trim(),
+    kind: values.kind,
+    completion: values.completion,
+    freePreview: values.freePreview,
+  };
+  if (values.release === 'days') {
+    return { ...lesson, release: 'days', days: daysNumber(values.days) };
+  }
+  if (values.release === 'date') return { ...lesson, release: 'date', date: values.date.trim() };
+  return { ...lesson, release: 'immediately' };
+}
+
+export function lessonValues(lesson: {
+  title: string;
+  kind: LessonKind;
+  completion: LessonCompletion;
+  freePreview: boolean;
+  releaseAfterDays: number | null;
+  releaseOn: string | null;
+}): LessonValues {
+  return {
+    title: lesson.title,
+    kind: lesson.kind,
+    release: lesson.releaseAfterDays !== null ? 'days' : lesson.releaseOn ? 'date' : 'immediately',
+    days: lesson.releaseAfterDays === null ? '' : String(lesson.releaseAfterDays),
+    date: lesson.releaseOn ?? '',
+    completion: lesson.completion,
+    freePreview: lesson.freePreview,
+  };
+}
+
+/** The lesson with another kind; a way of completing the new kind does not have becomes its default. */
+export function withKind(values: LessonValues, kind: LessonKind): LessonValues {
+  const allowed = completionsFor(kind);
+  return {
+    ...values,
+    kind,
+    completion: allowed.includes(values.completion)
+      ? values.completion
+      : (allowed[0] ?? values.completion),
+  };
+}
+
+// ---- Refusals --------------------------------------------------------------------------------------------------
+
+export type CourseNotice = 'noLessons' | 'notFound' | 'unexpected';
+
+/** How a refused save is shown: under fields, as a hosted edition's limit, or as a notice above the form. */
+export type CourseFailure =
+  | { kind: 'fields'; fields: FieldErrors }
+  | { kind: 'limit'; used: number; limit: number }
+  | { kind: 'notice'; notice: CourseNotice };
+
+const UNEXPECTED: CourseFailure = { kind: 'notice', notice: 'unexpected' };
+
+interface SchemaIssue {
+  path: readonly PropertyKey[];
+}
+
+/** An error's own fields, when it is the named error (checked by name: this file cannot import the classes). */
+function errorNamed(error: unknown, name: string): Record<string, unknown> | null {
+  return error instanceof Error && error.name === name
+    ? (error as Error & Record<string, unknown>)
+    : null;
+}
+
+/** The issues of a Zod error. */
+function schemaIssues(error: unknown): readonly SchemaIssue[] | null {
+  const issues = errorNamed(error, 'ZodError')?.issues;
+  return Array.isArray(issues) ? (issues as SchemaIssue[]) : null;
+}
+
+/** Turns what a courses action caught (CourseError, UsageLimitReached, ZodError or anything else) into its view. */
+export function courseFailure(error: unknown): CourseFailure {
+  const refusal = errorNamed(error, 'CourseError');
+  if (refusal) {
+    if (refusal.code === 'slug-taken') {
+      return { kind: 'fields', fields: { slug: { key: 'slugTaken' } } };
+    }
+    if (refusal.code === 'no-lessons') return { kind: 'notice', notice: 'noLessons' };
+    if (refusal.code === 'not-found') return { kind: 'notice', notice: 'notFound' };
+    return UNEXPECTED;
+  }
+  const limit = errorNamed(error, 'UsageLimitReached');
+  if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
+    return { kind: 'limit', used: limit.used, limit: limit.limit };
+  }
+  const issues = schemaIssues(error);
+  if (issues) {
+    const fields = Object.fromEntries(
+      issues
+        .map((issue) => issue.path[0])
+        .filter((field): field is string => typeof field === 'string')
+        .map((field) => [field, { key: 'invalid' } satisfies CourseFieldError]),
+    );
+    return Object.keys(fields).length > 0 ? { kind: 'fields', fields } : UNEXPECTED;
+  }
+  return UNEXPECTED;
+}
+
+// ---- Lists and the program -------------------------------------------------------------------------------------
+
+/** Courses per page of the list (mockup CourseList). */
+export const COURSE_LIST_PAGE_SIZE = 5;
+
+export function pageCount(total: number, pageSize = COURSE_LIST_PAGE_SIZE): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/** The numbers for the list's limit notice, or null: the open-source app always allows one more. */
+export function listLimit(decision: LimitDecision): { used: number; limit: number } | null {
+  return decision.allowed ? null : { used: decision.used, limit: decision.limit };
+}
+
+export type CourseBadge = 'draft' | 'published' | 'hidden' | 'private';
+
+/** A published course is shown by its visibility; a draft is a draft whatever it will be. */
+export function courseBadge(status: CourseStatus, visibility: CourseVisibility): CourseBadge {
+  if (status === 'draft') return 'draft';
+  return visibility === 'public' ? 'published' : visibility;
+}
+
+export type ReleaseMarker = { kind: 'days'; days: number } | { kind: 'date'; date: string } | null;
+
+export function releaseMarker(lesson: {
+  releaseAfterDays: number | null;
+  releaseOn: string | null;
+}): ReleaseMarker {
+  if (lesson.releaseAfterDays !== null) return { kind: 'days', days: lesson.releaseAfterDays };
+  return lesson.releaseOn ? { kind: 'date', date: lesson.releaseOn } : null;
+}
+
+export interface OutlineModule<L extends { id: string } = { id: string }> {
+  id: string;
+  lessons: readonly L[];
+}
+
+export interface LessonPlace {
+  moduleId: string;
+  index: number;
+}
+
+export type Direction = 'up' | 'down';
+
+/**
+ * Where ↑ or ↓ takes a lesson: one place within its module; from the top of a module to the end of the previous
+ * one, from the bottom to the start of the next. Null at the ends of the course.
+ */
+export function lessonStep(
+  modules: readonly OutlineModule[],
+  lessonId: string,
+  direction: Direction,
+): LessonPlace | null {
+  const moduleIndex = modules.findIndex((module) =>
+    module.lessons.some((lesson) => lesson.id === lessonId),
+  );
+  const module = modules[moduleIndex];
+  if (!module) return null;
+  const index = module.lessons.findIndex((lesson) => lesson.id === lessonId);
+  if (direction === 'up') {
+    if (index > 0) return { moduleId: module.id, index: index - 1 };
+    const previous = modules[moduleIndex - 1];
+    return previous ? { moduleId: previous.id, index: previous.lessons.length } : null;
+  }
+  if (index < module.lessons.length - 1) return { moduleId: module.id, index: index + 1 };
+  const next = modules[moduleIndex + 1];
+  return next ? { moduleId: next.id, index: 0 } : null;
+}
+
+/** Where ↑ or ↓ takes a module, or null at the ends. */
+export function moduleStep(
+  modules: readonly { id: string }[],
+  moduleId: string,
+  direction: Direction,
+): number | null {
+  const index = modules.findIndex((module) => module.id === moduleId);
+  if (index < 0) return null;
+  const target = direction === 'up' ? index - 1 : index + 1;
+  return target >= 0 && target < modules.length ? target : null;
+}
+
+/** `items` with `item` at `index`, clamped to the ends (as the module places it). */
+function placed<T>(items: readonly T[], item: T, index: number): T[] {
+  const rest = items.filter((other) => other !== item);
+  const at = Math.min(Math.max(index, 0), rest.length);
+  return [...rest.slice(0, at), item, ...rest.slice(at)];
+}
+
+/** The program with a lesson moved, as the server will order it; the original is left as it is. */
+export function movedLesson<L extends { id: string }, M extends OutlineModule<L>>(
+  modules: readonly M[],
+  lessonId: string,
+  place: LessonPlace,
+): M[] {
+  const lesson = modules.flatMap((module) => module.lessons).find((item) => item.id === lessonId);
+  if (!lesson) return [...modules];
+  return modules.map((module) => {
+    const rest = module.lessons.filter((item) => item.id !== lessonId);
+    if (module.id !== place.moduleId) {
+      return rest.length === module.lessons.length ? module : { ...module, lessons: rest };
+    }
+    return { ...module, lessons: placed(rest, lesson, place.index) };
+  });
+}
+
+/** The program with a module moved to `index`, clamped to the ends. */
+export function movedModule<M extends { id: string }>(
+  modules: readonly M[],
+  moduleId: string,
+  index: number,
+): M[] {
+  const module = modules.find((item) => item.id === moduleId);
+  return module ? placed(modules, module, index) : [...modules];
+}
