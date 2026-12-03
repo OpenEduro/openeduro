@@ -17,6 +17,7 @@
     "@mikro-orm/postgresql": "^7.2.13",
     "@openeduro/app": "workspace:*",
     "@openeduro/auth": "workspace:*",
+    "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/design-tokens": "workspace:*",
     "@openeduro/i18n": "workspace:*",

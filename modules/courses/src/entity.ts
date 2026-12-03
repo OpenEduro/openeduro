@@ -51,7 +51,7 @@ export const CourseModule = defineEntity({
       .primary()
       .onCreate(() => randomUUID()),
     ...tenantProperties,
-    course: () => p.manyToOne(Course).deleteRule('cascade'),
+    course: () => p.manyToOne(Course).deleteRule('cascade').index(),
     title: p.string().length(MODULE_TITLE_MAX_LENGTH),
     description: p.string().length(MODULE_DESCRIPTION_MAX_LENGTH).nullable(),
     position: p.integer(),
@@ -71,7 +71,7 @@ export const CourseLesson = defineEntity({
       .primary()
       .onCreate(() => randomUUID()),
     ...tenantProperties,
-    module: () => p.manyToOne(CourseModule).deleteRule('cascade'),
+    module: () => p.manyToOne(CourseModule).deleteRule('cascade').index(),
     title: p.string().length(LESSON_TITLE_MAX_LENGTH),
     kind: p.string().length(16),
     position: p.integer(),

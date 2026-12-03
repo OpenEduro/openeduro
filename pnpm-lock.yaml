@@ -199,6 +199,9 @@ importers:
       '@openeduro/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@openeduro/courses':
+        specifier: workspace:*
+        version: link:../../modules/courses
       '@openeduro/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -383,6 +386,9 @@ importers:
       '@openeduro/auth':
         specifier: workspace:*
         version: link:../auth
+      '@openeduro/courses':
+        specifier: workspace:*
+        version: link:../../modules/courses
       '@openeduro/i18n':
         specifier: workspace:*
         version: link:../i18n
