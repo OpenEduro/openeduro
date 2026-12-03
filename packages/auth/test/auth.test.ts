@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { withTenant } from '@openeduro/db';
+import { handleOAuthUserInfo } from 'better-auth/oauth2';
 import {
   createTestDatabase,
   testAppUrl,
@@ -66,7 +67,7 @@ function sessionCookie(response: Response): string {
 
 async function signUp(email: string, extra: Record<string, unknown> = {}): Promise<Response> {
   return call('/sign-up/email', {
-    body: { name: 'Anna Kowalska', email, password: PASSWORD, acceptTerms: true, ...extra },
+    body: { name: 'Anna Kowalska', email, password: PASSWORD, ...extra },
   });
 }
 
@@ -120,31 +121,16 @@ describe('sign up (ADR 0009)', () => {
     expect(await response.json()).toMatchObject({ code });
   });
 
-  it('rejects a sign-up without accepting the terms', async () => {
-    const response = await signUp(`terms-${randomUUID()}@example.com`, { acceptTerms: false });
+  it('signs up without a terms checkbox and records no acceptance it never showed (ADR 0013)', async () => {
+    const email = `no-terms-${randomUUID()}@example.com`;
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ code: 'TERMS_NOT_ACCEPTED' });
-  });
-
-  it('records the terms acceptance on email sign-up only', async () => {
-    const email = `consent-${randomUUID()}@example.com`;
-    await signUp(email);
-    const ctx = await auth.$context;
-    const other = await ctx.internalAdapter.createUser(
-      { name: 'Created elsewhere', email: `elsewhere-${randomUUID()}@example.com` },
-      { method: 'admin' },
-    );
+    const response = await signUp(email);
     const rows = await db.orm.em
       .getConnection()
-      .execute('select email, "termsAcceptedAt" from auth."user" where email in (?, ?)', [
-        email,
-        other.email,
-      ]);
-    const byEmail = Object.fromEntries(rows.map((r) => [r.email, r.termsAcceptedAt]));
+      .execute('select "termsAcceptedAt" from auth."user" where email = ?', [email]);
 
-    expect(byEmail[email]).toBeTruthy();
-    expect(byEmail[other.email]).toBeNull();
+    expect(response.status).toBe(200);
+    expect(rows[0]?.termsAcceptedAt).toBeNull();
   });
 
   it.each([
@@ -208,6 +194,25 @@ describe('sign in', () => {
     const response = await call('/sign-in/email', { body: { email, password: PASSWORD } });
 
     expect(response.status).toBe(403);
+  });
+
+  it('emails a new verification link when an unverified user signs in with the right password (ADR 0013)', async () => {
+    const email = `resend-${randomUUID()}@example.com`;
+    await signUp(email);
+    const sentTo = () => outbox.filter((m) => m.to === email).length;
+    const afterSignUp = sentTo();
+
+    await call('/sign-in/email', { body: { email, password: 'Wrong password 1' } });
+    const afterWrongPassword = sentTo();
+    const response = await call('/sign-in/email', {
+      body: { email, password: PASSWORD, callbackURL: '/login?verified=1' },
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+    expect(afterWrongPassword).toBe(afterSignUp);
+    expect(sentTo()).toBe(afterSignUp + 1);
+    expect(lastLinkTo(email)).toContain(`callbackURL=${encodeURIComponent('/login?verified=1')}`);
   });
 
   it('does not sign in automatically when the verification link is opened', async () => {
@@ -303,6 +308,33 @@ describe('account settings', () => {
 
   it('encrypts OAuth tokens at rest', () => {
     expect(auth.options.account?.encryptOAuthTokens).toBe(true);
+  });
+});
+
+describe('Google sign-in (ADR 0013)', () => {
+  it('never joins Google to an existing account with the same address on its own', async () => {
+    // Someone may have registered the victim's address with their own password; joining Google to that account
+    // would share it with them. The handler only reads the auth context on this path, so a bare one is enough.
+    const { email } = await verifiedUser();
+    const context = { context: await auth.$context } as unknown as Parameters<
+      typeof handleOAuthUserInfo
+    >[0];
+
+    const result = await handleOAuthUserInfo(context, {
+      userInfo: { id: 'google-1', email, name: 'Anna Kowalska', emailVerified: true },
+      account: { providerId: 'google', accountId: `google-${randomUUID()}` },
+    });
+
+    const accounts = await db.orm.em
+      .getConnection()
+      .execute(
+        'select "providerId" from auth.account where "userId" = (select id from auth."user" where email = ?)',
+        [email],
+      );
+
+    expect(result).toMatchObject({ error: 'account not linked', data: null });
+    expect(accounts.map((account) => account.providerId)).toEqual(['credential']);
+    expect(auth.options.account?.accountLinking?.disableImplicitLinking).toBe(true);
   });
 });
 

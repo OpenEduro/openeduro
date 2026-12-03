@@ -9,3 +9,8 @@ export function getAuth(): Auth {
   store.openeduroAuth ??= createAuth(authConfigFromEnv());
   return store.openeduroAuth;
 }
+
+/** "Continue with Google" shows only when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set (ADR 0009). */
+export function googleSignInEnabled(): boolean {
+  return Boolean(getAuth().options.socialProviders?.google);
+}

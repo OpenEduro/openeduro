@@ -22,6 +22,8 @@ export function schemaOptions(database: Pool) {
     plugins: [organization()],
     user: {
       additionalFields: {
+        // Kept so existing and new databases have the same columns. The open-source sign-up shows no terms and
+        // leaves it empty; an edition that shows terms at sign-up records the acceptance here (ADR 0013).
         termsAcceptedAt: { type: 'date', required: false, input: false },
       },
     },
@@ -124,7 +126,6 @@ const accountRules = (base: URL) =>
     if (ctx.path === SIGN_UP_EMAIL) {
       reject(nameProblem(String(body.name ?? '')));
       reject(passwordProblem(String(body.password ?? '')));
-      if (body.acceptTerms !== true) reject('TERMS_NOT_ACCEPTED');
       await rejectExistingAccount(ctx, String(body.email ?? ''));
     }
     if (NEW_PASSWORD_PATHS.has(ctx.path)) {
@@ -185,6 +186,8 @@ function buildAuth(config: AuthConfig, pool: Pool) {
     },
     emailVerification: {
       sendOnSignUp: true,
+      // A new link only for someone who knows the password, so nobody can flood another person's inbox (ADR 0013).
+      sendOnSignIn: true,
       // Off on purpose: someone may register an address they do not own; the owner who clicks the link must not
       // end up signed in to an account whose password the registrant knows (ADR 0009).
       autoSignInAfterVerification: false,
@@ -194,7 +197,12 @@ function buildAuth(config: AuthConfig, pool: Pool) {
         ),
     },
     ...(config.google ? { socialProviders: { google: config.google } } : {}),
-    account: { encryptOAuthTokens: true },
+    account: {
+      encryptOAuthTokens: true,
+      // Google never joins an existing account with the same address on its own: whoever registered that address
+      // may know its password. Linking happens on purpose from the account screen (ADR 0013).
+      accountLinking: { disableImplicitLinking: true },
+    },
     hooks: { before: accountRules(new URL(config.baseURL)) },
     databaseHooks: {
       session: {
@@ -215,16 +223,6 @@ function buildAuth(config: AuthConfig, pool: Pool) {
               ? { data: { ...session, activeOrganizationId: membership.organizationId } }
               : undefined;
           },
-        },
-      },
-      user: {
-        create: {
-          // Only email sign-up shows and enforces the terms (accountRules). Other paths, such as Google,
-          // leave the field empty until the user accepts the terms in the app.
-          before: async (user, context) =>
-            context?.path === SIGN_UP_EMAIL
-              ? { data: { ...user, termsAcceptedAt: new Date() } }
-              : undefined,
         },
       },
     },

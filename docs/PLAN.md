@@ -102,8 +102,8 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.2b Auth screens (after 1.4 and 1.5: they need i18n and the UI kit)
 
-- [ ] **Screens.** `Login`, `Register` (password strength, terms, "account already exists" message), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google. Validation reuses the rules exported by `@openeduro/auth`.
-- [ ] **Done when:** Playwright drives sign up → verify email → log in → reset password through the browser, including the error states from the mockups.
+- [x] **Screens.** `Login`, `Register` (password strength, "account already exists" message; no terms or newsletter checkbox in the open-source app, ADR 0013), `ForgotPassword` (does not reveal whether the account exists), `NewPassword` (expired-link variant). Continue with Google. Validation reuses the rules exported by `@openeduro/auth`.
+- [x] **Done when:** Playwright drives sign up → verify email → log in → reset password through the browser, including the error states from the mockups.
 
 ### 1.6 Onboarding and tenant setup
 
@@ -157,6 +157,8 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 - [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
 - [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail`.
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
+- [ ] **Creator's legal links.** The creator sets the terms and privacy policy URLs in the panel's settings; `Checkout`, `LeadMagnet` and the student sign-up show them where students accept them (ADR 0013).
+- [ ] **Marketing consent.** An optional, unticked "news and offers" checkbox on `Checkout`, `LeadMagnet` and `StudentAccount`. Each consent is stored with its time and the consent text (GDPR proof) and can be withdrawn; the mailing integration (Phase 4b) sends only to students who consented.
 - [ ] **Done when:** e2e in Stripe test mode covers buying a course with a coupon and an added offer, getting access, and a refund that removes access. Then run `/security-scan` and **open the private beta**.
 
 ## Phase 4 — Builder and Theme SDK (weeks 23–38)

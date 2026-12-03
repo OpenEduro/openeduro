@@ -294,6 +294,17 @@ describe('Form', () => {
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('shows an aside (a character counter) beside the label, outside the field name', () => {
+    render(
+      <FormField id="name" label="Full name" aside="5/80">
+        {(field) => <Input {...field} />}
+      </FormField>,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Full name' })).toBeTruthy();
+    expect(screen.getByText('5/80')).toBeTruthy();
+  });
+
   it('moves focus to the error summary after each failed save', () => {
     const errors = [{ fieldId: 'name', message: 'Enter a name' }];
     const form = (focusKey?: number) => (
