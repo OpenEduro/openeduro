@@ -1,0 +1,124 @@
+'use server';
+
+import { withTenant } from '@openeduro/db';
+import {
+  cancelDeletion,
+  deletionScheduled,
+  exportOrganizationData,
+  scheduleDeletion,
+} from '@openeduro/organization';
+import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { getAuth } from '../../../../../lib/auth';
+import { getBus } from '../../../../../lib/bus';
+import { getOrm } from '../../../../../lib/db';
+import { DATA_SETTINGS_PATH, requirePlatform } from '../../../../../lib/platform';
+import { deletionErrors, type DeletionErrors } from '../../../../../lib/privacy-forms';
+
+export type DeletionResult =
+  { ok: true } | { ok: false; fields: DeletionErrors } | { ok: false; failure: 'forbidden' };
+
+/** Only the owner may delete the platform or take the deletion back (ADR 0015). */
+async function ownerTenant(): Promise<{ tenantId: string; requestHeaders: Headers } | null> {
+  const { tenantId } = await requirePlatform({ whileDeleting: true });
+  const requestHeaders = await headers();
+  return (await getAuth().canDeleteOrganization(requestHeaders))
+    ? { tenantId, requestHeaders }
+    : null;
+}
+
+/**
+ * "Zleć usunięcie konta": the platform closes now and its data is deleted after the grace period by a delayed job
+ * in the worker (ADR 0015). The job is queued in the same transaction as the date, so neither exists alone.
+ */
+export async function requestDeletion(values: {
+  confirmName: string;
+  acknowledged: boolean;
+}): Promise<DeletionResult> {
+  const owner = await ownerTenant();
+  if (!owner) return { ok: false, failure: 'forbidden' };
+  const organization = await getAuth().api.getFullOrganization({
+    headers: owner.requestHeaders,
+    query: { organizationId: owner.tenantId },
+  });
+  if (!organization) return { ok: false, failure: 'forbidden' };
+  const fields = deletionErrors(
+    { confirmName: String(values.confirmName), acknowledged: values.acknowledged === true },
+    organization.name,
+  );
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
+  const bus = await getBus();
+  await withTenant(await getOrm(), owner.tenantId, async (em) => {
+    const context = { em, tenantId: owner.tenantId };
+    const due = await scheduleDeletion(context);
+    await bus.emit(context, deletionScheduled, {}, { startAfter: due });
+  });
+  revalidatePath('/admin', 'layout');
+  return { ok: true };
+}
+
+/** "Anuluj usunięcie": the platform opens again; the queued job then finds nothing to do. */
+export async function cancelPlatformDeletion(): Promise<DeletionResult> {
+  const owner = await ownerTenant();
+  if (!owner) return { ok: false, failure: 'forbidden' };
+  await withTenant(await getOrm(), owner.tenantId, (em) =>
+    cancelDeletion({ em, tenantId: owner.tenantId }),
+  );
+  revalidatePath(DATA_SETTINGS_PATH);
+  return { ok: true };
+}
+
+/** Bumped when the file's shape changes, so an import can tell versions apart. */
+const EXPORT_VERSION = 1;
+
+export type ExportResult = { ok: true; filename: string; json: string } | { ok: false };
+
+/**
+ * "Pobierz dane (JSON)" (PLAN 1.7): the account, the platform and its organization data as one file, for owners and
+ * admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
+ * (ADR 0015). A server action, not a route handler: route handlers are bundled apart from the pages, and the
+ * shared ORM would not know their copies of the entity classes.
+ */
+export async function exportData(): Promise<ExportResult> {
+  const { session, tenantId } = await requirePlatform({ whileDeleting: true });
+  const requestHeaders = await headers();
+  const auth = getAuth();
+  if (!(await auth.canManageOrganization(requestHeaders))) return { ok: false };
+  const organization = await auth.api.getFullOrganization({
+    headers: requestHeaders,
+    query: { organizationId: tenantId },
+  });
+  if (!organization) return { ok: false };
+  const data = await withTenant(await getOrm(), tenantId, (em) =>
+    exportOrganizationData({ em, tenantId }),
+  );
+  const exportedAt = new Date();
+  const user = session.user as typeof session.user & { locale?: string | null };
+  const body = {
+    format: 'openeduro-export',
+    version: EXPORT_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    account: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      locale: user.locale ?? null,
+      createdAt: user.createdAt,
+    },
+    platform: {
+      id: organization.id,
+      name: organization.name,
+      address: organization.slug,
+      createdAt: organization.createdAt,
+      ...data,
+    },
+  };
+  // Platform addresses are [a-z0-9-] already (ADR 0014); filtering again keeps the file name safe whatever is stored.
+  const slug = organization.slug.replace(/[^a-z0-9-]/g, '');
+  return {
+    ok: true,
+    filename: `openeduro-${slug}-${exportedAt.toISOString().slice(0, 10)}.json`,
+    json: JSON.stringify(body, null, 2),
+  };
+}

@@ -1,4 +1,9 @@
-export { deletePlatformAccounts, listUserSessions, type ListedSession } from './account';
+export {
+  deletePlatformAccounts,
+  listUserSessions,
+  MAX_LISTED_SESSIONS,
+  type ListedSession,
+} from './account';
 export {
   createAuth,
   isSafeRedirect,

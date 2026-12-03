@@ -9,7 +9,7 @@ import {
 } from '@openeduro/platform';
 
 /** A failed deletion (e.g. the database restarting) is retried for about a day before it needs attention. */
-const DELETION_RETRIES = { retryLimit: 10, retryDelaySeconds: 60 };
+const DELETION_RETRIES = { retryLimit: 24, retryDelaySeconds: 60 * 60 };
 
 /**
  * Deletes a platform when its scheduled deletion is due (ADR 0015): the tenant's rows in every installed module,

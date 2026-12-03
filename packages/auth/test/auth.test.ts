@@ -492,6 +492,30 @@ describe('organizations are tenants', () => {
     expect(deleted.status).toBe(404);
   });
 
+  it('lets only the owner delete a platform from the panel (ADR 0015)', async () => {
+    const owner = await verifiedUser();
+    const admin = await verifiedUser();
+    const created = await call('/organization/create', {
+      body: { name: 'Akademia', slug: `deleted-${randomUUID().slice(0, 8)}` },
+      cookie: owner.cookie,
+    });
+    const { id: organizationId } = (await created.json()) as { id: string };
+    const ctx = await auth.$context;
+    const adminUser = await ctx.internalAdapter.findUserByEmail(admin.email);
+    await auth.api.addMember({
+      body: { userId: adminUser?.user.id ?? '', organizationId, role: 'admin' },
+    });
+    await call('/organization/set-active', { body: { organizationId }, cookie: admin.cookie });
+
+    const ownerMay = await auth.canDeleteOrganization(new Headers({ cookie: owner.cookie }));
+    const adminMay = await auth.canDeleteOrganization(new Headers({ cookie: admin.cookie }));
+    const anonymousMay = await auth.canDeleteOrganization(new Headers());
+
+    expect(ownerMay).toBe(true);
+    expect(adminMay).toBe(false);
+    expect(anonymousMay).toBe(false);
+  });
+
   it('applies the platform rules when renaming or moving a platform', async () => {
     const { cookie } = await verifiedUser();
     await call('/organization/create', {

@@ -1,19 +1,32 @@
 import { randomUUID } from 'node:crypto';
-import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
+import { totpCode } from '@openeduro/testing/totp';
 import { expect, test, type Page } from '@playwright/test';
-import { clientIp, emailedLink } from '../support';
+import {
+  alertBox,
+  clientIp,
+  emailedLink,
+  emailedSubject,
+  expectAccessible,
+  hydrated,
+} from '../support';
 
-// PLAN item 1.6a: the onboarding wizard (mockups Onboarding1–8) on an empty installation: a second server with its
-// own database, because the open-source app allows one platform per installation (ADR 0014). The tests share that
-// installation, so they run in order.
+// PLAN items 1.6 and 1.7 on an empty installation: a second server with its own database, because the open-source
+// app allows one platform per installation (ADR 0014). The onboarding wizard (mockups Onboarding1–8) creates the
+// platform; its owner then changes the account (mockup Account), turns on two-step verification and schedules the
+// deletion (mockup DataPrivacy). The tests share that installation and its owner, so they run in order.
 test.describe.configure({ mode: 'serial' });
 test.use({ locale: 'pl-PL' });
 
 const PASSWORD = 'Correct horse 42';
+const NEW_PASSWORD = 'Battery staple 43';
 const PLATFORM = { name: 'Akademia Testowa', address: 'akademia-testowa' };
 
+/** The platform's owner from the first test; the account tests change her password and email address. */
+const owner = { email: '', password: PASSWORD };
+
 /** Signs up, confirms the email and signs in through the auth API, in the page's browser context. */
-async function newCreator(page: Page, baseURL: string, name: string): Promise<void> {
+async function newCreator(page: Page, baseURL: string, name: string): Promise<string> {
   const email = `onboarding-${randomUUID()}@example.com`;
   const headers = { origin: baseURL, 'x-forwarded-for': clientIp() };
   const signUp = await page.request.post('/api/auth/sign-up/email', {
@@ -27,29 +40,25 @@ async function newCreator(page: Page, baseURL: string, name: string): Promise<vo
     headers,
   });
   expect(signIn.status(), await signIn.text()).toBe(200);
+  return email;
 }
 
-/** No WCAG 2.2 AA violations in light and in dark mode. */
-async function expectAccessible(page: Page, label: string): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    // Switching the scheme on a loaded page starts colour transitions; measure the final colours.
-    await page.evaluate(() =>
-      Promise.all(
-        // A transition that another one replaces is cancelled, which rejects its promise.
-        document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
-      ),
-    );
-    const result = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
-      .analyze();
-    // The ids and the offending elements, so a failure says what to fix.
-    const violations = result.violations.map(
-      (v) => `${v.id}: ${v.nodes.map((node) => node.target.join(' ')).join(', ')}`,
-    );
-    expect(violations, `${label} (${colorScheme})`).toEqual([]);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
+/** Signs the owner in through the auth API, in the page's browser context. */
+async function signInAsOwner(page: Page, baseURL: string | undefined): Promise<void> {
+  const response = await page.request.post('/api/auth/sign-in/email', {
+    data: owner,
+    headers: { origin: baseURL ?? '', 'x-forwarded-for': clientIp() },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+/** Signs in on the login screen; with two-step verification on, it stops at the code screen. */
+async function signInOnScreen(page: Page): Promise<void> {
+  await page.goto('/login');
+  await hydrated(page.getByRole('button', { name: 'Zaloguj się' }));
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(owner.email);
+  await page.getByLabel('Hasło').fill(owner.password);
+  await page.getByRole('button', { name: 'Zaloguj się' }).click();
 }
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -63,7 +72,7 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   baseURL,
 }) => {
   const host = new URL(baseURL ?? '').host;
-  await newCreator(page, baseURL ?? '', 'Ewa Testowa');
+  owner.email = await newCreator(page, baseURL ?? '', 'Ewa Testowa');
 
   // Without a platform the panel sends the creator to the wizard.
   await page.goto('/admin');
@@ -237,6 +246,248 @@ test('a second creator cannot create another platform on this installation', asy
   });
   expect(created.status()).toBe(403);
 
-  await page.getByRole('button', { name: 'Wyloguj' }).click();
+  await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+/** Opens "Moje konto" once it reacts to input. */
+async function openAccount(page: Page): Promise<void> {
+  await page.goto('/admin/account');
+  await hydrated(page.getByRole('button', { name: /^(Zapisz zmiany|Save changes)$/ }));
+}
+
+const saveAccount = (page: Page) =>
+  page.getByRole('button', { name: /^(Zapisz zmiany|Save changes)$/ }).click();
+const status = (page: Page, text: string | RegExp) =>
+  page.getByRole('status').filter({ hasText: text });
+
+test('the owner changes the name, the panel language and the password', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await openAccount(page);
+  await expect(heading(page)).toHaveText('Moje konto');
+
+  const name = page.getByRole('textbox', { name: 'Imię i nazwisko' });
+  await name.fill('');
+  await saveAccount(page);
+  await expect(summary(page)).toContainText('Popraw 1 pole, aby zapisać.');
+  await expect(name).toHaveAccessibleDescription('To pole jest wymagane.');
+  await name.fill('Ewa Nowak');
+  await page.getByRole('combobox', { name: 'Język panelu' }).selectOption('en');
+  await saveAccount(page);
+
+  // The panel language belongs to the user and wins over the browser's (pl-PL here).
+  await expect(heading(page)).toHaveText('My account');
+  await expect(status(page, 'Changes saved')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ewa Nowak/ })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Panel language' }).selectOption('pl');
+  await saveAccount(page);
+  await expect(heading(page)).toHaveText('Moje konto');
+
+  // A wrong current password is marked on its field; the right one changes it.
+  const current = page.getByLabel('Obecne hasło');
+  await current.fill('Wrong horse 42');
+  await page.getByRole('textbox', { name: 'Nowe hasło', exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel('Powtórz nowe hasło').fill(NEW_PASSWORD);
+  await saveAccount(page);
+  await expect(current).toHaveAccessibleDescription(
+    'Wymagane tylko przy zmianie hasła. Nieprawidłowe hasło.',
+  );
+  await expect(current).toBeFocused();
+  await current.fill(owner.password);
+  await saveAccount(page);
+  await expect(status(page, 'Hasło zmienione. Wylogowaliśmy inne urządzenia.')).toBeVisible();
+  await expect(current).toHaveValue('');
+  owner.password = NEW_PASSWORD;
+  await expectAccessible(page, 'account after saving');
+});
+
+test('the owner sees the other device and signs it out', async ({ page, baseURL, playwright }) => {
+  await signInAsOwner(page, baseURL);
+  const phone = await playwright.request.newContext({
+    baseURL,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+  const signedIn = await phone.post('/api/auth/sign-in/email', {
+    data: owner,
+    headers: { origin: baseURL ?? '', 'x-forwarded-for': clientIp() },
+  });
+  expect(signedIn.status(), await signedIn.text()).toBe(200);
+
+  await openAccount(page);
+  const sessions = page.getByRole('region', { name: 'Aktywne sesje' });
+  await expect(sessions.getByRole('row').filter({ hasText: 'Safari · iOS' })).toHaveCount(1);
+  await expect(sessions.getByRole('row').filter({ hasText: '(to urządzenie)' })).toHaveCount(1);
+  await sessions.getByRole('button', { name: 'Wyloguj inne urządzenia' }).click();
+
+  await expect(status(page, 'Wylogowaliśmy inne urządzenia.')).toBeVisible();
+  await expect(sessions.getByRole('row').filter({ hasText: 'Safari · iOS' })).toHaveCount(0);
+  const phoneSession = await phone.get('/api/auth/get-session');
+  expect(await phoneSession.json()).toBeNull();
+  await phone.dispose();
+});
+
+test('the owner changes the sign-in address once the new one confirms it', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  const newEmail = `owner-${randomUUID()}@example.com`;
+  await openAccount(page);
+  const email = page.getByRole('textbox', { name: 'E-mail logowania' });
+  await email.fill(newEmail);
+  await saveAccount(page);
+
+  await expect(
+    status(page, `Wysłaliśmy link na ${newEmail}. Adres zmieni się po jego kliknięciu.`),
+  ).toBeVisible();
+  await expect(email).toHaveValue(owner.email);
+  // The current address hears about it too.
+  await emailedSubject(
+    page.request,
+    owner.email,
+    /^(Zmiana adresu e-mail konta|Your account's email address is changing)$/,
+  );
+  await page.goto(await emailedLink(page.request, newEmail, /\/api\/auth\/verify-email\?/));
+
+  await expect(page).toHaveURL(/\/admin\/account\?email=changed$/);
+  await expect(status(page, 'Adres e-mail zmieniony.')).toBeVisible();
+  await expect(email).toHaveValue(newEmail);
+  owner.email = newEmail;
+});
+
+test('the owner turns on two-step verification and signs in with a code or a backup code', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await openAccount(page);
+  const twoFactor = page.getByRole('region', { name: 'Weryfikacja dwuetapowa' });
+  await twoFactor.getByRole('button', { name: 'Włącz' }).click();
+
+  // The password first.
+  const password = twoFactor.getByLabel('Hasło');
+  await expect(password).toBeFocused();
+  await password.fill('Wrong horse 42');
+  await twoFactor.getByRole('button', { name: 'Dalej' }).click();
+  await expect(password).toHaveAccessibleDescription(
+    'Potwierdź zmianę hasłem. Nieprawidłowe hasło.',
+  );
+  await password.fill(owner.password);
+  await twoFactor.getByRole('button', { name: 'Dalej' }).click();
+
+  // Then the QR code (or the key) and one code from the app.
+  await expect(
+    twoFactor.getByRole('img', { name: 'Kod QR do aplikacji uwierzytelniającej' }),
+  ).toBeVisible();
+  const secret = ((await twoFactor.getByText(/^Klucz: /).textContent()) ?? '').replace(
+    'Klucz: ',
+    '',
+  );
+  const code = twoFactor.getByLabel('Kod z aplikacji');
+  await code.fill('12345');
+  await twoFactor.getByRole('button', { name: 'Potwierdź' }).click();
+  await expect(code).toHaveAccessibleDescription(
+    '6 cyfr. Nieprawidłowy kod. Sprawdź czas w telefonie i spróbuj ponownie.',
+  );
+  await expectAccessible(page, 'two-factor setup');
+  await code.fill(totpCode(secret));
+  await twoFactor.getByRole('button', { name: 'Potwierdź' }).click();
+
+  // The backup codes are shown once.
+  const backupCodes = await twoFactor
+    .getByRole('list', { name: 'Kody zapasowe' })
+    .getByRole('listitem')
+    .allTextContents();
+  expect(backupCodes).toHaveLength(10);
+  await twoFactor.getByRole('button', { name: 'Zapisałem kody' }).click();
+  await expect(twoFactor.getByText('Włączona')).toBeVisible();
+
+  // Signing in now asks for a code after the password.
+  await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await signInOnScreen(page);
+  await expect(page).toHaveURL(/\/login\/two-factor\?callbackURL=%2Fadmin$/);
+  await expect(heading(page)).toHaveText('Weryfikacja dwuetapowa');
+  await hydrated(page.getByRole('button', { name: 'Zweryfikuj' }));
+  const loginCode = page.getByRole('textbox', { name: 'Kod z aplikacji' });
+  await loginCode.fill('12345');
+  await page.getByRole('button', { name: 'Zweryfikuj' }).click();
+  await expect(loginCode).toHaveAccessibleDescription(
+    'Nieprawidłowy kod. Sprawdź czas w telefonie i spróbuj ponownie.',
+  );
+  await expectAccessible(page, 'two-factor sign-in');
+  await loginCode.fill(totpCode(secret));
+  await page.getByRole('button', { name: 'Zweryfikuj' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  // A backup code instead of the app.
+  await openAccount(page);
+  await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await signInOnScreen(page);
+  await expect(page).toHaveURL(/\/login\/two-factor/);
+  await hydrated(page.getByRole('button', { name: 'Użyj kodu zapasowego' }));
+  await page.getByRole('button', { name: 'Użyj kodu zapasowego' }).click();
+  const backupCode = page.getByRole('textbox', { name: 'Kod zapasowy' });
+  await expect(backupCode).toBeFocused();
+  await backupCode.fill(backupCodes[0] ?? '');
+  await page.getByRole('button', { name: 'Zweryfikuj' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  // Turning it off takes the password again.
+  await openAccount(page);
+  await twoFactor.getByRole('button', { name: 'Wyłącz' }).click();
+  await twoFactor.getByLabel('Hasło').fill(owner.password);
+  await twoFactor.getByRole('button', { name: 'Wyłącz' }).click();
+  await expect(status(page, 'Weryfikacja dwuetapowa wyłączona.')).toBeVisible();
+  await expect(twoFactor.getByText('Wyłączona')).toBeVisible();
+});
+
+test('the owner schedules the deletion, which closes the panel until it is cancelled', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin/settings/data');
+  const deletion = page.getByRole('region', { name: 'Usuń konto' });
+  await hydrated(deletion.getByRole('checkbox', { name: 'Chcę usunąć konto' }));
+  await deletion.getByRole('checkbox', { name: 'Chcę usunąć konto' }).click();
+  await deletion
+    .getByRole('textbox', { name: /^Wpisz nazwę platformy:/ })
+    .fill(` ${PLATFORM.name} `);
+  await deletion.getByRole('checkbox', { name: /^Rozumiem, że po 30 dniach/ }).click();
+  await deletion.getByRole('button', { name: 'Zleć usunięcie konta' }).click();
+
+  await expect(alertBox(page)).toContainText(
+    /^Konto i platforma zostaną usunięte \d{1,2} [a-ząćęłńóśźż]+ \d{4}/,
+  );
+  await expect(deletion).toHaveCount(0);
+  await expectAccessible(page, 'deletion scheduled');
+
+  // Until then the panel only offers the export, the cancellation and the account.
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/admin\/settings\/data$/);
+  await page.goto('/admin/search?q=kurs');
+  await expect(page).toHaveURL(/\/admin\/settings\/data$/);
+  await page.goto('/admin/account');
+  await expect(heading(page)).toHaveText('Moje konto');
+  await page.goto('/admin/settings/data');
+  await hydrated(page.getByRole('button', { name: 'Pobierz dane (JSON)' }));
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Pobierz dane (JSON)' }).click();
+  const exported = JSON.parse(await readFile((await (await downloading).path()) ?? '', 'utf8')) as {
+    account: { email: string };
+    platform: { name: string; profile: { deletionDueAt: string } };
+  };
+  expect(exported.account.email).toBe(owner.email);
+  expect(exported.platform.name).toBe(PLATFORM.name);
+  expect(exported.platform.profile.deletionDueAt).toBeTruthy();
+
+  await page.getByRole('button', { name: 'Anuluj usunięcie' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(heading(page)).toHaveText('Dzień dobry, Ewa');
 });

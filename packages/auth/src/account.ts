@@ -8,9 +8,20 @@ export interface ListedSession {
   current: boolean;
 }
 
+/** The account screen shows this many sessions: the current one and the most recently active others. */
+export const MAX_LISTED_SESSIONS = 20;
+
+interface StoredSession {
+  id: string;
+  userAgent?: string | null;
+  updatedAt: Date;
+}
+
 /**
- * The user's active sessions for the account screen, newest activity first. Read on the server: Better Auth's
- * `/list-sessions` returns session tokens to the browser and needs a fresh session (PLAN 1.7).
+ * The user's active sessions for the account screen: the current one first, then the others by latest activity.
+ * Read on the server: Better Auth's `/list-sessions` returns session tokens to the browser and needs a fresh
+ * session (PLAN 1.7). Its own listing stops at 100 sessions in no particular order, so the current one could be
+ * missing.
  */
 export async function listUserSessions(
   auth: Auth,
@@ -18,17 +29,30 @@ export async function listUserSessions(
   currentSessionId: string,
 ): Promise<ListedSession[]> {
   const ctx = await auth.$context;
-  const now = Date.now();
-  const sessions = await ctx.internalAdapter.listSessions(userId);
-  return sessions
-    .filter((session) => new Date(session.expiresAt).getTime() > now)
-    .map((session) => ({
-      id: session.id,
-      userAgent: session.userAgent ?? null,
-      lastActiveAt: new Date(session.updatedAt),
-      current: session.id === currentSessionId,
-    }))
-    .sort((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime());
+  const active = [
+    { field: 'userId', value: userId },
+    { field: 'expiresAt', value: new Date(), operator: 'gt' as const },
+  ];
+  const [current, newest] = await Promise.all([
+    ctx.adapter.findOne<StoredSession>({
+      model: 'session',
+      where: [{ field: 'id', value: currentSessionId }, ...active],
+    }),
+    ctx.adapter.findMany<StoredSession>({
+      model: 'session',
+      where: active,
+      sortBy: { field: 'updatedAt', direction: 'desc' },
+      limit: MAX_LISTED_SESSIONS,
+    }),
+  ]);
+  const others = newest.filter((session) => session.id !== currentSessionId);
+  const listed = current ? [current, ...others.slice(0, MAX_LISTED_SESSIONS - 1)] : others;
+  return listed.map((session) => ({
+    id: session.id,
+    userAgent: session.userAgent ?? null,
+    lastActiveAt: new Date(session.updatedAt),
+    current: session.id === currentSessionId,
+  }));
 }
 
 /**

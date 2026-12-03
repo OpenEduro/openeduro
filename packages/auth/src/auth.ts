@@ -212,6 +212,20 @@ export function createAuth(config: AuthConfig) {
     policy({ userId, organizations: await countOrganizations(pool) });
   try {
     const auth = buildAuth(config, pool, mayCreate);
+    const mayOnOrganization =
+      (action: 'update' | 'delete') =>
+      async (headers: Headers): Promise<boolean> => {
+        try {
+          const result = await auth.api.hasPermission({
+            headers,
+            body: { permissions: { organization: [action] } },
+          });
+          return result.success;
+        } catch {
+          // Not signed in, no active organization, or no longer a member.
+          return false;
+        }
+      };
     return Object.assign(auth, {
       close: () => pool.end(),
       /** The organization policy for this user, e.g. to explain on screen why they cannot create one. */
@@ -220,18 +234,12 @@ export function createAuth(config: AuthConfig) {
        * Whether the signed-in user may change their active organization's settings: a current member with the
        * `organization:update` permission (owner or admin).
        */
-      canManageOrganization: async (headers: Headers): Promise<boolean> => {
-        try {
-          const result = await auth.api.hasPermission({
-            headers,
-            body: { permissions: { organization: ['update'] } },
-          });
-          return result.success;
-        } catch {
-          // Not signed in, no active organization, or no longer a member.
-          return false;
-        }
-      },
+      canManageOrganization: mayOnOrganization('update'),
+      /**
+       * Whether the signed-in user may export and schedule the deletion of their active organization: the owner
+       * (`organization:delete`). The deletion itself runs in the worker, never over Better Auth's API (ADR 0015).
+       */
+      canDeleteOrganization: mayOnOrganization('delete'),
     });
   } catch (error) {
     void pool.end();

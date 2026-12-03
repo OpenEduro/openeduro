@@ -1,4 +1,5 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
@@ -29,6 +30,68 @@ export async function emailedLink(
   }
   throw new Error(`No email with a link matching ${linkPath} for ${to}`);
 }
+
+/** Waits for an email to `to` in Mailpit whose subject matches, for messages without a link to follow. */
+export async function emailedSubject(
+  request: APIRequestContext,
+  to: string,
+  subject: RegExp,
+): Promise<string> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `to:"${to}"` },
+    });
+    expect(search.ok(), `Mailpit search failed (${search.status()}); is Mailpit running?`).toBe(
+      true,
+    );
+    const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+    const found = messages.find((message) => subject.test(message.Subject));
+    if (found) return found.Subject;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`No email with a subject matching ${subject} for ${to}`);
+}
+
+/** No WCAG 2.2 AA violations in light and in dark mode. */
+export async function expectAccessible(page: Page, label: string): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    // Switching the scheme on a loaded page starts colour transitions; measure the final colours.
+    await page.evaluate(() =>
+      Promise.all(
+        // A transition that another one replaces is cancelled, which rejects its promise.
+        document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    );
+    const result = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    // The ids and the offending elements, so a failure says what to fix.
+    const violations = result.violations.map(
+      (v) => `${v.id}: ${v.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+    );
+    expect(violations, `${label} (${colorScheme})`).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+/**
+ * Waits until React has hydrated the element, so its handlers run. A click that lands before that is lost (React does
+ * not replay a form submission), and a test is quicker than any person. Reads React's own marker on the element.
+ */
+export async function hydrated(locator: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      locator.evaluate((element) =>
+        Object.keys(element).some((key) => key.startsWith('__reactProps$')),
+      ),
+    )
+    .toBe(true);
+}
+
+/** The page's own alerts; Next.js keeps an (empty) route announcer with the same role. */
+export const alertBox = (page: Page) =>
+  page.getByRole('alert').and(page.locator(':not(#__next-route-announcer__)'));
 
 /**
  * A random client IP per test from the IPv6 documentation range (2001:db8::/32). Rate-limit entries live for

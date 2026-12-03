@@ -13,6 +13,7 @@ import {
   createAuth,
   deletePlatformAccounts,
   listUserSessions,
+  MAX_LISTED_SESSIONS,
   migrateAuth,
   type Auth,
   type EmailMessage,
@@ -174,6 +175,24 @@ describe('listUserSessions (the account screen)', () => {
         ['current', 'id', 'lastActiveAt', 'userAgent'].sort(),
       );
     }
+  });
+
+  it('keeps the current session and the newest others when there are many', async () => {
+    const { userId, cookie } = await signedInUser();
+    const current = (await (await call('/get-session', undefined, cookie)).json()) as {
+      session: { id: string };
+    };
+    const ctx = await auth.$context;
+    // More than Better Auth's default page of 100, all newer than the current session.
+    for (let index = 0; index < 105; index += 1) {
+      await ctx.internalAdapter.createSession(userId);
+    }
+
+    const sessions = await listUserSessions(auth, userId, current.session.id);
+
+    expect(sessions).toHaveLength(MAX_LISTED_SESSIONS);
+    expect(sessions[0]).toMatchObject({ id: current.session.id, current: true });
+    expect(sessions.filter((listed) => listed.current)).toHaveLength(1);
   });
 });
 

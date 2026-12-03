@@ -23,6 +23,15 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
+      {
+        source: '/login/two-factor',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+      // The panel changes passwords, 2FA and deletes the platform: no other site may frame it (PLAN 1.7).
+      { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
     ];
   },
   transpilePackages: [
