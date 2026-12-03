@@ -22,36 +22,24 @@ export const JOB_RETENTION = {
   deleteAfterSeconds: DAY,
 } as const;
 
-/** How often the worker expires stuck jobs (monitor) and deletes old ones (maintenance), ADR 0021. */
-const MAINTENANCE_INTERVALS = {
-  superviseIntervalSeconds: MINUTE,
-  monitorIntervalSeconds: MINUTE,
-  maintenanceIntervalSeconds: HOUR,
-} as const;
-
-export interface JobQueueOptions {
-  /** Run the queue maintenance on a timer (the worker does; ADR 0021). */
-  maintenance?: boolean;
-}
-
 /**
  * A pg-boss instance for the application role: it never creates or migrates its schema (the owner does that in
- * `pnpm db:migrate`) and does no scheduling. With `maintenance` it expires stuck jobs and deletes old ones
- * (ADR 0021). Whatever would need more rights than the role has stays off in every instance, so a maintenance
- * pass can never fail on them: index rebuilds (DDL) and the warning, queue statistics and vacuum checks.
+ * `pnpm db:migrate`), does no scheduling and arms none of pg-boss's own timers (`supervise: false`; its flow poll
+ * would write `pgboss.version`). The worker drives the maintenance with `boss.supervise()` (ADR 0021): a pass
+ * expires stuck jobs at most once a minute and deletes old ones at most once an hour per queue. Whatever would
+ * need more rights than the role has is off, so a pass never fails on it: index rebuilds (DDL) and the warning,
+ * queue statistics and vacuum checks.
  */
-export async function startJobQueue(
-  databaseUrl: string,
-  { maintenance = false }: JobQueueOptions = {},
-): Promise<PgBoss> {
+export async function startJobQueue(databaseUrl: string): Promise<PgBoss> {
   const boss = new PgBoss({
     connectionString: databaseUrl,
     schema: JOB_SCHEMA,
     migrate: false,
     createSchema: false,
     schedule: false,
-    supervise: maintenance,
-    ...MAINTENANCE_INTERVALS,
+    supervise: false,
+    monitorIntervalSeconds: MINUTE,
+    maintenanceIntervalSeconds: HOUR,
     reindex: false,
     persistWarnings: false,
     persistQueueStats: false,

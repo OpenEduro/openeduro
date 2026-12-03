@@ -78,7 +78,7 @@ async function jobState(db: PlatformTestDatabase, id: string): Promise<string | 
 
 /** One maintenance pass by the worker's job queue, connected as the application role (ADR 0021). */
 async function superviseAsApp(db: PlatformTestDatabase): Promise<void> {
-  const boss = await startJobQueue(db.appUrl, { maintenance: true });
+  const boss = await startJobQueue(db.appUrl);
   try {
     await boss.supervise();
   } finally {
@@ -207,7 +207,7 @@ describe('job queue maintenance (ADR 0021)', () => {
   it("logs pg-boss's warnings by their message only, never their data (SQL values)", async () => {
     const db = await database();
     const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const boss = await startJobQueue(db.appUrl, { maintenance: true });
+    const boss = await startJobQueue(db.appUrl);
     try {
       boss.emit('warning', {
         message: 'Warning: slow query',

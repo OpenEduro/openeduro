@@ -37,11 +37,26 @@ async function handleJob(
   try {
     await withTenant(orm, tenantId, (em) => listener.handle(payload.data, { em, tenantId }));
   } catch (error) {
-    const kind = error instanceof Error ? error.name : typeof error;
-    console.error(`Job ${job.id} on queue ${queue} failed (${kind})`);
+    console.error(`Job ${job.id} on queue ${queue} failed (${errorKind(error)})`);
     throw error;
   }
 }
+
+/** The error's class and, when it has one, its code (e.g. a PostgreSQL SQLSTATE): never its message. */
+function errorKind(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  const code: unknown = (error as { code?: unknown }).code;
+  return typeof code === 'string' || typeof code === 'number'
+    ? `${error.name} ${code}`
+    : error.name;
+}
+
+/**
+ * How often the worker asks for a maintenance pass. pg-boss claims each queue's monitor (every minute) and deletion
+ * (every hour) on its row, so asking more often than that only lets a pass start on time, and several workers
+ * never repeat one (ADR 0021).
+ */
+const MAINTENANCE_TICK_MS = 30_000;
 
 function logMaintenanceFailure(error: unknown): void {
   console.error(
@@ -51,9 +66,36 @@ function logMaintenanceFailure(error: unknown): void {
 }
 
 /**
- * Runs every `job` listener of the registry (ADR 0010) and the job queue maintenance (ADR 0021). A first pass runs
- * before any job is fetched, so a job whose expiry passed while no worker ran is retried at once instead of after
- * the first interval. Maintenance is housekeeping: a failed pass is logged and the worker still runs jobs.
+ * Runs pg-boss's maintenance pass now and then on every tick, one pass at a time; a failed pass is logged and the
+ * next tick tries again. The worker drives it instead of pg-boss's `supervise` option, which would also start
+ * pg-boss's flow poll: it writes `pgboss.version`, which the application role must not (ADR 0010, 0021).
+ */
+function startMaintenance(boss: PgBoss): { stop(): Promise<void> } {
+  let pass: Promise<void> | undefined;
+  const tick = (): void => {
+    if (pass) return;
+    pass = boss
+      .supervise()
+      .catch(logMaintenanceFailure)
+      .finally(() => {
+        pass = undefined;
+      });
+  };
+  tick();
+  const timer = setInterval(tick, MAINTENANCE_TICK_MS);
+  return {
+    async stop() {
+      clearInterval(timer);
+      await pass;
+    },
+  };
+}
+
+/**
+ * Runs every `job` listener of the registry (ADR 0010) and the job queue maintenance (ADR 0021). The first pass
+ * starts with the worker, so a job whose expiry passed while no worker ran is retried at once; it runs in the
+ * background, so a long first pass (e.g. deleting a backlog of old jobs) never delays the jobs. Maintenance is
+ * housekeeping: a failed pass is logged and the worker still runs jobs.
  */
 export async function startWorker({
   registry,
@@ -66,8 +108,7 @@ export async function startWorker({
   const orm = await connectApp({ clientUrl: databaseUrl, entities: [...registry.entities] });
   let boss: PgBoss | undefined;
   try {
-    boss = await startJobQueue(databaseUrl, { maintenance: true });
-    await boss.supervise().catch(logMaintenanceFailure);
+    boss = await startJobQueue(databaseUrl);
     for (const queue of registry.jobQueues) {
       const entry = registry.jobListener(queue);
       if (!entry) throw new Error(`No listener for job queue "${queue}"`);
@@ -81,9 +122,11 @@ export async function startWorker({
   }
 
   const running = boss;
+  const maintenance = startMaintenance(running);
   return {
     async stop() {
       try {
+        await maintenance.stop();
         await running.stop({ graceful: true });
       } finally {
         await orm.close(true);
