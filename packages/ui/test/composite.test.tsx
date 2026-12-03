@@ -55,6 +55,31 @@ describe('Dialog', () => {
 
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Email' }));
   });
+
+  it('lets the page put the focus elsewhere when it closes, e.g. when its trigger is gone', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Button>Add module</Button>
+        <Dialog
+          trigger={<Button>Edit</Button>}
+          title="Edit module"
+          closeLabel="Close"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            screen.getByRole('button', { name: 'Add module' }).focus();
+          }}
+        >
+          <Input aria-label="Name" />
+        </Dialog>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.keyboard('{Escape}');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add module' }));
+  });
 });
 
 describe('Snackbar', () => {
