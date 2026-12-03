@@ -319,7 +319,16 @@ function ModuleForm({
           <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-danger-foreground focus-visible:outline-2 focus-visible:outline-ring">
             {t('delete')}
           </summary>
-          <div ref={deletionRef} className="flex flex-col gap-4 border-t border-border p-3">
+          {/* Enter in the deletion's fields means its own button, never "Zapisz moduł". */}
+          <div
+            ref={deletionRef}
+            className="flex flex-col gap-4 border-t border-border p-3"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+              event.preventDefault();
+              void remove();
+            }}
+          >
             {lessonCount > 0 ? (
               <fieldset>
                 <legend id={`${ids}-choice`} className="mb-2 text-sm font-medium text-text-primary">
