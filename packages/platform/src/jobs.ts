@@ -58,6 +58,11 @@ export async function startJobQueue(
     monitorVacuum: false,
   });
   boss.on('error', (error: Error) => console.error('Job queue error:', error.message));
+  // pg-boss's warnings (slow query, backlog, paused queue) are not stored (ADR 0021); their data holds SQL values,
+  // so only the message is logged.
+  boss.on('warning', (warning: { message: string }) =>
+    console.warn('Job queue warning:', warning.message),
+  );
   await boss.start();
   return boss;
 }

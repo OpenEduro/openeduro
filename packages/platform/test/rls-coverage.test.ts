@@ -98,9 +98,23 @@ describe('job queue grants (ADR 0010)', () => {
         [APP_ROLE, APP_ROLE],
       );
 
-      expect(updatable).toEqual(
-        expect.arrayContaining(['monitor_claim_on', 'monitor_on', 'maintain_on', 'queued_count']),
-      );
+      // Exactly the claims and cached counters a pass writes; a column added by a pg-boss upgrade stays closed.
+      expect([...updatable].sort()).toEqual([
+        'active_count',
+        'blocked_count',
+        'deferred_count',
+        'failed_count',
+        'maintain_on',
+        'monitor_claim_on',
+        'monitor_on',
+        'queued_count',
+        'ready_count',
+        'ready_history',
+        'retained_count',
+        'retained_on',
+        'singletons_active',
+        'total_count',
+      ]);
       for (const setting of [
         'name',
         'policy',

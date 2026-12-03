@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createOrm, withTenant } from '@openeduro/db';
-import { afterEach, describe, expect, it } from 'vitest';
+import { APP_ROLE, createOrm, withTenant } from '@openeduro/db';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEventBus, migrateAll, startJobQueue, startWorker } from '../src/index';
 import { activityModule, Note, noteCreated, notesModule } from './fixtures';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
@@ -105,23 +105,35 @@ describe('job queue maintenance (ADR 0021)', () => {
     });
   });
 
-  it('brings a queue created before this change to the platform retention on the next migrate', async () => {
+  it('brings a queue created with another retention to the platform one on the next migrate, keeping its other settings', async () => {
     const db = await database();
-    // pg-boss's own defaults, as queues created by earlier versions of the app have them.
+    // Queues created by earlier versions of the app have pg-boss's defaults (or any older retention).
     await asOwner(
       db,
-      'update pgboss.queue set expire_seconds = ?, retention_seconds = ?, deletion_seconds = ? where name = ?',
-      [15 * 60, 14 * DAY, 7 * DAY, JOB_QUEUE],
+      'update pgboss.queue set expire_seconds = ?, retention_seconds = ?, deletion_seconds = ?, retry_limit = ? where name = ?',
+      [HOUR, DAY, 7 * DAY, 9, JOB_QUEUE],
     );
 
     await migrateAll({ adminUrl: db.adminUrl, appUrl: db.appUrl, registry: db.registry });
 
-    const [queue] = await asOwner<{ deletion_seconds: number }[]>(
+    const [queue] = await asOwner<
+      {
+        expire_seconds: number;
+        retention_seconds: number;
+        deletion_seconds: number;
+        retry_limit: number;
+      }[]
+    >(
       db,
-      'select deletion_seconds from pgboss.queue where name = ?',
+      'select expire_seconds, retention_seconds, deletion_seconds, retry_limit from pgboss.queue where name = ?',
       [JOB_QUEUE],
     );
-    expect(queue?.deletion_seconds).toBe(DAY);
+    expect(queue).toEqual({
+      expire_seconds: 15 * 60,
+      retention_seconds: 14 * DAY,
+      deletion_seconds: DAY,
+      retry_limit: 9,
+    });
   });
 
   it('retries a job left active by a worker that stopped, once it is past its expiry', async () => {
@@ -144,13 +156,14 @@ describe('job queue maintenance (ADR 0021)', () => {
     expect(await jobState(db, jobs('running'))).toBe('active');
   });
 
-  it('makes the worker retry the jobs a stopped worker left active as soon as it starts', async () => {
+  it('makes a starting worker retry the jobs whose expiry passed while no worker ran', async () => {
     const db = await database();
     const jobs = await queueJobs(db, ['left-by-crash']);
+    // A long retry delay keeps the retried job waiting, so the worker cannot run it before the check.
     await asOwner(
       db,
-      "update pgboss.job set state = 'active', started_on = now() - make_interval(secs => ?) where id = ?",
-      [HOUR, jobs('left-by-crash')],
+      "update pgboss.job set state = 'active', started_on = now() - make_interval(secs => ?), retry_delay = ? where id = ?",
+      [HOUR, HOUR, jobs('left-by-crash')],
     );
 
     const worker = await startWorker({ registry: db.registry, databaseUrl: db.appUrl });
@@ -158,6 +171,41 @@ describe('job queue maintenance (ADR 0021)', () => {
       expect(await jobState(db, jobs('left-by-crash'))).toBe('retry');
     } finally {
       await worker.stop();
+    }
+  });
+
+  it('starts the worker and logs the failure when a maintenance pass fails (e.g. before db:migrate granted it)', async () => {
+    const db = await database();
+    await asOwner(db, `revoke update on pgboss.queue from ${APP_ROLE}`);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const worker = await startWorker({ registry: db.registry, databaseUrl: db.appUrl });
+      await worker.stop();
+
+      expect(errors).toHaveBeenCalledWith(
+        'Job queue maintenance failed:',
+        expect.stringContaining('permission denied'),
+      );
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("logs pg-boss's warnings by their message only, never their data (SQL values)", async () => {
+    const db = await database();
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const boss = await startJobQueue(db.appUrl, { maintenance: true });
+    try {
+      boss.emit('warning', {
+        message: 'Warning: slow query',
+        data: { sql: 'select …', values: ['anna@example.com'] },
+      });
+
+      expect(warnings).toHaveBeenCalledWith('Job queue warning:', 'Warning: slow query');
+      expect(JSON.stringify(warnings.mock.calls)).not.toContain('anna@example.com');
+    } finally {
+      warnings.mockRestore();
+      await boss.stop({ graceful: false });
     }
   });
 
