@@ -53,6 +53,22 @@ async function queuedJobs(title: string): Promise<number> {
   }
 }
 
+/** When the queued job for this title may start, read as the owner. */
+async function startAfterOf(title: string): Promise<number | undefined> {
+  const admin = await createOrm({ clientUrl: db.adminUrl, entities: [] });
+  try {
+    const [row] = await admin.em
+      .getConnection()
+      .execute<{ start_after: string }[]>(
+        "select start_after from pgboss.job where name = ? and data->'payload'->>'title' = ?",
+        [JOB_QUEUE, title],
+      );
+    return row ? new Date(row.start_after).getTime() : undefined;
+  } finally {
+    await admin.close(true);
+  }
+}
+
 async function createNote(tenantId: string, title: string, fail = false): Promise<void> {
   await withTenant(db.orm, tenantId, async (em) => {
     const note = em.create(Note, { tenantId, title });
@@ -107,6 +123,34 @@ describe('event bus (ADR 0010)', () => {
     await expect(emit).rejects.toBeInstanceOf(z.ZodError);
     expect(await messagesOf(tenant)).toEqual([]);
     expect(await queuedJobs('bad')).toBe(0);
+  });
+
+  it('delays a job until startAfter (e.g. a deletion due in 30 days, ADR 0015)', async () => {
+    const tenant = randomUUID();
+    const due = new Date(Date.now() + 60 * 60 * 1000);
+
+    await withTenant(db.orm, tenant, async (em) => {
+      const note = em.create(Note, { tenantId: tenant, title: 'later' });
+      await em.flush();
+      await bus.emit(
+        { em, tenantId: tenant },
+        noteCreated,
+        { noteId: note.id, title: 'later' },
+        {
+          startAfter: due,
+        },
+      );
+    });
+    await createNote(tenant, 'now');
+    await eventually(
+      () => messagesOf(tenant),
+      (m) => m.includes('job: now'),
+    );
+
+    const startAfter = await startAfterOf('later');
+    expect(startAfter).toBeDefined();
+    expect(Math.abs((startAfter ?? 0) - due.getTime())).toBeLessThan(1000);
+    expect(await messagesOf(tenant)).not.toContain('job: later');
   });
 
   it('refuses to emit outside a tenant transaction', async () => {

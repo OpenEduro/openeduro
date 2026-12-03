@@ -57,6 +57,8 @@ export interface Profile {
   brandColor: string | null;
   /** The creator hid the "Dokończ konfigurację" list on the dashboard. */
   setupListHidden: boolean;
+  /** When the scheduled deletion runs; null when none is scheduled (ADR 0015). */
+  deletionDueAt: Date | null;
 }
 
 /** A stored value if it is one of `allowed` (rows are only written through the schemas above). */
@@ -84,7 +86,35 @@ export async function getProfile(context: TenantContext): Promise<Profile> {
     // It ends up in inline styles; only a #RRGGBB value written through BRAND_SCHEMA is handed out.
     brandColor: row?.brandColor && isHexColor(row.brandColor) ? row.brandColor : null,
     setupListHidden: Boolean(row?.setupListHiddenAt),
+    deletionDueAt: row?.deletionDueAt ? new Date(row.deletionDueAt) : null,
   };
+}
+
+/** Days between asking to delete the platform and the deletion (mockup DataPrivacy). */
+export const DELETION_GRACE_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Schedules the platform's deletion and returns when it runs. The caller emits `deletionScheduled` with that time,
+ * in the same transaction, so the worker runs the deletion then (ADR 0015).
+ */
+export async function scheduleDeletion(context: TenantContext, now = new Date()): Promise<Date> {
+  const deletionDueAt = new Date(now.getTime() + DELETION_GRACE_DAYS * DAY_MS);
+  await context.em.upsert(
+    OrganizationProfile,
+    { tenantId: context.tenantId, deletionDueAt },
+    { onConflictFields: ['tenantId'], onConflictMergeFields: ['deletionDueAt'] },
+  );
+  return deletionDueAt;
+}
+
+/** Cancels a scheduled deletion; the queued job then finds nothing due and does nothing. */
+export async function cancelDeletion(context: TenantContext): Promise<void> {
+  await context.em.nativeUpdate(
+    OrganizationProfile,
+    { tenantId: context.tenantId },
+    { deletionDueAt: null },
+  );
 }
 
 export async function saveAbout(context: TenantContext, input: AboutInput): Promise<void> {

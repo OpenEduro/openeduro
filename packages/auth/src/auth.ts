@@ -1,11 +1,12 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { organization } from 'better-auth/plugins';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { organization, twoFactor } from 'better-auth/plugins';
 import { Pool } from 'pg';
 import type { EmailSender } from './email';
 import { authEmail, type Locale } from './emails';
 import {
   nameProblem,
+  PANEL_LOCALES,
   passwordProblem,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -16,6 +17,8 @@ import {
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
 const SIGN_IN_MAX_ATTEMPTS = 5;
 const RESET_TOKEN_SECONDS = 60 * 60;
+/** The issuer authenticator apps show next to the account (2FA, PLAN 1.7). */
+const TOTP_ISSUER = 'OpenEduro';
 
 /** A pool whose queries resolve unqualified table names in the `auth` schema (ADR 0009). */
 export function authPool(connectionString: string): Pool {
@@ -26,9 +29,11 @@ export function authPool(connectionString: string): Pool {
 export function schemaOptions(database: Pool) {
   return {
     database,
-    plugins: [organization()],
+    plugins: [organization(), twoFactor({ issuer: TOTP_ISSUER })],
     user: {
       additionalFields: {
+        // The panel's language (mockup Account); it wins over the browser's (PLAN 1.7).
+        locale: { type: 'string', required: false, input: true },
         // Kept so existing and new databases have the same columns. The open-source sign-up shows no terms and
         // leaves it empty; an edition that shows terms at sign-up records the acceptance here (ADR 0013).
         termsAcceptedAt: { type: 'date', required: false, input: false },
@@ -171,6 +176,13 @@ const accountRules = (base: URL) =>
     if (ctx.path === '/update-user' && body.name !== undefined) {
       reject(nameProblem(String(body.name)));
     }
+    if (
+      ctx.path === '/update-user' &&
+      body.locale !== undefined &&
+      !PANEL_LOCALES.some((locale) => locale === body.locale)
+    ) {
+      reject('LOCALE_NOT_SUPPORTED');
+    }
     if (ctx.path === '/organization/create') {
       reject(platformNameProblem(String(body.name ?? '')));
       reject(platformAddressProblem(String(body.slug ?? '')));
@@ -242,11 +254,18 @@ function buildAuth(
     plugins: [
       organization({
         allowUserToCreateOrganization: (user) => mayCreateOrganization(user.id),
-        // Deleting a platform would orphan its tenant data and free the installation for another one; account
-        // and data deletion come with the DataPrivacy screen (PLAN 1.7, ADR 0014).
+        // Deleting a platform over the API would skip its tenant data; the DataPrivacy screen schedules the whole
+        // deletion instead (ADR 0015).
         disableOrganizationDeletion: true,
       }),
+      // Codes from an authenticator app; turned on only after the first correct code (PLAN 1.7).
+      twoFactor({ issuer: TOTP_ISSUER }),
     ],
+    user: {
+      ...schema.user,
+      // A new address gets a link; the change applies once it is opened, and the old address is told (hooks below).
+      changeEmail: { enabled: true },
+    },
     appName: 'OpenEduro',
     baseURL: config.baseURL,
     secret: config.secret,
@@ -277,9 +296,14 @@ function buildAuth(
       // Off on purpose: someone may register an address they do not own; the owner who clicks the link must not
       // end up signed in to an account whose password the registrant knows (ADR 0009).
       autoSignInAfterVerification: false,
-      sendVerificationEmail: async ({ user, url }) =>
+      sendVerificationEmail: async ({ user, url }, request) =>
         config.email.send(
-          authEmail('verifyEmail', { locale, to: user.email, name: user.name, url }),
+          authEmail(request?.url.includes('/change-email') ? 'confirmNewEmail' : 'verifyEmail', {
+            locale,
+            to: user.email,
+            name: user.name,
+            url,
+          }),
         ),
     },
     ...(config.google ? { socialProviders: { google: config.google } } : {}),
@@ -289,7 +313,26 @@ function buildAuth(
       // may know its password. Linking happens on purpose from the account screen (ADR 0013).
       accountLinking: { disableImplicitLinking: true },
     },
-    hooks: { before: accountRules(new URL(config.baseURL)) },
+    hooks: {
+      before: accountRules(new URL(config.baseURL)),
+      after: createAuthMiddleware(async (ctx) => {
+        // Someone with the session asked to move the account to another address: tell the current one, so a
+        // takeover does not go unnoticed (PLAN 1.7). Better Auth answers the same when the new address is taken.
+        if (ctx.path !== '/change-email' || ctx.context.returned instanceof APIError) return;
+        const session = await getSessionFromCtx(ctx);
+        const newEmail = (ctx.body as { newEmail?: unknown } | undefined)?.newEmail;
+        if (!session || typeof newEmail !== 'string') return;
+        sendInBackground(
+          config.email,
+          authEmail('emailChangeRequested', {
+            locale,
+            to: session.user.email,
+            name: session.user.name,
+            newEmail,
+          }),
+        );
+      }),
+    },
     databaseHooks: {
       session: {
         create: {

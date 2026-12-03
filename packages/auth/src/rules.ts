@@ -2,6 +2,9 @@
 // file must stay free of server-only imports: browsers load it through `@openeduro/auth/rules`.
 
 export const PASSWORD_MIN_LENGTH = 10;
+
+/** Languages of the panel a user can choose (the app's shipped messages, ADR 0011). */
+export const PANEL_LOCALES = ['pl', 'en'] as const;
 export const PASSWORD_MAX_LENGTH = 128;
 export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 80;

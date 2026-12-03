@@ -26,6 +26,8 @@ export const OrganizationProfile = defineEntity({
     timeZone: p.string().length(64).nullable(),
     brandColor: p.string().length(7).nullable(),
     setupListHiddenAt: p.datetime().nullable(),
+    /** When the scheduled deletion of the platform runs (ADR 0015); null when none is scheduled. */
+    deletionDueAt: p.datetime().nullable(),
   },
 });
 

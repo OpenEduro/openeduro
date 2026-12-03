@@ -7,13 +7,17 @@ export type Locale = 'pl' | 'en';
 
 const MESSAGES = { pl, en } as const;
 
-type EmailKind = 'verifyEmail' | 'resetPassword';
+type EmailKind = 'verifyEmail' | 'resetPassword' | 'confirmNewEmail' | 'emailChangeRequested';
 
 /** Builds an auth email from the module's PL/EN messages (wired into next-intl in PLAN item 1.4). */
 export function authEmail(
   kind: EmailKind,
-  { locale, to, name, url }: { locale: Locale; to: string; name: string; url: string },
+  {
+    locale,
+    to,
+    ...values
+  }: { locale: Locale; to: string; name: string; url?: string; newEmail?: string },
 ): EmailMessage {
   const t = createTranslator({ locale, messages: MESSAGES[locale], namespace: kind });
-  return { to, subject: t('subject'), text: t('text', { name, url }) };
+  return { to, subject: t('subject'), text: t('text', values) };
 }
