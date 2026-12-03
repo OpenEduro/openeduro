@@ -88,6 +88,17 @@ export function colorHex(color: Color, theme: Theme = 'light'): string | undefin
   return hex.length === 7 ? hex : undefined;
 }
 
+/**
+ * A colour as the browser's colour picker takes it (`#rrggbb`): a theme colour as its HEX, a colour with
+ * transparency without it, and black for no colour.
+ */
+export function colorPickerValue(color: Color | undefined, theme: Theme = 'light'): string {
+  if (color === undefined) return '#000000';
+  if (typeof color === 'string' && color.length === 9)
+    return colorHex(color.slice(0, 7)) ?? '#000000';
+  return colorHex(color, theme) ?? '#000000';
+}
+
 const byte = (value: number) =>
   Math.round(Math.min(255, Math.max(0, value)))
     .toString(16)

@@ -7,9 +7,11 @@
   },
   "content": [
     {
-      "type": "Section",
+      "type": "Container",
       "props": {
-        "id": "Section-hero",
+        "id": "Container-hero",
+        "tag": "header",
+        "label": "",
         "styles": {
           "desktop": {
             "normal": {
@@ -80,12 +82,12 @@
             }
           }
         },
-        "content": [
+        "items": [
           {
             "type": "Text",
             "props": {
               "id": "Text-eyebrow",
-              "text": "Kurs online · 9 lekcji",
+              "text": "<p>Kurs online · 9 lekcji</p>",
               "styles": {
                 "desktop": {
                   "normal": {
@@ -152,7 +154,7 @@
             "type": "Text",
             "props": {
               "id": "Text-hero",
-              "text": "Praktyczny kurs dla osób, które robią świetną robotę, ale nie umieją o niej mówić.",
+              "text": "<p>Praktyczny kurs dla osób, które robią <strong>świetną robotę</strong>, ale nie umieją o niej mówić.</p>",
               "styles": {
                 "desktop": {
                   "normal": {
@@ -179,6 +181,8 @@
               "id": "Button-hero",
               "label": "Dołącz za 497 zł",
               "href": "#zapisy",
+              "newTab": false,
+              "rel": [],
               "styles": {
                 "desktop": {
                   "normal": {
@@ -207,9 +211,11 @@
       }
     },
     {
-      "type": "Section",
+      "type": "Container",
       "props": {
-        "id": "Section-benefits",
+        "id": "Container-benefits",
+        "tag": "section",
+        "label": "",
         "styles": {
           "desktop": {
             "normal": {
@@ -257,7 +263,7 @@
             }
           }
         },
-        "content": [
+        "items": [
           {
             "type": "Heading",
             "props": {
@@ -285,13 +291,20 @@
             }
           },
           {
-            "type": "Columns",
+            "type": "Container",
             "props": {
-              "id": "Columns-benefits",
+              "id": "Container-benefits-grid",
+              "tag": "div",
+              "label": "",
               "styles": {
                 "desktop": {
                   "normal": {
-                    "gridColumns": 3
+                    "display": "grid",
+                    "gridColumns": 3,
+                    "gap": {
+                      "value": 24,
+                      "unit": "px"
+                    }
                   }
                 },
                 "tablet": {
@@ -307,11 +320,34 @@
               },
               "items": [
                 {
-                  "type": "Group",
+                  "type": "Container",
                   "props": {
-                    "id": "Group-scripts",
+                    "id": "Container-scripts",
+                    "tag": "div",
+                    "label": "",
                     "styles": {},
                     "items": [
+                      {
+                        "type": "Icon",
+                        "props": {
+                          "id": "Icon-scripts",
+                          "icon": "fileText",
+                          "label": "",
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 28,
+                                  "unit": "px"
+                                },
+                                "color": {
+                                  "token": "primary"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
                       {
                         "type": "Heading",
                         "props": {
@@ -334,7 +370,7 @@
                         "type": "Text",
                         "props": {
                           "id": "Text-scripts",
-                          "text": "Gotowe zdania na spotkania i rozmowy.",
+                          "text": "<p>Gotowe zdania na spotkania i rozmowy.</p>",
                           "styles": {
                             "desktop": {
                               "normal": {
@@ -351,11 +387,34 @@
                   }
                 },
                 {
-                  "type": "Group",
+                  "type": "Container",
                   "props": {
-                    "id": "Group-video",
+                    "id": "Container-video",
+                    "tag": "div",
+                    "label": "",
                     "styles": {},
                     "items": [
+                      {
+                        "type": "Icon",
+                        "props": {
+                          "id": "Icon-video",
+                          "icon": "circlePlay",
+                          "label": "",
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 28,
+                                  "unit": "px"
+                                },
+                                "color": {
+                                  "token": "primary"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
                       {
                         "type": "Heading",
                         "props": {
@@ -378,7 +437,7 @@
                         "type": "Text",
                         "props": {
                           "id": "Text-video",
-                          "text": "Nagrywasz się i dostajesz informację zwrotną.",
+                          "text": "<p>Nagrywasz się i dostajesz informację zwrotną.</p>",
                           "styles": {
                             "desktop": {
                               "normal": {
@@ -395,11 +454,34 @@
                   }
                 },
                 {
-                  "type": "Group",
+                  "type": "Container",
                   "props": {
-                    "id": "Group-community",
+                    "id": "Container-community",
+                    "tag": "div",
+                    "label": "",
                     "styles": {},
                     "items": [
+                      {
+                        "type": "Icon",
+                        "props": {
+                          "id": "Icon-community",
+                          "icon": "users",
+                          "label": "",
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 28,
+                                  "unit": "px"
+                                },
+                                "color": {
+                                  "token": "primary"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
                       {
                         "type": "Heading",
                         "props": {
@@ -422,7 +504,7 @@
                         "type": "Text",
                         "props": {
                           "id": "Text-community",
-                          "text": "Grupa wsparcia na czas kursu i po nim.",
+                          "text": "<p>Grupa wsparcia na czas kursu i po nim.</p>",
                           "styles": {
                             "desktop": {
                               "normal": {
@@ -436,6 +518,390 @@
                         }
                       }
                     ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Container",
+      "props": {
+        "id": "Container-program",
+        "tag": "section",
+        "label": "",
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "left"
+            }
+          },
+          "mobile": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 20,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 20,
+                  "unit": "px"
+                }
+              }
+            }
+          }
+        },
+        "items": [
+          {
+            "type": "Heading",
+            "props": {
+              "id": "Heading-program",
+              "text": "Program",
+              "level": "h2",
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 28,
+                      "unit": "px"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "Table",
+            "props": {
+              "id": "Table-program",
+              "caption": "Program kursu",
+              "headerRow": true,
+              "headerColumn": true,
+              "styles": {},
+              "rows": [
+                {
+                  "cells": [
+                    {
+                      "text": "Tydzień"
+                    },
+                    {
+                      "text": "Temat"
+                    }
+                  ]
+                },
+                {
+                  "cells": [
+                    {
+                      "text": "Tydzień 1"
+                    },
+                    {
+                      "text": "Twoje sukcesy na papierze"
+                    }
+                  ]
+                },
+                {
+                  "cells": [
+                    {
+                      "text": "Tydzień 2"
+                    },
+                    {
+                      "text": "Rozmowa z przełożonym"
+                    }
+                  ]
+                },
+                {
+                  "cells": [
+                    {
+                      "text": "Tydzień 3"
+                    },
+                    {
+                      "text": "Wystąpienia na spotkaniach"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "type": "DefinitionList",
+            "props": {
+              "id": "DefinitionList-details",
+              "styles": {},
+              "items": [
+                {
+                  "term": "Czas trwania",
+                  "description": "6 tygodni"
+                },
+                {
+                  "term": "Forma",
+                  "description": "Online, w swoim tempie"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Container",
+      "props": {
+        "id": "Container-opinion",
+        "tag": "section",
+        "label": "",
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "left"
+            }
+          },
+          "mobile": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 20,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 20,
+                  "unit": "px"
+                }
+              }
+            }
+          }
+        },
+        "items": [
+          {
+            "type": "Quote",
+            "props": {
+              "id": "Quote-marta",
+              "quote": "<p>Wreszcie mówię o swoich wynikach bez stresu.</p>",
+              "source": "Marta, uczestniczka",
+              "styles": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Container",
+      "props": {
+        "id": "Container-faq",
+        "tag": "section",
+        "label": "",
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "left"
+            }
+          },
+          "mobile": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 20,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 20,
+                  "unit": "px"
+                }
+              }
+            }
+          }
+        },
+        "items": [
+          {
+            "type": "Heading",
+            "props": {
+              "id": "Heading-faq",
+              "text": "Najczęstsze pytania",
+              "level": "h2",
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 28,
+                      "unit": "px"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "Details",
+            "props": {
+              "id": "Details-certificate",
+              "summary": "Czy dostanę certyfikat?",
+              "open": false,
+              "styles": {},
+              "items": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "id": "Text-Details-certificate",
+                    "text": "<p>Tak, po ukończeniu wszystkich lekcji.</p>",
+                    "styles": {}
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "Details",
+            "props": {
+              "id": "Details-access",
+              "summary": "Jak długo mam dostęp?",
+              "open": false,
+              "styles": {},
+              "items": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "id": "Text-Details-access",
+                    "text": "<p>Rok od zakupu, z nowymi lekcjami.</p>",
+                    "styles": {}
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Divider",
+      "props": {
+        "id": "Divider-footer",
+        "styles": {}
+      }
+    },
+    {
+      "type": "Container",
+      "props": {
+        "id": "Container-footer",
+        "tag": "footer",
+        "label": "",
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "center"
+            }
+          }
+        },
+        "items": [
+          {
+            "type": "Container",
+            "props": {
+              "id": "Container-footer-nav",
+              "tag": "nav",
+              "label": "Stopka",
+              "styles": {},
+              "items": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "id": "Text-footer-links",
+                    "text": "<p><a href=\"#faq\">FAQ</a> · <a href=\"/regulamin\">Regulamin</a> · <a href=\"/polityka-prywatnosci\">Polityka prywatności</a></p>",
+                    "styles": {}
                   }
                 }
               ]

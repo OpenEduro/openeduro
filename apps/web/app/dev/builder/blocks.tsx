@@ -1,18 +1,34 @@
 import type { Config, Data, DefaultComponentProps, Fields, Slot } from '@puckeditor/core';
-import { headingLevel, plainText, safeHref, type HeadingLevel } from '../../../lib/page-content';
+import { Fragment, isValidElement, type ReactNode } from 'react';
+import { ICONS, iconName } from '../../../lib/icons';
+import {
+  containerLabel,
+  containerTag,
+  definitionItems,
+  headingLevel,
+  linkAttributes,
+  plainText,
+  tableData,
+  type ContainerTag,
+  type HeadingLevel,
+} from '../../../lib/page-content';
 import type { Declarations, Styles } from '../../../lib/page-styles/model';
+import { mapBlocks } from '../../../lib/page-walk';
+import { inlineTextNode, richTextNode, sanitizeRichTextHtml } from '../../../lib/rich-text';
 
 /** Every block carries its styles per device and state (ADR 0020); the page's stylesheet is compiled from them. */
 interface Styled {
   styles: Styles;
 }
-export interface SectionProps extends Styled {
-  content: Slot;
-}
-export interface ColumnsProps extends Styled {
-  items: Slot;
-}
-export interface GroupProps extends Styled {
+/**
+ * Props are stored as typed here. Text edited in place (rich text, a heading, a label) is the exception at render
+ * time: in the editor, Puck passes its in-place editor as an element instead, so blocks render such a prop through
+ * `richTextNode` or `inlineTextNode`, never as it is.
+ */
+export interface ContainerProps extends Styled {
+  tag: ContainerTag;
+  /** The name screen readers announce for the area; a navigation needs one. */
+  label: string;
   items: Slot;
 }
 export interface HeadingProps extends Styled {
@@ -20,11 +36,39 @@ export interface HeadingProps extends Styled {
   level: HeadingLevel;
 }
 export interface TextProps extends Styled {
+  /** The editor's HTML, rendered through the rich text allowlist (ADR 0022). */
   text: string;
+}
+export interface QuoteProps extends Styled {
+  /** The editor's HTML, rendered through the rich text allowlist (ADR 0022). */
+  quote: string;
+  source: string;
+}
+export interface DefinitionListProps extends Styled {
+  items: { term: string; description: string }[];
+}
+export type DividerProps = Styled;
+export interface TableProps extends Styled {
+  caption: string;
+  headerRow: boolean;
+  headerColumn: boolean;
+  rows: { cells: { text: string }[] }[];
+}
+export interface DetailsProps extends Styled {
+  summary: string;
+  open: boolean;
+  items: Slot;
+}
+export interface IconProps extends Styled {
+  icon: string;
+  /** Empty for a decorative icon, hidden from screen readers. */
+  label: string;
 }
 export interface ButtonProps extends Styled {
   label: string;
   href: string;
+  newTab: boolean;
+  rel: string[];
 }
 export interface RootProps {
   title: string;
@@ -32,11 +76,15 @@ export interface RootProps {
 }
 
 interface Components {
-  Section: SectionProps;
-  Columns: ColumnsProps;
-  Group: GroupProps;
+  Container: ContainerProps;
   Heading: HeadingProps;
   Text: TextProps;
+  Quote: QuoteProps;
+  DefinitionList: DefinitionListProps;
+  Divider: DividerProps;
+  Table: TableProps;
+  Details: DetailsProps;
+  Icon: IconProps;
   Button: ButtonProps;
 }
 export type BuilderConfig = Config<Components, RootProps>;
@@ -49,14 +97,15 @@ const px = (value: number) => ({ value, unit: 'px' as const });
  * what a block does not set, starts a partial edit (one side of the padding) from them and checks contrast with them.
  */
 export const BASE_LOOK: Record<BlockType, Declarations> = {
-  Section: {
-    padding: { top: px(40), right: px(40), bottom: px(40), left: px(40) },
-    display: 'block',
-  },
-  Columns: { gridColumns: 1, display: 'grid' },
-  Group: {},
+  Container: { display: 'block' },
   Heading: { fontSize: px(32) },
   Text: { fontSize: px(16) },
+  Quote: { fontSize: px(20), padding: { top: px(0), right: px(0), bottom: px(0), left: px(20) } },
+  DefinitionList: {},
+  Divider: { color: { token: 'border' } },
+  Table: { fontSize: px(16) },
+  Details: { padding: { top: px(12), right: px(16), bottom: px(12), left: px(16) } },
+  Icon: { fontSize: px(24), display: 'inline-block' },
   Button: {
     fontSize: px(16),
     padding: { top: px(12), right: px(20), bottom: px(12), left: px(20) },
@@ -65,6 +114,7 @@ export const BASE_LOOK: Record<BlockType, Declarations> = {
     display: 'inline-block',
   },
 };
+
 /**
  * A stored page. Treat it as untrusted: the blocks check every value before it reaches the HTML, the stylesheet is
  * compiled from checked values only, and the page's structure (known block types, slots that are lists) is checked
@@ -72,74 +122,237 @@ export const BASE_LOOK: Record<BlockType, Declarations> = {
  */
 export type BuilderData = Data<Components, RootProps>;
 
+/** The props that hold the editor's HTML (ADR 0022). */
+const RICH_TEXT_PROPS: Partial<Record<BlockType, readonly string[]>> = {
+  Text: ['text'],
+  Quote: ['quote'],
+};
+
+/**
+ * The page as the editor gets it. Puck's in-place rich text editor sets the stored HTML as HTML until it loads, so
+ * the editor gets a copy whose rich text went through the allowlist (ADR 0022). The public page renders rich text
+ * through the allowlist anyway.
+ */
+export function editorSafeData(data: BuilderData): BuilderData {
+  const safe = mapBlocks(data, ({ type, props }) => {
+    const names = Object.hasOwn(RICH_TEXT_PROPS, type)
+      ? RICH_TEXT_PROPS[type as BlockType]
+      : undefined;
+    if (!names) return props;
+    return {
+      ...props,
+      ...Object.fromEntries(names.map((name) => [name, sanitizeRichTextHtml(props[name])])),
+    };
+  });
+  return safe as unknown as BuilderData;
+}
+
 /**
  * The render needs only a block's slot fields, to render the blocks nested in it; the editor declares every field
- * (editor-config.tsx). Puck's type asks for all of them, hence the cast.
+ * (editor-config.tsx). Puck's type asks for all of them, hence the cast. Never a `richtext` field here: Puck would
+ * then render the stored HTML itself, as HTML (ADR 0022).
  */
 const slotsOnly = <Props extends DefaultComponentProps>(
   fields: Partial<Fields<Props>>,
 ): Fields<Props> => fields as Fields<Props>;
 
+/** A name for screen readers, or none. */
+const ariaLabel = (value: unknown) => plainText(value).trim() || undefined;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** One item of a stored list, or nothing: a stored page is untrusted. */
+const itemOf = (list: unknown, index: number): Record<string, unknown> | undefined => {
+  const item: unknown = Array.isArray(list) ? list[index] : undefined;
+  return isRecord(item) ? item : undefined;
+};
+
 /**
- * How the prototype's blocks render (PLAN 1.9 and 1.10, ADR 0019 and 0020), for the server and the editor alike. No
- * client code here, and no fields but the slots: the public page imports only this, so it ships none of the editor.
+ * Text shown in a cell, a caption or a definition: in the editor, Puck's in-place field for it (the raw prop is then
+ * an element); otherwise the checked text.
+ */
+const editable = (raw: unknown, text: string): ReactNode => (isValidElement(raw) ? raw : text);
+
+/**
+ * A table in a box that scrolls sideways on a narrow screen. The box takes keyboard focus, so the table can be
+ * scrolled without a mouse (WCAG 2.1.1), and is named by the caption when there is one. Each row carries its
+ * position in the data (`data-oe-row`), which its height targets in the stylesheet.
+ */
+export function TableBlock({
+  id,
+  caption,
+  headerRow,
+  headerColumn,
+  rows,
+  overlay,
+}: TableProps & {
+  id: string;
+  /** What the editor shows over the table (handles to size its columns and rows); nothing on the page. */
+  overlay?: ReactNode;
+}) {
+  const table = tableData({ caption, headerRow, headerColumn, rows });
+  const captionId = `${id}-caption`;
+  const hasCaption = table.caption !== '' || isValidElement(caption);
+  const content = (row: number, column: number, text: string) =>
+    editable(itemOf(itemOf(rows, row)?.cells, column)?.text, text);
+  const cells = (texts: string[], row: number) =>
+    texts.map((text, column) =>
+      (table.headerRow && row === 0) || (table.headerColumn && column === 0) ? (
+        <th key={column} scope={table.headerRow && row === 0 ? 'col' : 'row'}>
+          {content(row, column, text)}
+        </th>
+      ) : (
+        <td key={column}>{content(row, column, text)}</td>
+      ),
+    );
+  const [head, ...rest] = table.rows;
+  const firstBodyRow = table.headerRow ? 1 : 0;
+  const body = table.headerRow ? rest : table.rows;
+  return (
+    <div
+      className="oe-table-scroll"
+      tabIndex={0}
+      {...(hasCaption ? { role: 'region', 'aria-labelledby': captionId } : {})}
+    >
+      <table className="oe-table" data-oe-id={id}>
+        {hasCaption ? <caption id={captionId}>{editable(caption, table.caption)}</caption> : null}
+        {table.headerRow && head ? (
+          <thead>
+            <tr data-oe-row={0}>{cells(head, 0)}</tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {body.map((texts, index) => (
+            <tr key={index} data-oe-row={firstBodyRow + index}>
+              {cells(texts, firstBodyRow + index)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {overlay}
+    </div>
+  );
+}
+
+/**
+ * How the prototype's blocks render (PLAN 1.9 and 1.10, ADR 0019, 0020 and 0022), for the server and the editor
+ * alike. No client code here, and no fields but the slots: the public page imports only this, so it ships none of
+ * the editor.
  *
  * Each block's element carries `data-oe-id`, which the compiled stylesheet targets; `oe-*` classes give the base look
- * (`builder.css`). Text is text, links are checked. Styles may hide a block per device (with a warning in the
- * editor), never change its content.
+ * (`builder.css`). Text is text, rich text goes through its allowlist, links are checked, tags and icons come from
+ * fixed lists. Styles may hide a block per device (with a warning in the editor), never change its content.
  */
 export function renderConfig(): BuilderConfig {
   return {
     // The page is the document's main content (a landmark for screen readers and search engines).
     root: { render: ({ children }) => <main className="oe-page">{children}</main> },
     components: {
-      Section: {
-        fields: slotsOnly<SectionProps>({ content: { type: 'slot' } }),
-        render: ({ id, content: Content }) => (
-          <Content as="section" className="oe-section" data-oe-id={id} />
+      Container: {
+        fields: slotsOnly<ContainerProps>({ items: { type: 'slot' } }),
+        render: ({ id, tag, label, items: Items }) => (
+          <Items
+            as={containerTag(tag)}
+            className="oe-container"
+            data-oe-id={id}
+            aria-label={containerLabel(tag, label)}
+          />
         ),
-      },
-      Columns: {
-        fields: slotsOnly<ColumnsProps>({ items: { type: 'slot' } }),
-        render: ({ id, items: Items }) => <Items className="oe-columns" data-oe-id={id} />,
-      },
-      Group: {
-        fields: slotsOnly<GroupProps>({ items: { type: 'slot' } }),
-        render: ({ id, items: Items }) => <Items className="oe-group" data-oe-id={id} />,
       },
       Heading: {
         render: ({ id, text, level }) => {
           const Tag = headingLevel(level);
           return (
             <Tag className="oe-heading" data-oe-id={id}>
-              {plainText(text)}
+              {inlineTextNode(text)}
             </Tag>
           );
         },
       },
       Text: {
         render: ({ id, text }) => (
-          <p className="oe-text" data-oe-id={id}>
-            {plainText(text)}
-          </p>
+          <div className="oe-text" data-oe-id={id}>
+            {richTextNode(text)}
+          </div>
         ),
       },
+      Quote: {
+        render: ({ id, quote, source }) => (
+          <figure className="oe-quote" data-oe-id={id}>
+            <blockquote>{richTextNode(quote)}</blockquote>
+            {/* In the editor the source is always there to type into; on the page, only when given. */}
+            {isValidElement(source) || plainText(source).trim() ? (
+              <figcaption>{inlineTextNode(source)}</figcaption>
+            ) : null}
+          </figure>
+        ),
+      },
+      DefinitionList: {
+        render: ({ id, items }) => (
+          <dl className="oe-definitions" data-oe-id={id}>
+            {definitionItems(items).map(({ term, description }, index) => (
+              <Fragment key={index}>
+                <dt>{editable(itemOf(items, index)?.term, term)}</dt>
+                <dd>{editable(itemOf(items, index)?.description, description)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        ),
+      },
+      Divider: { render: ({ id }) => <hr className="oe-divider" data-oe-id={id} /> },
+      Table: { render: (props) => <TableBlock {...props} /> },
+      Details: {
+        fields: slotsOnly<DetailsProps>({ items: { type: 'slot' } }),
+        render: ({ id, summary, open, items: Items, puck }) => (
+          // Always open in the editor, so its content can be edited.
+          <details className="oe-details" data-oe-id={id} open={open === true || puck.isEditing}>
+            <summary>{inlineTextNode(summary)}</summary>
+            <Items className="oe-details-body" />
+          </details>
+        ),
+      },
+      Icon: {
+        render: ({ id, icon, label, puck }) => {
+          const name = iconName(icon);
+          if (!name) {
+            return puck.isEditing ? (
+              <span className="oe-icon oe-icon-missing" data-oe-id={id} />
+            ) : (
+              <></>
+            );
+          }
+          const Icon = ICONS[name];
+          const accessibleName = ariaLabel(label);
+          return (
+            <span className="oe-icon" data-oe-id={id}>
+              <Icon
+                size="1em"
+                focusable="false"
+                {...(accessibleName
+                  ? { role: 'img', 'aria-label': accessibleName }
+                  : { 'aria-hidden': true })}
+              />
+            </span>
+          );
+        },
+      },
       Button: {
-        render: ({ id, label, href, puck }) => {
-          const target = safeHref(href);
+        render: ({ id, label, href, newTab, rel, puck }) => {
+          const link = linkAttributes({ href, newTab, rel });
           // Without a valid address there is no link: the public page shows nothing rather than a dead button,
           // and the editor shows the label so the block can still be found and fixed.
-          if (!target && !puck.isEditing) return <></>;
+          if (!link.href && !puck.isEditing) return <></>;
           return (
             <p className="oe-button-row">
-              {target ? (
+              {link.href ? (
                 // The link itself is styled, so its hover and keyboard focus states apply to it.
-                <a className="oe-button" data-oe-id={id} href={target}>
-                  {plainText(label)}
+                <a className="oe-button" data-oe-id={id} {...link}>
+                  {inlineTextNode(label)}
                 </a>
               ) : (
                 <span className="oe-button oe-button-unlinked" data-oe-id={id}>
-                  {plainText(label)}
+                  {inlineTextNode(label)}
                 </span>
               )}
             </p>

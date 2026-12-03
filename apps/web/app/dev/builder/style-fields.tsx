@@ -23,11 +23,20 @@ import {
   type Declarations,
   type Styles,
 } from '../../../lib/page-styles/model';
+import { tableData } from '../../../lib/page-content';
 import {
+  ALIGN_ITEMS,
+  COLUMN_WIDTH_BOUNDS,
   DISPLAYS,
+  FLEX_DIRECTIONS,
+  FLEX_WRAPS,
   FONT_SIZE_BOUNDS,
+  GAP_BOUNDS,
   GRID_COLUMNS,
+  JUSTIFY_CONTENTS,
+  NORMAL_ONLY_PROPERTIES,
   PADDING_BOUNDS,
+  ROW_HEIGHT_BOUNDS,
   TEXT_ALIGNS,
   type PropertyName,
   type PropertyValue,
@@ -37,6 +46,7 @@ import {
   LENGTH_UNITS,
   SIDES,
   colorHex,
+  colorPickerValue,
   parseColorInput,
   type Color,
   type Length,
@@ -48,7 +58,7 @@ import {
 const usePuck = createUsePuck();
 
 /** The device of the editor's current preview width (mockup `Builder`: "Edytujesz: Tablet"). */
-function useEditedDevice(): Device {
+export function useEditedDevice(): Device {
   return deviceForWidth(usePuck((state) => state.appState.ui.viewports.current.width));
 }
 
@@ -295,6 +305,64 @@ function lengthControl(bounds: LengthBounds) {
   };
 }
 
+/**
+ * The sizes of a table's columns (in %) or rows (in px), one field per column or row of the selected table, each
+ * automatic until set: the alternative to dragging and the handles' arrow keys on the page (WCAG 2.5.7).
+ */
+function partSizesControl(property: 'columnWidths' | 'rowHeights') {
+  const unit = property === 'columnWidths' ? '%' : 'px';
+  const range = (property === 'columnWidths' ? COLUMN_WIDTH_BOUNDS : ROW_HEIGHT_BOUNDS)[unit] ?? [
+    0, 0,
+  ];
+  return function PartSizesControl({
+    value,
+    onChange,
+    onEditStart,
+    onEditCancel,
+    describedBy,
+  }: ControlProps<(Length | null)[]>) {
+    const t = useTranslations('web.builder');
+    const rows = usePuck((puck) => puck.selectedItem?.props.rows);
+    const table = tableData({ rows });
+    const count = property === 'columnWidths' ? (table.rows[0]?.length ?? 0) : table.rows.length;
+    const sizes = Array.from({ length: count }, (_, index) => value?.[index] ?? null);
+    const set = (index: number, size: Length | null) =>
+      onChange(sizes.map((current, position) => (position === index ? size : current)));
+    return (
+      <ol className="flex flex-col gap-2">
+        {sizes.map((size, index) => {
+          const name = t(`partSizes.${property}`, { number: index + 1 });
+          return (
+            <li key={index} className="flex items-end gap-2">
+              <NumberInput
+                value={size?.value}
+                range={range}
+                label={`${name} (${unit})`}
+                onCommit={(next) => set(index, { value: next, unit })}
+                onEditStart={onEditStart}
+                onEditCancel={onEditCancel}
+                describedBy={describedBy}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t('partSizes.autoLabel', { name })}
+                aria-disabled={size === null}
+                onClick={() => {
+                  if (size) set(index, null);
+                }}
+              >
+                {t('partSizes.auto')}
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  };
+}
+
 function sidesControl(bounds: LengthBounds) {
   return function SidesControl({
     value,
@@ -449,6 +517,69 @@ function DisplayControl({
   );
 }
 
+type Translate = ReturnType<typeof useTranslations<'web.builder'>>;
+
+/** A keyword chosen from a list; `labelOf` names each option with its literal message key. */
+function keywordControl<T extends string>(
+  options: readonly T[],
+  labelOf: (t: Translate, option: T) => string,
+) {
+  return function KeywordControl({ value, onChange, labelledBy, describedBy }: ControlProps<T>) {
+    const t = useTranslations('web.builder');
+    return (
+      <Select
+        value={value ?? ''}
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        className="h-9"
+        onChange={(event) => {
+          const next = options.find((option) => option === event.target.value);
+          if (next) onChange(next);
+        }}
+      >
+        {value === undefined ? (
+          <option value="" disabled>
+            {t('default')}
+          </option>
+        ) : null}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {labelOf(t, option)}
+          </option>
+        ))}
+      </Select>
+    );
+  };
+}
+
+/** CSS keywords have dashes, message keys do not. */
+const FLEX_DIRECTION_KEYS = {
+  row: 'row',
+  'row-reverse': 'rowReverse',
+  column: 'column',
+  'column-reverse': 'columnReverse',
+} as const satisfies Record<(typeof FLEX_DIRECTIONS)[number], string>;
+const FLEX_WRAP_KEYS = {
+  nowrap: 'nowrap',
+  wrap: 'wrap',
+  'wrap-reverse': 'wrapReverse',
+} as const satisfies Record<(typeof FLEX_WRAPS)[number], string>;
+const JUSTIFY_KEYS = {
+  'flex-start': 'start',
+  center: 'center',
+  'flex-end': 'end',
+  'space-between': 'between',
+  'space-around': 'around',
+  'space-evenly': 'evenly',
+} as const satisfies Record<(typeof JUSTIFY_CONTENTS)[number], string>;
+const ALIGN_KEYS = {
+  stretch: 'stretch',
+  'flex-start': 'start',
+  center: 'center',
+  'flex-end': 'end',
+  baseline: 'baseline',
+} as const satisfies Record<(typeof ALIGN_ITEMS)[number], string>;
+
 /**
  * A theme colour, or one typed as HEX, `rgb()` or `hsl()` and stored as HEX. A colour that cannot be read is not
  * stored; leaving the field with it brings back the styles from before the edit.
@@ -491,11 +622,18 @@ function ColorControl({
         ))}
       </Select>
       <div className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="size-6 shrink-0 rounded-sm border border-border-strong"
-          // The swatch shows the colour being edited; it is the creator's colour, not a panel colour.
-          style={{ background: shown || 'transparent' }}
+        {/* The browser's colour picker: it shows the colour being edited and picks an opaque one. */}
+        <input
+          type="color"
+          value={colorPickerValue(value)}
+          aria-label={`${label}: ${t('colorPicker')}`}
+          aria-describedby={describedBy}
+          className="size-9 shrink-0 cursor-pointer rounded-sm border border-border-strong bg-surface p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onChange={(event) => {
+            setDraft(null);
+            const hex = parseColorInput(event.target.value);
+            if (hex) onChange(hex);
+          }}
         />
         <Input
           value={draft ?? shown}
@@ -529,6 +667,17 @@ const CONTROLS: { [P in PropertyName]: ComponentType<ControlProps<PropertyValue<
   color: ColorControl,
   backgroundColor: ColorControl,
   display: DisplayControl,
+  flexDirection: keywordControl(FLEX_DIRECTIONS, (t, option) =>
+    t(`flexDirections.${FLEX_DIRECTION_KEYS[option]}`),
+  ),
+  flexWrap: keywordControl(FLEX_WRAPS, (t, option) => t(`flexWraps.${FLEX_WRAP_KEYS[option]}`)),
+  justifyContent: keywordControl(JUSTIFY_CONTENTS, (t, option) =>
+    t(`justifyContents.${JUSTIFY_KEYS[option]}`),
+  ),
+  alignItems: keywordControl(ALIGN_ITEMS, (t, option) => t(`alignItems.${ALIGN_KEYS[option]}`)),
+  gap: lengthControl(GAP_BOUNDS),
+  columnWidths: partSizesControl('columnWidths'),
+  rowHeights: partSizesControl('rowHeights'),
 };
 
 function PropertyField<P extends PropertyName>({
@@ -632,17 +781,19 @@ export function StylesField({
   const contrast = contrastOf(styles, device, state, base);
   return (
     <div className="flex flex-col gap-4">
-      {properties.map((property) => (
-        <PropertyField
-          key={property}
-          property={property}
-          styles={styles}
-          base={base}
-          device={device}
-          state={state}
-          onChange={onChange}
-        />
-      ))}
+      {properties
+        .filter((property) => state === 'normal' || !NORMAL_ONLY_PROPERTIES.has(property))
+        .map((property) => (
+          <PropertyField
+            key={property}
+            property={property}
+            styles={styles}
+            base={base}
+            device={device}
+            state={state}
+            onChange={onChange}
+          />
+        ))}
       <div aria-live="polite">
         {contrast !== undefined && contrast < 4.5 ? (
           <p className="text-sm text-danger-foreground">

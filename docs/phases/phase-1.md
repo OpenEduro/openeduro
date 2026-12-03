@@ -641,3 +641,76 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - **Recorded (ADR 0020):** the conditions for custom CSS in B4 (a parser, rewritten selectors, containment, `url()` and font rules, limits); the editor drops style values it does not know yet; a button follows its parent's alignment until B3.
 - **Deviations:** the stylesheet uses no cascade layer (above); a button has no alignment of its own until B3 (ADR 0020); otherwise none from the approved B1 plan.
 - **Follow-ups:** B2 elements, B3 style panel and ADR 0019's editor conditions, B4 classes and custom CSS (PLAN 1.10).
+
+## 2026-12-03 — 1.10 B2 Builder elements
+
+- **Item:** 1.10, stage B2 (plan approved by the developer; during the work the developer asked for values to be edited on the page, so text is edited in place, for a colour picker, and for a table edited on the page with sizes per device; each addition approved).
+- **Change:** PR (this branch, `feat/1.10-b2-builder-elements`).
+- **Built:**
+  - `apps/web/lib`:
+    - `rich-text.ts`: rich text through htmlparser2 and an allowlist into React elements, or the same as HTML for the editor; shared with lesson bodies later;
+    - `icons.ts`: 42 Lucide icons;
+    - `page-walk.ts`: one walk over a page (and a copy with mapped props), used by the stylesheet compiler, the heading structure and the editor's cleaned copy;
+    - `page-outline.ts`: headings with no-h1, many-h1 and skipped-level warnings;
+    - `page-content.ts`: container tags and their names, `h1`–`h6`, link attributes (new tab, `rel`), table data and definition items with limits;
+    - `page-styles/properties.ts`: `flexDirection`, `flexWrap`, `justifyContent`, `alignItems`, `gap`;
+    - `page-styles/values.ts`: the colour picker's value;
+    - `page-styles/properties.ts` and `compile.ts`: a property gives rules on the block or on its parts; `columnWidths` and `rowHeights` per device;
+    - `table-edit.ts`: adding and removing rows and columns with their sizes, and setting one size on a device.
+  - `apps/web/app/dev/builder`:
+    - blocks: Container (replaces Section, Columns and Group), Heading `h1`–`h6`, Text and Quote (rich text), Definition list, Divider, Table, Expandable section, Icon, Button with new tab and `rel`;
+    - categories in the block list;
+    - text edited in place in the preview;
+    - a screen-reader name field, offered for landmarks only, that warns for a navigation;
+    - the browser's colour picker next to the HEX field;
+    - the editor gets the page with its rich text cleaned;
+    - a table scrolls sideways in a focusable box;
+    - the table edited on the page (`table-editor.tsx`): cells and caption in place, a toolbar for rows and columns, handles for widths and heights (pointer and keyboard), and number fields in the panel;
+    - definition list terms and descriptions edited in place;
+    - the heading structure panel;
+    - base look for the new elements;
+    - the sample page rebuilt with them.
+  - `htmlparser2` added to `apps/web` (MIT; its dependencies are BSD-2, an allowed licence).
+  - ADR 0022; PLAN B2 checked.
+- **Tests:**
+  - `apps/web/lib`:
+    - rich text: formatting kept, `b`/`i` mapped, links (new tab, unsafe addresses), attributes dropped, dangerous elements dropped with their content, other elements unwrapped, escaped markup, comments, limits;
+    - icons;
+    - heading structure;
+    - page content helpers;
+    - layout properties compiled;
+    - the walk's limits (blocks and items counted apart) and the mapped copy;
+    - the colour picker's value;
+    - table editing: rows and columns with their sizes moved on every device, sizes set from the inherited ones;
+    - sizes compiled as rules on columns and rows, per device;
+    - the blocks rendered by Puck: no rich text field and a script in rich text never rendered, landmark names, icon names, the quote's source, the table's box, the editor's cleaned copy (Vitest now compiles JSX for this).
+  - `apps/web/e2e/page-builder.spec.ts` (28):
+    - the rendered page without JavaScript: landmarks, the footer navigation, rich text, the table's caption and headers, the definition list, the quote, a hidden decorative icon, the FAQ opening, the grid's gap;
+    - in the editor:
+      - a container changed to a navigation, with its name warning linked to the field, then to a div without the field;
+      - italics in place with the keyboard;
+      - a heading edited in place;
+      - the second-h1 warning;
+      - a colour picked with the colour picker;
+      - a table edited on the page: a cell in place, a row and a column added and removed from the toolbar, axe on the toolbar and handles;
+      - a column sized with the keyboard, a row by dragging, and the phone's own width from the panel;
+    - the public page loads no htmlparser2 (and the editor does);
+    - B1's specs unchanged.
+
+  The unit tests and the specs were written first and seen failing.
+  - Manual: `docs/test-cases/1.10-builder.md` TC-1.10-06 to 09.
+
+- **Review:** `/code-review`, typescript-reviewer and security-reviewer. Fixed:
+  - the editor showed stored rich text as HTML before its editor loaded: it now gets a cleaned copy;
+  - a very deep nesting in rich text could crash the page (recursion): the text is now read without recursion;
+  - a non-text rich text prop could crash a block: blocks render text props only through `richTextNode` and `inlineTextNode`;
+  - nesting a browser would change (a list in a paragraph, a link in a link) is now unwrapped;
+  - table rows counted towards the block limit and pushed later blocks out of the stylesheet;
+  - `aria-label` on a div, header or footer; tiptap's links opened a new tab with `nofollow`;
+  - the table edited on the page (typescript-reviewer): the toolbar keeps the same buttons so the focus stays, the chosen cell stays within the table after an undo, each change is announced, no empty undo steps; sizes only in the normal look and at most 10,000 part rules per page (a crafted page could grow the stylesheet by hundreds of megabytes); handles over the table instead of in its cells, inside the scroll box, main button only, a cut-short drag kept as one step, one undo step per held key; size lists kept within the limit;
+  - smaller ones: table cells follow the table's alignment, base padding of the quote and the expandable section in the editor, line breaks in definitions, list bullets in quotes, guards in the panel's summaries, limits shared with the panel, a flaky spec that typed before the rich text editor had loaded.
+- **Deviations:** the developer's requests during the work: text edited in place, a colour picker, and a table edited on the page with sizes per device. The developer also asked for almost every CSS property, transitions included: that is B3's panel, next (PLAN updated).
+- **Follow-ups:**
+  - B3: every CSS group with transitions and transforms; inserting and moving without dragging; the editor's accessibility gaps (ADR 0019); `inline` blocks for children's size.
+  - B4: classes and custom CSS.
+  - 2.3: lesson bodies through `renderRichText`, with headings and images added to its allowlist.

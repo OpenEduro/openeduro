@@ -11,6 +11,7 @@ import { compilePageCss } from '../../../lib/page-styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '../../../lib/page-styles/devices';
 import type { BuilderData } from './blocks';
 import { editorConfig } from './editor-config';
+import { HeadingOutlinePanel } from './editor-fields';
 import { EditingStateProvider, StateSwitcher } from './style-fields';
 
 const usePuck = createUsePuck();
@@ -63,6 +64,7 @@ const OVERRIDES: Partial<Overrides> = {
   fields: ({ children, itemSelector }) => (
     <>
       {itemSelector ? <StateSwitcher /> : null}
+      <HeadingOutlinePanel />
       {children}
     </>
   ),
