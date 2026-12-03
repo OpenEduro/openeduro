@@ -2,6 +2,7 @@ import type { EntitySchema, MigrationObject } from '@mikro-orm/core';
 import { coreMigrations } from '@openeduro/db';
 import type { EventDef } from './events';
 import type { Listener, Messages, ModuleDefinition } from './module';
+import type { UsageLimits } from './usage-limits';
 
 export interface RegisteredListener {
   moduleId: string;
@@ -23,6 +24,8 @@ export interface Registry {
   jobListener(queue: string): RegisteredListener | undefined;
   /** Default messages per module id, for next-intl namespaces. */
   messages(locale: 'pl' | 'en'): Record<string, Messages>;
+  /** A hosted edition's limits; undefined in the open-source app, which is never limited (ADR 0018). */
+  readonly usageLimits: UsageLimits | undefined;
 }
 
 export function jobQueueName(moduleId: string, eventName: string): string {
@@ -111,6 +114,17 @@ function indexListeners(
   return listeners;
 }
 
+/** Two sources of limits could disagree about the same plan, so only one module may provide them. */
+function usageLimitsOf(ordered: readonly ModuleDefinition[]): UsageLimits | undefined {
+  const providers = ordered.filter((m) => m.usageLimits);
+  if (providers.length > 1) {
+    throw new Error(
+      `Registry: usage limits come from one module, not ${providers.map((m) => `"${m.id}"`).join(' and ')}`,
+    );
+  }
+  return providers[0]?.usageLimits;
+}
+
 /** Validates the installed modules and indexes what they contribute (ADR 0010). */
 export function createRegistry(modules: readonly ModuleDefinition[]): Registry {
   const ordered = inDependencyOrder(modules);
@@ -122,6 +136,7 @@ export function createRegistry(modules: readonly ModuleDefinition[]): Registry {
   const listeners = indexListeners(ordered, events);
   const jobQueues = listeners.flatMap((entry) => (entry.queue ? [entry.queue] : []));
   assertUnique(jobQueues, 'job queue (one job listener per module and event)');
+  const usageLimits = usageLimitsOf(ordered);
 
   const byEvent = new Map<string, RegisteredListener[]>();
   for (const entry of listeners) {
@@ -142,5 +157,6 @@ export function createRegistry(modules: readonly ModuleDefinition[]): Registry {
     jobListener: (queue) => byQueue.get(queue),
     messages: (locale) =>
       Object.fromEntries(ordered.flatMap((m) => (m.messages ? [[m.id, m.messages[locale]]] : []))),
+    usageLimits,
   };
 }

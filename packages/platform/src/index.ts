@@ -15,4 +15,14 @@ export {
   type TenantContext,
 } from './module';
 export { createRegistry, jobQueueName, type RegisteredListener, type Registry } from './registry';
+export {
+  usageGate,
+  UsageLimitReached,
+  type CountedCreation,
+  type CreationRequest,
+  type LimitDecision,
+  type LimitedCreation,
+  type UsageGate,
+  type UsageLimits,
+} from './usage-limits';
 export { startWorker, type Worker } from './worker';

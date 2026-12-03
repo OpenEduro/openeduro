@@ -494,3 +494,41 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - **Accepted:** the checked radio card has no tinted background any more (border, ring and dot mark it, as in the mockups).
 - **Deviations:** the progress bar stays above the steps instead of under the header as in the mockups; the tokens-only test allows the `text-pretty`, `text-balance` and `ring-inset` utilities.
 - **Follow-ups:** none.
+
+## 2026-12-03 — 1.8 Usage limits extension point
+
+- **Item:** 1.8. Developer's decision while planning: the open-source app is never limited, and only OpenEduro Cloud limits its own installations. The usage counters and the sidebar usage block moved out of this repository (ADR 0018).
+- **Change:** PR (this branch, `feat/1.8-usage-limits`).
+- **Built:**
+  - `packages/platform` (`usage-limits.ts`):
+    - `usageLimits` in `defineModule` (refused unless it is a function); the registry accepts one provider at most and exposes `registry.usageLimits` (undefined in the open-source app);
+    - `LimitedCreation` (course, product, community, page, funnel, file, seat): only creations exist as kinds;
+    - `usageGate(registry).assertCanCreate(context, kind, count = 1)` and `assertCanCreate(context, 'file', bytes)` with the size required by type. It asks nothing without a provider or for an empty file. Before asking a provider it checks that the context is the transaction's tenant. It throws `UsageLimitReached { kind, amount, used, limit }` on a refusal and `RangeError` for an amount that is not a whole number of 0 or more;
+    - the transaction-tenant check of `bus.emit` moved to `module.ts` and is shared with the gate.
+  - ADR 0018; ADR 0012's usage slot sentence now points to it. CLAUDE.md invariants 1 and 9 say how modules use the gate. PLAN 1.8 rewritten; Phase 7 Team asks the extension point for seats and sets Better Auth's default caps.
+- **Tests:**
+  - `packages/platform/test/usage-limits.test.ts`:
+    - without a provider: any amount is allowed without touching the database; bad amounts are refused;
+    - type checks (run by `pnpm typecheck`): kinds that are not creations, and a file without its size, do not compile;
+    - with a provider of two per tenant, counting through the notes module's public `countNotes`: it is asked before each creation (0, 1, 2 existing notes) and the third creation is refused with nothing saved;
+    - the provider gets the creating tenant; a context for another tenant than the transaction's, or with no transaction, is refused before the provider is asked;
+    - a file's size is passed and an empty file asks nothing;
+    - a second provider, and a provider that is not a function, are refused.
+  - `packages/app/test/installed.test.ts`: the installed open-source modules provide no limits.
+
+  All were written first and seen failing, except the check that a provider must be a function, written right after its code during the review.
+  - E2E: nothing changes in the browser. The whole Playwright suite runs the app with no limits.
+  - Manual: `docs/test-cases/1.8-usage-limits.md` TC-1.8-01 and 02.
+
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical or high findings.
+  - **Fixed:**
+    - a file's size defaulted to 1 byte, so a module that forgot it would let any file pass; an empty file was refused in every edition;
+    - the provider trusted `context.tenantId` without checking it against the transaction;
+    - the tests did not prove that the check runs before the creation, or which tenant the provider gets; the test provider read another module's table;
+    - `UsageLimitReached` lacked the requested amount; a non-function `usageLimits` was quietly ignored;
+    - ADR 0018 claimed the compiler makes sure no creation path forgets the gate; that is a review rule.
+  - **Accepted:** two creations at the same moment can both pass a limit (the provider can lock); `instanceof UsageLimitReached` needs one copy of `@openeduro/platform` in the hosted edition.
+- **Deviations:** the counters (active students, courses, products, communities, pages, funnels, watch hours, storage, seats) are not built here. The hosted edition counts through the modules' public functions; watch hours stay with the video module (ADR 0007).
+- **Follow-ups:**
+  - Phase 2 on: every function that creates a limited thing takes the `UsageGate` and awaits it, and its action handles `UsageLimitReached` (mockup `CourseList`); a read-only usage question for lists; a refusing gate for module tests; type-aware `no-floating-promises` lint.
+  - Phase 7 Team: invitations ask for a `seat`; Better Auth's default caps (100 members, 100 pending invitations per organization) are set for the open-source app.
