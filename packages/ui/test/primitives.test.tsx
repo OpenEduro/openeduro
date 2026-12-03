@@ -178,6 +178,22 @@ describe('RadioCards', () => {
     expect(screen.getByRole('radio', { name: /Growth/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('radio', { name: /Start/ }).getAttribute('aria-checked')).toBe('false');
   });
+
+  // Onboarding5: every card shows a radio circle, so it reads as a choice and not as a button.
+  it('shows a radio circle in every card and a dot only in the checked one', async () => {
+    const user = userEvent.setup();
+    render(<Plan />);
+    const circle = (name: RegExp) =>
+      screen.getByRole('radio', { name }).querySelector('[data-radio-circle]');
+    const dot = (name: RegExp) => circle(name)?.querySelector('[data-state="checked"]');
+
+    await user.click(screen.getByRole('radio', { name: /Growth/ }));
+
+    expect(circle(/Start/)?.getAttribute('aria-hidden')).toBe('true');
+    expect(circle(/Growth/)).toBeTruthy();
+    expect(dot(/Growth/)).toBeTruthy();
+    expect(dot(/Start/)).toBeFalsy();
+  });
 });
 
 describe('Progress', () => {
