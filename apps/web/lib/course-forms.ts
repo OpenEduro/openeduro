@@ -380,9 +380,12 @@ export const COURSE_LIST_PAGE_SIZE = 5;
 /** Longer text is no search term: the list searches for its start only. */
 export const SEARCH_QUERY_MAX_LENGTH = 200;
 
-/** What the list searches for: the trimmed start of what was typed. */
+/**
+ * What a search looks for: the trimmed start of what was typed, without NUL characters (PostgreSQL text cannot hold
+ * them, so a NUL would fail the query instead of finding nothing).
+ */
 export function searchTerm(input: string): string {
-  return input.trim().slice(0, SEARCH_QUERY_MAX_LENGTH).trim();
+  return input.replaceAll('\u0000', '').trim().slice(0, SEARCH_QUERY_MAX_LENGTH).trim();
 }
 
 export function pageCount(total: number, pageSize = COURSE_LIST_PAGE_SIZE): number {
@@ -483,6 +486,46 @@ export function movedLesson<L extends { id: string }, M extends OutlineModule<L>
     }
     return { ...module, lessons: placed(rest, lesson, place.index) };
   });
+}
+
+/** A lesson's place: its module and its index there. */
+function placeOf(modules: readonly OutlineModule[], lessonId: string): LessonPlace | null {
+  const module = modules.find((item) => item.lessons.some((lesson) => lesson.id === lessonId));
+  return module
+    ? { moduleId: module.id, index: module.lessons.findIndex((lesson) => lesson.id === lessonId) }
+    : null;
+}
+
+/** What a dragged lesson hovers: another lesson (above or below its middle), or a module's lesson area. */
+export type HoverTarget = { lessonId: string; below: boolean } | { moduleId: string };
+
+/**
+ * Where a dragged lesson goes while it hovers `target`, or null when it stays. The program shows the lesson there at
+ * once, so the place it is dropped at is the place that is saved: below a lesson's middle it goes after it, above it
+ * before it; over a module's area without a lesson, to the end of that module.
+ */
+export function hoverPlace(
+  modules: readonly OutlineModule[],
+  lessonId: string,
+  target: HoverTarget,
+): LessonPlace | null {
+  const from = placeOf(modules, lessonId);
+  if (!from) return null;
+  let place: LessonPlace;
+  if ('lessonId' in target) {
+    const over = placeOf(modules, target.lessonId);
+    if (!over || target.lessonId === lessonId) return null;
+    const rest = (modules.find((module) => module.id === over.moduleId)?.lessons ?? []).filter(
+      (lesson) => lesson.id !== lessonId,
+    );
+    const at = rest.findIndex((lesson) => lesson.id === target.lessonId);
+    place = { moduleId: over.moduleId, index: at + (target.below ? 1 : 0) };
+  } else {
+    const module = modules.find((item) => item.id === target.moduleId);
+    if (!module || module.id === from.moduleId) return null;
+    place = { moduleId: module.id, index: module.lessons.length };
+  }
+  return place.moduleId === from.moduleId && place.index === from.index ? null : place;
 }
 
 /** The program with a module moved to `index`, clamped to the ends. */
