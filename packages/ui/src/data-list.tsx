@@ -72,6 +72,7 @@ export function DataList<T>(props: DataListProps<T>) {
             ref={searchRef}
             id={searchId}
             type="search"
+            placeholder={labels.search}
             value={query}
             onChange={(e) => props.onQueryChange(e.target.value)}
             className="pl-9"
