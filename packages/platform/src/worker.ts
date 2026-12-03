@@ -34,7 +34,11 @@ async function handleJob(
   await withTenant(orm, tenantId, (em) => listener.handle(payload.data, { em, tenantId }));
 }
 
-/** Runs every `job` listener of the registry (ADR 0010). */
+/**
+ * Runs every `job` listener of the registry (ADR 0010) and the job queue maintenance (ADR 0021). The first
+ * maintenance pass runs before any job is fetched, so jobs left active by a worker that stopped are retried right
+ * away instead of after the first interval.
+ */
 export async function startWorker({
   registry,
   databaseUrl,
@@ -46,7 +50,8 @@ export async function startWorker({
   const orm = await connectApp({ clientUrl: databaseUrl, entities: [...registry.entities] });
   let boss: PgBoss | undefined;
   try {
-    boss = await startJobQueue(databaseUrl);
+    boss = await startJobQueue(databaseUrl, { maintenance: true });
+    await boss.supervise();
     for (const queue of registry.jobQueues) {
       const entry = registry.jobListener(queue);
       if (!entry) throw new Error(`No listener for job queue "${queue}"`);
