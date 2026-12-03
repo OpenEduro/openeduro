@@ -377,6 +377,14 @@ export function courseFailure(error: unknown): CourseFailure {
 /** Courses per page of the list (mockup CourseList). */
 export const COURSE_LIST_PAGE_SIZE = 5;
 
+/** Longer text is no search term: the list searches for its start only. */
+export const SEARCH_QUERY_MAX_LENGTH = 200;
+
+/** What the list searches for: the trimmed start of what was typed. */
+export function searchTerm(input: string): string {
+  return input.trim().slice(0, SEARCH_QUERY_MAX_LENGTH).trim();
+}
+
 export function pageCount(total: number, pageSize = COURSE_LIST_PAGE_SIZE): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
