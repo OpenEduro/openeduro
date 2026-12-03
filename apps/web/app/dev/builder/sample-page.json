@@ -1,0 +1,163 @@
+{
+  "root": {
+    "props": {
+      "title": "Pewność siebie w pracy",
+      "description": "Praktyczny kurs dla osób, które robią świetną robotę, ale nie umieją o niej mówić."
+    }
+  },
+  "content": [
+    {
+      "type": "Section",
+      "props": {
+        "id": "Section-hero",
+        "padding": {
+          "desktop": { "top": 40, "right": 40, "bottom": 40, "left": 40 },
+          "tablet": { "top": 32, "right": 32, "bottom": 32, "left": 32 },
+          "mobile": { "top": 24, "right": 20, "bottom": 28, "left": 20 }
+        },
+        "content": [
+          {
+            "type": "Heading",
+            "props": {
+              "id": "Heading-hero",
+              "text": "Mów o swoich sukcesach pewnie",
+              "level": "h1",
+              "fontSize": { "desktop": 44, "tablet": 38, "mobile": 30 },
+              "align": { "desktop": "left", "mobile": "center" }
+            }
+          },
+          {
+            "type": "Text",
+            "props": {
+              "id": "Text-hero",
+              "text": "Praktyczny kurs dla osób, które robią świetną robotę, ale nie umieją o niej mówić.",
+              "fontSize": { "desktop": 18, "mobile": 16 },
+              "align": { "desktop": "left", "mobile": "center" }
+            }
+          },
+          {
+            "type": "Button",
+            "props": {
+              "id": "Button-hero",
+              "label": "Dołącz za 497 zł",
+              "href": "#zapisy",
+              "align": { "desktop": "left", "mobile": "center" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Section",
+      "props": {
+        "id": "Section-benefits",
+        "padding": {
+          "desktop": { "top": 40, "right": 40, "bottom": 40, "left": 40 },
+          "mobile": { "top": 24, "right": 20, "bottom": 28, "left": 20 }
+        },
+        "content": [
+          {
+            "type": "Heading",
+            "props": {
+              "id": "Heading-benefits",
+              "text": "Co dostajesz",
+              "level": "h2",
+              "fontSize": { "desktop": 28, "mobile": 24 },
+              "align": { "desktop": "left" }
+            }
+          },
+          {
+            "type": "Columns",
+            "props": {
+              "id": "Columns-benefits",
+              "columns": { "desktop": 3, "tablet": 2, "mobile": 1 },
+              "items": [
+                {
+                  "type": "Group",
+                  "props": {
+                    "id": "Group-scripts",
+                    "items": [
+                      {
+                        "type": "Heading",
+                        "props": {
+                          "id": "Heading-scripts",
+                          "text": "Konkretne skrypty",
+                          "level": "h3",
+                          "fontSize": { "desktop": 18 },
+                          "align": { "desktop": "left" }
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "id": "Text-scripts",
+                          "text": "Gotowe zdania na spotkania i rozmowy.",
+                          "fontSize": { "desktop": 16 },
+                          "align": { "desktop": "left" }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Group",
+                  "props": {
+                    "id": "Group-video",
+                    "items": [
+                      {
+                        "type": "Heading",
+                        "props": {
+                          "id": "Heading-video",
+                          "text": "Ćwiczenia wideo",
+                          "level": "h3",
+                          "fontSize": { "desktop": 18 },
+                          "align": { "desktop": "left" }
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "id": "Text-video",
+                          "text": "Nagrywasz się i dostajesz informację zwrotną.",
+                          "fontSize": { "desktop": 16 },
+                          "align": { "desktop": "left" }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "Group",
+                  "props": {
+                    "id": "Group-community",
+                    "items": [
+                      {
+                        "type": "Heading",
+                        "props": {
+                          "id": "Heading-community",
+                          "text": "Społeczność",
+                          "level": "h3",
+                          "fontSize": { "desktop": 18 },
+                          "align": { "desktop": "left" }
+                        }
+                      },
+                      {
+                        "type": "Text",
+                        "props": {
+                          "id": "Text-community",
+                          "text": "Grupa wsparcia na czas kursu i po nim.",
+                          "fontSize": { "desktop": 16 },
+                          "align": { "desktop": "left" }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
