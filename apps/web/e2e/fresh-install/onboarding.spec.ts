@@ -398,11 +398,10 @@ test('the owner turns on two-step verification and signs in with a code or a bac
   await twoFactor.getByRole('button', { name: 'Potwierdź' }).click();
 
   // The backup codes are shown once.
-  const backupCodes = await twoFactor
-    .getByRole('list', { name: 'Kody zapasowe' })
-    .getByRole('listitem')
-    .allTextContents();
-  expect(backupCodes).toHaveLength(10);
+  const backupList = twoFactor.getByRole('list', { name: 'Kody zapasowe' }).getByRole('listitem');
+  await expect(backupList).toHaveCount(10);
+  await expect(twoFactor.getByRole('heading', { name: 'Kody zapasowe' })).toBeFocused();
+  const backupCodes = await backupList.allTextContents();
   await twoFactor.getByRole('button', { name: 'Zapisałem kody' }).click();
   await expect(twoFactor.getByText('Włączona')).toBeVisible();
 
