@@ -1,4 +1,4 @@
-import { createRegistry, usageGate, type TenantContext } from '@openeduro/platform';
+import { createRegistry, schemaDrift, usageGate, type TenantContext } from '@openeduro/platform';
 import { expectRlsCoverage, expectTenantIsolation } from '@openeduro/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { installedModules } from '../src/index';
@@ -26,6 +26,12 @@ describe('installed open-source modules', () => {
     db = await createPlatformTestDatabase(installedModules);
 
     await expect(expectRlsCoverage(db.adminUrl)).resolves.toBeUndefined();
+  });
+
+  it('match their entities: after the migrations there is no schema drift (ADR 0023)', async () => {
+    db ??= await createPlatformTestDatabase(installedModules);
+
+    expect(await schemaDrift({ adminUrl: db.adminUrl, registry: db.registry })).toEqual([]);
   });
 
   it('isolate tenants for every tenant-scoped entity they register', async () => {
