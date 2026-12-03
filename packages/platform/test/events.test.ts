@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createOrm, withTenant } from '@openeduro/db';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createEventBus, defineEvent, startWorker, type EventBus, type Worker } from '../src/index';
 import {
@@ -12,7 +12,7 @@ import {
   notesModule,
   plannedFailures,
 } from './fixtures';
-import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+import { createPlatformTestDatabase, eventually, type PlatformTestDatabase } from './harness';
 
 const JOB_QUEUE = 'activity/notes.note-created';
 
@@ -24,17 +24,6 @@ async function messagesOf(tenantId: string): Promise<string[]> {
   return withTenant(db.orm, tenantId, async (em) =>
     (await em.find(ActivityEntry, {}, { orderBy: { message: 'asc' } })).map((e) => e.message),
   );
-}
-
-/** Polls until `done` holds; fails with a clear message after about 10 seconds. */
-async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
-  let value = await read();
-  for (let attempt = 0; attempt < 100 && !done(value); attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    value = await read();
-  }
-  if (!done(value)) throw new Error(`Timed out waiting; last value: ${JSON.stringify(value)}`);
-  return value;
 }
 
 /** Jobs in the queue whose payload has this title, read as the owner. */
@@ -211,5 +200,31 @@ describe('event bus (ADR 0010)', () => {
     );
 
     expect(jobAttempts.get('retried')).toBe(2);
+  });
+
+  it('logs a failed attempt with its queue and job id, never its payload or error message (ADR 0021)', async () => {
+    const tenant = randomUUID();
+    plannedFailures.set('logged-failure', 1);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await createNote(tenant, 'logged-failure');
+      await eventually(
+        () => messagesOf(tenant),
+        (m) => m.includes('job: logged-failure'),
+      );
+
+      const logged = errors.mock.calls.map((call) => call.join(' '));
+      expect(logged).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(new RegExp(`Job [0-9a-f-]{36} on queue ${JOB_QUEUE} failed`)),
+        ]),
+      );
+      for (const line of logged) {
+        expect(line).not.toContain('logged-failure');
+        expect(line).not.toContain('planned failure');
+      }
+    } finally {
+      errors.mockRestore();
+    }
   });
 });

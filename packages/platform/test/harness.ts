@@ -48,3 +48,17 @@ export async function createPlatformTestDatabase(
     throw error;
   }
 }
+
+/** Polls until `done` holds; fails with a clear message after about 10 seconds. */
+export async function eventually<T>(
+  read: () => Promise<T>,
+  done: (value: T) => boolean,
+): Promise<T> {
+  let value = await read();
+  for (let attempt = 0; attempt < 100 && !done(value); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    value = await read();
+  }
+  if (!done(value)) throw new Error(`Timed out waiting; last value: ${JSON.stringify(value)}`);
+  return value;
+}
