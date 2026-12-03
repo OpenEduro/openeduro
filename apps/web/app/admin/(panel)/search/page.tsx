@@ -3,6 +3,7 @@ import { searchModules } from '@openeduro/platform';
 import { EmptyState, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { searchTerm } from '../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../lib/db';
 import { requirePlatform } from '../../../../lib/platform';
 import { searchHitHref } from '../../../../lib/search-links';
@@ -11,9 +12,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.search');
   return { title: t('title') };
 }
-
-/** Longer text is no search term; it is cut before it reaches the page. */
-const MAX_QUERY_LENGTH = 200;
 
 /** Most hits shown per module. */
 const HITS_PER_MODULE = 20;
@@ -36,7 +34,8 @@ export default async function SearchPage({
   const { tenantId } = await requirePlatform();
   const t = await getTranslations('web.search');
   const raw = (await searchParams).q;
-  const query = (typeof raw === 'string' ? raw : '').trim().slice(0, MAX_QUERY_LENGTH);
+  // Trimmed, cut to its start and without NUL characters, which PostgreSQL text cannot hold.
+  const query = searchTerm(typeof raw === 'string' ? raw : '');
   const results = query
     ? await withTenant(await getOrm(), tenantId, (em) =>
         searchModules(registry, { em, tenantId }, query, { limit: HITS_PER_MODULE }),

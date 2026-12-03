@@ -16,10 +16,19 @@ import {
   updateLesson,
   updateModule,
 } from '@openeduro/courses';
-import { COURSE_VISIBILITIES, LESSON_KINDS } from '@openeduro/courses/rules';
+import {
+  COURSE_VISIBILITIES,
+  LESSON_COMPLETIONS,
+  LESSON_KINDS,
+  LESSON_RELEASES,
+  MODULE_RELEASES,
+} from '@openeduro/courses/rules';
 import { withTenant } from '@openeduro/db';
 import { usageGate, type TenantContext } from '@openeduro/platform';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { z } from 'zod';
+import { getAuth } from '../../../../lib/auth';
 import {
   courseFailure,
   courseSettingsErrors,
@@ -34,35 +43,51 @@ import {
   newLessonErrors,
   type CourseFailure,
   type FieldErrors,
-  type LessonPlace,
-  type LessonValues,
 } from '../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../lib/db';
 import { requirePlatform } from '../../../../lib/platform';
 
-// Server actions of the course screens (PLAN 2.1): they validate with the forms' own rules, call the courses module
-// in the tenant's transaction and answer in a form the screens can show. No business rules live here.
+// Server actions of the course screens (PLAN 2.1): they check who asks, check the shape of what the client sent,
+// validate with the forms' own rules, call the courses module in the tenant's transaction and answer in a form the
+// screens can show. No business rules live here.
 
 export type CourseActionResult<T = null> =
   { ok: true; value: T } | { ok: false; failure: CourseFailure };
 
-/** A text field of an action's input: server actions are public endpoints, so anything else counts as empty. */
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-/** The object's fields as text, whatever the client sent. */
-function texts<K extends string>(input: unknown, keys: readonly K[]): Record<K, string> {
-  const record = (typeof input === 'object' && input !== null ? input : {}) as Record<
-    string,
-    unknown
-  >;
-  return Object.fromEntries(keys.map((key) => [key, text(record[key])])) as Record<K, string>;
-}
-
-function oneOf<T extends string>(allowed: readonly T[], value: string): T | undefined {
-  return allowed.find((item) => item === value);
-}
+// What each action takes from the client. Server actions are public endpoints: anything of another shape gets the
+// generic failure; the values themselves are validated by the forms' rules and again by the module.
+const ID = z.string();
+const NEW_COURSE_INPUT = z.object({
+  title: z.string(),
+  slug: z.string(),
+  language: z.string(),
+  start: z.string(),
+  sourceId: z.string(),
+});
+const SETTINGS_INPUT = z.object({ slug: z.string(), visibility: z.enum(COURSE_VISIBILITIES) });
+const MODULE_INPUT = z.object({
+  title: z.string(),
+  description: z.string(),
+  release: z.enum(MODULE_RELEASES),
+  days: z.string(),
+});
+const DELETION_INPUT = z.object({
+  choice: z.enum(['move', 'delete']),
+  targetModuleId: z.string(),
+  confirmName: z.string(),
+});
+const INDEX = z.number().int();
+const PLACE_INPUT = z.object({ moduleId: ID, index: INDEX });
+const NEW_LESSON_INPUT = z.object({ title: z.string(), kind: z.enum(LESSON_KINDS) });
+const LESSON_INPUT = z.object({
+  title: z.string(),
+  kind: z.enum(LESSON_KINDS),
+  release: z.enum(LESSON_RELEASES),
+  days: z.string(),
+  date: z.string(),
+  completion: z.enum(LESSON_COMPLETIONS),
+  freePreview: z.boolean(),
+});
 
 function refused(fields: FieldErrors): CourseActionResult<never> | null {
   return Object.keys(fields).length > 0 ? { ok: false, failure: { kind: 'fields', fields } } : null;
@@ -73,9 +98,20 @@ const UNEXPECTED: CourseActionResult<never> = {
   failure: { kind: 'notice', notice: 'unexpected' },
 };
 
-/** The signed-in creator's platform: every action asks first, before it looks at its input (ADR 0012). */
-async function platformTenant(): Promise<string> {
-  return (await requirePlatform()).tenantId;
+/**
+ * The signed-in creator's platform when they may change its courses (owners and admins, like its settings), or
+ * null. Every action asks first, before it looks at its input (ADR 0012).
+ */
+async function managedTenant(): Promise<string | null> {
+  const { tenantId } = await requirePlatform();
+  return (await getAuth().canManageOrganization(await headers())) ? tenantId : null;
+}
+
+/** The pages that show courses: the course screens and their list, the dashboard and the panel search. */
+function revalidateCourses(): void {
+  revalidatePath('/admin/courses', 'layout');
+  revalidatePath('/admin');
+  revalidatePath('/admin/search');
 }
 
 /**
@@ -88,8 +124,7 @@ async function inCourses<T>(
 ): Promise<CourseActionResult<T>> {
   try {
     const value = await withTenant(await getOrm(), tenantId, (em) => work({ em, tenantId }));
-    // The list, the editor, the dashboard and the search all show courses.
-    revalidatePath('/admin', 'layout');
+    revalidateCourses();
     return { ok: true, value };
   } catch (error) {
     const failure = courseFailure(error);
@@ -102,12 +137,13 @@ async function inCourses<T>(
 
 /** "Utwórz kurs" (mockup NewCourse): an empty course or a copy; answers with the new course's id. */
 export async function createCourseAction(values: unknown): Promise<CourseActionResult<string>> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['title', 'slug', 'language', 'start', 'sourceId']);
-  const invalid = refused(newCourseErrors(input));
+  const tenantId = await managedTenant();
+  const input = NEW_COURSE_INPUT.safeParse(values);
+  if (!tenantId || !input.success) return UNEXPECTED;
+  const invalid = refused(newCourseErrors(input.data));
   if (invalid) return invalid;
   return inCourses(tenantId, (context) =>
-    createCourse(context, usageGate(registry), newCoursePayload(input)),
+    createCourse(context, usageGate(registry), newCoursePayload(input.data)),
   );
 }
 
@@ -116,14 +152,17 @@ export async function saveCourseSettingsAction(
   courseId: unknown,
   values: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['slug', 'visibility']);
-  const invalid = refused(courseSettingsErrors(input));
+  const tenantId = await managedTenant();
+  const id = ID.safeParse(courseId);
+  const input = SETTINGS_INPUT.safeParse(values);
+  if (!tenantId || !id.success || !input.success) return UNEXPECTED;
+  const invalid = refused(courseSettingsErrors(input.data));
   if (invalid) return invalid;
-  const visibility = oneOf(COURSE_VISIBILITIES, input.visibility);
-  if (!visibility) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    await updateCourseSettings(context, text(courseId), { slug: input.slug.trim(), visibility });
+    await updateCourseSettings(context, id.data, {
+      slug: input.data.slug.trim(),
+      visibility: input.data.visibility,
+    });
     return null;
   });
 }
@@ -133,10 +172,13 @@ export async function setCoursePublishedAction(
   courseId: unknown,
   published: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
+  const tenantId = await managedTenant();
+  const id = ID.safeParse(courseId);
+  const publish = z.boolean().safeParse(published);
+  if (!tenantId || !id.success || !publish.success) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    if (published === true) await publishCourse(context, text(courseId));
-    else await unpublishCourse(context, text(courseId));
+    if (publish.data) await publishCourse(context, id.data);
+    else await unpublishCourse(context, id.data);
     return null;
   });
 }
@@ -147,16 +189,18 @@ export async function saveModuleAction(
   moduleId: unknown,
   values: unknown,
 ): Promise<CourseActionResult<string>> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['title', 'description', 'release', 'days']);
-  const invalid = refused(moduleErrors(input));
+  const tenantId = await managedTenant();
+  const course = ID.safeParse(courseId);
+  const module = ID.nullable().safeParse(moduleId);
+  const input = MODULE_INPUT.safeParse(values);
+  if (!tenantId || !course.success || !module.success || !input.success) return UNEXPECTED;
+  const invalid = refused(moduleErrors(input.data));
   if (invalid) return invalid;
+  const saved = module.data;
   return inCourses(tenantId, async (context) => {
-    if (typeof moduleId !== 'string') {
-      return addModule(context, text(courseId), modulePayload(input));
-    }
-    await updateModule(context, moduleId, modulePayload(input));
-    return moduleId;
+    if (saved === null) return addModule(context, course.data, modulePayload(input.data));
+    await updateModule(context, saved, modulePayload(input.data));
+    return saved;
   });
 }
 
@@ -166,20 +210,21 @@ export async function deleteModuleAction(
   moduleId: unknown,
   values: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['choice', 'targetModuleId', 'confirmName']);
-  const choice = oneOf(['move', 'delete'] as const, input.choice);
-  if (!choice) return UNEXPECTED;
-  const deletion = { ...input, choice };
+  const tenantId = await managedTenant();
+  const course = ID.safeParse(courseId);
+  const module = ID.safeParse(moduleId);
+  const input = DELETION_INPUT.safeParse(values);
+  if (!tenantId || !course.success || !module.success || !input.success) return UNEXPECTED;
+  const deletion = input.data;
   const result = await inCourses(tenantId, async (context) => {
-    const module = (await getCourse(context, text(courseId)))?.modules.find(
-      (item) => item.id === moduleId,
+    const found = (await getCourse(context, course.data))?.modules.find(
+      (item) => item.id === module.data,
     );
-    if (!module) throw new CourseError('not-found');
-    const fields = moduleDeletionErrors(deletion, module.title, module.lessons.length);
+    if (!found) throw new CourseError('not-found');
+    const fields = moduleDeletionErrors(deletion, found.title, found.lessons.length);
     if (Object.keys(fields).length > 0) return fields;
     const payload = moduleDeletionPayload(deletion);
-    if (payload) await deleteModule(context, module.id, payload);
+    if (payload) await deleteModule(context, found.id, payload);
     return {};
   });
   if (!result.ok) return result;
@@ -191,10 +236,12 @@ export async function moveModuleAction(
   moduleId: unknown,
   index: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
-  if (!Number.isSafeInteger(index)) return UNEXPECTED;
+  const tenantId = await managedTenant();
+  const module = ID.safeParse(moduleId);
+  const to = INDEX.safeParse(index);
+  if (!tenantId || !module.success || !to.success) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    await moveModule(context, text(moduleId), Number(index));
+    await moveModule(context, module.data, to.data);
     return null;
   });
 }
@@ -204,13 +251,12 @@ export async function moveLessonAction(
   lessonId: unknown,
   place: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
-  const { moduleId, index } = (typeof place === 'object' && place !== null ? place : {}) as Partial<
-    Record<keyof LessonPlace, unknown>
-  >;
-  if (!Number.isSafeInteger(index)) return UNEXPECTED;
+  const tenantId = await managedTenant();
+  const lesson = ID.safeParse(lessonId);
+  const to = PLACE_INPUT.safeParse(place);
+  if (!tenantId || !lesson.success || !to.success) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    await moveLesson(context, text(lessonId), { moduleId: text(moduleId), index: Number(index) });
+    await moveLesson(context, lesson.data, to.data);
     return null;
   });
 }
@@ -220,14 +266,14 @@ export async function createLessonAction(
   moduleId: unknown,
   values: unknown,
 ): Promise<CourseActionResult<string>> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['title', 'kind']);
-  const invalid = refused(newLessonErrors(input));
+  const tenantId = await managedTenant();
+  const module = ID.safeParse(moduleId);
+  const input = NEW_LESSON_INPUT.safeParse(values);
+  if (!tenantId || !module.success || !input.success) return UNEXPECTED;
+  const invalid = refused(newLessonErrors(input.data));
   if (invalid) return invalid;
-  const kind = oneOf(LESSON_KINDS, input.kind);
-  if (!kind) return UNEXPECTED;
   return inCourses(tenantId, (context) =>
-    addLesson(context, text(moduleId), { title: input.title.trim(), kind }),
+    addLesson(context, module.data, { title: input.data.title.trim(), kind: input.data.kind }),
   );
 }
 
@@ -236,30 +282,25 @@ export async function saveLessonAction(
   lessonId: unknown,
   values: unknown,
 ): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
-  const input = texts(values, ['title', 'kind', 'release', 'days', 'date', 'completion']);
-  const record = (typeof values === 'object' && values !== null ? values : {}) as Record<
-    string,
-    unknown
-  >;
-  // The module's schema checks the kind, the release and the completion; here they only need the right type.
-  const lesson = {
-    ...input,
-    freePreview: record.freePreview === true,
-  } as LessonValues;
-  const invalid = refused(lessonErrors(lesson));
+  const tenantId = await managedTenant();
+  const lesson = ID.safeParse(lessonId);
+  const input = LESSON_INPUT.safeParse(values);
+  if (!tenantId || !lesson.success || !input.success) return UNEXPECTED;
+  const invalid = refused(lessonErrors(input.data));
   if (invalid) return invalid;
   return inCourses(tenantId, async (context) => {
-    await updateLesson(context, text(lessonId), lessonPayload(lesson));
+    await updateLesson(context, lesson.data, lessonPayload(input.data));
     return null;
   });
 }
 
 /** "Usuń lekcję", after its confirmation dialog. */
 export async function deleteLessonAction(lessonId: unknown): Promise<CourseActionResult> {
-  const tenantId = await platformTenant();
+  const tenantId = await managedTenant();
+  const lesson = ID.safeParse(lessonId);
+  if (!tenantId || !lesson.success) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    await deleteLesson(context, text(lessonId));
+    await deleteLesson(context, lesson.data);
     return null;
   });
 }
