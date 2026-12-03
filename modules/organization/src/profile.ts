@@ -95,8 +95,8 @@ export const DELETION_GRACE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Schedules the platform's deletion and returns when it runs. The caller emits `deletionScheduled` with that time,
- * in the same transaction, so the worker runs the deletion then (ADR 0015).
+ * Schedules the platform's deletion and returns when it runs. The caller emits `deletionScheduled` and, with that time,
+ * `deletionDue` in the same transaction, so the worker runs the deletion then (ADR 0015, 0017).
  */
 export async function scheduleDeletion(context: TenantContext, now = new Date()): Promise<Date> {
   const deletionDueAt = new Date(now.getTime() + DELETION_GRACE_DAYS * DAY_MS);

@@ -18,14 +18,22 @@ function definedEnv(env) {
   return defined;
 }
 
+/** What the worker prints once its job queues run (apps/worker). */
+const WORKER_READY = /Worker running/;
+
 /**
  * Shared Playwright setup for apps: tests in `./e2e`, run against a production build. With `freshInstall`, the specs
  * in `e2e/fresh-install/` run against a second server with its own, empty database (e.g. onboarding, which only
- * works once per installation).
+ * works once per installation), and optionally a worker on that database for what the jobs do (e.g. emails).
  * @param {{
  *   port: number,
  *   startCommand: string,
- *   freshInstall?: { port: number, startCommand: string, env: Record<string, string> },
+ *   freshInstall?: {
+ *     port: number,
+ *     startCommand: string,
+ *     workerCommand?: string,
+ *     env: Record<string, string>,
+ *   },
  * }} options
  */
 export function definePlaywrightConfig({ port, startCommand, freshInstall }) {
@@ -64,6 +72,17 @@ export function definePlaywrightConfig({ port, startCommand, freshInstall }) {
         ? [
             {
               ...server(freshInstall.startCommand, freshURL),
+              env: definedEnv({ ...process.env, ...freshInstall.env }),
+            },
+          ]
+        : []),
+      // No URL to check: started for every run and ready once it says so.
+      ...(freshInstall?.workerCommand
+        ? [
+            {
+              command: freshInstall.workerCommand,
+              wait: { stdout: WORKER_READY },
+              timeout: 120_000,
               env: definedEnv({ ...process.env, ...freshInstall.env }),
             },
           ]

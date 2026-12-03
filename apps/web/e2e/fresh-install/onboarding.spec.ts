@@ -449,6 +449,7 @@ test('the owner turns on two-step verification and signs in with a code or a bac
 test('the owner schedules the deletion, which closes the panel until it is cancelled', async ({
   page,
   baseURL,
+  request,
 }) => {
   await signInAsOwner(page, baseURL);
   await page.goto('/admin/settings/data');
@@ -466,6 +467,12 @@ test('the owner schedules the deletion, which closes the panel until it is cance
   );
   await expect(deletion).toHaveCount(0);
   await expectAccessible(page, 'deletion scheduled');
+  // The worker tells the owner at once, so a request from a hijacked session does not go unnoticed (ADR 0017).
+  await emailedSubject(
+    request,
+    owner.email,
+    new RegExp(`^Zlecono usunięcie platformy ${PLATFORM.name}$`),
+  );
 
   // Until then the panel only offers the export, the cancellation and the account.
   await page.goto('/admin');
@@ -489,4 +496,9 @@ test('the owner schedules the deletion, which closes the panel until it is cance
   await page.getByRole('button', { name: 'Anuluj usunięcie' }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(heading(page)).toHaveText('Dzień dobry, Ewa');
+  await emailedSubject(
+    request,
+    owner.email,
+    new RegExp(`^Anulowano usunięcie platformy ${PLATFORM.name}$`),
+  );
 });

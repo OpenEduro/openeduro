@@ -125,6 +125,11 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - [x] **`SearchResults`:** global search across modules, extended phase by phase. (1.7: the page, its empty states and the "/" shortcut; the module search contract arrives with the first searchable module in Phase 2.)
 - [x] **`DataPrivacy`:** data export and account deletion. (1.7: JSON export and the 30-day scheduled deletion, ADR 0015; the full ZIP export in Phase 7.)
 
+### 1.7b Account follow-ups (developer's decisions after 1.7)
+
+- [x] **Two-step verification for Google sign-in:** a Google sign-in of someone with 2FA on goes to the code screen instead of the panel; sign-in with a Google id token is refused (ADR 0016).
+- [x] **Deletion notices:** the owners are emailed when the platform's deletion is requested and when it is cancelled; the deletion events are split into scheduled, due and cancelled (ADR 0017).
+
 ### 1.8 Usage counters and limits extension point
 
 - [ ] **Usage counters.** Active students per month, courses, products, communities, pages, funnels, watch hours, storage, seats.
@@ -159,7 +164,7 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - [ ] **Payments module.**
   - Stripe Connect onboarding with states (not connected / verifying / connected / needs action).
   - The onboarding step "Płatności" and the setup list item "Połącz Stripe" (ADR 0014).
-  - Listens to `organization.deletion-scheduled`: cancels the students' active subscriptions (ADR 0015).
+  - Listens to `organization.deletion-scheduled` (emitted when the deletion is requested): cancels the students' active subscriptions (ADR 0015, 0017).
   - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
   - Refunds, plus subscriptions and installments with card.
 - [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).

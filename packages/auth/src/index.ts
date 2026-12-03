@@ -13,6 +13,7 @@ export {
   type AuthConfig,
   type OrganizationPolicy,
 } from './auth';
+export { type DeletionNotice } from './deletion-notice';
 export { smtpSender, type EmailMessage, type EmailSender } from './email';
 export { authEmail, type Locale } from './emails';
 export { authConfigFromEnv } from './env';

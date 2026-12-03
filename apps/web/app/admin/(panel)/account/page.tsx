@@ -65,11 +65,7 @@ export default async function AccountPage({
         }}
         emailChanged={query.email === 'changed'}
       />
-      <TwoFactorSection
-        enabled={user.twoFactorEnabled === true}
-        hasPassword={hasPassword}
-        googleConnected={googleConnected}
-      />
+      <TwoFactorSection enabled={user.twoFactorEnabled === true} hasPassword={hasPassword} />
       {googleSignInEnabled() ? (
         <GoogleSection
           connected={googleConnected}

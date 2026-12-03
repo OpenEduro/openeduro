@@ -2,6 +2,7 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { organization, twoFactor } from 'better-auth/plugins';
 import { Pool } from 'pg';
+import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
 import type { EmailSender } from './email';
 import { authEmail, type Locale } from './emails';
 import {
@@ -13,6 +14,10 @@ import {
   platformAddressProblem,
   platformNameProblem,
 } from './rules';
+import {
+  requireSecondFactorAfterSocialSignIn,
+  TWO_FACTOR_CHALLENGE_SECONDS,
+} from './social-two-factor';
 
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
 const SIGN_IN_MAX_ATTEMPTS = 5;
@@ -165,6 +170,11 @@ const accountRules = (base: URL) =>
     // Values are narrowed with String() / === true / typeof below, so untyped records are safe here.
     const body = (ctx.body ?? {}) as Record<string, unknown>;
     rejectUnsafeRedirects([body, (ctx.query ?? {}) as Record<string, unknown>], base);
+    // A Google id token signs in without the redirect, so the second step could not be asked for; the app never
+    // uses it (ADR 0016).
+    if (ctx.path === '/sign-in/social' && 'idToken' in body) {
+      reject('ID_TOKEN_SIGN_IN_DISABLED');
+    }
     if (ctx.path === SIGN_UP_EMAIL) {
       reject(nameProblem(String(body.name ?? '')));
       reject(passwordProblem(String(body.password ?? '')));
@@ -237,6 +247,21 @@ export function createAuth(config: AuthConfig) {
        * (`organization:delete`). The deletion itself runs in the worker, never over Better Auth's API (ADR 0015).
        */
       canDeleteOrganization: mayOnOrganization('delete'),
+      /**
+       * Emails the organization's owners that its deletion was scheduled or cancelled (ADR 0017). Called by the
+       * worker's `platform-deletion` jobs; throws when a send fails, so the job is retried.
+       */
+      sendDeletionNotice: (organizationId: string, notice: DeletionNotice) =>
+        sendDeletionNotice(
+          {
+            context: auth.$context,
+            email: config.email,
+            baseURL: config.baseURL,
+            locale: config.locale ?? 'pl',
+          },
+          organizationId,
+          notice,
+        ),
     });
   } catch (error) {
     void pool.end();
@@ -263,8 +288,9 @@ function buildAuth(
         // deletion instead (ADR 0015).
         disableOrganizationDeletion: true,
       }),
-      // Codes from an authenticator app; turned on only after the first correct code (PLAN 1.7).
-      twoFactor({ issuer: TOTP_ISSUER }),
+      // Codes from an authenticator app; turned on only after the first correct code (PLAN 1.7). Asked for after a
+      // Google sign-in too (hooks below, ADR 0016).
+      twoFactor({ issuer: TOTP_ISSUER, twoFactorCookieMaxAge: TWO_FACTOR_CHALLENGE_SECONDS }),
     ],
     user: {
       ...schema.user,
@@ -321,6 +347,7 @@ function buildAuth(
     hooks: {
       before: accountRules(new URL(config.baseURL)),
       after: createAuthMiddleware(async (ctx) => {
+        await requireSecondFactorAfterSocialSignIn(ctx);
         // Someone with the session asked to move the account to another address: tell the current one, so a
         // takeover does not go unnoticed (PLAN 1.7). Better Auth answers the same when the new address is taken.
         if (ctx.path !== '/change-email' || ctx.context.returned instanceof APIError) return;
@@ -364,3 +391,5 @@ function buildAuth(
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+/** Better Auth as configured here, without the helpers `createAuth` adds. */
+export type AuthInstance = ReturnType<typeof buildAuth>;

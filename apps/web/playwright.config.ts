@@ -13,6 +13,8 @@ export default definePlaywrightConfig({
         freshInstall: {
           port: freshPort,
           startCommand: `pnpm start --port ${freshPort}`,
+          // The owner's deletion notices are sent by a worker job (ADR 0017).
+          workerCommand: 'pnpm --filter @openeduro/worker start',
           env: { DATABASE_URL: freshDatabaseUrl, BETTER_AUTH_URL: `http://localhost:${freshPort}` },
         },
       }

@@ -3,6 +3,8 @@
 import { withTenant } from '@openeduro/db';
 import {
   cancelDeletion,
+  deletionCancelled,
+  deletionDue,
   deletionScheduled,
   exportOrganizationData,
   scheduleDeletion,
@@ -32,7 +34,8 @@ async function ownerTenant(): Promise<{
 
 /**
  * "Zleć usunięcie konta": the platform closes now and its data is deleted after the grace period by a delayed job
- * in the worker (ADR 0015). The job is queued in the same transaction as the date, so neither exists alone.
+ * in the worker (ADR 0015); the owners are emailed right away (ADR 0017). The jobs are queued in the same
+ * transaction as the date, so neither exists alone.
  */
 export async function requestDeletion(values: {
   confirmName: string;
@@ -56,20 +59,24 @@ export async function requestDeletion(values: {
   await withTenant(await getOrm(), owner.tenantId, async (em) => {
     const context = { em, tenantId: owner.tenantId };
     const due = await scheduleDeletion(context);
-    await bus.emit(context, deletionScheduled, {}, { startAfter: due });
+    await bus.emit(context, deletionScheduled, {});
+    await bus.emit(context, deletionDue, {}, { startAfter: due });
   });
   revalidatePath('/admin', 'layout');
   return { ok: true };
 }
 
-/** "Anuluj usunięcie": the platform opens again; the queued job then finds nothing to do. */
+/** "Anuluj usunięcie": the platform opens again, the owners are told; the queued job then finds nothing to do. */
 export async function cancelPlatformDeletion(): Promise<DeletionResult> {
   const owner = await ownerTenant();
   if (!owner) return { ok: false, failure: 'forbidden' };
   if (!owner.deletionDueAt) return { ok: true };
-  await withTenant(await getOrm(), owner.tenantId, (em) =>
-    cancelDeletion({ em, tenantId: owner.tenantId }),
-  );
+  const bus = await getBus();
+  await withTenant(await getOrm(), owner.tenantId, async (em) => {
+    const context = { em, tenantId: owner.tenantId };
+    await cancelDeletion(context);
+    await bus.emit(context, deletionCancelled, {});
+  });
   revalidatePath(DATA_SETTINGS_PATH);
   return { ok: true };
 }

@@ -18,7 +18,9 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted                                              |
 | [0013](0013-creator-sign-up-terms-and-google-linking.md) | Creator sign-up: terms, Google account linking and verification links | Accepted                                              |
 | [0014](0014-platform-setup-and-onboarding.md)            | Platform setup and onboarding                                         | Accepted                                              |
-| [0015](0015-platform-deletion-and-data-export.md)        | Platform deletion and data export                                     | Accepted                                              |
+| [0015](0015-platform-deletion-and-data-export.md)        | Platform deletion and data export                                     | Accepted; events superseded by 0017                   |
+| [0016](0016-two-factor-for-google-sign-in.md)            | Two-step verification for Google sign-in                              | Accepted                                              |
+| [0017](0017-deletion-events-and-owner-notices.md)        | Deletion events and owner notices                                     | Accepted                                              |
 
 ## Writing a new ADR
 
