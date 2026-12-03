@@ -22,9 +22,9 @@ test('dialog: focus starts inside, a failed save focuses the invalid field, Esca
   await dialog.getByRole('button', { name: 'Zapisz' }).click();
   // The error sits under its field; there is no summary above the form.
   await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toBeFocused();
-  await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toHaveAccessibleDescription(
-    'Podaj imię i nazwisko.',
-  );
+  await expect(
+    dialog.getByRole('textbox', { name: 'Imię i nazwisko' }),
+  ).toHaveAccessibleDescription('Podaj imię i nazwisko.');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
 

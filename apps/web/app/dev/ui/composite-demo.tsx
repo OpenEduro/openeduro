@@ -6,12 +6,12 @@ import {
   DataList,
   Dialog,
   EmptyState,
-  ErrorSummary,
   FormField,
   FullScreenEditor,
   Input,
   SnackbarProvider,
   Tabs,
+  useFocusFirstInvalid,
   useSnackbar,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
@@ -71,7 +71,7 @@ function CourseList() {
 export function CompositeDemo() {
   const t = useTranslations('web.showcase');
   const [editorOpen, setEditorOpen] = useState(false);
-  const [saveAttempts, setSaveAttempts] = useState(0);
+  const { ref: inviteRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLDivElement>();
   return (
     <SnackbarProvider closeLabel={t('close')}>
       <Breadcrumbs
@@ -88,21 +88,13 @@ export function CompositeDemo() {
           title={t('invite')}
           description={t('inviteDescription')}
           closeLabel={t('close')}
-          onOpenChange={(open) => {
-            if (!open) setSaveAttempts(0);
-          }}
-          footer={
-            <Button onClick={() => setSaveAttempts((attempts) => attempts + 1)}>{t('save')}</Button>
-          }
+          footer={<Button onClick={focusFirstInvalid}>{t('save')}</Button>}
         >
-          <ErrorSummary
-            title={t('errorSummary')}
-            errors={[{ fieldId: 'student-name', message: t('nameError') }]}
-            focusKey={saveAttempts}
-          />
-          <FormField id="student-name" label={t('name')} error={t('nameError')}>
-            {(field) => <Input {...field} />}
-          </FormField>
+          <div ref={inviteRef}>
+            <FormField id="student-name" label={t('name')} error={t('nameError')}>
+              {(field) => <Input {...field} />}
+            </FormField>
+          </div>
         </Dialog>
         <SnackbarButton />
         <Button variant="outline" onClick={() => setEditorOpen(true)}>

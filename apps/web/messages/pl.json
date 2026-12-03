@@ -25,7 +25,6 @@
     "close": "Zamknij",
     "name": "Imię i nazwisko",
     "nameError": "Podaj imię i nazwisko.",
-    "errorSummary": "Popraw 1 błąd",
     "saved": "Zapisano",
     "showSnackbar": "Pokaż komunikat",
     "tabsLabel": "Kurs",
@@ -200,7 +199,6 @@
     "finish": "Zakończ",
     "save": "Zapisz",
     "cancel": "Anuluj",
-    "summary": "{count, plural, one {Popraw # pole, aby przejść dalej.} few {Popraw # pola, aby przejść dalej.} many {Popraw # pól, aby przejść dalej.} other {Popraw # pola, aby przejść dalej.}}",
     "steps": {
       "about": {
         "title": "O Tobie",
@@ -374,7 +372,6 @@
     "cancel": "Anuluj",
     "save": "Zapisz zmiany",
     "saved": "Zapisano zmiany",
-    "summary": "{count, plural, one {Popraw # pole, aby zapisać.} few {Popraw # pola, aby zapisać.} many {Popraw # pól, aby zapisać.} other {Popraw # pola, aby zapisać.}}",
     "signOut": "Wyloguj",
     "twoFactor": {
       "title": "Weryfikacja dwuetapowa",
@@ -511,7 +508,6 @@
       "acknowledge": "Potwierdź, że rozumiesz skutki.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
       "forbidden": "Tylko właściciel platformy może ją usunąć."
-    },
-    "summary": "{count, plural, one {Popraw # pole, aby kontynuować.} few {Popraw # pola, aby kontynuować.} many {Popraw # pól, aby kontynuować.} other {Popraw # pola, aby kontynuować.}}"
+    }
   }
 }

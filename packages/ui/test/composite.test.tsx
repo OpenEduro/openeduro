@@ -311,7 +311,6 @@ describe('Form', () => {
     expect(input.getAttribute('aria-describedby')).toBe(hint.id);
     expect(input.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-
 });
 
 describe('useFocusFirstInvalid', () => {
