@@ -21,12 +21,16 @@ const NEW_COURSE_PATH = '/admin/courses/new';
 export function CourseList({
   courses,
   total,
+  courseCount,
   page,
   query,
   limit,
 }: {
   courses: readonly CourseSummary[];
+  /** Courses found by the search. */
   total: number;
+  /** All the platform's courses; none shows the empty state. */
+  courseCount: number;
   page: number;
   query: string;
   limit: { used: number; limit: number } | null;
@@ -73,14 +77,20 @@ export function CourseList({
     listRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
   }
 
-  const searching = pending || searchTerm(input) !== query;
+  // At a hosted edition's limit the create buttons are real, disabled buttons, not links.
+  const create = (label: string) =>
+    limit ? (
+      <Button disabled>{label}</Button>
+    ) : (
+      <Button asChild>
+        <Link href={NEW_COURSE_PATH}>{label}</Link>
+      </Button>
+    );
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <Button asChild disabled={limit !== null}>
-          <Link href={NEW_COURSE_PATH}>{t('newCourse')}</Link>
-        </Button>
+        {create(t('newCourse'))}
       </div>
       <div ref={listRef}>
         <DataList
@@ -93,7 +103,7 @@ export function CourseList({
             noResults: t('list.noResults', { query }),
             retry: t('list.retry'),
           }}
-          state={searching ? 'loading' : 'ready'}
+          state={pending ? 'loading' : 'ready'}
           query={input}
           onQueryChange={setInput}
           page={page}
@@ -102,17 +112,13 @@ export function CourseList({
           items={courses}
           getKey={(course) => course.id}
           renderItem={(course) => <CourseRow course={course} />}
-          totalCount={total}
+          totalCount={courseCount}
           empty={
             <EmptyState
               icon={<BookOpen />}
               title={t('list.empty')}
               description={t('list.emptyDescription')}
-              action={
-                <Button asChild>
-                  <Link href={NEW_COURSE_PATH}>{t('list.create')}</Link>
-                </Button>
-              }
+              action={create(t('list.create'))}
             />
           }
           noResults={

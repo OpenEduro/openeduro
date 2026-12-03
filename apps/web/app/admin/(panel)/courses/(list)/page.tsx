@@ -22,6 +22,26 @@ function single(value: string | string[] | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
+/**
+ * Whether one more course can be created, for the list's limit notice. Read-only, in its own transaction: a hosted
+ * edition's failing limit provider leaves the list without a notice, never without the list (CLAUDE.md invariant 9).
+ */
+async function creationLimit(tenantId: string) {
+  try {
+    return listLimit(
+      await withTenant(await getOrm(), tenantId, (em) =>
+        usageGate(registry).canCreate({ em, tenantId }, 'course'),
+      ),
+    );
+  } catch (error) {
+    console.error(
+      'Reading the course limit failed:',
+      error instanceof Error ? error.name : 'unknown',
+    );
+    return null;
+  }
+}
+
 /** The requested page of the list; a page past the end (an old link) shows the last one. */
 async function coursePage(context: TenantContext, query: string, requested: number) {
   const pageSize = COURSE_LIST_PAGE_SIZE;
@@ -51,17 +71,18 @@ export default async function CoursesPage({
       query,
       Number.isSafeInteger(page) && page > 1 ? page : 1,
     );
-    // Read-only: it never blocks anything, it only tells the list to show the limit (ADR 0018).
-    const limit = listLimit(await usageGate(registry).canCreate(context, 'course'));
-    return { ...found, limit };
+    // Without a search the list itself tells whether the platform has courses (the empty state).
+    const all = query ? await listCourses(context, { page: 1, pageSize: 1 }) : found;
+    return { ...found, courseCount: all.total };
   });
   return (
     <CourseList
       courses={list.courses}
       total={list.total}
+      courseCount={list.courseCount}
       page={list.page}
       query={query}
-      limit={list.limit}
+      limit={await creationLimit(tenantId)}
     />
   );
 }
