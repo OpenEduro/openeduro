@@ -274,12 +274,11 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
   });
 
   it('isolates courses, modules and lessons between platforms (CLAUDE.md invariant 3)', async () => {
-    // Children need a parent row. Foreign keys are checked without RLS, so a parent of any platform will do; the
-    // module's functions never reach a parent they cannot see (see the copy test).
-    const parentTenant = randomUUID();
-    const parentCourse = await courseWithLesson(parentTenant, 'rodzic');
-    const parentModule = (await inTenant(parentTenant, (ctx) => getCourse(ctx, parentCourse)))
-      ?.modules[0]?.id;
+    // A module or lesson needs a parent of the same platform: the owner's course and module are prepared first.
+    const owner = randomUUID();
+    const parentCourse = await courseWithLesson(owner, 'rodzic');
+    const parentModule = (await inTenant(owner, (ctx) => getCourse(ctx, parentCourse)))?.modules[0]
+      ?.id;
     if (!parentModule) throw new Error('The parent course has no module');
 
     await expectTenantIsolation({
@@ -297,16 +296,18 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
     await expectTenantIsolation({
       orm: db.orm,
       entity: CourseModule,
-      makeData: () => ({ course: parentCourse, title: 'Moduł', position: 0 }),
+      owner,
+      makeData: () => ({ course: parentCourse, title: 'Moduł', position: 1 }),
     });
     await expectTenantIsolation({
       orm: db.orm,
       entity: CourseLesson,
+      owner,
       makeData: () => ({
         module: parentModule,
         title: 'Lekcja',
         kind: 'text',
-        position: 0,
+        position: 1,
         completion: 'button',
       }),
     });

@@ -1,0 +1,319 @@
+import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
+import type { SearchHit, SearchOptions, TenantContext, UsageGate } from '@openeduro/platform';
+import { Course, CourseLesson, CourseModule } from './entity';
+import { CourseError, assertId } from './errors';
+import {
+  COURSE_LANGUAGES,
+  COURSE_STATUSES,
+  COURSE_VISIBILITIES,
+  LESSON_COMPLETIONS,
+  LESSON_KINDS,
+  searchKey,
+  type CourseLanguage,
+  type CourseStatus,
+  type CourseVisibility,
+  type LessonCompletion,
+  type LessonKind,
+} from './rules';
+import {
+  COURSE_SETTINGS_SCHEMA,
+  NEW_COURSE_SCHEMA,
+  type CourseSettingsInput,
+  type NewCourseInput,
+} from './schemas';
+
+export type CourseRow = InferEntity<typeof Course>;
+export type ModuleRow = InferEntity<typeof CourseModule>;
+export type LessonRow = InferEntity<typeof CourseLesson>;
+
+export interface LessonSummary {
+  id: string;
+  title: string;
+  kind: LessonKind;
+  releaseAfterDays: number | null;
+  releaseOn: string | null;
+  completion: LessonCompletion;
+  freePreview: boolean;
+}
+
+export interface ModuleDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  releaseAfterDays: number | null;
+  lessons: LessonSummary[];
+}
+
+export interface CourseDetail {
+  id: string;
+  title: string;
+  slug: string;
+  language: CourseLanguage;
+  status: CourseStatus;
+  visibility: CourseVisibility;
+  modules: ModuleDetail[];
+}
+
+export interface CourseSummary {
+  id: string;
+  title: string;
+  slug: string;
+  status: CourseStatus;
+  visibility: CourseVisibility;
+  moduleCount: number;
+  lessonCount: number;
+}
+
+/** A stored value if it is one of `allowed`; rows are only written through the schemas, so the fallback is moot. */
+export function oneOf<T extends string>(allowed: readonly [T, ...T[]], value: string): T {
+  return allowed.find((item) => item === value) ?? allowed[0];
+}
+
+/** `query` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */
+export function containsPattern(query: string): string {
+  return `%${searchKey(query).replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+export function lessonSummary(lesson: LessonRow): LessonSummary {
+  return {
+    id: lesson.id,
+    title: lesson.title,
+    kind: oneOf(LESSON_KINDS, lesson.kind),
+    releaseAfterDays: lesson.releaseAfterDays ?? null,
+    releaseOn: lesson.releaseOn ?? null,
+    completion: oneOf(LESSON_COMPLETIONS, lesson.completion),
+    freePreview: lesson.freePreview,
+  };
+}
+
+/** The course, or `not-found` for an id that is not one of the platform's courses. */
+export async function requireCourse({ em }: TenantContext, id: string): Promise<CourseRow> {
+  assertId(id);
+  const course = await em.findOne(Course, { id });
+  if (!course) throw new CourseError('not-found');
+  return course;
+}
+
+/** A course's modules and their lessons, in order. */
+export async function outlineOf(
+  { em }: TenantContext,
+  courseId: string,
+): Promise<{ modules: ModuleRow[]; lessons: Map<string, LessonRow[]> }> {
+  const modules = await em.find(
+    CourseModule,
+    { course: courseId },
+    { orderBy: { position: 'asc' } },
+  );
+  const rows = await em.find(
+    CourseLesson,
+    { module: { $in: modules.map((module) => module.id) } },
+    { orderBy: { position: 'asc' } },
+  );
+  const lessons = new Map<string, LessonRow[]>();
+  for (const lesson of rows) {
+    lessons.set(lesson.module.id, [...(lessons.get(lesson.module.id) ?? []), lesson]);
+  }
+  return { modules, lessons };
+}
+
+async function detailOf(context: TenantContext, course: CourseRow): Promise<CourseDetail> {
+  const { modules, lessons } = await outlineOf(context, course.id);
+  return {
+    id: course.id,
+    title: course.title,
+    slug: course.slug,
+    language: oneOf(COURSE_LANGUAGES, course.language),
+    status: oneOf(COURSE_STATUSES, course.status),
+    visibility: oneOf(COURSE_VISIBILITIES, course.visibility),
+    modules: modules.map((module) => ({
+      id: module.id,
+      title: module.title,
+      description: module.description ?? null,
+      releaseAfterDays: module.releaseAfterDays ?? null,
+      lessons: (lessons.get(module.id) ?? []).map(lessonSummary),
+    })),
+  };
+}
+
+/** The course with its program, or null when the platform has no such course. */
+export async function getCourse(context: TenantContext, id: string): Promise<CourseDetail | null> {
+  const course = await requireCourse(context, id).catch((error: unknown) => {
+    if (error instanceof CourseError) return null;
+    throw error;
+  });
+  return course ? detailOf(context, course) : null;
+}
+
+async function assertSlugFree(
+  { em }: TenantContext,
+  slug: string,
+  exceptId?: string,
+): Promise<void> {
+  const taken = await em.count(Course, { slug, ...(exceptId ? { id: { $ne: exceptId } } : {}) });
+  if (taken > 0) throw new CourseError('slug-taken');
+}
+
+/** Flushes, turning a lost race for the same address into `slug-taken`. */
+async function flushCourse({ em }: TenantContext): Promise<void> {
+  try {
+    await em.flush();
+  } catch (error) {
+    if (error instanceof UniqueConstraintViolationException) throw new CourseError('slug-taken');
+    throw error;
+  }
+}
+
+/**
+ * Creates a draft course, empty or as a copy of another course's program and settings (not its students or
+ * sales). The usage gate is asked first, in the same transaction (ADR 0018).
+ */
+export async function createCourse(
+  context: TenantContext,
+  usage: UsageGate,
+  input: NewCourseInput,
+): Promise<string> {
+  const data = NEW_COURSE_SCHEMA.parse(input);
+  const source = data.start === 'copy' ? await requireCourse(context, data.sourceId) : undefined;
+  await usage.assertCanCreate(context, 'course');
+  await assertSlugFree(context, data.slug);
+  const { em, tenantId } = context;
+  const course = em.create(Course, {
+    tenantId,
+    title: data.title,
+    slug: data.slug,
+    searchKey: searchKey(data.title),
+    language: data.language,
+    status: 'draft',
+    visibility: source?.visibility ?? 'public',
+  });
+  if (source) await copyProgram(context, source.id, course);
+  await flushCourse(context);
+  return course.id;
+}
+
+async function copyProgram(
+  context: TenantContext,
+  sourceId: string,
+  course: CourseRow,
+): Promise<void> {
+  const { em, tenantId } = context;
+  const { modules, lessons } = await outlineOf(context, sourceId);
+  for (const module of modules) {
+    const copy = em.create(CourseModule, {
+      tenantId,
+      course,
+      title: module.title,
+      description: module.description ?? null,
+      position: module.position,
+      releaseAfterDays: module.releaseAfterDays ?? null,
+    });
+    for (const lesson of lessons.get(module.id) ?? []) {
+      em.create(CourseLesson, {
+        tenantId,
+        module: copy,
+        title: lesson.title,
+        kind: lesson.kind,
+        position: lesson.position,
+        releaseAfterDays: lesson.releaseAfterDays ?? null,
+        releaseOn: lesson.releaseOn ?? null,
+        completion: lesson.completion,
+        freePreview: lesson.freePreview,
+      });
+    }
+  }
+}
+
+/** The platform's courses by title (search compares without case or diacritics), a page at a time. */
+export async function listCourses(
+  context: TenantContext,
+  { query, page, pageSize }: { query?: string; page: number; pageSize: number },
+): Promise<{ courses: CourseSummary[]; total: number }> {
+  const { em } = context;
+  const where = query?.trim() ? { searchKey: { $ilike: containsPattern(query.trim()) } } : {};
+  const [rows, total] = await em.findAndCount(Course, where, {
+    orderBy: { searchKey: 'asc', id: 'asc' },
+    limit: pageSize,
+    offset: (Math.max(page, 1) - 1) * pageSize,
+  });
+  const modules = await em.find(CourseModule, { course: { $in: rows.map((row) => row.id) } });
+  const lessons = await em.find(CourseLesson, {
+    module: { $in: modules.map((module) => module.id) },
+  });
+  const courseOfModule = new Map(modules.map((module) => [module.id, module.course.id]));
+  const count = (ids: (string | undefined)[], courseId: string) =>
+    ids.filter((id) => id === courseId).length;
+  return {
+    total,
+    courses: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      status: oneOf(COURSE_STATUSES, row.status),
+      visibility: oneOf(COURSE_VISIBILITIES, row.visibility),
+      moduleCount: count(
+        modules.map((module) => module.course.id),
+        row.id,
+      ),
+      lessonCount: count(
+        lessons.map((lesson) => courseOfModule.get(lesson.module.id)),
+        row.id,
+      ),
+    })),
+  };
+}
+
+/** Whether the platform has a course: the setup list's "Utwórz pierwszy kurs" (ADR 0014). */
+export async function hasCourses({ em }: TenantContext): Promise<boolean> {
+  return (await em.count(Course, {})) > 0;
+}
+
+export async function updateCourseSettings(
+  context: TenantContext,
+  id: string,
+  input: CourseSettingsInput,
+): Promise<void> {
+  const data = COURSE_SETTINGS_SCHEMA.parse(input);
+  const course = await requireCourse(context, id);
+  await assertSlugFree(context, data.slug, course.id);
+  course.slug = data.slug;
+  course.visibility = data.visibility;
+  await flushCourse(context);
+}
+
+/** Publishes a course; a course without lessons has nothing to open, so it is refused (`no-lessons`). */
+export async function publishCourse(context: TenantContext, id: string): Promise<void> {
+  const course = await requireCourse(context, id);
+  const lessons = await context.em.count(CourseLesson, { module: { course: course.id } });
+  if (lessons === 0) throw new CourseError('no-lessons');
+  course.status = 'published';
+  await context.em.flush();
+}
+
+/** Takes a course back to a draft. */
+export async function unpublishCourse(context: TenantContext, id: string): Promise<void> {
+  const course = await requireCourse(context, id);
+  course.status = 'draft';
+  await context.em.flush();
+}
+
+/** The courses part of the panel search (ADR 0023). */
+export async function searchCourses(
+  { em }: TenantContext,
+  query: string,
+  { limit }: SearchOptions,
+): Promise<SearchHit[]> {
+  const rows = await em.find(
+    Course,
+    { searchKey: { $ilike: containsPattern(query) } },
+    { orderBy: { searchKey: 'asc', id: 'asc' }, limit },
+  );
+  return rows.map((row) => ({ kind: 'course', id: row.id, title: row.title }));
+}
+
+/** Every course with its program, for the platform's data export (ADR 0015). */
+export async function exportCourses(context: TenantContext): Promise<CourseDetail[]> {
+  const courses = await context.em.find(Course, {}, { orderBy: { searchKey: 'asc', id: 'asc' } });
+  const details: CourseDetail[] = [];
+  for (const course of courses) details.push(await detailOf(context, course));
+  return details;
+}

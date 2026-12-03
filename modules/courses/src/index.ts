@@ -1,0 +1,46 @@
+export { Course, CourseLesson, CourseModule } from './entity';
+export { CourseError, type CourseErrorCode } from './errors';
+export {
+  createCourse,
+  exportCourses,
+  getCourse,
+  hasCourses,
+  listCourses,
+  publishCourse,
+  searchCourses,
+  unpublishCourse,
+  updateCourseSettings,
+  type CourseDetail,
+  type CourseSummary,
+  type LessonSummary,
+  type ModuleDetail,
+} from './courses';
+export {
+  addLesson,
+  addModule,
+  deleteLesson,
+  deleteModule,
+  getLesson,
+  moveLesson,
+  moveModule,
+  updateLesson,
+  updateModule,
+  type LessonDetail,
+} from './outline';
+export { coursesModule } from './module';
+export {
+  COURSE_SETTINGS_SCHEMA,
+  DELETE_MODULE_SCHEMA,
+  LESSON_SCHEMA,
+  MODULE_SCHEMA,
+  NEW_COURSE_SCHEMA,
+  NEW_LESSON_SCHEMA,
+  type CourseSettingsInput,
+  type DeleteModuleInput,
+  type LessonInput,
+  type LessonPlace,
+  type ModuleInput,
+  type NewCourseInput,
+  type NewLessonInput,
+} from './schemas';
+export * from './rules';
