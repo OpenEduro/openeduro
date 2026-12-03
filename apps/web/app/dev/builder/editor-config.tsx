@@ -1,24 +1,10 @@
 import type { CustomField } from '@puckeditor/core';
 import { HEADING_LEVELS, type HeadingLevel } from '../../../lib/page-content';
-import {
-  isAlign,
-  isColumns,
-  isFontSize,
-  isSpacing,
-  type Align,
-  type Responsive,
-  type Spacing,
-} from '../../../lib/responsive-values';
-import { HEADING_FONT_SIZE, TEXT_FONT_SIZE, renderConfig, type BuilderConfig } from './blocks';
-import {
-  AlignControl,
-  ColumnsControl,
-  FontSizeControl,
-  ResponsiveField,
-  SpacingControl,
-  type ControlProps,
-  type FieldLabel,
-} from './responsive-field';
+import type { Styles } from '../../../lib/page-styles/model';
+import type { PropertyName } from '../../../lib/page-styles/properties';
+import type { Sides } from '../../../lib/page-styles/values';
+import { BASE_LOOK, renderConfig, type BlockType, type BuilderConfig } from './blocks';
+import { StylesField } from './style-fields';
 
 /** Labels of the editor, from `web.builder`. */
 export type BuilderLabel =
@@ -27,45 +13,38 @@ export type BuilderLabel =
   | `levels.${HeadingLevel}`;
 export type Translate = (key: BuilderLabel) => string;
 
-function responsiveField<T>(spec: {
-  label: FieldLabel;
-  isValid: (value: unknown) => value is T;
-  fallback: T;
-  Control: React.ComponentType<ControlProps<T>>;
-}): CustomField<Responsive<T>> {
-  return {
-    type: 'custom',
-    render: ({ value, onChange }) => (
-      <ResponsiveField {...spec} value={value} onChange={onChange} />
-    ),
-  };
-}
+/** The style properties each kind of block offers (stage B3 adds the other groups of ADR 0020). */
+const TEXT_STYLES = ['fontSize', 'textAlign', 'color', 'backgroundColor', 'display'] as const;
+const BOX_STYLES = ['padding', 'textAlign', 'color', 'backgroundColor', 'display'] as const;
+const COLUMNS_STYLES = ['gridColumns', 'padding', 'display'] as const;
+const BUTTON_STYLES = ['fontSize', 'padding', 'color', 'backgroundColor', 'display'] as const;
 
-const ZERO_SPACING: Spacing = { top: 0, right: 0, bottom: 0, left: 0 };
-const fontSizeField = (fallback: number) =>
-  responsiveField({ label: 'fontSize', isValid: isFontSize, fallback, Control: FontSizeControl });
-const alignField = () =>
-  responsiveField<Align>({
-    label: 'align',
-    isValid: isAlign,
-    fallback: 'left',
-    Control: AlignControl,
-  });
-const paddingField = () =>
-  responsiveField({
-    label: 'padding',
-    isValid: isSpacing,
-    fallback: ZERO_SPACING,
-    Control: SpacingControl,
-  });
-const columnsField = () =>
-  responsiveField({ label: 'columns', isValid: isColumns, fallback: 1, Control: ColumnsControl });
+const stylesField = (
+  block: BlockType,
+  properties: readonly PropertyName[],
+): CustomField<Styles> => ({
+  type: 'custom',
+  render: ({ value, onChange }) => (
+    <StylesField
+      properties={properties}
+      base={BASE_LOOK[block]}
+      value={value}
+      onChange={onChange}
+    />
+  ),
+});
 
-const DESKTOP_PADDING: Spacing = { top: 40, right: 40, bottom: 40, left: 40 };
+const px = (value: number) => ({ value, unit: 'px' as const });
+const padding = (all: number): Sides => ({
+  top: px(all),
+  right: px(all),
+  bottom: px(all),
+  left: px(all),
+});
 
 /**
- * The editor's configuration (PLAN 1.9, ADR 0019): the blocks' rendering plus their fields, labels and defaults.
- * Only the editor imports it, so the per-device fields and Puck's editor stay out of the public page.
+ * The editor's configuration (PLAN 1.9 and 1.10, ADR 0019 and 0020): the blocks' rendering plus their fields,
+ * labels and defaults. Only the editor imports it, so the style fields and Puck's editor stay out of the public page.
  */
 export function editorConfig(t: Translate): BuilderConfig {
   const { root, components } = renderConfig();
@@ -81,20 +60,26 @@ export function editorConfig(t: Translate): BuilderConfig {
       Section: {
         ...components.Section,
         label: t('blocks.section'),
-        fields: { padding: paddingField(), content: { type: 'slot' } },
-        defaultProps: { padding: { desktop: DESKTOP_PADDING }, content: [] },
+        fields: { styles: stylesField('Section', BOX_STYLES), content: { type: 'slot' } },
+        defaultProps: { styles: { desktop: { normal: { padding: padding(40) } } }, content: [] },
       },
       Columns: {
         ...components.Columns,
         label: t('blocks.columns'),
-        fields: { columns: columnsField(), items: { type: 'slot' } },
-        defaultProps: { columns: { desktop: 2, mobile: 1 }, items: [] },
+        fields: { styles: stylesField('Columns', COLUMNS_STYLES), items: { type: 'slot' } },
+        defaultProps: {
+          styles: {
+            desktop: { normal: { gridColumns: 2 } },
+            mobile: { normal: { gridColumns: 1 } },
+          },
+          items: [],
+        },
       },
       Group: {
         ...components.Group,
         label: t('blocks.group'),
-        fields: { items: { type: 'slot' } },
-        defaultProps: { items: [] },
+        fields: { styles: stylesField('Group', BOX_STYLES), items: { type: 'slot' } },
+        defaultProps: { styles: {}, items: [] },
       },
       Heading: {
         ...components.Heading,
@@ -106,14 +91,13 @@ export function editorConfig(t: Translate): BuilderConfig {
             label: t('fields.level'),
             options: HEADING_LEVELS.map((level) => ({ label: t(`levels.${level}`), value: level })),
           },
-          fontSize: fontSizeField(HEADING_FONT_SIZE),
-          align: alignField(),
+          styles: stylesField('Heading', TEXT_STYLES),
         },
+        // A new heading is smaller on the phone, as in 1.9.
         defaultProps: {
           text: '',
           level: 'h2',
-          fontSize: { desktop: HEADING_FONT_SIZE, mobile: 26 },
-          align: { desktop: 'left' },
+          styles: { mobile: { normal: { fontSize: px(26) } } },
         },
       },
       Text: {
@@ -121,14 +105,9 @@ export function editorConfig(t: Translate): BuilderConfig {
         label: t('blocks.text'),
         fields: {
           text: { type: 'textarea', label: t('fields.text') },
-          fontSize: fontSizeField(TEXT_FONT_SIZE),
-          align: alignField(),
+          styles: stylesField('Text', TEXT_STYLES),
         },
-        defaultProps: {
-          text: '',
-          fontSize: { desktop: TEXT_FONT_SIZE },
-          align: { desktop: 'left' },
-        },
+        defaultProps: { text: '', styles: {} },
       },
       Button: {
         ...components.Button,
@@ -136,9 +115,9 @@ export function editorConfig(t: Translate): BuilderConfig {
         fields: {
           label: { type: 'text', label: t('fields.label') },
           href: { type: 'text', label: t('fields.href') },
-          align: alignField(),
+          styles: stylesField('Button', BUTTON_STYLES),
         },
-        defaultProps: { label: '', href: '', align: { desktop: 'left' } },
+        defaultProps: { label: '', href: '', styles: {} },
       },
     },
   };

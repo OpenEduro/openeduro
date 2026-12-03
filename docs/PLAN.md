@@ -143,6 +143,16 @@ Developer's decision (ADR 0018): the open-source app is never limited; only Open
 - [x] **Goal.** Prove per-device controls (desktop / tablet / mobile) for spacing, size, typography and alignment, implemented as custom Puck fields. Content stored as JSON and rendered with `<Render>`. Added (developer's decision): search engine needs (semantic HTML, the page's title and description, no editor code on the public page) and measurements.
 - [x] **Output.** ADR 0019: Puck works, with conditions for Phase 4 (prototype at `/dev/builder`, behind `ENABLE_UI_SHOWCASE`).
 
+### 1.10 Builder: style system and elements (developer's decision after 1.9)
+
+Grown in the `/dev` prototype without saving; the pages module and the Theme SDK stay in Phase 4. The developer's decisions: five fixed devices, hover/focus/active states, structured CSS controls plus a block's own CSS and the page's global CSS, hiding per device with a warning, reusable classes (ADR 0020).
+
+- [x] **B1. Style foundation.** Five devices (desktop base, inheriting down to tablet and phone and up to wide and ultra-wide), states, one stylesheet compiled per page from checked values, colours with a contrast warning, hiding with a search engine warning (ADR 0020, superseding ADR 0019's rendering).
+- [ ] **B2. Elements.** A container with a choice of tag (`section`, `article`, `nav`, `header`, `footer`, `aside`, `div`…), flex and grid, headings and text, rich text with a safe renderer (Puck's rich text renders stored HTML unsanitised), lists, links, tables, `details`, icons.
+- [ ] **B3. Style panel.** The Treść · Styl · Zaawansowane tabs of the mockup and every CSS group (layout, spacing, size, position, typography, background, border, effects), copying styles; ADR 0019's editor conditions (inserting and moving blocks without dragging, the axe findings).
+- [ ] **B4. Classes and custom CSS.** Reusable classes; a block's own CSS (scoped to the block) and the page's global CSS (scoped to the page), parsed against an allowlist (ADR 0020).
+- Moved to their modules: images and video (file storage and the video module, Phase 2), embeds (allowlisted `iframe`, with the video module), forms (funnels and mailing, Phase 4b).
+
 ## Phase 2 — Courses and video (weeks 11–17)
 
 - [x] **Job queue maintenance** (before the first module with `job` listeners ships): pg-boss maintenance in the worker (expire stuck jobs, delete finished ones) with short retention per queue (ADR 0010). Run by the worker as the application role; finished jobs are kept a day (ADR 0021).

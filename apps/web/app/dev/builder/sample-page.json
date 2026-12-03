@@ -10,20 +10,142 @@
       "type": "Section",
       "props": {
         "id": "Section-hero",
-        "padding": {
-          "desktop": { "top": 40, "right": 40, "bottom": 40, "left": 40 },
-          "tablet": { "top": 32, "right": 32, "bottom": 32, "left": 32 },
-          "mobile": { "top": 24, "right": 20, "bottom": 28, "left": 20 }
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "left"
+            }
+          },
+          "tablet": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 32,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 32,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 32,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 32,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "mobile": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 20,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 20,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "center"
+            }
+          }
         },
         "content": [
+          {
+            "type": "Text",
+            "props": {
+              "id": "Text-eyebrow",
+              "text": "Kurs online · 9 lekcji",
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 14,
+                      "unit": "px"
+                    },
+                    "color": {
+                      "token": "textSecondary"
+                    }
+                  }
+                },
+                "mobile": {
+                  "normal": {
+                    "display": "none"
+                  }
+                }
+              }
+            }
+          },
           {
             "type": "Heading",
             "props": {
               "id": "Heading-hero",
               "text": "Mów o swoich sukcesach pewnie",
               "level": "h1",
-              "fontSize": { "desktop": 44, "tablet": 38, "mobile": 30 },
-              "align": { "desktop": "left", "mobile": "center" }
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 44,
+                      "unit": "px"
+                    }
+                  }
+                },
+                "wide": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 52,
+                      "unit": "px"
+                    }
+                  }
+                },
+                "tablet": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 38,
+                      "unit": "px"
+                    }
+                  }
+                },
+                "mobile": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 30,
+                      "unit": "px"
+                    }
+                  }
+                }
+              }
             }
           },
           {
@@ -31,8 +153,24 @@
             "props": {
               "id": "Text-hero",
               "text": "Praktyczny kurs dla osób, które robią świetną robotę, ale nie umieją o niej mówić.",
-              "fontSize": { "desktop": 18, "mobile": 16 },
-              "align": { "desktop": "left", "mobile": "center" }
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 18,
+                      "unit": "px"
+                    }
+                  }
+                },
+                "mobile": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 16,
+                      "unit": "px"
+                    }
+                  }
+                }
+              }
             }
           },
           {
@@ -41,7 +179,28 @@
               "id": "Button-hero",
               "label": "Dołącz za 497 zł",
               "href": "#zapisy",
-              "align": { "desktop": "left", "mobile": "center" }
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "color": {
+                      "token": "primaryForeground"
+                    },
+                    "backgroundColor": {
+                      "token": "primary"
+                    }
+                  },
+                  "hover": {
+                    "backgroundColor": {
+                      "token": "primaryHover"
+                    }
+                  },
+                  "focus": {
+                    "backgroundColor": {
+                      "token": "primaryActive"
+                    }
+                  }
+                }
+              }
             }
           }
         ]
@@ -51,9 +210,52 @@
       "type": "Section",
       "props": {
         "id": "Section-benefits",
-        "padding": {
-          "desktop": { "top": 40, "right": 40, "bottom": 40, "left": 40 },
-          "mobile": { "top": 24, "right": 20, "bottom": 28, "left": 20 }
+        "styles": {
+          "desktop": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 40,
+                  "unit": "px"
+                }
+              },
+              "textAlign": "left"
+            }
+          },
+          "mobile": {
+            "normal": {
+              "padding": {
+                "top": {
+                  "value": 24,
+                  "unit": "px"
+                },
+                "right": {
+                  "value": 20,
+                  "unit": "px"
+                },
+                "bottom": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "left": {
+                  "value": 20,
+                  "unit": "px"
+                }
+              }
+            }
+          }
         },
         "content": [
           {
@@ -62,20 +264,53 @@
               "id": "Heading-benefits",
               "text": "Co dostajesz",
               "level": "h2",
-              "fontSize": { "desktop": 28, "mobile": 24 },
-              "align": { "desktop": "left" }
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 28,
+                      "unit": "px"
+                    }
+                  }
+                },
+                "mobile": {
+                  "normal": {
+                    "fontSize": {
+                      "value": 24,
+                      "unit": "px"
+                    }
+                  }
+                }
+              }
             }
           },
           {
             "type": "Columns",
             "props": {
               "id": "Columns-benefits",
-              "columns": { "desktop": 3, "tablet": 2, "mobile": 1 },
+              "styles": {
+                "desktop": {
+                  "normal": {
+                    "gridColumns": 3
+                  }
+                },
+                "tablet": {
+                  "normal": {
+                    "gridColumns": 2
+                  }
+                },
+                "mobile": {
+                  "normal": {
+                    "gridColumns": 1
+                  }
+                }
+              },
               "items": [
                 {
                   "type": "Group",
                   "props": {
                     "id": "Group-scripts",
+                    "styles": {},
                     "items": [
                       {
                         "type": "Heading",
@@ -83,8 +318,16 @@
                           "id": "Heading-scripts",
                           "text": "Konkretne skrypty",
                           "level": "h3",
-                          "fontSize": { "desktop": 18 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 18,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       },
                       {
@@ -92,8 +335,16 @@
                         "props": {
                           "id": "Text-scripts",
                           "text": "Gotowe zdania na spotkania i rozmowy.",
-                          "fontSize": { "desktop": 16 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 16,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       }
                     ]
@@ -103,6 +354,7 @@
                   "type": "Group",
                   "props": {
                     "id": "Group-video",
+                    "styles": {},
                     "items": [
                       {
                         "type": "Heading",
@@ -110,8 +362,16 @@
                           "id": "Heading-video",
                           "text": "Ćwiczenia wideo",
                           "level": "h3",
-                          "fontSize": { "desktop": 18 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 18,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       },
                       {
@@ -119,8 +379,16 @@
                         "props": {
                           "id": "Text-video",
                           "text": "Nagrywasz się i dostajesz informację zwrotną.",
-                          "fontSize": { "desktop": 16 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 16,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       }
                     ]
@@ -130,6 +398,7 @@
                   "type": "Group",
                   "props": {
                     "id": "Group-community",
+                    "styles": {},
                     "items": [
                       {
                         "type": "Heading",
@@ -137,8 +406,16 @@
                           "id": "Heading-community",
                           "text": "Społeczność",
                           "level": "h3",
-                          "fontSize": { "desktop": 18 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 18,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       },
                       {
@@ -146,8 +423,16 @@
                         "props": {
                           "id": "Text-community",
                           "text": "Grupa wsparcia na czas kursu i po nim.",
-                          "fontSize": { "desktop": 16 },
-                          "align": { "desktop": "left" }
+                          "styles": {
+                            "desktop": {
+                              "normal": {
+                                "fontSize": {
+                                  "value": 16,
+                                  "unit": "px"
+                                }
+                              }
+                            }
+                          }
                         }
                       }
                     ]

@@ -583,3 +583,61 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Manual: TC-1.5b-01, TC-1.6a-03 and 05, TC-1.6b-02, TC-1.7-03, 11 and 12 updated.
 - **Deviations:** the sign-in forms (1.2b) keep their own focus code in `form-kit.tsx`: they never had a summary and already focus the first invalid field.
 - **Follow-ups:** none.
+
+## 2026-12-03 — 1.10 B1 Builder style foundation
+
+- **Item:** 1.10, stage B1 (new PLAN item, developer's decisions after an audit of the 1.9 builder: grow it in `/dev` before Phase 2; five fixed devices; states; CSS levels A, B and C; hiding with a warning; classes in B4).
+- **Change:** PR (this branch, `feat/1.10-b1-builder-styles`).
+- **Built:**
+  - `apps/web/lib/page-styles`:
+    - `devices` (five devices and their inheritance, editor widths, media queries, states);
+    - `values` (lengths with units and ranges, four sides, hex and theme colours, typed `rgb()`/`hsl()` read as hex);
+    - `properties` (the registry: font size, alignment, padding, columns, text and background colour, display);
+    - `model` (sanitizing, the value in effect per device and state, editing, contrast);
+    - `compile` (one unlayered stylesheet per page keyed by `data-oe-id`).
+  - `apps/web/app/dev/builder`:
+    - blocks with `styles` and `data-oe-id`, and a base look with `:where()`;
+    - the render route puts the compiled stylesheet in the head;
+    - the editor:
+      - five viewports, opening on Desktop;
+      - a "Stan elementu" switch for a selected block;
+      - a styles field per block (number with unit, alignment radios, four sides, columns, theme or typed colour, visibility);
+      - inherited-from notes, "Przywróć dziedziczenie", the contrast and hiding warnings;
+      - the stylesheet compiled into the preview's head.
+    - The sample page was migrated to `styles`.
+  - Removed: `lib/responsive-values.ts` and `responsive-field.tsx` (ADR 0019's inline custom properties).
+  - `zod` added to `apps/web` (already used in the monorepo).
+  - ADR 0020; ADR 0019 marked as partly superseded; PLAN 1.10 with stages B1–B4.
+- **Tests:**
+  - `apps/web/lib/page-styles/*.test.ts` (80 cases):
+    - inheritance in both directions, editor widths at every boundary;
+    - value grammars (accepted and refused);
+    - the cascade per state;
+    - editing and pruning, sanitizing (`__proto__`, unknown devices, states and properties);
+    - contrast with the base look and in both themes;
+    - the compiled order (state by state, devices within a state), nested blocks, repeated ids, the stylesheet's name;
+    - injection through ids and values, unreadable typed colours, size and depth limits.
+  - `apps/web/e2e/page-builder.spec.ts` (20):
+    - the rendered page without JavaScript on both sides of 768, 1024, 1280 and 1536 px (font, alignment, padding, columns, the eyebrow hidden only on the phone);
+    - the button's hover and keyboard focus;
+    - title, landmarks, the stylesheet in the head, axe, no editor code;
+    - the editor: inheritance across the five devices, override, restore with the keyboard, publish; the hover state compiled into the preview and the contrast warning, with axe; hiding with its warning; a number out of range and an unreadable colour brought back, with axe in the error state; one side of the padding starting from the base look; alignment with the arrow keys.
+
+  The unit tests and the specs were written first and seen failing.
+  - Manual: `docs/test-cases/1.10-builder.md` TC-1.10-01 … 05; the 1.9 file points to it for the editor.
+
+- **Found while testing:** the compiled rules were first planned in `@layer oe-blocks`. In the preview the stylesheet came before the panel's Tailwind layers, so Tailwind's reset won. They are unlayered now, and the base look uses `:where()` (ADR 0020).
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical or high findings in the B1 code.
+  - **Fixed:**
+    - a malformed typed `hsl()` gave a stored `#…NaN`; long pasted text could make the colour patterns slow;
+    - a value left out of range or unreadable could leave a value from the way, or a new override; the styles from before the edit now come back;
+    - one side of an unset padding zeroed the others; values the block does not set now show its base look, and edits start from it;
+    - a phone's hover rule could beat the desktop's active rule; the stylesheet now goes state by state, and active falls back to hover;
+    - the public stylesheet's fixed name would keep an old or another page's styles;
+    - contrast now uses the base look and the worse of the light and dark themes;
+    - controls that shared a name ("Jednostka", the colour field, "Przywróć dziedziczenie") are named with their property; errors are announced;
+    - focus and active are offered only for the button; a new heading is smaller on the phone again;
+    - the limits count everything walked, and a repeated id is written once.
+  - **Recorded (ADR 0020):** the conditions for custom CSS in B4 (a parser, rewritten selectors, containment, `url()` and font rules, limits); the editor drops style values it does not know yet; a button follows its parent's alignment until B3.
+- **Deviations:** the stylesheet uses no cascade layer (above); a button has no alignment of its own until B3 (ADR 0020); otherwise none from the approved B1 plan.
+- **Follow-ups:** B2 elements, B3 style panel and ADR 0019's editor conditions, B4 classes and custom CSS (PLAN 1.10).

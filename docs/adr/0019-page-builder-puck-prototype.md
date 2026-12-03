@@ -1,6 +1,6 @@
 # 0019 — Page builder: Puck with per-device fields (result of the PLAN 1.9 prototype)
 
-- **Status:** Accepted
+- **Status:** Accepted. Rendering through inline custom properties and the rule against hiding content per device are superseded by [ADR 0020](0020-page-styles.md).
 - **Date:** 2026-12-03
 
 ## Context
