@@ -515,6 +515,8 @@
     "published": "Published page (JSON)",
     "close": "Close",
     "devices": {
+      "ultraWide": "Ultra-wide",
+      "wide": "Wide",
       "desktop": "Desktop",
       "tablet": "Tablet",
       "mobile": "Phone"
@@ -526,8 +528,9 @@
     "columnsCount": "{count, plural, one {# column} other {# columns}}",
     "alignments": {
       "left": "Left",
-      "center": "Center",
-      "right": "Right"
+      "center": "Centre",
+      "right": "Right",
+      "justify": "Justify"
     },
     "sides": {
       "top": "Top",
@@ -536,10 +539,6 @@
       "left": "Left"
     },
     "fields": {
-      "fontSize": "Font size (px)",
-      "align": "Alignment",
-      "padding": "Section spacing (px)",
-      "columns": "Columns",
       "text": "Text",
       "level": "Heading level",
       "label": "Label",
@@ -634,6 +633,54 @@
       "layout-maximize": "Maximize",
       "layout-minimize": "Minimize",
       "loader-loading": "Loading"
-    }
+    },
+    "states": {
+      "normal": "Normal",
+      "hover": "Hover",
+      "focus": "Focus",
+      "active": "Active"
+    },
+    "stateLabel": "Element state",
+    "ownValue": "Set for this view and state.",
+    "notSet": "Not set: the default look.",
+    "default": "Default",
+    "unit": "Unit",
+    "properties": {
+      "fontSize": "Font size",
+      "textAlign": "Alignment",
+      "padding": "Padding",
+      "gridColumns": "Columns",
+      "color": "Text colour",
+      "backgroundColor": "Background colour",
+      "display": "Visibility"
+    },
+    "displays": {
+      "none": "Hidden",
+      "block": "Block",
+      "flex": "Flex",
+      "grid": "Grid",
+      "inline": "Inline",
+      "inlineBlock": "Inline block"
+    },
+    "colors": {
+      "primary": "Primary",
+      "primaryHover": "Primary (hover)",
+      "primaryActive": "Primary (pressed)",
+      "primaryForeground": "Text on primary",
+      "textPrimary": "Text",
+      "textSecondary": "Secondary text",
+      "background": "Page background",
+      "surface": "Surface",
+      "surfaceMuted": "Muted surface",
+      "accent": "Accent",
+      "accentForeground": "Text on accent",
+      "border": "Border"
+    },
+    "colorCustom": "Custom colour",
+    "colorInput": "Colour (HEX, rgb or hsl)",
+    "colorInvalid": "Enter the colour as HEX, rgb() or hsl().",
+    "lowContrast": "The contrast of text and background, {ratio}:1, is too low (at least 4.5:1).",
+    "hiddenWarning": "Hidden on this device. Hide only decoration: search engines read the page as it is on a phone.",
+    "baseValue": "The block's default look."
   }
 }

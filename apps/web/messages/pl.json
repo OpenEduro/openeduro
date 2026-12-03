@@ -515,6 +515,8 @@
     "published": "Opublikowana strona (JSON)",
     "close": "Zamknij",
     "devices": {
+      "ultraWide": "Bardzo szeroki",
+      "wide": "Szeroki",
       "desktop": "Desktop",
       "tablet": "Tablet",
       "mobile": "Telefon"
@@ -526,8 +528,9 @@
     "columnsCount": "{count, plural, one {# kolumna} few {# kolumny} many {# kolumn} other {# kolumny}}",
     "alignments": {
       "left": "Do lewej",
-      "center": "Środek",
-      "right": "Do prawej"
+      "center": "Do środka",
+      "right": "Do prawej",
+      "justify": "Wyjustuj"
     },
     "sides": {
       "top": "Góra",
@@ -536,10 +539,6 @@
       "left": "Lewo"
     },
     "fields": {
-      "fontSize": "Rozmiar fontu (px)",
-      "align": "Wyrównanie",
-      "padding": "Odstępy sekcji (px)",
-      "columns": "Kolumny",
       "text": "Tekst",
       "level": "Poziom nagłówka",
       "label": "Etykieta",
@@ -634,6 +633,54 @@
       "layout-maximize": "Maksymalizuj",
       "layout-minimize": "Minimalizuj",
       "loader-loading": "Ładowanie"
-    }
+    },
+    "states": {
+      "normal": "Normalny",
+      "hover": "Najechanie",
+      "focus": "Fokus",
+      "active": "Aktywny"
+    },
+    "stateLabel": "Stan elementu",
+    "ownValue": "Ustawione dla tego widoku i stanu.",
+    "notSet": "Nie ustawiono: wygląd domyślny.",
+    "default": "Domyślnie",
+    "unit": "Jednostka",
+    "properties": {
+      "fontSize": "Rozmiar fontu",
+      "textAlign": "Wyrównanie",
+      "padding": "Odstępy wewnętrzne",
+      "gridColumns": "Kolumny",
+      "color": "Kolor tekstu",
+      "backgroundColor": "Kolor tła",
+      "display": "Widoczność"
+    },
+    "displays": {
+      "none": "Ukryty",
+      "block": "Blok",
+      "flex": "Flex",
+      "grid": "Siatka",
+      "inline": "W linii",
+      "inlineBlock": "W linii (blok)"
+    },
+    "colors": {
+      "primary": "Główny",
+      "primaryHover": "Główny (najechanie)",
+      "primaryActive": "Główny (wciśnięty)",
+      "primaryForeground": "Tekst na głównym",
+      "textPrimary": "Tekst",
+      "textSecondary": "Tekst drugorzędny",
+      "background": "Tło strony",
+      "surface": "Powierzchnia",
+      "surfaceMuted": "Powierzchnia wyciszona",
+      "accent": "Akcent",
+      "accentForeground": "Tekst na akcencie",
+      "border": "Obramowanie"
+    },
+    "colorCustom": "Własny kolor",
+    "colorInput": "Kolor (HEX, rgb lub hsl)",
+    "colorInvalid": "Wpisz kolor jako HEX, rgb() lub hsl().",
+    "lowContrast": "Kontrast tekstu i tła {ratio}:1 jest za niski (minimum 4,5:1).",
+    "hiddenWarning": "Ukryte na tym urządzeniu. Ukrywaj tylko dekoracje: wyszukiwarki czytają stronę w wersji na telefon.",
+    "baseValue": "Wygląd domyślny bloku."
   }
 }

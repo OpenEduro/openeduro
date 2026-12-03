@@ -2,6 +2,7 @@ import { Render } from '@puckeditor/core/rsc';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { pageMetadata } from '../../../../lib/page-content';
+import { compilePageCss, styleSheetKey } from '../../../../lib/page-styles/compile';
 import { renderConfig, type BuilderData } from '../blocks';
 import '../builder.css';
 import sample from '../sample-page.json';
@@ -17,10 +18,22 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * The stored JSON rendered on the server (PLAN 1.9, ADR 0019): plain HTML and one stylesheet, so the page works
- * without JavaScript and ships none of the editor. Like /dev/ui, only served when ENABLE_UI_SHOWCASE=1.
+ * The stored JSON rendered on the server (PLAN 1.9 and 1.10, ADR 0019 and 0020): plain HTML and the page's compiled
+ * stylesheet, which React puts in the document's head. The page works without JavaScript and ships none of the
+ * editor. Like /dev/ui, only served when ENABLE_UI_SHOWCASE=1.
  */
 export default function RenderedPrototypePage() {
   if (process.env.ENABLE_UI_SHOWCASE !== '1') notFound();
-  return <Render config={renderConfig()} data={sample as unknown as BuilderData} />;
+  const css = compilePageCss(sample);
+  return (
+    <>
+      {css ? (
+        // Named by its content: React keeps one stylesheet per name and replaces it only under a new name.
+        <style href={styleSheetKey(css)} precedence="default">
+          {css}
+        </style>
+      ) : null}
+      <Render config={renderConfig()} data={sample as unknown as BuilderData} />
+    </>
+  );
 }

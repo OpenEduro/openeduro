@@ -1,0 +1,134 @@
+import { contrastRatio } from '@openeduro/design-tokens';
+import { DEVICES, STATES, inheritanceChain, type Device, type State } from './devices';
+import { PROPERTIES, PROPERTY_NAMES, type PropertyName, type PropertyValue } from './properties';
+import { colorHex, type Theme } from './values';
+
+const THEMES: readonly Theme[] = ['light', 'dark'];
+
+/** One block's declarations for one device and state. */
+export type Declarations = { [P in PropertyName]?: PropertyValue<P> };
+/** A block's styles as the page's JSON stores them (PLAN 1.10, ADR 0020). */
+export type Styles = { [D in Device]?: { [S in State]?: Declarations } };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Own properties only: `__proto__` and inherited names are never read. */
+const own = (record: Record<string, unknown>, key: string): unknown =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
+function sanitizeDeclarations(raw: unknown): Declarations {
+  if (!isRecord(raw)) return {};
+  const declarations: Record<string, unknown> = {};
+  for (const name of PROPERTY_NAMES) {
+    const parsed = PROPERTIES[name].schema.safeParse(own(raw, name));
+    if (parsed.success) declarations[name] = parsed.data;
+  }
+  // Every value was accepted by its property's schema.
+  return declarations as Declarations;
+}
+
+/** A block's styles from a stored page, keeping only known devices, states, properties and valid values. */
+export function sanitizeStyles(raw: unknown): Styles {
+  if (!isRecord(raw)) return {};
+  const styles: Styles = {};
+  for (const device of DEVICES) {
+    const states = own(raw, device);
+    if (!isRecord(states)) continue;
+    for (const state of STATES) {
+      const declarations = sanitizeDeclarations(own(states, state));
+      if (Object.keys(declarations).length > 0) {
+        styles[device] = { ...styles[device], [state]: declarations };
+      }
+    }
+  }
+  return styles;
+}
+
+/**
+ * The states whose rules also apply, latest first, as the compiled stylesheet writes them: a pressed element is also
+ * hovered, a keyboard focus is not.
+ */
+const STATE_FALLBACK: Record<State, readonly State[]> = {
+  normal: ['normal'],
+  hover: ['hover', 'normal'],
+  focus: ['focus', 'normal'],
+  active: ['active', 'hover', 'normal'],
+};
+
+export interface ResolvedStyle<P extends PropertyName> {
+  value: PropertyValue<P>;
+  /** Where the value comes from: the device and state that set it. */
+  device: Device;
+  state: State;
+}
+
+/**
+ * The value a property shows on a device in a state, as the compiled stylesheet's cascade gives it: the state's own
+ * value on the device or the devices it inherits from, then (a `:hover` rule without the property) the normal one.
+ */
+export function resolveStyle<P extends PropertyName>(
+  styles: Styles,
+  device: Device,
+  state: State,
+  property: P,
+): ResolvedStyle<P> | undefined {
+  for (const from of STATE_FALLBACK[state]) {
+    for (const inherited of inheritanceChain(device)) {
+      const value = styles[inherited]?.[from]?.[property];
+      if (value !== undefined) return { value, device: inherited, state: from };
+    }
+  }
+  return undefined;
+}
+
+export function withStyle<P extends PropertyName>(
+  styles: Styles,
+  device: Device,
+  state: State,
+  property: P,
+  value: PropertyValue<P>,
+): Styles {
+  const states = styles[device] ?? {};
+  return { ...styles, [device]: { ...states, [state]: { ...states[state], [property]: value } } };
+}
+
+/** Removes one value so it is inherited again; a state or device left without values is removed too. */
+export function withoutStyle(
+  styles: Styles,
+  device: Device,
+  state: State,
+  property: PropertyName,
+): Styles {
+  const without = <T extends object>(record: T, key: string): Partial<T> =>
+    Object.fromEntries(Object.entries(record).filter(([name]) => name !== key)) as Partial<T>;
+  const declarations = without(styles[device]?.[state] ?? {}, property);
+  const otherStates = without(styles[device] ?? {}, state);
+  const states =
+    Object.keys(declarations).length > 0 ? { ...otherStates, [state]: declarations } : otherStates;
+  const otherDevices = without(styles, device);
+  return Object.keys(states).length > 0 ? { ...otherDevices, [device]: states } : otherDevices;
+}
+
+/**
+ * The contrast of the block's text against its own background on a device and state (WCAG 1.4.3), when both are
+ * known and opaque: the block's own values, else its base look. Theme colours differ between the light and the dark
+ * theme, so the worse of the two is given. A background from an outer block is not known here.
+ */
+export function contrastOf(
+  styles: Styles,
+  device: Device,
+  state: State,
+  base: Declarations = {},
+): number | undefined {
+  const text = resolveStyle(styles, device, state, 'color')?.value ?? base.color;
+  const background =
+    resolveStyle(styles, device, state, 'backgroundColor')?.value ?? base.backgroundColor;
+  if (text === undefined || background === undefined) return undefined;
+  const ratios = THEMES.flatMap((theme) => {
+    const textHex = colorHex(text, theme);
+    const backgroundHex = colorHex(background, theme);
+    return textHex && backgroundHex ? [contrastRatio(textHex, backgroundHex)] : [];
+  });
+  return ratios.length === THEMES.length ? Math.min(...ratios) : undefined;
+}

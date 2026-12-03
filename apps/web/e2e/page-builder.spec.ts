@@ -2,18 +2,21 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from './support';
 
-// PLAN 1.9, ADR 0019: the Puck prototype. Per-device controls (mockup `Builder`): desktop is the base, the tablet
-// and the phone inherit it until overridden. The stored JSON is rendered on the server, without JavaScript.
+// PLAN 1.9 and 1.10 (B1), ADR 0019 and 0020: the page builder prototype. Five devices: desktop is the base, the
+// tablet and phone inherit downwards, the wide and ultra-wide screens upwards; each look also has hover, focus and
+// active states. The stored JSON is rendered on the server with one compiled stylesheet, without JavaScript.
 
 const HEADLINE = 'Mów o swoich sukcesach pewnie';
+const EYEBROW = 'Kurs online · 9 lekcji';
 
-const DESKTOP = {
-  fontSize: '44px',
+const WIDE = {
+  fontSize: '52px',
   align: 'left',
   paddingTop: '40px',
   paddingRight: '40px',
   columns: 3,
 };
+const DESKTOP = { ...WIDE, fontSize: '44px' };
 const TABLET = {
   fontSize: '38px',
   align: 'left',
@@ -28,12 +31,15 @@ const PHONE = {
   paddingRight: '20px',
   columns: 1,
 };
-// The breakpoints of docs/design-system.json on both sides: tablet below 1024 px, phone below 768 px.
+// Both sides of every breakpoint of docs/design-system.json: 768, 1024, 1280 and 1536 px.
 const WIDTHS = [
-  { width: 1280, ...DESKTOP },
+  { width: 1600, ...WIDE },
+  { width: 1536, ...WIDE },
+  { width: 1535, ...WIDE },
+  { width: 1280, ...WIDE },
+  { width: 1279, ...DESKTOP },
   { width: 1024, ...DESKTOP },
   { width: 1023, ...TABLET },
-  { width: 800, ...TABLET },
   { width: 768, ...TABLET },
   { width: 767, ...PHONE },
   { width: 390, ...PHONE },
@@ -56,8 +62,27 @@ test.describe('the rendered page, without JavaScript', () => {
       // One track per column, e.g. "376px 376px 376px".
       const tracks = new RegExp(`^${Array(device.columns).fill('[\\d.]+px').join(' ')}$`);
       await expect(page.locator('.oe-columns')).toHaveCSS('grid-template-columns', tracks);
+      // The eyebrow is decoration, hidden on the phone only.
+      const eyebrow = page.getByText(EYEBROW);
+      await (device.width < 768 ? expect(eyebrow).toBeHidden() : expect(eyebrow).toBeVisible());
     });
   }
+
+  test('styles the button when hovered and when focused from the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/dev/builder/render');
+    const button = page.getByRole('link', { name: 'Dołącz za 497 zł' });
+    // Theme colours: primary, primaryHover, primaryActive.
+    await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+
+    await button.hover();
+    await expect(button).toHaveCSS('background-color', 'rgb(67, 56, 202)');
+
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS('background-color', 'rgb(55, 48, 163)');
+  });
 });
 
 /** The text of every script a page loads, read completely before the page is judged. */
@@ -71,7 +96,7 @@ async function scriptsOf(page: Page, path: string): Promise<string[]> {
   return Promise.all(bodies);
 }
 
-/** Strings found only in the editor: Puck's own interface, and our per-device fields. */
+/** Strings found only in the editor: Puck's own interface, and our style fields. */
 const EDITOR_MARKERS = ['viewport-zoom-auto', 'data-oe-field'];
 const editorCode = (scripts: string[]) =>
   EDITOR_MARKERS.filter((marker) => scripts.some((source) => source.includes(marker)));
@@ -79,7 +104,9 @@ const editorCode = (scripts: string[]) =>
 test.describe('the rendered page for search engines', () => {
   test.use({ locale: 'pl-PL' });
 
-  test('has the title, description, landmarks, one h1 and a real link', async ({ page }) => {
+  test('has the title, description, landmarks, one h1, a real link and its stylesheet in the head', async ({
+    page,
+  }) => {
     await page.goto('/dev/builder/render');
 
     await expect(page).toHaveTitle('Pewność siebie w pracy');
@@ -93,6 +120,8 @@ test.describe('the rendered page for search engines', () => {
       'href',
       '#zapisy',
     );
+    // React puts the page's compiled stylesheet in the head (`<style href precedence>`).
+    await expect(page.locator('head style[data-href^="oe-page-"]')).toHaveCount(1);
     await expectAccessible(page, 'rendered page');
   });
 
@@ -103,38 +132,57 @@ test.describe('the rendered page for search engines', () => {
   });
 });
 
-/** The editor's per-device field for the selected block, by its label (the role query skips Puck's hidden copies). */
+/** A style field of the selected block, by its label (the role query skips Puck's hidden copies). */
 const field = (page: Page, label: string) => page.getByRole('group', { name: label });
+const preview = (page: Page) => page.frameLocator('#preview-frame');
 
-async function selectHeadline(page: Page) {
+/** Selects a block in the preview, the way a person clicks it, and waits for its fields. */
+async function select(page: Page, block: 'headline' | 'button' | 'text') {
   await page.goto('/dev/builder');
-  await page.frameLocator('#preview-frame').getByRole('heading', { name: HEADLINE }).click();
-  await expect(field(page, 'Rozmiar fontu (px)')).toBeVisible();
+  const { target, label } = {
+    headline: { target: preview(page).getByRole('heading', { name: HEADLINE }), label: 'Nagłówek' },
+    // Puck wraps every block in a button that takes the click; the link inside it does not.
+    button: {
+      target: preview(page).getByRole('button', { name: 'Dołącz za 497 zł', exact: true }),
+      label: 'Przycisk',
+    },
+    text: { target: preview(page).getByText('Praktyczny kurs dla osób'), label: 'Tekst' },
+  }[block];
+  await target.click();
+  await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Stan elementu' })).toBeVisible();
 }
 
-async function switchTo(page: Page, device: 'Desktop' | 'Tablet' | 'Telefon') {
+async function switchTo(
+  page: Page,
+  device: 'Bardzo szeroki' | 'Szeroki' | 'Desktop' | 'Tablet' | 'Telefon',
+) {
   await page.getByRole('button', { name: `Przełącz na widok ${device}` }).click();
-  await expect(field(page, 'Rozmiar fontu (px)')).toContainText(`Edytujesz: ${device}`);
+  await expect(page.getByRole('group', { name: 'Stan elementu' })).toContainText(
+    `Edytujesz: ${device}`,
+  );
 }
 
 test.describe('the editor', () => {
   test.use({ locale: 'pl-PL' });
 
-  test('overrides a device, inherits and restores, and publishes the JSON', async ({ page }) => {
-    await selectHeadline(page);
-    const fontSize = field(page, 'Rozmiar fontu (px)');
+  test('inherits across the five devices, overrides and restores, and publishes the JSON', async ({
+    page,
+  }) => {
+    await select(page, 'headline');
+    const fontSize = field(page, 'Rozmiar fontu');
     const sizeInput = fontSize.getByRole('spinbutton');
-    const headline = page.frameLocator('#preview-frame').getByRole('heading', { name: HEADLINE });
+    const headline = preview(page).getByRole('heading', { name: HEADLINE });
     await expect(sizeInput).toHaveValue('44');
+
+    await switchTo(page, 'Bardzo szeroki');
+    await expect(sizeInput).toHaveValue('52');
+    await expect(fontSize).toContainText('Dziedziczone z: Szeroki');
 
     await switchTo(page, 'Telefon');
     await expect(sizeInput).toHaveValue('30');
     await sizeInput.fill('26');
     await expect(headline).toHaveCSS('font-size', '26px');
-
-    await switchTo(page, 'Desktop');
-    await expect(sizeInput).toHaveValue('44');
-    await expect(headline).toHaveCSS('font-size', '44px');
 
     await switchTo(page, 'Tablet');
     await expect(sizeInput).toHaveValue('38');
@@ -142,9 +190,8 @@ test.describe('the editor', () => {
     await restore.focus();
     await page.keyboard.press('Enter');
     await expect(sizeInput).toHaveValue('44');
-    await expect(fontSize.getByText('Dziedziczone z: Desktop')).toBeVisible();
+    await expect(fontSize).toContainText('Dziedziczone z: Desktop');
     await expect(headline).toHaveCSS('font-size', '44px');
-    // The keyboard stays where it was.
     await expect(restore).toBeFocused();
     await expect(restore).toHaveAttribute('aria-disabled', 'true');
 
@@ -153,17 +200,54 @@ test.describe('the editor', () => {
     await publish.focus();
     await page.keyboard.press('Enter');
     const published = page.getByRole('dialog', { name: 'Opublikowana strona (JSON)' });
-    await expect(published).toContainText('"fontSize":{"desktop":44,"mobile":26}');
+    await expect(published).toContainText(
+      '"mobile":{"normal":{"fontSize":{"value":26,"unit":"px"}}}',
+    );
     await page.keyboard.press('Escape');
     await expect(published).toBeHidden();
     await expect(publish).toBeFocused();
   });
 
+  test('styles the hover state and warns about low contrast', async ({ page }) => {
+    await select(page, 'button');
+    await page
+      .getByRole('group', { name: 'Stan elementu' })
+      .getByRole('radio', { name: 'Najechanie' })
+      .check();
+    const background = field(page, 'Kolor tła');
+
+    await background.getByRole('textbox', { name: 'Kolor (HEX, rgb lub hsl)' }).fill('#a5b4fc');
+
+    // White text on #a5b4fc: about 2:1.
+    await expect(
+      page.getByText(/Kontrast tekstu i tła \d+(?:[.,]\d+)?:1 jest za niski/),
+    ).toBeVisible();
+    const previewStyles = preview(page).locator('style[data-oe-page-styles]');
+    await expect
+      .poll(() => previewStyles.textContent())
+      .toMatch(/"Button-hero"\]:hover\{[^}]*background-color:#a5b4fc/);
+    const { violations } = await new AxeBuilder({ page })
+      .include('[data-oe-field]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test('warns before hiding a block on a device', async ({ page }) => {
+    await select(page, 'text');
+    await switchTo(page, 'Telefon');
+
+    await field(page, 'Widoczność').getByRole('combobox').selectOption({ label: 'Ukryty' });
+
+    await expect(field(page, 'Widoczność')).toContainText('wyszukiwarki');
+    await expect(preview(page).getByText('Praktyczny kurs dla osób')).toBeHidden();
+  });
+
   test('refuses a number out of range and keeps the value', async ({ page }) => {
-    await selectHeadline(page);
-    const fontSize = field(page, 'Rozmiar fontu (px)');
+    await select(page, 'headline');
+    const fontSize = field(page, 'Rozmiar fontu');
     const sizeInput = fontSize.getByRole('spinbutton');
-    const headline = page.frameLocator('#preview-frame').getByRole('heading', { name: HEADLINE });
+    const headline = preview(page).getByRole('heading', { name: HEADLINE });
 
     await sizeInput.fill('');
     // Typed key by key: "25" is in range on the way to "250", which is not.
@@ -183,17 +267,51 @@ test.describe('the editor', () => {
     await expect(headline).toHaveCSS('font-size', '44px');
   });
 
+  test('refuses a colour it cannot read and keeps the colour', async ({ page }) => {
+    await select(page, 'button');
+    const background = field(page, 'Kolor tła');
+    const colorInput = background.getByRole('textbox', { name: 'Kolor (HEX, rgb lub hsl)' });
+    const button = preview(page).getByRole('link', { name: 'Dołącz za 497 zł' });
+    await expect(colorInput).toHaveValue('#4F46E5');
+
+    await colorInput.fill('');
+    // "#a5b" is a colour on the way to "#a5b4", which is not.
+    await colorInput.pressSequentially('#a5b4');
+
+    await expect(background.getByText('Wpisz kolor jako HEX, rgb() lub hsl().')).toBeVisible();
+    await expect(colorInput).toHaveAccessibleDescription(/Wpisz kolor jako HEX/);
+    await page.keyboard.press('Tab');
+    await expect(colorInput).toHaveValue('#4F46E5');
+    await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  });
+
+  test('changes one side of the padding and keeps the others from the base look', async ({
+    page,
+  }) => {
+    await select(page, 'button');
+    const top = field(page, 'Odstępy wewnętrzne').getByRole('spinbutton', { name: 'Góra' });
+    await expect(top).toHaveValue('12');
+
+    await top.fill('16');
+
+    await expect(preview(page).getByRole('link', { name: 'Dołącz za 497 zł' })).toHaveCSS(
+      'padding',
+      '16px 20px 12px',
+    );
+  });
+
   test('sets the alignment with the keyboard, and its fields pass axe', async ({ page }) => {
-    await selectHeadline(page);
+    await select(page, 'headline');
     const align = field(page, 'Wyrównanie');
 
     await align.getByRole('radio', { name: 'Do lewej' }).focus();
     await page.keyboard.press('ArrowRight');
 
-    await expect(align.getByRole('radio', { name: 'Środek' })).toBeChecked();
-    await expect(
-      page.frameLocator('#preview-frame').getByRole('heading', { name: HEADLINE }),
-    ).toHaveCSS('text-align', 'center');
+    await expect(align.getByRole('radio', { name: 'Do środka' })).toBeChecked();
+    await expect(preview(page).getByRole('heading', { name: HEADLINE })).toHaveCSS(
+      'text-align',
+      'center',
+    );
     const { violations } = await new AxeBuilder({ page })
       .include('[data-oe-field]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])

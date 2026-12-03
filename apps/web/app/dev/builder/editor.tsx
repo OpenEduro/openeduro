@@ -1,18 +1,26 @@
 'use client';
 
 import { Button, Dialog } from '@openeduro/ui';
-import { Puck, useGetPuck } from '@puckeditor/core';
+import { Puck, createUsePuck, useGetPuck, type Overrides } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
+import { Laptop, Monitor, MonitorUp, Smartphone, Tablet } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
-import { DEVICES, EDITOR_WIDTHS, type Device } from '../../../lib/responsive-values';
+import { useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { compilePageCss } from '../../../lib/page-styles/compile';
+import { DEVICES, EDITOR_WIDTHS, type Device } from '../../../lib/page-styles/devices';
 import type { BuilderData } from './blocks';
 import { editorConfig } from './editor-config';
+import { EditingStateProvider, StateSwitcher } from './style-fields';
 
-const ICONS: Record<Device, 'Monitor' | 'Tablet' | 'Smartphone'> = {
-  desktop: 'Monitor',
-  tablet: 'Tablet',
-  mobile: 'Smartphone',
+const usePuck = createUsePuck();
+
+const ICONS: Record<Device, ReactNode> = {
+  ultraWide: <MonitorUp aria-hidden="true" size={16} />,
+  wide: <Monitor aria-hidden="true" size={16} />,
+  desktop: <Laptop aria-hidden="true" size={16} />,
+  tablet: <Tablet aria-hidden="true" size={16} />,
+  mobile: <Smartphone aria-hidden="true" size={16} />,
 };
 
 /**
@@ -41,12 +49,34 @@ function PublishAction() {
   );
 }
 
-// One object for the editor's lifetime: a new override would remount the button and lose its focus.
-const OVERRIDES = { headerActions: () => <PublishAction /> };
+/** The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. */
+function PreviewStyles() {
+  const data = usePuck((state) => state.appState.data);
+  const css = useMemo(() => compilePageCss(data), [data]);
+  return <style data-oe-page-styles="">{css}</style>;
+}
+
+// One object for the editor's lifetime: a new override would remount what it renders and lose its focus.
+const OVERRIDES: Partial<Overrides> = {
+  headerActions: () => <PublishAction />,
+  // The page itself has no styles: the state is chosen only for a selected block.
+  fields: ({ children, itemSelector }) => (
+    <>
+      {itemSelector ? <StateSwitcher /> : null}
+      {children}
+    </>
+  ),
+  iframe: ({ children, document }) => (
+    <>
+      {children}
+      {document ? createPortal(<PreviewStyles />, document.head) : null}
+    </>
+  ),
+};
 
 /**
- * The Puck editor of the prototype (PLAN 1.9, ADR 0019): the three devices of the mockup `Builder` as viewports,
- * and Puck's own interface translated through `web.builder.puck`.
+ * The Puck editor of the prototype (PLAN 1.9 and 1.10, ADR 0019 and 0020): the five devices as viewports, the state
+ * being edited chosen above the fields, and Puck's own interface translated through `web.builder.puck`.
  */
 export function BuilderEditor({ data }: { data: BuilderData }) {
   const t = useTranslations('web.builder');
@@ -64,13 +94,23 @@ export function BuilderEditor({ data }: { data: BuilderData }) {
   // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself.
   const dictionary = useMemo(() => t.raw('puck') as Record<string, string>, [t]);
   return (
-    <Puck
-      config={config}
-      data={data}
-      viewports={viewports}
-      dictionary={dictionary}
-      headerTitle={t('title')}
-      overrides={OVERRIDES}
-    />
+    <EditingStateProvider>
+      <Puck
+        config={config}
+        data={data}
+        viewports={viewports}
+        // The editor opens on the base device.
+        ui={{
+          viewports: {
+            current: { width: EDITOR_WIDTHS.desktop, height: 'auto' },
+            controlsVisible: true,
+            options: viewports,
+          },
+        }}
+        dictionary={dictionary}
+        headerTitle={t('title')}
+        overrides={OVERRIDES}
+      />
+    </EditingStateProvider>
   );
 }

@@ -1,43 +1,30 @@
 import type { Config, Data, DefaultComponentProps, Fields, Slot } from '@puckeditor/core';
-import type { CSSProperties } from 'react';
 import { headingLevel, plainText, safeHref, type HeadingLevel } from '../../../lib/page-content';
-import {
-  alignVars,
-  columnsVars,
-  fontSizeVars,
-  spacingVars,
-  type Align,
-  type CssVars,
-  type Responsive,
-  type Spacing,
-} from '../../../lib/responsive-values';
+import type { Declarations, Styles } from '../../../lib/page-styles/model';
 
-export interface SectionProps {
-  padding: Responsive<Spacing>;
+/** Every block carries its styles per device and state (ADR 0020); the page's stylesheet is compiled from them. */
+interface Styled {
+  styles: Styles;
+}
+export interface SectionProps extends Styled {
   content: Slot;
 }
-export interface ColumnsProps {
-  columns: Responsive<number>;
+export interface ColumnsProps extends Styled {
   items: Slot;
 }
-export interface GroupProps {
+export interface GroupProps extends Styled {
   items: Slot;
 }
-export interface HeadingProps {
+export interface HeadingProps extends Styled {
   text: string;
   level: HeadingLevel;
-  fontSize: Responsive<number>;
-  align: Responsive<Align>;
 }
-export interface TextProps {
+export interface TextProps extends Styled {
   text: string;
-  fontSize: Responsive<number>;
-  align: Responsive<Align>;
 }
-export interface ButtonProps {
+export interface ButtonProps extends Styled {
   label: string;
   href: string;
-  align: Responsive<Align>;
 }
 export interface RootProps {
   title: string;
@@ -53,9 +40,35 @@ interface Components {
   Button: ButtonProps;
 }
 export type BuilderConfig = Config<Components, RootProps>;
+export type BlockType = keyof Components;
+
+const px = (value: number) => ({ value, unit: 'px' as const });
+
 /**
- * A stored page. Treat it as untrusted: the blocks check every value before it reaches the HTML; the page's
- * structure (known block types, slots that are lists) is checked when it is saved (pages module, ADR 0019).
+ * The blocks' base look, exactly as `builder.css` gives it (keep the two in step). The editor shows these values for
+ * what a block does not set, starts a partial edit (one side of the padding) from them and checks contrast with them.
+ */
+export const BASE_LOOK: Record<BlockType, Declarations> = {
+  Section: {
+    padding: { top: px(40), right: px(40), bottom: px(40), left: px(40) },
+    display: 'block',
+  },
+  Columns: { gridColumns: 1, display: 'grid' },
+  Group: {},
+  Heading: { fontSize: px(32) },
+  Text: { fontSize: px(16) },
+  Button: {
+    fontSize: px(16),
+    padding: { top: px(12), right: px(20), bottom: px(12), left: px(20) },
+    color: { token: 'primaryForeground' },
+    backgroundColor: { token: 'primary' },
+    display: 'inline-block',
+  },
+};
+/**
+ * A stored page. Treat it as untrusted: the blocks check every value before it reaches the HTML, the stylesheet is
+ * compiled from checked values only, and the page's structure (known block types, slots that are lists) is checked
+ * when it is saved (pages module, ADR 0019).
  */
 export type BuilderData = Data<Components, RootProps>;
 
@@ -67,21 +80,13 @@ const slotsOnly = <Props extends DefaultComponentProps>(
   fields: Partial<Fields<Props>>,
 ): Fields<Props> => fields as Fields<Props>;
 
-/** Font sizes a heading and a text get when nothing valid is stored; the editor's fields show the same. */
-export const HEADING_FONT_SIZE = 32;
-export const TEXT_FONT_SIZE = 16;
-
-/** Custom properties are not part of React's style type; they are the only inline styles the blocks set. */
-const style = (...vars: CssVars[]): CSSProperties => Object.assign({}, ...vars) as CSSProperties;
-
 /**
- * How the prototype's blocks render (PLAN 1.9, ADR 0019, mockup `Builder`), for the server and the editor alike.
- * No client code here, and no fields but the slots (Puck needs them to render nested blocks): the public page
- * imports only this, so it ships none of the editor.
+ * How the prototype's blocks render (PLAN 1.9 and 1.10, ADR 0019 and 0020), for the server and the editor alike. No
+ * client code here, and no fields but the slots: the public page imports only this, so it ships none of the editor.
  *
- * Everything a stored page says goes through `lib/page-content` and `lib/responsive-values` before it reaches the
- * HTML: only checked numbers and keywords become CSS, links are checked, text is text. Per-device values only change
- * styles, never content (SEO: search engines index the mobile page).
+ * Each block's element carries `data-oe-id`, which the compiled stylesheet targets; `oe-*` classes give the base look
+ * (`builder.css`). Text is text, links are checked. Styles may hide a block per device (with a warning in the
+ * editor), never change its content.
  */
 export function renderConfig(): BuilderConfig {
   return {
@@ -90,57 +95,52 @@ export function renderConfig(): BuilderConfig {
     components: {
       Section: {
         fields: slotsOnly<SectionProps>({ content: { type: 'slot' } }),
-        render: ({ padding, content: Content }) => (
-          <Content as="section" className="oe-section" style={style(spacingVars(padding))} />
+        render: ({ id, content: Content }) => (
+          <Content as="section" className="oe-section" data-oe-id={id} />
         ),
       },
       Columns: {
         fields: slotsOnly<ColumnsProps>({ items: { type: 'slot' } }),
-        render: ({ columns, items: Items }) => (
-          <Items className="oe-columns" style={style(columnsVars(columns))} />
-        ),
+        render: ({ id, items: Items }) => <Items className="oe-columns" data-oe-id={id} />,
       },
       Group: {
         fields: slotsOnly<GroupProps>({ items: { type: 'slot' } }),
-        render: ({ items: Items }) => <Items className="oe-group" />,
+        render: ({ id, items: Items }) => <Items className="oe-group" data-oe-id={id} />,
       },
       Heading: {
-        render: ({ text, level, fontSize, align }) => {
+        render: ({ id, text, level }) => {
           const Tag = headingLevel(level);
           return (
-            <Tag
-              className="oe-heading"
-              style={style(fontSizeVars(fontSize, HEADING_FONT_SIZE), alignVars(align))}
-            >
+            <Tag className="oe-heading" data-oe-id={id}>
               {plainText(text)}
             </Tag>
           );
         },
       },
       Text: {
-        render: ({ text, fontSize, align }) => (
-          <p
-            className="oe-text"
-            style={style(fontSizeVars(fontSize, TEXT_FONT_SIZE), alignVars(align))}
-          >
+        render: ({ id, text }) => (
+          <p className="oe-text" data-oe-id={id}>
             {plainText(text)}
           </p>
         ),
       },
       Button: {
-        render: ({ label, href, align, puck }) => {
+        render: ({ id, label, href, puck }) => {
           const target = safeHref(href);
           // Without a valid address there is no link: the public page shows nothing rather than a dead button,
           // and the editor shows the label so the block can still be found and fixed.
           if (!target && !puck.isEditing) return <></>;
           return (
-            <p className="oe-button-row" style={style(alignVars(align))}>
+            <p className="oe-button-row">
               {target ? (
-                <a className="oe-button" href={target}>
+                // The link itself is styled, so its hover and keyboard focus states apply to it.
+                <a className="oe-button" data-oe-id={id} href={target}>
                   {plainText(label)}
                 </a>
               ) : (
-                <span className="oe-button oe-button-unlinked">{plainText(label)}</span>
+                <span className="oe-button oe-button-unlinked" data-oe-id={id}>
+                  {plainText(label)}
+                </span>
               )}
             </p>
           );
