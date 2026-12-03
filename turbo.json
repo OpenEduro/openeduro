@@ -28,7 +28,10 @@
         "E2E_PORT",
         "DEFAULT_TIME_ZONE",
         "ENABLE_UI_SHOWCASE",
-        "HELP_URL"
+        "HELP_URL",
+        "PLATFORM_DOMAIN",
+        "E2E_FRESH_DATABASE_URL",
+        "E2E_FRESH_PORT"
       ]
     },
     "dev": {
@@ -46,7 +49,8 @@
         "GOOGLE_CLIENT_SECRET",
         "DEFAULT_TIME_ZONE",
         "ENABLE_UI_SHOWCASE",
-        "HELP_URL"
+        "HELP_URL",
+        "PLATFORM_DOMAIN"
       ]
     }
   }

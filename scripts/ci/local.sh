@@ -59,6 +59,12 @@ export TRUSTED_PROXIES="127.0.0.1,::1"
 export ENABLE_UI_SHOWCASE=1
 pnpm db:migrate
 pnpm db:seed
+# A second, empty installation for e2e/fresh-install: the database above already has a platform, and the
+# open-source app allows one per installation (ADR 0014). Dropped and migrated again on every run, never seeded.
+FRESH_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e_fresh"
+export E2E_FRESH_DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@localhost:5432/openeduro_e2e_fresh"
+pnpm --filter @openeduro/app e2e:reset-fresh "$FRESH_ADMIN_URL"
+DATABASE_ADMIN_URL="$FRESH_ADMIN_URL" DATABASE_URL="$E2E_FRESH_DATABASE_URL" pnpm db:migrate
 
 step "E2E"
 pnpm test:e2e

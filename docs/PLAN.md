@@ -107,9 +107,15 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 
 ### 1.6 Onboarding and tenant setup
 
-- [ ] **8 steps** (mockups `Onboarding1`–`Onboarding8`): About you → Platform (name, unique subdomain) → Brand (logo, color with contrast ≥ 4.5:1) → Language & currency → Invoice data (NIP checksum, VAT status) → Payments (Stripe Connect link) → First course or import → Done.
-  - Only Platform and Language & currency are required. Skipped steps become items in the dashboard "Dokończ konfigurację" list.
-- [ ] **Tenant resolution** by subdomain. Custom domain comes later.
+Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are required; skipped steps become items in the dashboard "Dokończ konfigurację" list. A step joins the wizard with the module that owns its data (ADR 0014).
+
+- [x] **1.6a Platform and wizard.** `organization` module (settings with RLS); About you → Platform (name, unique address) → Language & currency (and time zone) → Done; the panel sends creators to the wizard until it is done. One platform per installation in the open-source app, as an extension point for a hosted edition (ADR 0014).
+- [ ] **1.6b Brand, invoice data and the setup list.** Brand (color with contrast ≥ 4.5:1) → Invoice data (NIP checksum, VAT status); the dashboard's "Dokończ konfigurację" list.
+- Moved (developer's decision, ADR 0014):
+  - the Payments step (Stripe Connect link) and its list item come with the payments module (Phase 3);
+  - First course or import and its list items come with the course module (Phase 2);
+  - the logo comes with file storage (the first uploads, Phase 2);
+  - tenant resolution by subdomain comes with the student screens (Phase 2).
 - [ ] **Done when:** e2e completes onboarding with skips, and the dashboard shows the correct checklist.
 
 ### 1.7 Dashboard and account
@@ -143,12 +149,15 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
   - Open item: one Bunny library per tenant vs a shared library.
 - [ ] **Creator screens.** `CourseList`, `NewCourse`, `CourseEditor` (Program tab), `ModuleEditor`, `LessonEditor` (full screen, upload states), `CourseStudents`, `CourseSettings`, `SettingsVideo`.
 - [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
+- [ ] **Tenant resolution** by subdomain (moved from 1.6): the student area is served on the platform's address. Custom domain comes later.
+- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template, empty course or student import) and its setup list items; the logo in the Brand step once file storage exists.
 - [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
 
 ## Phase 3 — Sales → private beta (weeks 18–22)
 
 - [ ] **Payments module.**
   - Stripe Connect onboarding with states (not connected / verifying / connected / needs action).
+  - The onboarding step "Płatności" and the setup list item "Połącz Stripe" (ADR 0014).
   - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
   - Refunds, plus subscriptions and installments with card.
 - [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).

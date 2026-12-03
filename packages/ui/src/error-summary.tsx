@@ -33,7 +33,8 @@ export function ErrorSummary({
           <li key={error.fieldId}>
             <a
               href={`#${error.fieldId}`}
-              className="underline"
+              // A 24 px line keeps each link a large enough target (WCAG 2.2, 2.5.8).
+              className="inline-block leading-6 underline"
               onClick={(event) => {
                 event.preventDefault();
                 document.getElementById(error.fieldId)?.focus();

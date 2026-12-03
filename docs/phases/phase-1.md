@@ -268,3 +268,53 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - Later: a per-address limit for reset and verification emails (from 1.2a); it also covers someone who registered another person's address and signs in repeatedly to resend the link.
   - A CSP with `frame-ancestors 'none'` when the app gets one.
   - Phase 3: the creator's legal links and the students' marketing consent (PLAN).
+
+## 2026-12-03 — 1.6a Platform and onboarding wizard
+
+- **Item:** 1.6a (PLAN item 1.6 split into 1.6a and 1.6b; payments, the first course, the logo and subdomain resolution moved to the phases of their modules; developer's decisions, ADR 0014).
+- **Change:** PR (this branch, `feat/1.6a-onboarding`).
+- **Built:**
+  - `modules/organization` (the first module in `modules/`): `organization_profile` (about-you answers, default language, currency, time zone) with tenant RLS; `getProfile`, `saveAbout`, `saveLocaleSettings`, `isSetUp` with zod schemas; a browser-safe `./rules` export.
+  - `packages/auth`:
+    - platform rules (names of 2–60 characters without control or direction-override characters, addresses of 3–32 characters, reserved addresses) on every path, including the HTTP API;
+    - `organizationPolicy`, an extension point with the open-source default `onePlatformPerInstallation`, wired into Better Auth's `allowUserToCreateOrganization`; `canCreateOrganization` and `canManageOrganization`;
+    - deleting an organization over the API is disabled, and `logo` and `metadata` are refused until they are used.
+  - `apps/web`:
+    - the wizard at `/admin/onboarding` outside the shell (the shell moved into `app/admin/(panel)`): O Tobie (optional) → Twoja platforma → Język i waluta → Gotowe, with progress, the step list, an error summary, focus on each new step's heading, resuming at the first unsaved required step, and sign-out;
+    - `requirePlatform()` in the panel's layout and pages; the "this installation already has a platform" and "not ready yet" views;
+    - `PLATFORM_DOMAIN` for the domain after the address; `web.onboarding` messages in PL and EN.
+  - `packages/app`: the module is installed; the seed completes Akademia Anny's onboarding when it is incomplete; `e2e:reset-fresh` for the e2e installation.
+  - `packages/ui`: `ErrorSummary` links are 24 px targets (WCAG 2.2, 2.5.8), found by axe on the wizard.
+  - E2E infrastructure: `scripts/ci/local.sh` migrates a second, empty database (`openeduro_e2e_fresh`) on every run, and Playwright starts a second server for `e2e/fresh-install/`.
+  - ADR 0014.
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`):
+  - **Security, fixed:**
+    - HIGH: any member could change the platform's settings through the server actions; they now need `organization:update` (owner or admin);
+    - MEDIUM: an owner could delete the platform over the API, orphaning its data and freeing the installation for another one; `logo` and `metadata` went unchecked;
+    - LOW: control and direction-override characters in names; a failed save of the answers after the platform was created threw instead of answering.
+  - **TypeScript, fixed:**
+    - HIGH: after resuming, going back to the platform step saved default "about you" answers the creator never gave, also after a skip;
+    - MEDIUM: the checkbox group's error is now on the boxes (`aria-invalid`, `aria-describedby`); a test keeps the browser checks and the server schema in agreement.
+  - **`/code-review`, fixed:** members of an unfinished platform, and removed members, got a form they could not save or a server error (now a "not ready yet" view); the e2e reset could reach another server than the migration; sign-out ignored a failed request; re-seeding overwrote the demo platform's settings.
+  - **Accepted:**
+    - two people creating the very first platform at the same moment could both pass the count (recorded in ADR 0014; a database guard would also bind the hosted edition);
+    - names sent straight to the API keep surrounding spaces (the wizard trims them).
+- **Tests:**
+  - `modules/organization/test/profile.test.ts` (10), `packages/auth` (131 in the package, including `organization-policy.test.ts` on a fresh database and the review cases), `apps/web` unit tests (78). The unit and integration tests were written first and seen failing.
+  - `apps/web/e2e/fresh-install/onboarding.spec.ts` (2 tests, serial, on the empty installation):
+    - the whole wizard with a skipped step, validation and the error summary, reserved and malformed addresses, resuming, Back with saved values, "Gotowe", the dashboard, no wizard after setup;
+    - a second creator blocked, also over the HTTP API, and sign-out;
+    - axe with no WCAG 2.2 AA violations in light and dark mode on every step and on the error state.
+
+    These e2e tests were written after the wizard. They first ran against it and found the `ErrorSummary` target size, a too-broad role query and colour transitions measured mid-way.
+
+  - `auth-screens.spec.ts`: after signing in, a new account now lands on onboarding (the main e2e installation already has a platform).
+  - Manual: `docs/test-cases/1.6a-onboarding.md` TC-1.6a-01 … 08.
+- **Deviations:**
+  - From the mockups (ADR 0014): no brand, invoice, payments or first-course steps yet ("Krok X z 3"); no "14 dni planu Growth"; no "Otwórz kurs" on "Gotowe"; time zones by their IANA names.
+  - From the plan: the e2e specs were not written before the screens.
+- **Follow-ups:**
+  - 1.6b: brand and invoice data steps, the "Dokończ konfigurację" list.
+  - Phase 2: subdomain resolution, the first-course step, the logo. Phase 3: the payments step.
+  - Phase 7 (team): check membership on every panel request, and give invited members an active organization.
+  - `/organization/check-slug` does not know the reserved addresses; the wizard does not use it.

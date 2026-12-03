@@ -91,6 +91,8 @@ beforeAll(async () => {
     baseURL: BASE_URL,
     secret: 'test-secret-that-is-at-least-32-characters-long',
     email: { send: async (message) => void outbox.push(message) },
+    // Many tests here create organizations; the open-source one-per-installation rule has its own file.
+    organizationPolicy: () => true,
   });
 });
 
@@ -433,6 +435,81 @@ describe('organizations are tenants', () => {
     expect(created.status).toBe(200);
     expect(tenantIdOf(session)).toBe(id);
     await expect(withTenant(db.orm, id, async () => 'ok')).resolves.toBe('ok');
+  });
+
+  it.each([
+    [{ name: 'A', slug: 'akademia-a' }, 'PLATFORM_NAME_LENGTH'],
+    [{ name: 'Akademia', slug: 'Akademia_A' }, 'PLATFORM_ADDRESS_FORMAT'],
+    [{ name: 'Akademia', slug: 'admin' }, 'PLATFORM_ADDRESS_RESERVED'],
+  ])('applies the platform rules when creating %j (ADR 0014)', async (body, code) => {
+    const { cookie } = await verifiedUser();
+
+    const response = await call('/organization/create', { body, cookie });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code });
+  });
+
+  it.each([
+    [
+      '/organization/create',
+      { name: 'Akademia', slug: 'logo-test', logo: 'https://evil.example/x.png' },
+    ],
+    ['/organization/create', { name: 'Akademia', slug: 'meta-test', metadata: { plan: 'free' } }],
+  ])('refuses %s fields onboarding does not set (ADR 0014)', async (path, body) => {
+    const { cookie } = await verifiedUser();
+
+    const response = await call(path, { body, cookie });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'PLATFORM_FIELD_NOT_SUPPORTED' });
+  });
+
+  it('lets owners, not members, change a platform, and never deletes one over the API', async () => {
+    const owner = await verifiedUser();
+    const member = await verifiedUser();
+    const created = await call('/organization/create', {
+      body: { name: 'Akademia', slug: `owned-${randomUUID().slice(0, 8)}` },
+      cookie: owner.cookie,
+    });
+    const { id: organizationId } = (await created.json()) as { id: string };
+    const ctx = await auth.$context;
+    const memberUser = await ctx.internalAdapter.findUserByEmail(member.email);
+    await auth.api.addMember({
+      body: { userId: memberUser?.user.id ?? '', organizationId, role: 'member' },
+    });
+    await call('/organization/set-active', { body: { organizationId }, cookie: member.cookie });
+
+    const ownerMay = await auth.canManageOrganization(new Headers({ cookie: owner.cookie }));
+    const memberMay = await auth.canManageOrganization(new Headers({ cookie: member.cookie }));
+    const deleted = await call('/organization/delete', {
+      body: { organizationId },
+      cookie: owner.cookie,
+    });
+
+    expect(ownerMay).toBe(true);
+    expect(memberMay).toBe(false);
+    expect(deleted.status).toBe(404);
+  });
+
+  it('applies the platform rules when renaming or moving a platform', async () => {
+    const { cookie } = await verifiedUser();
+    await call('/organization/create', {
+      body: { name: 'Akademia', slug: `rename-${randomUUID().slice(0, 8)}` },
+      cookie,
+    });
+
+    const badName = await call('/organization/update', { body: { data: { name: 'A' } }, cookie });
+    const badSlug = await call('/organization/update', { body: { data: { slug: 'api' } }, cookie });
+
+    const badLogo = await call('/organization/update', {
+      body: { data: { logo: 'https://evil.example/x.png' } },
+      cookie,
+    });
+
+    expect(await badName.json()).toMatchObject({ code: 'PLATFORM_NAME_LENGTH' });
+    expect(await badSlug.json()).toMatchObject({ code: 'PLATFORM_ADDRESS_RESERVED' });
+    expect(await badLogo.json()).toMatchObject({ code: 'PLATFORM_FIELD_NOT_SUPPORTED' });
   });
 });
 

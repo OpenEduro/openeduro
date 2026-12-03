@@ -11,11 +11,13 @@
     "migrate": "tsx src/cli/migrate.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "seed": "tsx src/cli/seed.ts"
+    "seed": "tsx src/cli/seed.ts",
+    "e2e:reset-fresh": "tsx src/cli/reset-e2e-fresh.ts"
   },
   "dependencies": {
     "@openeduro/auth": "workspace:*",
     "@openeduro/i18n": "workspace:*",
+    "@openeduro/organization": "workspace:*",
     "@openeduro/platform": "workspace:*"
   },
   "devDependencies": {

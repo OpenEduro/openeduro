@@ -1,4 +1,12 @@
-export { createAuth, isSafeRedirect, schemaOptions, type Auth, type AuthConfig } from './auth';
+export {
+  createAuth,
+  isSafeRedirect,
+  onePlatformPerInstallation,
+  schemaOptions,
+  type Auth,
+  type AuthConfig,
+  type OrganizationPolicy,
+} from './auth';
 export { smtpSender, type EmailMessage, type EmailSender } from './email';
 export { authEmail, type Locale } from './emails';
 export { authConfigFromEnv } from './env';
@@ -12,6 +20,15 @@ export {
   nameProblem,
   passwordProblem,
   passwordStrength,
+  platformAddressProblem,
+  platformNameProblem,
+  PLATFORM_ADDRESS_MAX_LENGTH,
+  PLATFORM_ADDRESS_MIN_LENGTH,
+  PLATFORM_NAME_MAX_LENGTH,
+  PLATFORM_NAME_MIN_LENGTH,
+  RESERVED_PLATFORM_ADDRESSES,
+  type PlatformAddressProblem,
+  type PlatformNameProblem,
   type PasswordProblem,
   type PasswordStrength,
 } from './rules';
