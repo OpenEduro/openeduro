@@ -90,15 +90,21 @@ describe('Snackbar', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       await user.hover(screen.getByText('Saved'));
-      act(() => vi.advanceTimersByTime(6000));
+      await act(() => {
+        vi.advanceTimersByTime(6000);
+      });
       expect(screen.getByText('Saved')).toBeTruthy();
       await user.unhover(screen.getByText('Saved'));
       await user.tab();
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }));
-      act(() => vi.advanceTimersByTime(6000));
+      await act(() => {
+        vi.advanceTimersByTime(6000);
+      });
       expect(screen.getByText('Saved')).toBeTruthy();
       await user.tab();
-      act(() => vi.advanceTimersByTime(5000));
+      await act(() => {
+        vi.advanceTimersByTime(5000);
+      });
 
       expect(screen.queryByText('Saved')).toBeNull();
     } finally {
