@@ -305,6 +305,19 @@ describe('Form', () => {
     expect(screen.getByText('5/80')).toBeTruthy();
   });
 
+  it('shows the hint under the field, as in the mockups, so fields in a row line up', () => {
+    render(
+      <FormField id="taxId" label="NIP" hint="10 digits, no dashes.">
+        {(field) => <Input {...field} />}
+      </FormField>,
+    );
+    const input = screen.getByRole('textbox', { name: 'NIP' });
+    const hint = screen.getByText('10 digits, no dashes.');
+
+    expect(input.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(input.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('moves focus to the error summary after each failed save', () => {
     const errors = [{ fieldId: 'name', message: 'Enter a name' }];
     const form = (focusKey?: number) => (
