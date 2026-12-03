@@ -248,6 +248,8 @@ describe('DataList', () => {
     const search = within(screen.getByRole('search')).getByRole('searchbox', {
       name: 'Search courses',
     });
+    // The label is visually hidden; the field shows it as its placeholder (mockup CourseList).
+    expect(search.getAttribute('placeholder')).toBe('Search courses');
     await user.type(search, 'zzz');
 
     expect(within(screen.getByRole('list')).getByText('No courses match your search')).toBeTruthy();
