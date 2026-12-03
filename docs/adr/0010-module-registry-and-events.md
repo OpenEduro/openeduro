@@ -1,6 +1,6 @@
 # 0010 — Module registry and events
 
-- **Status:** Accepted
+- **Status:** Accepted; runtime maintenance and the `queue` grants superseded by [0021](0021-job-queue-maintenance.md)
 - **Date:** 2026-12-02
 
 ## Context

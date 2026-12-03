@@ -13,7 +13,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0007](0007-video-provider-adapter.md)                   | Video provider adapter, Bunny Stream first                            | Accepted                                              |
 | [0008](0008-tenant-context-and-database-roles.md)        | Tenant context and database roles                                     | Accepted                                              |
 | [0009](0009-authentication-with-better-auth.md)          | Authentication with Better Auth                                       | Accepted; terms and Google linking superseded by 0013 |
-| [0010](0010-module-registry-and-events.md)               | Module registry and events                                            | Accepted                                              |
+| [0010](0010-module-registry-and-events.md)               | Module registry and events                                            | Accepted; maintenance superseded by 0021              |
 | [0011](0011-interface-messages-and-overrides.md)         | Interface messages and tenant overrides                               | Accepted                                              |
 | [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted; usage slot decided by 0018                  |
 | [0013](0013-creator-sign-up-terms-and-google-linking.md) | Creator sign-up: terms, Google account linking and verification links | Accepted                                              |
@@ -23,6 +23,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0017](0017-deletion-events-and-owner-notices.md)        | Deletion events and owner notices                                     | Accepted                                              |
 | [0018](0018-usage-limits-extension-point.md)             | Usage limits extension point, for the hosted edition only             | Accepted                                              |
 | [0019](0019-page-builder-puck-prototype.md)              | Page builder: Puck with per-device fields                             | Accepted                                              |
+| [0021](0021-job-queue-maintenance.md)                    | Job queue maintenance by the application role                         | Accepted                                              |
 
 ## Writing a new ADR
 
