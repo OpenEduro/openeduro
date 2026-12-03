@@ -9,11 +9,11 @@ import {
   Checkbox,
   CardHeader,
   CardTitle,
-  ErrorSummary,
   FormField,
   Input,
   SaveBar,
   Select,
+  useFocusFirstInvalid,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -86,11 +86,7 @@ export function AccountForm({
   const [pendingEmail, setPendingEmail] = useState('');
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
-  const [summaryFocus, setSummaryFocus] = useState(0);
-  const [focusField, setFocusField] = useState<{ field: Field; at: number }>();
-  useEffect(() => {
-    if (focusField) document.getElementById(focusField.field)?.focus();
-  }, [focusField]);
+  const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   // The results of links back to this page (`?email=changed`, `?google=failed`) are shown once, not on a reload.
   useEffect(() => {
     if (window.location.search) router.replace(ACCOUNT_PATH, { scroll: false });
@@ -105,11 +101,6 @@ export function AccountForm({
     const error = errors[field];
     return error ? tError(error.key, error.values) : undefined;
   };
-  const errorList = FIELDS.flatMap((field) => {
-    const message = errorText(field);
-    return message ? [{ fieldId: field, message }] : [];
-  });
-
   function toggleShortcuts(shortcuts: boolean) {
     setValues((current) => ({ ...current, shortcuts }));
   }
@@ -135,7 +126,7 @@ export function AccountForm({
       return;
     }
     setServerErrors({ [answer.field]: answer.error });
-    setFocusField({ field: answer.field, at: Date.now() });
+    focusFirstInvalid();
   }
 
   /** Sends the changed parts in order and stops at the first failure; returns what got saved until then. */
@@ -195,7 +186,7 @@ export function AccountForm({
     if (pendingRef.current) return;
     if (Object.keys(validate()).length > 0) {
       setSubmitted(true);
-      setSummaryFocus((count) => count + 1);
+      focusFirstInvalid();
       return;
     }
     pendingRef.current = true;
@@ -219,18 +210,12 @@ export function AccountForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={save}
       aria-busy={pending || undefined}
       className="flex flex-col gap-6"
     >
-      {submitted && errorList.length > 0 ? (
-        <ErrorSummary
-          title={t('summary', { count: errorList.length })}
-          errors={errorList}
-          focusKey={summaryFocus}
-        />
-      ) : null}
       {notice ? <Alert tone="error">{tError(notice)}</Alert> : null}
       {done.map((item) => (
         <Alert key={item} tone="success">

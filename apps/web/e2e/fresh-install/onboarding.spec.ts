@@ -63,8 +63,8 @@ async function signInOnScreen(page: Page): Promise<void> {
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const steps = (page: Page) => page.getByRole('navigation', { name: 'Kroki konfiguracji' });
-/** The error summary; Next.js keeps its own (empty) route announcer with the same role. */
-const summary = (page: Page) =>
+/** The page's own alerts; Next.js keeps its own (empty) route announcer with the same role. */
+const alerts = (page: Page) =>
   page.getByRole('alert').and(page.locator(':not(#__next-route-announcer__)'));
 
 test('a new creator sets up the platform with skips, and the dashboard lists what is left', async ({
@@ -88,11 +88,11 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await page.getByRole('checkbox', { name: 'Kursy online' }).click();
   await page.getByRole('checkbox', { name: 'Konsultacje 1:1' }).click();
   await page.getByRole('button', { name: 'Dalej' }).click();
-  await expect(summary(page)).toContainText('Popraw 2 pola, aby przejść dalej.');
-  await expect(summary(page)).toBeFocused();
-  await expect(
-    page.getByRole('textbox', { name: 'Napisz, czym się zajmujesz' }),
-  ).toHaveAccessibleDescription('To pole jest wymagane.');
+  // No summary above the form: the first invalid field takes the focus.
+  const roleOther = page.getByRole('textbox', { name: 'Napisz, czym się zajmujesz' });
+  await expect(roleOther).toBeFocused();
+  await expect(alerts(page)).toHaveCount(0);
+  await expect(roleOther).toHaveAccessibleDescription('To pole jest wymagane.');
   await expect(
     page.getByRole('group', { name: 'Co chcesz sprzedawać?' }),
   ).toHaveAccessibleDescription('Zaznacz co najmniej jedną rzecz.');
@@ -105,9 +105,10 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(steps(page).getByRole('listitem').first()).toContainText('pominięty');
   await expect(page.getByRole('button', { name: 'Pomiń na razie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Dalej' }).click();
-  await expect(summary(page)).toContainText('Popraw 2 pola, aby przejść dalej.');
   const name = page.getByRole('textbox', { name: 'Nazwa platformy' });
   const address = page.getByRole('textbox', { name: 'Adres platformy' });
+  await expect(name).toBeFocused();
+  await expect(alerts(page)).toHaveCount(0);
   await name.fill(PLATFORM.name);
   await address.fill('admin');
   await expect(address).toHaveAccessibleDescription('Ten adres jest zajęty. Wybierz inny.');
@@ -272,7 +273,8 @@ test('the owner changes the name, the panel language and the password', async ({
   const name = page.getByRole('textbox', { name: 'Imię i nazwisko' });
   await name.fill('');
   await saveAccount(page);
-  await expect(summary(page)).toContainText('Popraw 1 pole, aby zapisać.');
+  await expect(name).toBeFocused();
+  await expect(alerts(page)).toHaveCount(0);
   await expect(name).toHaveAccessibleDescription('To pole jest wymagane.');
   await name.fill('Ewa Nowak');
   await page.getByRole('combobox', { name: 'Język panelu' }).selectOption('en');

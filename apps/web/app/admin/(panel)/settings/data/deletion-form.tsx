@@ -8,9 +8,9 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
-  ErrorSummary,
   FormField,
   Input,
+  useFocusFirstInvalid,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
@@ -31,7 +31,7 @@ export function DeletionForm({ platformName }: { platformName: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<DeletionErrors>({});
   const [failure, setFailure] = useState<'forbidden' | 'unexpected'>();
-  const [summaryFocus, setSummaryFocus] = useState(0);
+  const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
 
@@ -40,18 +40,13 @@ export function DeletionForm({ platformName }: { platformName: string }) {
     ...(submitted ? deletionErrors(values, platformName) : {}),
     ...serverErrors,
   };
-  const errorList = (['confirmName', 'acknowledged'] as const).flatMap((field) => {
-    const error = errors[field];
-    return error ? [{ fieldId: field, message: tError(error.key) }] : [];
-  });
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingRef.current) return;
     setSubmitted(true);
     setServerErrors({});
     if (Object.keys(deletionErrors(values, platformName)).length > 0) {
-      setSummaryFocus((count) => count + 1);
+      focusFirstInvalid();
       return;
     }
     pendingRef.current = true;
@@ -65,7 +60,7 @@ export function DeletionForm({ platformName }: { platformName: string }) {
     }
     if (result && 'fields' in result) {
       setServerErrors(result.fields);
-      setSummaryFocus((count) => count + 1);
+      focusFirstInvalid();
     } else {
       setFailure(result ? result.failure : 'unexpected');
     }
@@ -92,19 +87,13 @@ export function DeletionForm({ platformName }: { platformName: string }) {
         </div>
         {open ? (
           <form
+            ref={formRef}
             id="delete-form"
             noValidate
             onSubmit={submit}
             aria-busy={pending || undefined}
             className="flex flex-col gap-4"
           >
-            {submitted && errorList.length > 0 ? (
-              <ErrorSummary
-                title={t('summary', { count: errorList.length })}
-                errors={errorList}
-                focusKey={summaryFocus}
-              />
-            ) : null}
             {failure ? <Alert tone="error">{tError(failure)}</Alert> : null}
             <FormField
               id="confirmName"

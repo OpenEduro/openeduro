@@ -1,14 +1,13 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Breadcrumbs,
   Button,
   DataList,
   Dialog,
   EmptyState,
-  ErrorSummary,
   FormField,
   FullScreenEditor,
   Input,
@@ -16,6 +15,7 @@ import {
   SaveBar,
   SnackbarProvider,
   Tabs,
+  useFocusFirstInvalid,
   useSnackbar,
   type LinkProps,
 } from '../src/index';
@@ -269,14 +269,9 @@ describe('DataList', () => {
 });
 
 describe('Form', () => {
-  it('links field errors, lists them in a summary and lets the summary move focus', async () => {
-    const user = userEvent.setup();
+  it('links a field error to its field, with no summary above the form', () => {
     render(
       <form>
-        <ErrorSummary
-          title="Fix 1 problem"
-          errors={[{ fieldId: 'name', message: 'Enter a name' }]}
-        />
         <FormField id="name" label="Course name" error="Enter a name">
           {(field) => <Input {...field} />}
         </FormField>
@@ -289,8 +284,7 @@ describe('Form', () => {
     expect(
       screen.getByText('Enter a name', { selector: `#${input.getAttribute('aria-describedby')}` }),
     ).toBeTruthy();
-    await user.click(screen.getByRole('link', { name: 'Enter a name' }));
-    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -317,25 +311,86 @@ describe('Form', () => {
     expect(input.getAttribute('aria-describedby')).toBe(hint.id);
     expect(input.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+});
 
-  it('moves focus to the error summary after each failed save', () => {
-    const errors = [{ fieldId: 'name', message: 'Enter a name' }];
-    const form = (focusKey?: number) => (
+describe('useFocusFirstInvalid', () => {
+  /** jsdom has no layout, so it has no scrollIntoView; the mock records which element was scrolled to and how. */
+  const scrolled: { element: Element; options: unknown }[] = [];
+  beforeEach(() => {
+    scrolled.length = 0;
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element, options?: unknown) {
+      scrolled.push({ element: this, options });
+    };
+  });
+
+  /** A form whose errors appear only after a failed save, as in the app's forms. */
+  function FailingForm({ errors }: { errors: { name?: string; city?: string } }) {
+    const { ref, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+    const [saved, setSaved] = useState(false);
+    return (
       <>
-        <ErrorSummary title="Fix 1 problem" errors={errors} focusKey={focusKey} />
-        <Input aria-label="Other" />
+        <Input aria-label="Search" invalid />
+        <form
+          ref={ref}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSaved(true);
+            focusFirstInvalid();
+          }}
+        >
+          <FormField id="name" label="Name" error={saved ? errors.name : undefined}>
+            {(field) => <Input {...field} />}
+          </FormField>
+          <FormField id="city" label="City" error={saved ? errors.city : undefined}>
+            {(field) => <Input {...field} />}
+          </FormField>
+          <SaveBar saveLabel="Save" />
+        </form>
       </>
     );
-    const { rerender } = render(form());
-    expect(document.activeElement).toBe(document.body);
+  }
 
-    rerender(form(1));
-    const summary = screen.getByRole('alert');
-    expect(document.activeElement).toBe(summary);
-    screen.getByRole('textbox', { name: 'Other' }).focus();
-    rerender(form(2));
+  it('after a failed save, focuses the first invalid field of the form and scrolls it to the middle', async () => {
+    const user = userEvent.setup();
+    render(<FailingForm errors={{ name: 'Enter a name', city: 'Enter a city' }} />);
 
-    expect(document.activeElement).toBe(summary);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    expect(document.activeElement).toBe(name);
+    expect(scrolled).toEqual([{ element: name, options: { block: 'center' } }]);
+  });
+
+  it('skips valid fields: the first invalid one in page order gets the focus', async () => {
+    const user = userEvent.setup();
+    render(<FailingForm errors={{ city: 'Enter a city' }} />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'City' }));
+  });
+
+  it('moves the focus back to the field after each failed save', async () => {
+    const user = userEvent.setup();
+    render(<FailingForm errors={{ name: 'Enter a name' }} />);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('textbox', { name: 'City' }));
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    expect(scrolled).toHaveLength(2);
+  });
+
+  it('leaves the focus where it is when no field is invalid', async () => {
+    const user = userEvent.setup();
+    render(<FailingForm errors={{}} />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
+    expect(scrolled).toEqual([]);
   });
 });
 

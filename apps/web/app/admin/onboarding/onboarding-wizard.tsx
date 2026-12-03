@@ -1,7 +1,7 @@
 'use client';
 
 import { DEFAULT_BRAND_COLOR, DEFAULT_TIME_ZONE } from '@openeduro/organization/rules';
-import { Alert, Button, cn, ErrorSummary, Link, Progress } from '@openeduro/ui';
+import { Alert, Button, cn, Link, Progress, useFocusFirstInvalid } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -25,14 +25,7 @@ import {
   saveSellerStep,
   type StepResult,
 } from './actions';
-import {
-  AboutStep,
-  BrandStep,
-  InvoiceStep,
-  LocaleStep,
-  PlatformStep,
-  useOnboardingErrorText,
-} from './steps';
+import { AboutStep, BrandStep, InvoiceStep, LocaleStep, PlatformStep } from './steps';
 
 /**
  * The onboarding steps (ADR 0014). Payments and the first course join with their modules. Platform and language are
@@ -95,7 +88,6 @@ export function OnboardingWizard({
   seller,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
-  const errorText = useOnboardingErrorText();
   const steps: readonly Step[] = only ? STEPS.filter((step) => step.id === only) : STEPS;
   const [index, setIndex] = useState<number>(() =>
     Math.max(
@@ -124,7 +116,7 @@ export function OnboardingWizard({
   const [failure, setFailure] = useState<'blocked' | 'unexpected' | null>(null);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
-  const [summaryFocus, setSummaryFocus] = useState(0);
+  const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(index);
 
@@ -152,10 +144,6 @@ export function OnboardingWizard({
     return {};
   };
   const errors: FieldErrors = { ...(submitted ? validate() : {}), ...serverErrors };
-  const errorList = Object.entries(errors).flatMap(([fieldId, error]) => {
-    const message = errorText(error);
-    return message ? [{ fieldId, message }] : [];
-  });
 
   const change =
     <V,>(set: (values: V) => void) =>
@@ -200,7 +188,7 @@ export function OnboardingWizard({
     if (pendingRef.current) return;
     if (Object.keys(validate()).length > 0) {
       setSubmitted(true);
-      setSummaryFocus((count) => count + 1);
+      focusFirstInvalid();
       return;
     }
     pendingRef.current = true;
@@ -220,7 +208,7 @@ export function OnboardingWizard({
       } else if ('fields' in result) {
         setSubmitted(true);
         setServerErrors(result.fields);
-        setSummaryFocus((count) => count + 1);
+        focusFirstInvalid();
       } else {
         setFailure(result.failure);
       }
@@ -242,6 +230,7 @@ export function OnboardingWizard({
 
   const form = (
     <form
+      ref={formRef}
       noValidate
       onSubmit={next}
       aria-busy={pending || undefined}
@@ -268,13 +257,6 @@ export function OnboardingWizard({
           <p className="text-pretty text-text-secondary">{t(`steps.${step.id}.description`)}</p>
         )}
       </div>
-      {submitted ? (
-        <ErrorSummary
-          title={t('summary', { count: errorList.length })}
-          errors={errorList}
-          focusKey={summaryFocus}
-        />
-      ) : null}
       {failure === 'blocked' ? (
         <Alert tone="error">
           {t('blocked.title')}. {t('blocked.description')}

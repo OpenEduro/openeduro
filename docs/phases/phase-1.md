@@ -568,3 +568,18 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - **Accepted (ADR 0019):** the page's structure is not validated yet (the pages module does it); Puck's editor still inserts and moves blocks only by dragging, and has the other axe findings; both are Phase 4 conditions, on a route that only tests use.
 - **Deviations:** none from the approved 1.9 plan, beyond the search engine additions approved while planning.
 - **Follow-ups (Phase 4, ADR 0019):** non-drag insert and move and the other editor accessibility gaps; structure validation on save; a minimal public layout with the page's `lang`; canonical, Open Graph, JSON-LD, sitemap, images with `alt` and dimensions; a favicon for the app.
+
+## 2026-12-03 — Form errors: no summary, the first invalid field takes the focus
+
+- **Item:** the form rule of 1.5b, in the forms of 1.6a, 1.6b and 1.7. Developer's decision: errors already sit under their fields, so the summary above the form goes, and a failed save takes the user to the first invalid field, as React Hook Form's `shouldFocusError` does. React Hook Form itself is not added: the developer chose one shared hook over rewriting the forms.
+- **Change:** PR (this branch, `fix/form-error-focus`).
+- **Built:**
+  - `packages/ui`: `useFocusFirstInvalid()` (`focus-first-invalid.ts`). After the render that shows the errors, it scrolls the form's first `aria-invalid` control (in page order) to the middle of the screen, clear of the sticky bars, and focuses it. `ErrorSummary` is removed.
+  - `apps/web`: the account, deletion and onboarding forms and the `/dev/ui` dialog use it, for client validation and for field errors from the server; the account form's own focus-by-id effect is gone. The messages `web.showcase.errorSummary`, `web.onboarding.summary`, `web.account.summary` and `web.privacy.summary` are removed in PL and EN. Errors that belong to no field stay an alert above the form.
+  - CLAUDE.md: the form rule says so.
+- **Tests:**
+  - `packages/ui/test/composite.test.tsx`: the first invalid field in page order takes the focus and is scrolled to the middle; valid fields and invalid controls outside the form are skipped; the focus comes back after each failed save; nothing moves without errors; a field error is linked to its field with no alert. Written first and seen failing.
+  - E2E: `ui-composite.spec.ts` (the dialog), `dashboard-account.spec.ts` (account, with the focused field in the viewport; deletion) and `fresh-install/onboarding.spec.ts` ("O Tobie", "Twoja platforma", account): the first invalid field is focused and the page shows no alert.
+  - Manual: TC-1.5b-01, TC-1.6a-03 and 05, TC-1.6b-02, TC-1.7-03, 11 and 12 updated.
+- **Deviations:** the sign-in forms (1.2b) keep their own focus code in `form-kit.tsx`: they never had a summary and already focus the first invalid field.
+- **Follow-ups:** none.

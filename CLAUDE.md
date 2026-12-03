@@ -92,7 +92,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
   - Tabs are allowed on one level only.
   - Detail pages show breadcrumbs above the title and a back arrow.
   - Lesson, assignment and quiz editors, translations, the page builder and the funnel editor open as **full-screen editors**: X to close, Save in the top bar.
-- **Forms.** Forms use a sticky save bar. Errors appear inline and in a summary; the user can save only when there are no errors.
+- **Forms.** Forms use a sticky save bar. Errors appear inline under their fields, with no summary above the form; a failed save scrolls to and focuses the first invalid field (`useFocusFirstInvalid` from `@openeduro/ui`). Only errors that belong to no field (server, network) show as an alert above the form. The user can save only when there are no errors.
 - **Student area and public pages.** These use the creator's brand (platform name + brand color from settings) and are isolated from Core UI styles.
 
 ## Working method (ECC)

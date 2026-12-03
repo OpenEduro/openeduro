@@ -96,8 +96,10 @@ test('the account screen shows the profile, two-step verification and this sessi
   await hydrated(page.getByRole('button', { name: 'Zapisz zmiany' }));
   await page.getByRole('textbox', { name: 'Nowe hasło', exact: true }).fill('abc');
   await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-  await expect(alertBox(page)).toContainText('Popraw 3 pola, aby zapisać.');
-  await expect(alertBox(page)).toBeFocused();
+  // No summary above the form: the first invalid field takes the focus and is scrolled into view.
+  await expect(page.getByLabel('Obecne hasło')).toBeFocused();
+  await expect(page.getByLabel('Obecne hasło')).toBeInViewport();
+  await expect(alertBox(page)).toHaveCount(0);
   await expect(page.getByLabel('Obecne hasło')).toHaveAccessibleDescription(
     'Wymagane tylko przy zmianie hasła. To pole jest wymagane.',
   );
@@ -157,10 +159,11 @@ test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) 
   await expect(deletion.getByRole('textbox')).toHaveCount(0);
   await deletion.getByRole('checkbox', { name: 'Chcę usunąć konto' }).click();
   await deletion.getByRole('button', { name: 'Zleć usunięcie konta' }).click();
-  await expect(alertBox(page)).toContainText('Popraw 2 pola, aby kontynuować.');
   const confirmName = deletion.getByRole('textbox', {
     name: /^Wpisz nazwę platformy: Akademia Anny/,
   });
+  await expect(confirmName).toBeFocused();
+  await expect(alertBox(page)).toHaveCount(0);
   await confirmName.fill('Akademia');
   await expect(confirmName).toHaveAccessibleDescription('Wpisz dokładnie nazwę platformy.');
   await expect(
