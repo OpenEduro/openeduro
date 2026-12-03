@@ -7,7 +7,10 @@ export interface FieldProps {
   'aria-describedby'?: string;
 }
 
-/** A label, a control and its error, linked for assistive technology (WCAG 3.3.1). */
+/**
+ * A label, a control, its hint and its error, linked for assistive technology (WCAG 3.3.1). The hint sits under the
+ * control, as in the mockups, so controls in one row line up whether or not they have a hint.
+ */
 export function FormField({
   id,
   label,
@@ -28,23 +31,25 @@ export function FormField({
     .filter(Boolean)
     .join(' ');
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium text-text-primary">
           {label}
         </label>
-        {aside ? <span className="text-xs text-text-secondary">{aside}</span> : null}
+        {aside ? (
+          <span className="font-mono text-xs text-text-secondary tabular-nums">{aside}</span>
+        ) : null}
       </div>
-      {hint ? (
-        <p id={`${id}-hint`} className="text-sm text-text-secondary">
-          {hint}
-        </p>
-      ) : null}
       {children({
         id,
         invalid: Boolean(error),
         ...(describedBy ? { 'aria-describedby': describedBy } : {}),
       })}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-sm text-text-secondary">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={`${id}-error`} className="text-sm text-danger-foreground">
           {error}

@@ -15,7 +15,7 @@ export interface RadioCardsProps extends Omit<ComponentProps<typeof RadioGroup.R
   options: readonly RadioCardOption[];
 }
 
-/** A radio group shown as cards; arrow keys move the selection. */
+/** A radio group shown as cards, each with a radio circle (mockup Onboarding1/5); arrow keys move the selection. */
 export function RadioCards({ options, className, ...props }: RadioCardsProps) {
   return (
     <RadioGroup.Root className={cn('grid gap-3', className)} {...props}>
@@ -24,12 +24,23 @@ export function RadioCards({ options, className, ...props }: RadioCardsProps) {
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="flex flex-col items-start gap-1 rounded-lg border border-control-border bg-surface p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-accent"
+          className="group flex items-start gap-3 rounded-lg border border-control-border bg-surface p-3 text-left transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:ring-1 data-[state=checked]:ring-primary data-[state=checked]:ring-inset"
         >
-          <span className="text-sm font-semibold text-text-primary">{option.title}</span>
-          {option.description ? (
-            <span className="text-sm text-text-secondary">{option.description}</span>
-          ) : null}
+          <span
+            aria-hidden="true"
+            data-radio-circle=""
+            className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-control-border bg-surface group-data-[state=checked]:border-primary"
+          >
+            <RadioGroup.Indicator className="size-2 rounded-full bg-primary" />
+          </span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-pretty text-text-primary">
+              {option.title}
+            </span>
+            {option.description ? (
+              <span className="text-sm text-pretty text-text-secondary">{option.description}</span>
+            ) : null}
+          </span>
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>

@@ -11,7 +11,9 @@ test.beforeEach(async ({ page, baseURL }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dane do faktur');
 });
 
-async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+async function box(
+  locator: Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> {
   const found = await locator.boundingBox();
   if (!found) throw new Error(`${locator.toString()} has no box`);
   return found;
@@ -27,8 +29,9 @@ test('the step sits in a centred card, with NIP and VAT status on one line', asy
   const nip = await box(page.getByRole('textbox', { name: 'NIP' }));
   const vat = await box(page.getByRole('combobox', { name: 'Status VAT' }));
   const hint = await box(page.getByText('10 cyfr, bez kresek.'));
+  const middle = (await viewportWidth(page)) / 2;
 
-  expect(Math.abs(form.x + form.width / 2 - (await viewportWidth(page)) / 2)).toBeLessThanOrEqual(2);
+  expect(Math.abs(form.x + form.width / 2 - middle)).toBeLessThanOrEqual(2);
   expect(form.width).toBeLessThanOrEqual(600);
   expect(Math.abs(nip.y - vat.y)).toBeLessThanOrEqual(1);
   expect(hint.y).toBeGreaterThanOrEqual(nip.y + nip.height);

@@ -245,7 +245,11 @@ export function OnboardingWizard({
       noValidate
       onSubmit={next}
       aria-busy={pending || undefined}
-      className="flex max-w-2xl flex-col gap-6"
+      // Mockups Onboarding1–8: each step is a card, 600px at most.
+      className={cn(
+        'flex w-full max-w-150 min-w-0 flex-col gap-6 rounded-xl border border-border bg-surface p-5 sm:p-8',
+        only && 'mx-auto',
+      )}
     >
       <div className="flex flex-col gap-1">
         {only ? null : (
@@ -253,11 +257,15 @@ export function OnboardingWizard({
             {step.id === 'done' ? t('finished') : t('stepCount', { current: index + 1, total })}
           </p>
         )}
-        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-2xl font-semibold text-balance outline-none"
+        >
           {t(`steps.${step.id}.title`)}
         </h1>
         {step.id === 'done' ? null : (
-          <p className="text-text-secondary">{t(`steps.${step.id}.description`)}</p>
+          <p className="text-pretty text-text-secondary">{t(`steps.${step.id}.description`)}</p>
         )}
       </div>
       {submitted ? (
@@ -341,8 +349,8 @@ export function OnboardingWizard({
   return (
     <div className="flex flex-col gap-8">
       <Progress aria-label={t('progress')} value={Math.round((index / total) * 100)} />
-      <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
-        <nav aria-label={t('stepsNav')}>
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-center">
+        <nav aria-label={t('stepsNav')} className="lg:w-60 lg:shrink-0">
           <ol className="flex flex-col gap-1">
             {steps.map((item, position) => (
               <StepItem
@@ -429,7 +437,7 @@ function Done({
   const tTasks = useTranslations('web.setup');
   const pending = tasks.some((task) => !task.done);
   return (
-    <div className="flex flex-col items-start gap-4 rounded-lg border border-border p-6">
+    <div className="flex flex-col items-start gap-4">
       <h2 className="text-lg font-semibold">
         <span aria-hidden="true">✓ </span>
         {t('done.ready', { name })}

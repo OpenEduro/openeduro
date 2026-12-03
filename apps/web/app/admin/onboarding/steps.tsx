@@ -445,6 +445,7 @@ export function InvoiceStep({ values, onChange, errors }: StepProps<SellerValues
                 required
                 inputMode="numeric"
                 autoComplete="off"
+                className="font-mono tabular-nums"
                 value={values.taxId}
                 onChange={(event) => set('taxId')(event.target.value)}
               />
