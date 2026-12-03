@@ -7,7 +7,7 @@ test.use({ locale: 'pl-PL' });
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
 
-test('dialog: focus starts inside, a failed save focuses the error summary, Escape returns focus', async ({
+test('dialog: focus starts inside, a failed save focuses the invalid field, Escape returns focus', async ({
   page,
 }) => {
   await page.goto('/dev/ui');
@@ -20,9 +20,12 @@ test('dialog: focus starts inside, a failed save focuses the error summary, Esca
 
   expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
   await dialog.getByRole('button', { name: 'Zapisz' }).click();
-  await expect(dialog.getByRole('alert')).toBeFocused();
-  await dialog.getByRole('link', { name: 'Podaj imię i nazwisko.' }).click();
+  // The error sits under its field; there is no summary above the form.
   await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Imię i nazwisko' })).toHaveAccessibleDescription(
+    'Podaj imię i nazwisko.',
+  );
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   await expect(dialog).toBeHidden();
