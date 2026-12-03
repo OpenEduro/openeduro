@@ -58,7 +58,7 @@ const steps = (page: Page) => page.getByRole('navigation', { name: 'Kroki konfig
 const summary = (page: Page) =>
   page.getByRole('alert').and(page.locator(':not(#__next-route-announcer__)'));
 
-test('a new creator sets up the platform, skipping the optional step', async ({
+test('a new creator sets up the platform with skips, and the dashboard lists what is left', async ({
   page,
   baseURL,
 }) => {
@@ -70,7 +70,7 @@ test('a new creator sets up the platform, skipping the optional step', async ({
   await expect(page).toHaveURL(/\/admin\/onboarding$/);
   await expect(page).toHaveTitle('Konfiguracja platformy · OpenEduro');
   await expect(heading(page)).toHaveText('O Tobie');
-  await expect(page.getByText('Krok 1 z 3')).toBeVisible();
+  await expect(page.getByText('Krok 1 z 5')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toBeVisible();
   await expectAccessible(page, 'about');
 
@@ -111,19 +111,42 @@ test('a new creator sets up the platform, skipping the optional step', async ({
   await expectAccessible(page, 'platform');
   await page.getByRole('button', { name: 'Dalej' }).click();
 
-  // The platform exists now; leaving and coming back resumes at the next required step.
+  // "Marka": white text must stay readable on the colour (WCAG AA).
+  await expect(heading(page)).toHaveText('Marka');
+  const color = page.getByRole('textbox', { name: 'Kolor główny' });
+  await color.fill('#FFFF00');
+  await expect(page.getByText('Kontrast z białym tekstem: 1,07:1 ✕ za niski')).toBeVisible();
+  await page.getByRole('button', { name: 'Dalej' }).click();
+  await expect(color).toHaveAccessibleDescription(
+    'Za jasny: kontrast 1,07:1. Wybierz ciemniejszy odcień (min. 4,5:1).',
+  );
+  await page.getByRole('button', { name: 'Kolor #0F766E' }).click();
+  await expect(color).toHaveValue('#0F766E');
+  await expect(
+    page.getByText(/^Kontrast z białym tekstem: \d,\d\d:1 ✓ wystarczający$/),
+  ).toBeVisible();
+  const preview = page.getByRole('region', { name: 'Podgląd strony kursanta' });
+  await expect(preview).toContainText(PLATFORM.name);
+  await expect(preview.getByText('Kontynuuj lekcję')).toBeVisible();
+  await expectAccessible(page, 'brand');
+  await page.getByRole('button', { name: 'Dalej' }).click();
+
+  // Leaving and coming back resumes at the next required step, with the saved answers.
   await expect(heading(page)).toHaveText('Język i waluta');
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/onboarding$/);
   await expect(heading(page)).toHaveText('Język i waluta');
   await page.getByRole('button', { name: 'Wstecz' }).click();
+  await expect(color).toHaveValue('#0F766E');
+  await page.getByRole('button', { name: 'Wstecz' }).click();
   await expect(name).toHaveValue(PLATFORM.name);
   await expect(address).toHaveValue(PLATFORM.address);
+  await page.getByRole('button', { name: 'Dalej' }).click();
   await page.getByRole('button', { name: 'Dalej' }).click();
 
   // "Język i waluta": the last required step.
   await expect(heading(page)).toHaveText('Język i waluta');
-  await page.getByRole('button', { name: 'Zakończ' }).click();
+  await page.getByRole('button', { name: 'Dalej' }).click();
   const language = page.getByRole('combobox', { name: 'Język domyślny' });
   const currency = page.getByRole('combobox', { name: 'Waluta' });
   await expect(language).toHaveAccessibleDescription('Wybierz język.');
@@ -132,19 +155,63 @@ test('a new creator sets up the platform, skipping the optional step', async ({
   await language.selectOption('pl');
   await currency.selectOption('PLN');
   await expectAccessible(page, 'locale');
-  await page.getByRole('button', { name: 'Zakończ' }).click();
+  await page.getByRole('button', { name: 'Dalej' }).click();
 
-  // "Gotowe", then the panel.
+  // "Dane do faktur": optional; a private person sells without a NIP. Skipped for now.
+  await expect(heading(page)).toHaveText('Dane do faktur');
+  await expect(page.getByText('Krok 5 z 5')).toBeVisible();
+  await page.getByRole('radio', { name: 'Osoba prywatna (działalność nierejestrowana)' }).click();
+  await expect(page.getByRole('textbox', { name: 'NIP' })).toHaveCount(0);
+  await expect(page.getByText(/^Działalność nierejestrowana:/)).toBeVisible();
+  await expectAccessible(page, 'invoice');
+  await page.getByRole('button', { name: 'Pomiń na razie' }).click();
+
+  // "Gotowe" lists what was skipped.
   await expect(heading(page)).toHaveText('Gotowe');
-  await expect(page.getByText('Konfiguracja zakończona')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(
     `✓ ${PLATFORM.name} jest gotowa`,
   );
   await expect(page.getByText(`Adres: ${PLATFORM.address}.${host}`)).toBeVisible();
+  await expect(page.getByText('Na pulpicie czeka lista „Pierwsze kroki”')).toBeVisible();
   await expectAccessible(page, 'done');
   await page.getByRole('link', { name: 'Przejdź do pulpitu' }).click();
+
+  // The dashboard's setup list: the brand is done, the invoice data is not.
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
+  const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
+  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 2');
+  await expect(setup.getByRole('link', { name: /Ustaw kolor marki/ })).toHaveCount(0);
+  const invoiceTask = setup.getByRole('link', { name: /Dodaj dane do faktur/ });
+  await expect(invoiceTask).toHaveAttribute('href', '/admin/onboarding?step=invoice');
+  await expectAccessible(page, 'dashboard with the setup list');
+
+  // "Ukryj" is remembered for the platform.
+  await setup.getByRole('button', { name: 'Ukryj' }).click();
+  await expect(setup).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: /^Dokończ konfigurację/ })).toHaveCount(0);
+
+  // A task opens its single step; saving returns to the dashboard.
+  await page.goto('/admin/onboarding?step=invoice');
+  await expect(heading(page)).toHaveText('Dane do faktur');
+  await expect(steps(page)).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Nazwa firmy' }).fill('Ewa Testowa Szkolenia');
+  const nip = page.getByRole('textbox', { name: 'NIP' });
+  await nip.fill('1234563217');
+  await page.getByRole('combobox', { name: 'Status VAT' }).selectOption('exempt');
+  await expect(page.getByRole('note')).toContainText(
+    'Przy zwolnieniu z VAT faktury będą bez podatku',
+  );
+  await page.getByRole('textbox', { name: 'Ulica i numer' }).fill('ul. Kwiatowa 5');
+  await page.getByRole('textbox', { name: 'Kod pocztowy' }).fill('00-001');
+  await page.getByRole('textbox', { name: 'Miejscowość' }).fill('Warszawa');
+  await page.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(nip).toHaveAccessibleDescription('Nieprawidłowy NIP (błędna cyfra kontrolna).');
+  await nip.fill('123-456-32-18');
+  await expectAccessible(page, 'invoice step on its own');
+  await page.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
 
   // A finished setup does not show the wizard again.
   await page.goto('/admin/onboarding');

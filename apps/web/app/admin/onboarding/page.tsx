@@ -1,11 +1,13 @@
 import { tenantIdOf } from '@openeduro/auth';
-import { isSetUp, timeZones } from '@openeduro/organization';
+import { withTenant } from '@openeduro/db';
+import { getSeller, isSetUp, timeZones } from '@openeduro/organization';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { getAuth } from '../../../lib/auth';
+import { getOrm } from '../../../lib/db';
 import type { AboutValues, PlatformValues } from '../../../lib/onboarding-forms';
 import { platformProfile } from '../../../lib/platform';
 import { platformDomain } from '../../../lib/platform-domain';
@@ -20,35 +22,56 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-/** Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). */
-export default async function OnboardingPage() {
+/** Steps the dashboard's setup list can open on their own once the platform is set up (ADR 0014). */
+const SINGLE_STEPS = new Set(['brand', 'invoice'] as const);
+type SingleStep = 'brand' | 'invoice';
+
+function singleStep(value: string | string[] | undefined): SingleStep | undefined {
+  return SINGLE_STEPS.has(value as SingleStep) ? (value as SingleStep) : undefined;
+}
+
+/**
+ * Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). With `?step=brand|invoice` a
+ * set-up platform gets that one step, opened from the dashboard's "Dokończ konfigurację" list.
+ */
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSession();
   const tenantId = tenantIdOf(session);
   const frame = (content: ReactNode) => <Frame email={session.user.email}>{content}</Frame>;
+  const shared = { domain: platformDomain(), timeZones: timeZones() };
 
   if (!tenantId) {
     // The open-source app has one platform per installation (ADR 0002); later users wait for an invitation.
     if (!(await getAuth().canCreateOrganization(session.user.id))) return frame(<Blocked />);
     return frame(
       <OnboardingWizard
+        {...shared}
         start="about"
-        domain={platformDomain()}
-        timeZones={timeZones()}
         platform={null}
         about={null}
+        brandColor={null}
+        seller={null}
       />,
     );
   }
 
   const profile = await platformProfile(tenantId);
-  if (isSetUp(profile)) redirect('/admin');
+  const only = singleStep((await searchParams).step);
+  if (isSetUp(profile) && !only) redirect('/admin');
   const requestHeaders = await headers();
-  // Only owners and admins can finish the setup; other members (or a removed one) wait for them.
-  if (!(await getAuth().canManageOrganization(requestHeaders))) return frame(<NotReady />);
+  // Only owners and admins can change the setup; other members (or a removed one) wait for them.
+  if (!(await getAuth().canManageOrganization(requestHeaders))) {
+    return isSetUp(profile) ? redirect('/admin') : frame(<NotReady />);
+  }
   const organization = await getAuth().api.getFullOrganization({
     headers: requestHeaders,
     query: { organizationId: tenantId },
   });
+  const seller = await withTenant(await getOrm(), tenantId, (em) => getSeller({ em, tenantId }));
   const platform: PlatformValues | null = organization
     ? { name: organization.name, address: organization.slug }
     : null;
@@ -62,11 +85,26 @@ export default async function OnboardingPage() {
     : null;
   return frame(
     <OnboardingWizard
+      {...shared}
       start="locale"
-      domain={platformDomain()}
-      timeZones={timeZones()}
+      {...(isSetUp(profile) && only ? { only } : {})}
       platform={platform}
       about={about}
+      brandColor={profile.brandColor}
+      seller={
+        seller
+          ? {
+              kind: seller.kind,
+              name: seller.name,
+              taxId: seller.taxId ?? '',
+              // A private seller's "exempt" is implied, not chosen: switching to a business asks again.
+              vatStatus: seller.kind === 'private' ? '' : seller.vatStatus,
+              street: seller.street,
+              postalCode: seller.postalCode,
+              city: seller.city,
+            }
+          : null
+      }
     />,
   );
 }

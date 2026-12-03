@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ABOUT_SCHEMA } from '@openeduro/organization';
+import { ABOUT_SCHEMA, SELLER_SCHEMA } from '@openeduro/organization';
 import {
   aboutErrors,
   aboutPayload,
+  brandErrors,
+  sellerErrors,
+  sellerPayload,
   localeErrors,
   platformErrors,
   platformFailure,
@@ -121,6 +124,88 @@ describe('aboutPayload (what the platform step sends about the creator)', () => 
 
     expect(ABOUT_SCHEMA.safeParse(payload).success).toBe(
       Object.keys(aboutErrors(about)).length === 0,
+    );
+  });
+});
+
+describe('brandErrors (step "Marka")', () => {
+  it('accepts a dark enough #RRGGBB colour', () => {
+    expect(brandErrors({ color: '#0F766E' })).toEqual({});
+  });
+
+  it('asks for the format, then for enough contrast with white text', () => {
+    expect(brandErrors({ color: '' })).toEqual({ color: { key: 'required' } });
+    expect(brandErrors({ color: 'red' })).toEqual({ color: { key: 'colorFormat' } });
+    expect(brandErrors({ color: '#FFFF00' })).toEqual({
+      color: { key: 'colorContrast', values: { ratio: 1.07 } },
+    });
+  });
+});
+
+const BUSINESS = {
+  kind: 'sole_trader',
+  name: 'Anna Kowalska Szkolenia',
+  taxId: '123-456-32-18',
+  vatStatus: 'exempt',
+  street: 'ul. Kwiatowa 5',
+  postalCode: '00-001',
+  city: 'Warszawa',
+};
+
+describe('sellerErrors (step "Dane do faktur")', () => {
+  it('accepts a sole trader and a private person without a NIP', () => {
+    expect(sellerErrors(BUSINESS)).toEqual({});
+    expect(sellerErrors({ ...BUSINESS, kind: 'private', taxId: '', vatStatus: '' })).toEqual({});
+  });
+
+  it('checks every field, the NIP check digit and the postal code', () => {
+    expect(
+      sellerErrors({
+        ...BUSINESS,
+        name: '',
+        taxId: '',
+        vatStatus: '',
+        street: '',
+        postalCode: '',
+        city: '',
+      }),
+    ).toEqual({
+      name: { key: 'required' },
+      taxId: { key: 'required' },
+      vatStatus: { key: 'chooseVat' },
+      street: { key: 'required' },
+      postalCode: { key: 'required' },
+      city: { key: 'required' },
+    });
+    expect(sellerErrors({ ...BUSINESS, taxId: '1234563217', postalCode: '00001' })).toEqual({
+      taxId: { key: 'nip' },
+      postalCode: { key: 'postalCode' },
+    });
+  });
+});
+
+describe('sellerPayload (what the invoice step sends)', () => {
+  it('leaves the NIP and the VAT status out for a private person', () => {
+    expect(sellerPayload({ ...BUSINESS, kind: 'private' })).toEqual({
+      kind: 'private',
+      name: 'Anna Kowalska Szkolenia',
+      street: 'ul. Kwiatowa 5',
+      postalCode: '00-001',
+      city: 'Warszawa',
+    });
+  });
+
+  it.each([
+    BUSINESS,
+    { ...BUSINESS, kind: 'company', vatStatus: 'active' },
+    { ...BUSINESS, kind: 'private', taxId: '', vatStatus: '' },
+    { ...BUSINESS, taxId: '1234563217' },
+    { ...BUSINESS, postalCode: '00 001' },
+    { ...BUSINESS, name: ' A ' },
+    { ...BUSINESS, street: 'ul' },
+  ])('agrees with the server schema on %j', (seller) => {
+    expect(SELLER_SCHEMA.safeParse(sellerPayload(seller)).success).toBe(
+      Object.keys(sellerErrors(seller)).length === 0,
     );
   });
 });

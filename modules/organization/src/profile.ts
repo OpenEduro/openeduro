@@ -1,9 +1,13 @@
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { OrganizationProfile } from './entity';
+import { getSeller } from './seller';
 import {
   CURRENCIES,
   LOCALES,
+  MIN_BRAND_CONTRAST,
+  contrastWithWhite,
+  isHexColor,
   OFFERS,
   ORIGINS,
   ROLE_OTHER_MAX_LENGTH,
@@ -49,6 +53,10 @@ export interface Profile {
   locale: PlatformLocale | null;
   currency: Currency | null;
   timeZone: string | null;
+  /** #RRGGBB in capitals; white text on it has at least AA contrast. */
+  brandColor: string | null;
+  /** The creator hid the "Dokończ konfigurację" list on the dashboard. */
+  setupListHidden: boolean;
 }
 
 /** A stored value if it is one of `allowed` (rows are only written through the schemas above). */
@@ -73,6 +81,9 @@ export async function getProfile(context: TenantContext): Promise<Profile> {
     locale: oneOf(LOCALES, row?.locale),
     currency: oneOf(CURRENCIES, row?.currency),
     timeZone: row?.timeZone ?? null,
+    // It ends up in inline styles; only a #RRGGBB value written through BRAND_SCHEMA is handed out.
+    brandColor: row?.brandColor && isHexColor(row.brandColor) ? row.brandColor : null,
+    setupListHidden: Boolean(row?.setupListHiddenAt),
   };
 }
 
@@ -101,6 +112,60 @@ export async function saveLocaleSettings(
     { tenantId: context.tenantId, ...settings },
     { onConflictFields: ['tenantId'], onConflictMergeFields: [...MERGE_LOCALE] },
   );
+}
+
+/** Step "Marka": a colour white text stays readable on (WCAG AA, 4.5:1). */
+export const BRAND_SCHEMA = z.object({
+  brandColor: z
+    .string()
+    .refine(
+      (color) => isHexColor(color) && contrastWithWhite(color) >= MIN_BRAND_CONTRAST,
+      'A #RRGGBB colour with at least 4.5:1 contrast to white text',
+    )
+    .transform((color) => color.toUpperCase()),
+});
+
+export type BrandInput = z.input<typeof BRAND_SCHEMA>;
+
+export async function saveBrand(context: TenantContext, input: BrandInput): Promise<void> {
+  const { brandColor } = BRAND_SCHEMA.parse(input);
+  await context.em.upsert(
+    OrganizationProfile,
+    { tenantId: context.tenantId, brandColor },
+    { onConflictFields: ['tenantId'], onConflictMergeFields: ['brandColor'] },
+  );
+}
+
+/** "Ukryj" on the dashboard's setup list: remembered for the platform, not the browser. */
+export async function hideSetupList(context: TenantContext): Promise<void> {
+  await context.em.upsert(
+    OrganizationProfile,
+    { tenantId: context.tenantId, setupListHiddenAt: new Date() },
+    { onConflictFields: ['tenantId'], onConflictMergeFields: ['setupListHiddenAt'] },
+  );
+}
+
+export type SetupTaskId = 'brand' | 'invoiceData';
+
+export interface SetupTasks {
+  hidden: boolean;
+  tasks: { id: SetupTaskId; done: boolean }[];
+}
+
+/**
+ * The "Dokończ konfigurację" list: the optional onboarding steps this module owns, done once their data is saved.
+ * Other modules add their own tasks (payments, the first course) when they arrive (ADR 0014).
+ */
+export async function setupTasks(context: TenantContext): Promise<SetupTasks> {
+  const profile = await getProfile(context);
+  const seller = await getSeller(context);
+  return {
+    hidden: profile.setupListHidden,
+    tasks: [
+      { id: 'brand', done: profile.brandColor !== null },
+      { id: 'invoiceData', done: seller !== null },
+    ],
+  };
 }
 
 /** The required onboarding steps are done: the panel can be used (PLAN 1.6, ADR 0014). */

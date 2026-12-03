@@ -1,33 +1,53 @@
 'use client';
 
-import { DEFAULT_TIME_ZONE } from '@openeduro/organization/rules';
+import { DEFAULT_BRAND_COLOR, DEFAULT_TIME_ZONE } from '@openeduro/organization/rules';
 import { Alert, Button, cn, ErrorSummary, Link, Progress } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   aboutErrors,
   aboutPayload,
+  brandErrors,
   localeErrors,
   platformErrors,
+  sellerErrors,
   type AboutValues,
+  type BrandValues,
   type LocaleValues,
   type OnboardingFieldError,
   type PlatformValues,
+  type SellerValues,
 } from '../../../lib/onboarding-forms';
-import { saveLocale, savePlatform, type StepResult } from './actions';
-import { AboutStep, LocaleStep, PlatformStep, useOnboardingErrorText } from './steps';
+import {
+  saveBrandStep,
+  saveLocale,
+  savePlatform,
+  saveSellerStep,
+  type StepResult,
+} from './actions';
+import {
+  AboutStep,
+  BrandStep,
+  InvoiceStep,
+  LocaleStep,
+  PlatformStep,
+  useOnboardingErrorText,
+} from './steps';
 
 /**
- * The onboarding steps of 1.6a (ADR 0014). Brand and invoice data join in 1.6b; payments and the first course come
- * with their modules. Only "about" can be skipped; the others are needed before the panel opens.
+ * The onboarding steps (ADR 0014). Payments and the first course join with their modules. Platform and language are
+ * required before the panel opens; the optional ones become tasks in the dashboard's setup list when skipped.
  */
 const STEPS = [
   { id: 'about', optional: true },
   { id: 'platform', optional: false },
+  { id: 'brand', optional: true },
   { id: 'locale', optional: false },
+  { id: 'invoice', optional: true },
   { id: 'done', optional: false },
 ] as const;
-type StepId = (typeof STEPS)[number]['id'];
+type Step = (typeof STEPS)[number];
+type StepId = Step['id'];
 type FieldErrors = Partial<Record<string, OnboardingFieldError>>;
 
 const INITIAL_ABOUT: AboutValues = {
@@ -37,13 +57,27 @@ const INITIAL_ABOUT: AboutValues = {
   origin: 'new',
 };
 
+const INITIAL_SELLER: SellerValues = {
+  kind: 'sole_trader',
+  name: '',
+  taxId: '',
+  vatStatus: '',
+  street: '',
+  postalCode: '',
+  city: '',
+};
+
 export interface OnboardingWizardProps {
   /** "about" for a new creator; "locale" when the platform exists but its required settings do not. */
   start: 'about' | 'locale';
+  /** One optional step on its own, opened from the dashboard's setup list; saving returns to the dashboard. */
+  only?: 'brand' | 'invoice';
   domain: string;
   timeZones: readonly string[];
   platform: PlatformValues | null;
   about: AboutValues | null;
+  brandColor: string | null;
+  seller: SellerValues | null;
 }
 
 function withoutField(errors: FieldErrors, field: string): FieldErrors {
@@ -52,24 +86,39 @@ function withoutField(errors: FieldErrors, field: string): FieldErrors {
 
 export function OnboardingWizard({
   start,
+  only,
   domain,
   timeZones,
   platform,
   about,
+  brandColor,
+  seller,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
   const errorText = useOnboardingErrorText();
-  const [index, setIndex] = useState<number>(STEPS.findIndex((step) => step.id === start));
+  const steps: readonly Step[] = only ? STEPS.filter((step) => step.id === only) : STEPS;
+  const [index, setIndex] = useState<number>(() =>
+    Math.max(
+      0,
+      steps.findIndex((step) => step.id === (only ?? start)),
+    ),
+  );
   const [skipped, setSkipped] = useState<ReadonlySet<StepId>>(new Set());
   const [aboutValues, setAboutValues] = useState(about ?? INITIAL_ABOUT);
   // Answers count once the creator confirmed the step here, or saved them before; defaults are never sent.
   const [aboutAnswered, setAboutAnswered] = useState(about !== null);
   const [platformValues, setPlatformValues] = useState(platform ?? { name: '', address: '' });
+  const [brandValues, setBrandValues] = useState<BrandValues>({
+    color: brandColor ?? DEFAULT_BRAND_COLOR,
+  });
+  const [brandSaved, setBrandSaved] = useState(brandColor !== null);
   const [localeValues, setLocaleValues] = useState<LocaleValues>({
     locale: '',
     currency: '',
     timeZone: DEFAULT_TIME_ZONE,
   });
+  const [sellerValues, setSellerValues] = useState(seller ?? INITIAL_SELLER);
+  const [sellerSaved, setSellerSaved] = useState(seller !== null);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<'blocked' | 'unexpected' | null>(null);
@@ -79,8 +128,13 @@ export function OnboardingWizard({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(index);
 
-  const step = STEPS[index] ?? STEPS[0];
-  const total = STEPS.length - 1;
+  const step = steps[index] ?? steps[0] ?? STEPS[0];
+  const savedSteps = new Set<StepId>([
+    ...(aboutAnswered ? (['about'] as const) : []),
+    ...(brandSaved ? (['brand'] as const) : []),
+    ...(sellerSaved ? (['invoice'] as const) : []),
+  ]);
+  const total = only ? 1 : steps.length - 1;
 
   // A new step puts the focus on its heading, so screen readers announce where the user is.
   useEffect(() => {
@@ -92,7 +146,9 @@ export function OnboardingWizard({
   const validate = (): FieldErrors => {
     if (step.id === 'about') return aboutErrors(aboutValues);
     if (step.id === 'platform') return platformErrors(platformValues);
+    if (step.id === 'brand') return brandErrors(brandValues);
     if (step.id === 'locale') return localeErrors(localeValues);
+    if (step.id === 'invoice') return sellerErrors(sellerValues);
     return {};
   };
   const errors: FieldErrors = { ...(submitted ? validate() : {}), ...serverErrors };
@@ -126,8 +182,17 @@ export function OnboardingWizard({
         }),
       );
     }
+    if (step.id === 'brand') return saveBrandStep(brandValues);
     if (step.id === 'locale') return saveLocale(localeValues);
+    if (step.id === 'invoice') return saveSellerStep(sellerValues);
     return { ok: true };
+  }
+
+  function saved() {
+    if (step.id === 'about') setAboutAnswered(true);
+    if (step.id === 'brand') setBrandSaved(true);
+    if (step.id === 'invoice') setSellerSaved(true);
+    setSkipped((current) => new Set([...current].filter((id) => id !== step.id)));
   }
 
   async function next(event: FormEvent<HTMLFormElement>) {
@@ -141,12 +206,17 @@ export function OnboardingWizard({
     pendingRef.current = true;
     setPending(true);
     setFailure(null);
+    let leaving = false;
     try {
       const result = await save();
       if (result.ok) {
-        if (step.id === 'about') setAboutAnswered(true);
-        setSkipped((current) => new Set([...current].filter((id) => id !== step.id)));
-        goTo(index + 1);
+        saved();
+        if (only) {
+          leaving = true;
+          window.location.assign('/admin');
+        } else {
+          goTo(index + 1);
+        }
       } else if ('fields' in result) {
         setSubmitted(true);
         setServerErrors(result.fields);
@@ -157,8 +227,11 @@ export function OnboardingWizard({
     } catch {
       setFailure('unexpected');
     } finally {
-      pendingRef.current = false;
-      setPending(false);
+      // Leaving for the dashboard keeps the form busy, so it cannot be sent twice.
+      if (!leaving) {
+        pendingRef.current = false;
+        setPending(false);
+      }
     }
   }
 
@@ -167,139 +240,218 @@ export function OnboardingWizard({
     goTo(index + 1);
   }
 
+  const form = (
+    <form
+      noValidate
+      onSubmit={next}
+      aria-busy={pending || undefined}
+      className="flex max-w-2xl flex-col gap-6"
+    >
+      <div className="flex flex-col gap-1">
+        {only ? null : (
+          <p className="text-sm text-text-secondary">
+            {step.id === 'done' ? t('finished') : t('stepCount', { current: index + 1, total })}
+          </p>
+        )}
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+          {t(`steps.${step.id}.title`)}
+        </h1>
+        {step.id === 'done' ? null : (
+          <p className="text-text-secondary">{t(`steps.${step.id}.description`)}</p>
+        )}
+      </div>
+      {submitted ? (
+        <ErrorSummary
+          title={t('summary', { count: errorList.length })}
+          errors={errorList}
+          focusKey={summaryFocus}
+        />
+      ) : null}
+      {failure === 'blocked' ? (
+        <Alert tone="error">
+          {t('blocked.title')}. {t('blocked.description')}
+        </Alert>
+      ) : null}
+      {failure === 'unexpected' ? <Alert tone="error">{t('errors.unexpected')}</Alert> : null}
+      {step.id === 'about' ? (
+        <AboutStep values={aboutValues} onChange={change(setAboutValues)} errors={errors} />
+      ) : null}
+      {step.id === 'platform' ? (
+        <PlatformStep
+          values={platformValues}
+          onChange={change(setPlatformValues)}
+          errors={errors}
+          domain={domain}
+        />
+      ) : null}
+      {step.id === 'brand' ? (
+        <BrandStep
+          values={brandValues}
+          onChange={change(setBrandValues)}
+          errors={errors}
+          platformName={platformValues.name.trim()}
+        />
+      ) : null}
+      {step.id === 'locale' ? (
+        <LocaleStep
+          values={localeValues}
+          onChange={change(setLocaleValues)}
+          errors={errors}
+          timeZones={timeZones}
+        />
+      ) : null}
+      {step.id === 'invoice' ? (
+        <InvoiceStep values={sellerValues} onChange={change(setSellerValues)} errors={errors} />
+      ) : null}
+      {step.id === 'done' ? (
+        <Done
+          name={platformValues.name.trim()}
+          address={`${platformValues.address}.${domain}`}
+          tasks={[
+            { id: 'brand', done: brandSaved },
+            { id: 'invoiceData', done: sellerSaved },
+          ]}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          {only ? (
+            <Button asChild variant="ghost">
+              <Link href="/admin">{t('cancel')}</Link>
+            </Button>
+          ) : index > 0 ? (
+            <Button variant="ghost" onClick={() => goTo(index - 1)}>
+              {t('back')}
+            </Button>
+          ) : null}
+          <span className="flex-1" />
+          {step.optional && !only ? (
+            <Button variant="outline" onClick={skip}>
+              {t('skip')}
+            </Button>
+          ) : null}
+          <Button type="submit" aria-disabled={pending || undefined}>
+            {only ? t('save') : index === total - 1 ? t('finish') : t('next')}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+
+  if (only) return form;
   return (
     <div className="flex flex-col gap-8">
       <Progress aria-label={t('progress')} value={Math.round((index / total) * 100)} />
       <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
         <nav aria-label={t('stepsNav')}>
           <ol className="flex flex-col gap-1">
-            {STEPS.map((item, position) => {
-              const done = position < index;
-              const wasSkipped = done && skipped.has(item.id);
-              const current = position === index;
-              return (
-                <li
-                  key={item.id}
-                  aria-current={current ? 'step' : undefined}
-                  className={cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2 text-sm',
-                    current
-                      ? 'bg-accent font-semibold text-accent-foreground'
-                      : 'text-text-secondary',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                      current
-                        ? 'bg-primary text-primary-foreground'
-                        : wasSkipped
-                          ? 'bg-warning-background text-warning-foreground'
-                          : done
-                            ? 'bg-success-background text-success-foreground'
-                            : 'bg-surface-muted text-text-secondary',
-                    )}
-                  >
-                    {wasSkipped ? '–' : done ? '✓' : position + 1}
-                  </span>
-                  <span className="flex flex-col">
-                    {t(`steps.${item.id}.title`)}
-                    {wasSkipped ? (
-                      <span className="text-xs font-normal">{t('skipped')}</span>
-                    ) : done ? (
-                      <span className="sr-only">{t('completed')}</span>
-                    ) : item.optional && !current ? (
-                      <span className="text-xs font-normal">{t('optional')}</span>
-                    ) : null}
-                  </span>
-                </li>
-              );
-            })}
+            {steps.map((item, position) => (
+              <StepItem
+                key={item.id}
+                step={item}
+                number={position + 1}
+                current={position === index}
+                // An optional step counts as done only once its data is saved (also when the wizard resumed
+                // past it); otherwise it reads as skipped.
+                done={position < index && (!item.optional || savedSteps.has(item.id))}
+                skipped={position < index && item.optional && !savedSteps.has(item.id)}
+              />
+            ))}
           </ol>
         </nav>
-        <form
-          noValidate
-          onSubmit={next}
-          aria-busy={pending || undefined}
-          className="flex max-w-2xl flex-col gap-6"
-        >
-          <div className="flex flex-col gap-1">
-            <p className="text-sm text-text-secondary">
-              {step.id === 'done' ? t('finished') : t('stepCount', { current: index + 1, total })}
-            </p>
-            <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
-              {t(`steps.${step.id}.title`)}
-            </h1>
-            {step.id === 'done' ? null : (
-              <p className="text-text-secondary">{t(`steps.${step.id}.description`)}</p>
-            )}
-          </div>
-          {submitted ? (
-            <ErrorSummary
-              title={t('summary', { count: errorList.length })}
-              errors={errorList}
-              focusKey={summaryFocus}
-            />
-          ) : null}
-          {failure === 'blocked' ? (
-            <Alert tone="error">
-              {t('blocked.title')}. {t('blocked.description')}
-            </Alert>
-          ) : null}
-          {failure === 'unexpected' ? <Alert tone="error">{t('errors.unexpected')}</Alert> : null}
-          {step.id === 'about' ? (
-            <AboutStep values={aboutValues} onChange={change(setAboutValues)} errors={errors} />
-          ) : null}
-          {step.id === 'platform' ? (
-            <PlatformStep
-              values={platformValues}
-              onChange={change(setPlatformValues)}
-              errors={errors}
-              domain={domain}
-            />
-          ) : null}
-          {step.id === 'locale' ? (
-            <LocaleStep
-              values={localeValues}
-              onChange={change(setLocaleValues)}
-              errors={errors}
-              timeZones={timeZones}
-            />
-          ) : null}
-          {step.id === 'done' ? (
-            <div className="flex flex-col items-start gap-3 rounded-lg border border-border p-6">
-              <h2 className="text-lg font-semibold">
-                <span aria-hidden="true">✓ </span>
-                {t('done.ready', { name: platformValues.name.trim() })}
-              </h2>
-              <p className="text-text-secondary">
-                {t('done.address', { address: `${platformValues.address}.${domain}` })}
-              </p>
-              <Button asChild>
-                <Link href="/admin">{t('done.dashboard')}</Link>
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-              {index > 0 ? (
-                <Button variant="ghost" onClick={() => goTo(index - 1)}>
-                  {t('back')}
-                </Button>
-              ) : null}
-              <span className="flex-1" />
-              {step.optional ? (
-                <Button variant="outline" onClick={skip}>
-                  {t('skip')}
-                </Button>
-              ) : null}
-              <Button type="submit" aria-disabled={pending || undefined}>
-                {index === total - 1 ? t('finish') : t('next')}
-              </Button>
-            </div>
-          )}
-        </form>
+        {form}
       </div>
+    </div>
+  );
+}
+
+function StepItem({
+  step,
+  number,
+  current,
+  done,
+  skipped,
+}: {
+  step: Step;
+  number: number;
+  current: boolean;
+  done: boolean;
+  skipped: boolean;
+}) {
+  const t = useTranslations('web.onboarding');
+  return (
+    <li
+      aria-current={current ? 'step' : undefined}
+      className={cn(
+        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm',
+        current ? 'bg-accent font-semibold text-accent-foreground' : 'text-text-secondary',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+          current
+            ? 'bg-primary text-primary-foreground'
+            : skipped
+              ? 'bg-warning-background text-warning-foreground'
+              : done
+                ? 'bg-success-background text-success-foreground'
+                : 'bg-surface-muted text-text-secondary',
+        )}
+      >
+        {skipped ? '–' : done ? '✓' : number}
+      </span>
+      <span className="flex flex-col">
+        {t(`steps.${step.id}.title`)}
+        {skipped ? (
+          <span className="text-xs font-normal">{t('skipped')}</span>
+        ) : done ? (
+          <span className="sr-only">{t('completed')}</span>
+        ) : step.optional && !current ? (
+          <span className="text-xs font-normal">{t('optional')}</span>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/** "Gotowe": the platform's address and, when something was skipped, the "Pierwsze kroki" waiting on the dashboard. */
+function Done({
+  name,
+  address,
+  tasks,
+}: {
+  name: string;
+  address: string;
+  tasks: { id: 'brand' | 'invoiceData'; done: boolean }[];
+}) {
+  const t = useTranslations('web.onboarding');
+  const tTasks = useTranslations('web.setup');
+  const pending = tasks.some((task) => !task.done);
+  return (
+    <div className="flex flex-col items-start gap-4 rounded-lg border border-border p-6">
+      <h2 className="text-lg font-semibold">
+        <span aria-hidden="true">✓ </span>
+        {t('done.ready', { name })}
+      </h2>
+      <p className="text-text-secondary">{t('done.address', { address })}</p>
+      {pending ? (
+        <div className="flex flex-col gap-2">
+          <p className="font-medium">{t('done.firstSteps')}</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {tasks.map((task) => (
+              <li key={task.id} className="flex items-center gap-2">
+                <span aria-hidden="true">{task.done ? '✓' : '○'}</span>
+                {tTasks(`tasks.${task.id}.title`)}
+                <span className="sr-only">{task.done ? tTasks('done') : tTasks('todo')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <Button asChild>
+        <Link href="/admin">{t('done.dashboard')}</Link>
+      </Button>
     </div>
   );
 }

@@ -110,13 +110,13 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are required; skipped steps become items in the dashboard "Dokończ konfigurację" list. A step joins the wizard with the module that owns its data (ADR 0014).
 
 - [x] **1.6a Platform and wizard.** `organization` module (settings with RLS); About you → Platform (name, unique address) → Language & currency (and time zone) → Done; the panel sends creators to the wizard until it is done. One platform per installation in the open-source app, as an extension point for a hosted edition (ADR 0014).
-- [ ] **1.6b Brand, invoice data and the setup list.** Brand (color with contrast ≥ 4.5:1) → Invoice data (NIP checksum, VAT status); the dashboard's "Dokończ konfigurację" list.
+- [x] **1.6b Brand, invoice data and the setup list.** Brand (color with contrast ≥ 4.5:1) → Invoice data (NIP checksum, VAT status; also a private person selling as unregistered activity, without a NIP); the dashboard's "Dokończ konfigurację" list.
 - Moved (developer's decision, ADR 0014):
   - the Payments step (Stripe Connect link) and its list item come with the payments module (Phase 3);
   - First course or import and its list items come with the course module (Phase 2);
   - the logo comes with file storage (the first uploads, Phase 2);
   - tenant resolution by subdomain comes with the student screens (Phase 2).
-- [ ] **Done when:** e2e completes onboarding with skips, and the dashboard shows the correct checklist.
+- [x] **Done when:** e2e completes onboarding with skips, and the dashboard shows the correct checklist.
 
 ### 1.7 Dashboard and account
 
@@ -163,6 +163,7 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).
 - [ ] **Coupons**, and the **"Dodaj do koszyka teraz"** offers under the checkout summary: at most 2 offers, added to the same payment.
 - [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
+  - A private seller (unregistered activity, 1.6b) issues receipts (rachunki) instead of invoices and keeps a simple sales record; the panel warns before the revenue limit is reached.
 - [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
 - [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail`.
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
@@ -233,7 +234,8 @@ Mockups `Onboarding1`–`Onboarding8`. Only Platform and Language & currency are
 - **Legal:**
   - CLA text (blocks the first external contribution);
   - A/B tests and cookie consent;
-  - health data requirements before supporting health-related professions (psychologists, therapists).
+  - health data requirements before supporting health-related professions (psychologists, therapists);
+  - unregistered activity (private sellers): the revenue limit, what a receipt must contain, and selling digital services to consumers in other EU countries (OSS). Check with an accountant before Phase 3.
 
 ## How to use this plan with Claude Code
 

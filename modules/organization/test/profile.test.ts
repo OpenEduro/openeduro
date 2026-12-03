@@ -53,6 +53,8 @@ describe('organization profile (Onboarding mockups, ADR 0014)', () => {
       locale: 'pl',
       currency: 'PLN',
       timeZone: 'Europe/Warsaw',
+      brandColor: null,
+      setupListHidden: false,
     });
     expect(isSetUp(afterLocale)).toBe(true);
   });
