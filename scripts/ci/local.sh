@@ -24,9 +24,12 @@ pnpm lint
 step "Typecheck"
 pnpm typecheck
 
-step "Database"
+step "Database and storage"
 if [[ -z "${CI:-}" ]]; then
   docker compose up -d --wait
+else
+  # CI runs Postgres and Mailpit as job services; SeaweedFS needs its command, which job services cannot set.
+  docker compose up -d --wait s3
 fi
 
 step "Unit and integration tests"
@@ -57,8 +60,18 @@ export MAILPIT_URL="http://localhost:8025"
 export TRUSTED_PROXIES="127.0.0.1,::1"
 # The component reference page (/dev/ui) is only served for tests.
 export ENABLE_UI_SHOWCASE=1
+export ENCRYPTION_KEY="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))")"
+# Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.
+export S3_ENDPOINT="http://localhost:${S3_PORT:-8333}"
+export S3_REGION="us-east-1"
+export S3_BUCKET="openeduro-e2e"
+export S3_ACCESS_KEY_ID="openeduro"
+export S3_SECRET_ACCESS_KEY="openeduro-dev-secret"
+export S3_FORCE_PATH_STYLE="true"
+export S3_CORS_ORIGINS="http://localhost:${E2E_FRESH_PORT:-3101}"
 pnpm db:migrate
 pnpm db:seed
+pnpm storage:setup
 # A second, empty installation for e2e/fresh-install: the database above already has a platform, and the
 # open-source app allows one per installation (ADR 0014). Dropped and migrated again on every run, never seeded.
 FRESH_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e_fresh"

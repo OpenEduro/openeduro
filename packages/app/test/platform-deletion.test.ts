@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
+import {
+  completeUpload,
+  fileKey,
+  filesModule,
+  startUpload,
+  type FileStorage,
+} from '@openeduro/files';
+import { testStorage } from '@openeduro/files/testing';
 import { i18nModule, listOverrides, setOverride } from '@openeduro/i18n';
 import {
   deletionCancelled,
@@ -12,6 +20,7 @@ import {
   saveSeller,
   scheduleDeletion,
 } from '@openeduro/organization';
+import { createRegistry, usageGate } from '@openeduro/platform';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platformDeletionModule } from '../src/platform-deletion';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
@@ -21,6 +30,7 @@ import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness
 
 let db: PlatformTestDatabase;
 let auth: Auth;
+const storage: FileStorage = testStorage();
 const DAY = 24 * 60 * 60 * 1000;
 const outbox: EmailMessage[] = [];
 
@@ -28,7 +38,12 @@ beforeAll(async () => {
   db = await createPlatformTestDatabase([
     i18nModule,
     organizationModule,
-    platformDeletionModule({ registry: () => db.registry, auth: () => auth }),
+    filesModule({ storage: () => storage }),
+    platformDeletionModule({
+      registry: () => db.registry,
+      auth: () => auth,
+      storage: () => storage,
+    }),
   ]);
   auth = createAuth({
     databaseUrl: db.appUrl,
@@ -44,8 +59,13 @@ afterAll(async () => {
   await db?.drop();
 });
 
-/** A creator with a platform that has data in two modules. */
-async function platformWithData(): Promise<{ tenantId: string; userId: string; email: string }> {
+/** A creator with a platform that has data in three modules, one of them a file in storage. */
+async function platformWithData(): Promise<{
+  tenantId: string;
+  userId: string;
+  email: string;
+  fileKey: string;
+}> {
   const email = `owner-${randomUUID()}@example.com`;
   const { user } = await auth.api.signUpEmail({
     body: { name: 'Anna Kowalska', email, password: 'Correct horse 42' },
@@ -65,7 +85,24 @@ async function platformWithData(): Promise<{ tenantId: string; userId: string; e
       city: 'Warszawa',
     });
   });
-  return { tenantId, userId: user.id, email };
+  const file = await withTenant(db.orm, tenantId, async (em) => {
+    const context = { em, tenantId };
+    const plan = await startUpload(context, storage, usageGate(createRegistry([])), {
+      purpose: 'attachment',
+      name: 'karta.pdf',
+      size: 3,
+    });
+    if (plan.method !== 'single') throw new Error('expected a single upload');
+    await fetch(plan.target.url, { method: 'PUT', headers: plan.target.headers, body: 'pdf' });
+    return completeUpload(context, storage, plan.fileId);
+  });
+  if (!file.ok) throw new Error('the file was refused');
+  return {
+    tenantId,
+    userId: user.id,
+    email,
+    fileKey: fileKey(tenantId, 'attachment', file.file.id),
+  };
 }
 
 /** Runs this module's job listener for an event the way the worker would, for the tenant that emitted it. */
@@ -79,9 +116,10 @@ async function runJob(eventName: string, tenantId: string, payload: unknown = {}
 
 const runDeletionJob = (tenantId: string) => runJob(deletionDue.name, tenantId);
 
-async function remains(tenantId: string, userId: string) {
+async function remains(tenantId: string, userId: string, key: string) {
   const ctx = await auth.$context;
   return withTenant(db.orm, tenantId, async (em) => ({
+    file: (await storage.stat(key)) !== null,
     seller: await getSeller({ em, tenantId }),
     overrides: (await listOverrides({ em, tenantId }, 'pl')).length,
     organization: await ctx.adapter.findOne({
@@ -94,15 +132,21 @@ async function remains(tenantId: string, userId: string) {
 
 describe('platform deletion job (ADR 0015)', () => {
   it("deletes every module's tenant data, the organization and its owner once due", async () => {
-    const { tenantId, userId } = await platformWithData();
+    const { tenantId, userId, fileKey: key } = await platformWithData();
     await withTenant(db.orm, tenantId, (em) =>
       scheduleDeletion({ em, tenantId }, new Date(Date.now() - 31 * DAY)),
     );
 
     await runDeletionJob(tenantId);
-    const left = await remains(tenantId, userId);
+    const left = await remains(tenantId, userId, key);
 
-    expect(left).toEqual({ seller: null, overrides: 0, organization: null, user: null });
+    expect(left).toEqual({
+      file: false,
+      seller: null,
+      overrides: 0,
+      organization: null,
+      user: null,
+    });
   });
 
   it('does nothing when the deletion was cancelled or is not due yet', async () => {
@@ -115,8 +159,9 @@ describe('platform deletion job (ADR 0015)', () => {
     await runDeletionJob(cancelled.tenantId);
     await runDeletionJob(early.tenantId);
 
-    for (const { tenantId, userId } of [cancelled, early]) {
-      const left = await remains(tenantId, userId);
+    for (const { tenantId, userId, fileKey: key } of [cancelled, early]) {
+      const left = await remains(tenantId, userId, key);
+      expect(left.file).toBe(true);
       expect(left.seller).not.toBeNull();
       expect(left.overrides).toBe(1);
       expect(left.organization).not.toBeNull();
@@ -125,14 +170,14 @@ describe('platform deletion job (ADR 0015)', () => {
   });
 
   it('counts a deletion due within a few minutes as due, so a slow worker clock cannot skip it', async () => {
-    const { tenantId, userId } = await platformWithData();
+    const { tenantId, userId, fileKey: key } = await platformWithData();
     await withTenant(db.orm, tenantId, (em) =>
       scheduleDeletion({ em, tenantId }, new Date(Date.now() - 30 * DAY + 60 * 1000)),
     );
 
     await runDeletionJob(tenantId);
 
-    expect((await remains(tenantId, userId)).organization).toBeNull();
+    expect((await remains(tenantId, userId, key)).organization).toBeNull();
   });
 
   it('retries hourly for about a day, without growing delays', () => {
@@ -146,7 +191,7 @@ describe('platform deletion job (ADR 0015)', () => {
   });
 
   it('finishes the accounts on a retry after a run that stopped half-way', async () => {
-    const { tenantId, userId } = await platformWithData();
+    const { tenantId, userId, fileKey: key } = await platformWithData();
     const ctx = await auth.$context;
     // The first run deleted the owner, then failed before the organization.
     await ctx.internalAdapter.deleteUser(userId);
@@ -156,7 +201,8 @@ describe('platform deletion job (ADR 0015)', () => {
 
     await runDeletionJob(tenantId);
 
-    expect(await remains(tenantId, userId)).toEqual({
+    expect(await remains(tenantId, userId, key)).toEqual({
+      file: false,
       seller: null,
       overrides: 0,
       organization: null,

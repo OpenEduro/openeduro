@@ -18,7 +18,8 @@
     "test:e2e": "turbo run test:e2e",
     "db:migrate": "pnpm --filter @openeduro/app migrate",
     "db:migration": "pnpm --filter @openeduro/app migration",
-    "db:seed": "pnpm --filter @openeduro/app seed"
+    "db:seed": "pnpm --filter @openeduro/app seed",
+    "storage:setup": "pnpm --filter @openeduro/app storage-setup"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",

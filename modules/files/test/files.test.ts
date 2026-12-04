@@ -1,0 +1,386 @@
+import { randomUUID } from 'node:crypto';
+import { withTenant } from '@openeduro/db';
+import {
+  createRegistry,
+  usageGate,
+  UsageLimitReached,
+  type EventBus,
+  type TenantContext,
+} from '@openeduro/platform';
+import { refusingUsageGate } from '@openeduro/platform/testing';
+import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  FileError,
+  StoredFile,
+  abortUpload,
+  completeUpload,
+  deleteTenantFiles,
+  discardFile,
+  exportFiles,
+  fileDiscarded,
+  fileUrl,
+  filesModule,
+  getFile,
+  listUploadParts,
+  requireReadyFile,
+  signUploadPart,
+  startUpload,
+  type FileStorage,
+  type UploadTarget,
+} from '../src/index';
+import { testStorage } from '../src/testing';
+import { png } from './fixtures';
+
+let db: TestDatabase;
+let storage: FileStorage;
+const usage = usageGate(createRegistry([]));
+const tenants: string[] = [];
+
+beforeAll(async () => {
+  db = await createTestDatabase({ entities: [StoredFile] });
+  storage = testStorage();
+});
+
+afterAll(async () => {
+  for (const tenantId of tenants) await deleteTenantFiles(storage, tenantId);
+  await db?.drop();
+});
+
+const newTenant = () => {
+  const id = randomUUID();
+  tenants.push(id);
+  return id;
+};
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+
+/** Sends a body to an upload target the way a browser does. */
+async function send(target: UploadTarget, body: Uint8Array | string): Promise<Response> {
+  return fetch(target.url, { method: target.method, headers: target.headers, body });
+}
+
+/** Records emitted events instead of queueing them. */
+function recordingBus(): EventBus & { emitted: { name: string; payload: unknown }[] } {
+  const emitted: { name: string; payload: unknown }[] = [];
+  return {
+    emitted,
+    emit: (_context, event, payload) => {
+      emitted.push({ name: event.name, payload });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  };
+}
+
+async function uploaded(
+  tenantId: string,
+  purpose: 'attachment' | 'logo' | 'audio',
+  name: string,
+  body: Uint8Array | string,
+) {
+  const size = typeof body === 'string' ? Buffer.byteLength(body) : body.length;
+  const result = await inTenant(tenantId, async (ctx) => {
+    const plan = await startUpload(ctx, storage, usage, { purpose, name, size });
+    if (plan.method !== 'single') throw new Error('expected a single upload');
+    expect((await send(plan.target, body)).status).toBe(200);
+    return completeUpload(ctx, storage, plan.fileId);
+  });
+  // Thrown outside the transaction, so the refusal's clean-up stays committed.
+  if (!result.ok) throw new FileError(result.code);
+  return result.file;
+}
+
+describe('files (ADR 0024)', () => {
+  it('uploads an attachment straight to storage and hands out a short-lived download link', async () => {
+    const anna = newTenant();
+
+    const file = await uploaded(anna, 'attachment', 'Karta pracy.pdf', '%PDF-1.7 hello');
+
+    expect(file).toMatchObject({
+      purpose: 'attachment',
+      name: 'Karta pracy.pdf',
+      size: 14,
+      contentType: 'application/pdf',
+      status: 'ready',
+    });
+    const url = await inTenant(anna, (ctx) => fileUrl(ctx, storage, file.id));
+    expect(new URL(url).searchParams.get('X-Amz-Expires')).toBe('900');
+    const download = await fetch(url);
+    expect(download.status).toBe(200);
+    expect(download.headers.get('content-disposition')).toContain('attachment');
+    expect(download.headers.get('content-disposition')).toContain("UTF-8''Karta%20pracy.pdf");
+    expect(await download.text()).toBe('%PDF-1.7 hello');
+  });
+
+  it('refuses a type the purpose does not allow, an empty or too large file and a name without letters', async () => {
+    const anna = newTenant();
+    await inTenant(anna, async (ctx) => {
+      const start = (purpose: 'attachment' | 'logo', name: string, size: number) =>
+        startUpload(ctx, storage, usage, { purpose, name, size });
+
+      await expect(start('attachment', 'prezentacja.key', 10)).rejects.toMatchObject({
+        code: 'invalid-type',
+      });
+      await expect(start('logo', 'logo.jpg', 10)).rejects.toMatchObject({ code: 'invalid-type' });
+      await expect(start('attachment', 'karta.pdf', 100 * 1024 * 1024 + 1)).rejects.toMatchObject({
+        code: 'too-large',
+      });
+      await expect(start('attachment', 'karta.pdf', 0)).rejects.toMatchObject({
+        code: 'too-large',
+      });
+      await expect(start('attachment', '   ', 10)).rejects.toMatchObject({ code: 'invalid-type' });
+      expect(await ctx.em.count(StoredFile, {})).toBe(0);
+    });
+  });
+
+  it('signs the size and the type: storage refuses another length or type than announced', async () => {
+    const anna = newTenant();
+    await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'attachment',
+        name: 'karta.pdf',
+        size: 5,
+      });
+      if (plan.method !== 'single') throw new Error('expected a single upload');
+
+      expect((await send(plan.target, 'hello, more')).status).toBe(403);
+      expect(
+        (
+          await fetch(plan.target.url, {
+            method: 'PUT',
+            headers: { ...plan.target.headers, 'content-type': 'text/html' },
+            body: 'hello',
+          })
+        ).status,
+      ).toBe(403);
+      await expect(completeUpload(ctx, storage, plan.fileId)).rejects.toMatchObject({
+        code: 'not-uploaded',
+      });
+      expect((await getFile(ctx, plan.fileId))?.status).toBe('pending');
+    });
+  });
+
+  it('asks the usage gate with the size before anything is created (ADR 0018)', async () => {
+    const anna = newTenant();
+    await inTenant(anna, async (ctx) => {
+      const refusing = refusingUsageGate({ used: 10, limit: 10 });
+
+      await expect(
+        startUpload(ctx, storage, refusing, { purpose: 'attachment', name: 'a.pdf', size: 3 }),
+      ).rejects.toBeInstanceOf(UsageLimitReached);
+      expect(await ctx.em.count(StoredFile, {})).toBe(0);
+    });
+  });
+
+  it('uploads a large video in parts that can be listed to resume, then completes it', async () => {
+    const anna = newTenant();
+    await inTenant(anna, async (ctx) => {
+      const first = new Uint8Array(5 * 1024 * 1024).fill(7);
+      const last = new TextEncoder().encode('tail');
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'video',
+        name: 'lekcja.mp4',
+        size: first.length + last.length,
+      });
+      expect(plan.method).toBe('multipart');
+
+      const one = await send(
+        await signUploadPart(ctx, storage, plan.fileId, { partNumber: 1, size: first.length }),
+        first,
+      );
+      expect(one.status).toBe(200);
+      expect(await listUploadParts(ctx, storage, plan.fileId)).toEqual([
+        { partNumber: 1, size: first.length, etag: one.headers.get('etag') },
+      ]);
+      const two = await send(
+        await signUploadPart(ctx, storage, plan.fileId, { partNumber: 2, size: last.length }),
+        last,
+      );
+
+      const completed = await completeUpload(ctx, storage, plan.fileId, [
+        { partNumber: 1, etag: one.headers.get('etag') ?? '' },
+        { partNumber: 2, etag: two.headers.get('etag') ?? '' },
+      ]);
+      expect(completed.ok && completed.file).toMatchObject({
+        status: 'ready',
+        size: first.length + 4,
+        contentType: 'video/mp4',
+      });
+      await expect(
+        signUploadPart(ctx, storage, plan.fileId, { partNumber: 3, size: 1 }),
+      ).rejects.toMatchObject({ code: 'not-pending' });
+    });
+  });
+
+  it('refuses part numbers and sizes outside what storage accepts', async () => {
+    const anna = newTenant();
+    await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'video',
+        name: 'lekcja.webm',
+        size: 100,
+      });
+      for (const part of [
+        { partNumber: 0, size: 1 },
+        { partNumber: 10_001, size: 1 },
+        { partNumber: 1, size: 0 },
+        { partNumber: 1, size: 101 },
+      ]) {
+        await expect(signUploadPart(ctx, storage, plan.fileId, part)).rejects.toThrow();
+      }
+      await abortUpload(ctx, storage, plan.fileId);
+      expect(await getFile(ctx, plan.fileId)).toBeNull();
+    });
+  });
+
+  it('checks a logo: a PNG or a safe SVG of at least 256×256 px, keeping its size', async () => {
+    const anna = newTenant();
+
+    const logo = await uploaded(anna, 'logo', 'logo-akademia.png', png(412, 412));
+    expect(logo).toMatchObject({ status: 'ready', width: 412, height: 412 });
+    const vector = await uploaded(
+      anna,
+      'logo',
+      'logo.svg',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle r="9"/></svg>',
+    );
+    expect(vector).toMatchObject({ width: 512, height: 512 });
+
+    for (const [name, body] of [
+      ['small.png', png(100, 400)],
+      ['fake.png', '<svg viewBox="0 0 300 300"/>'],
+      ['script.svg', '<svg viewBox="0 0 300 300"><script>alert(1)</script></svg>'],
+    ] as const) {
+      await expect(uploaded(anna, 'logo', name, body)).rejects.toMatchObject({
+        code: 'invalid-file',
+      });
+    }
+    // A refused upload leaves nothing behind.
+    const left = await inTenant(anna, (ctx) => ctx.em.count(StoredFile, {}));
+    expect(left).toBe(2);
+  });
+
+  it('lets another module require a ready file of a purpose', async () => {
+    const anna = newTenant();
+    const file = await uploaded(anna, 'attachment', 'a.zip', 'PK');
+
+    await inTenant(anna, async (ctx) => {
+      await expect(requireReadyFile(ctx, file.id, 'attachment')).resolves.toMatchObject({
+        id: file.id,
+      });
+      await expect(requireReadyFile(ctx, file.id, 'audio')).rejects.toMatchObject({
+        code: 'not-found',
+      });
+      await expect(requireReadyFile(ctx, 'not-a-uuid', 'attachment')).rejects.toMatchObject({
+        code: 'not-found',
+      });
+    });
+  });
+
+  it("never reaches another platform's file", async () => {
+    const anna = newTenant();
+    const bob = newTenant();
+    const file = await uploaded(anna, 'attachment', 'a.pdf', 'x');
+
+    await inTenant(bob, async (ctx) => {
+      expect(await getFile(ctx, file.id)).toBeNull();
+      await expect(fileUrl(ctx, storage, file.id)).rejects.toMatchObject({ code: 'not-found' });
+      await expect(completeUpload(ctx, storage, file.id)).rejects.toMatchObject({
+        code: 'not-found',
+      });
+      await expect(discardFile(ctx, recordingBus(), file.id)).rejects.toMatchObject({
+        code: 'not-found',
+      });
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: StoredFile,
+      makeData: () => ({
+        purpose: 'attachment',
+        name: 'x.pdf',
+        contentType: 'application/pdf',
+        size: 1,
+        status: 'ready',
+      }),
+    });
+  });
+
+  it('discards a file at once and deletes it from storage in the background, idempotently', async () => {
+    const anna = newTenant();
+    const file = await uploaded(anna, 'attachment', 'a.pdf', 'x');
+    const bus = recordingBus();
+
+    await inTenant(anna, (ctx) => discardFile(ctx, bus, file.id));
+
+    expect(bus.emitted).toEqual([{ name: fileDiscarded.name, payload: { fileId: file.id } }]);
+    await inTenant(anna, async (ctx) => {
+      expect((await getFile(ctx, file.id))?.status).toBe('discarded');
+      await expect(fileUrl(ctx, storage, file.id)).rejects.toMatchObject({ code: 'not-found' });
+    });
+    const key = `tenants/${anna}/attachment/${file.id}`;
+    expect(await storage.stat(key)).not.toBeNull();
+    const listener = filesModule({ storage: () => storage }).listens?.find(
+      (each) => each.event === fileDiscarded,
+    );
+    if (!listener) throw new Error('files listens to its discards');
+    expect(listener.delivery).toBe('job');
+
+    await inTenant(anna, (ctx) => listener.handle({ fileId: file.id }, ctx));
+    await inTenant(anna, (ctx) => listener.handle({ fileId: file.id }, ctx));
+
+    await inTenant(anna, async (ctx) => expect(await getFile(ctx, file.id)).toBeNull());
+    expect(await storage.stat(key)).toBeNull();
+  });
+
+  it("deletes every file of a platform from storage, and nothing of another's", async () => {
+    const anna = newTenant();
+    const bob = newTenant();
+    const annas = await uploaded(anna, 'attachment', 'a.pdf', 'a');
+    const bobs = await uploaded(bob, 'attachment', 'b.pdf', 'b');
+
+    await deleteTenantFiles(storage, anna);
+
+    expect(await storage.stat(`tenants/${anna}/attachment/${annas.id}`)).toBeNull();
+    expect(await storage.stat(`tenants/${bob}/attachment/${bobs.id}`)).not.toBeNull();
+  });
+
+  it('exports the ready files of the platform without links', async () => {
+    const anna = newTenant();
+    await uploaded(anna, 'attachment', 'a.pdf', 'a');
+    await inTenant(anna, (ctx) =>
+      startUpload(ctx, storage, usage, { purpose: 'attachment', name: 'b.pdf', size: 1 }),
+    );
+
+    const files = await inTenant(anna, (ctx) => exportFiles(ctx));
+
+    expect(files).toEqual([
+      expect.objectContaining({ name: 'a.pdf', purpose: 'attachment', size: 1, status: 'ready' }),
+    ]);
+  });
+
+  it('prepares a bucket for uploads from the app: created if missing, CORS for its address only', async () => {
+    // Its own bucket: CORS is per bucket, and the development bucket's must stay as it is.
+    const bucket = testStorage(process.env, 'openeduro-test-cors');
+    const endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:8333';
+    const preflight = (origin: string) =>
+      fetch(`${endpoint}/openeduro-test-cors/x`, {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'PUT' },
+      });
+
+    await bucket.prepareBucket(['http://localhost:3999']);
+    await bucket.prepareBucket(['http://localhost:3999']);
+
+    const allowed = await preflight('http://localhost:3999');
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:3999');
+    expect(
+      (await preflight('https://elsewhere.example')).headers.get('access-control-allow-origin'),
+    ).toBeNull();
+  });
+
+  it('is an error type modules can tell apart', () => {
+    expect(new FileError('not-found')).toBeInstanceOf(Error);
+  });
+});

@@ -13,11 +13,13 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/cli/seed.ts",
-    "e2e:reset-fresh": "tsx src/cli/reset-e2e-fresh.ts"
+    "e2e:reset-fresh": "tsx src/cli/reset-e2e-fresh.ts",
+    "storage-setup": "tsx src/cli/storage-setup.ts"
   },
   "dependencies": {
     "@openeduro/auth": "workspace:*",
     "@openeduro/courses": "workspace:*",
+    "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/platform": "workspace:*"

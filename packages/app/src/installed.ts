@@ -1,14 +1,22 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { coursesModule } from '@openeduro/courses';
+import {
+  createS3Storage,
+  filesModule,
+  storageConfigFromEnv,
+  type FileStorage,
+} from '@openeduro/files';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
 import { createRegistry, type ModuleDefinition, type Registry } from '@openeduro/platform';
 import { platformDeletionModule } from './platform-deletion';
 
-// Created on first use by the deletion job, in the worker: building them here would need the auth environment in
-// every process that only reads the module list.
+// Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
+// process that only reads the module list.
 let registry: Registry | undefined;
 let auth: Auth | undefined;
+let storage: FileStorage | undefined;
+const fileStorage = () => (storage ??= createS3Storage(storageConfigFromEnv()));
 
 /**
  * The modules of the open-source app, in any order (the registry sorts them by dependency). A hosted edition
@@ -18,9 +26,11 @@ let auth: Auth | undefined;
 export const installedModules: ModuleDefinition[] = [
   i18nModule,
   organizationModule,
+  filesModule({ storage: fileStorage }),
   coursesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: () => (auth ??= createAuth(authConfigFromEnv())),
+    storage: fileStorage,
   }),
 ];
