@@ -73,6 +73,11 @@ test('lessons completed with the button: done and undone, progress follows, also
   await expect(learner).toHaveURL(`${area}/learn/courses/${slug}`);
   await expect(heading(learner)).toHaveText(title);
   await expect(learner).toHaveTitle(`${title} · Akademia Anny`);
+  // The platform's address serves its built pages, but /learn stays the student area's (ADR 0027, 0028).
+  const served = await learner.goto(`${area}/learn/courses/${slug}`);
+  expect(served?.status()).toBe(200);
+  expect(served?.headers()['x-robots-tag']).toContain('noindex');
+  await expect(heading(learner)).toHaveText(title);
   await expect(learner.getByRole('link', { name: 'Wróć: Moje kursy' })).toHaveAttribute(
     'href',
     '/learn',
