@@ -222,7 +222,9 @@ describe('classes on the rendered page (B4, ADR 0026)', () => {
         ]),
       }),
     );
-    expect(html).toContain('class="oe-heading oe-class-brand oe-class-muted" data-oe-id="Heading-1"');
+    expect(html).toContain(
+      'class="oe-heading oe-class-brand oe-class-muted" data-oe-id="Heading-1"',
+    );
     expect(html).toContain('class="oe-button oe-class-cta"');
     expect(html).not.toContain('onclick');
   });
