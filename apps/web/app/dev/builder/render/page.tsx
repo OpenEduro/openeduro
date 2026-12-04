@@ -1,10 +1,10 @@
 import { Render } from '@puckeditor/core/rsc';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { pageMetadata } from '../../../../lib/page-content';
-import { compilePageCss, styleSheetKey } from '../../../../lib/page-styles/compile';
-import { renderConfig, type BuilderData } from '../blocks';
-import '../builder.css';
+import { pageMetadata } from '@openeduro/page-document/content';
+import { compilePageCss, styleSheetKey } from '@openeduro/page-document/styles/compile';
+import { renderConfig, type BuilderData } from '../../../../page-builder/blocks';
+import '../../../../page-builder/builder.css';
 import sample from '../sample-page.json';
 
 /** The page's own title, without the panel's " · OpenEduro": it is the creator's page, not ours. */

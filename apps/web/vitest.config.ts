@@ -5,5 +5,5 @@ import { defineConfig } from 'vitest/config';
 // itself (`jsx: preserve` in tsconfig.json); a test that renders the page builder's blocks needs it compiled here.
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
-  test: { ...vitestDefaults.test, include: ['lib/**/*.test.ts'] },
+  test: { ...vitestDefaults.test, include: ['lib/**/*.test.ts', 'page-builder/**/*.test.ts'] },
 });

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import './builder.css';
-import { editorSafeData, type BuilderData } from './blocks';
-import { BuilderEditor } from './editor';
+import '../../../page-builder/builder.css';
+import { editorSafeData, type BuilderData } from '../../../page-builder/blocks';
+import { BuilderEditor } from '../../../page-builder/editor';
 import sample from './sample-page.json';
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
     '@openeduro/files',
     '@openeduro/i18n',
     '@openeduro/organization',
+    '@openeduro/page-document',
     '@openeduro/platform',
     '@openeduro/ui',
     '@openeduro/video',
