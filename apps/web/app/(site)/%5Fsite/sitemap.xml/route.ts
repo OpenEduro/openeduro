@@ -4,6 +4,9 @@ import { getOrm } from '../../../../lib/db';
 import { sitemapXml } from '../../../../lib/page-seo';
 import { currentSite } from '../../../../lib/site';
 
+// Per request: the platform is the request's address.
+export const dynamic = 'force-dynamic';
+
 /** The platform's sitemap (PLAN 4): its published pages that search engines may index. */
 export async function GET(): Promise<Response> {
   const site = await currentSite();

@@ -146,8 +146,8 @@ Serving pages on the platform's address needs the student area's host resolution
 ## Consequences
 
 - **Public serving** (added once 2.3a's host resolution was merged):
-  - The proxy rewrites a platform's address (`<address>.<PLATFORM_DOMAIN>/<path>`) to the internal `_site` segment. The app's own first segments (the reserved ones, `_next`) and files other than `robots.txt` and `sitemap.xml` are left alone. The app's own host is not rewritten.
-  - The segment itself is never served: asked for directly, it is not found.
+  - The proxy rewrites a platform's address (`<address>.<PLATFORM_DOMAIN>/<path>`) to the internal `_site` segment. The app's own first segments (the reserved ones, `_next`) and files other than `robots.txt` and `sitemap.xml` are left alone. With `PLATFORM_DOMAIN` set, the app's own host is not rewritten. Without it, platforms have no addresses of their own (a self-hosted installation on one domain), and the app's own host serves the installation's only platform's pages, as it serves its student area (ADR 0028).
+  - The segment itself is never served: asked for directly, however its name is encoded (`%5Fsite`), on any host, it is not found.
   - The site finds its platform the way the student area does (`auth.platformOfHost`). A platform waiting for its deletion serves no pages (ADR 0015).
   - Without a page at `/`, the address opens the student area (`/learn`).
   - The ADR 0026 condition holds there: the site's document has nothing of the platform outside `.oe-page`.
@@ -155,6 +155,7 @@ Serving pages on the platform's address needs the student area's host resolution
   - **A page image stays in caches for a year.** This holds after its page is unpublished or deleted, and for an image uploaded but never shown. Its address is an unguessable id, and the creator chose to upload it.
   - **The media route has no rate limit of its own.** It is one tenant query and one storage read per request; a CDN or proxy in front limits it.
   - **Members who are not owners or admins can open the builder and the preview** (they save nothing), as with the lesson editor's media in 2.1 and 2.2.
+- **Load of public pages:** every visit reads the platform by its host, then the page, with no cache of its own. A cache with a short lifetime, and `Cache-Control` with `Vary: Host` for a CDN, come when traffic needs them; a closed platform's pages would then disappear only once the cache expires.
 - **Theme SDK (PLAN 4):** the blocks and the editor move from `apps/web/page-builder` into it; the colours of `builder.css` become the creator's theme.
 - **Lessons (2.3)** store their content as documents of `@openeduro/page-document`, checked with `validateDocument`.
 - **Orphaned uploads.** An image uploaded but never saved into a page is kept until its page is deleted (it is the page's from its upload). Unfinished uploads stay until a clean-up job exists (ADR 0025).

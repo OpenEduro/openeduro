@@ -73,7 +73,11 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
     - a name of letters that decompose (Hangul) overflowed the search column;
     - an image completed but not attached was left ready and unowned: both happen in one transaction;
     - the document's limit is counted in UTF-8 bytes.
-  - **Accepted (ADR 0027):** page images stay cached for a year, even after their page is deleted; the media route has no rate limit of its own; members who are not owners or admins can open the builder and the preview.
+  - The public route (`security-reviewer`):
+    - the internal segment was reachable as `/%5Fsite/…`: it is decoded before the check, on every host;
+    - without `PLATFORM_DOMAIN` (one domain), no host served pages: the app's own host serves them then;
+    - the sitemap and robots routes were rendered when the app was built (and failed without production settings): they are dynamic, and the request is read first.
+  - **Accepted (ADR 0027):** page images stay cached for a year, even after their page is deleted; the media route has no rate limit of its own; members who are not owners or admins can open the builder and the preview; public pages have no cache of their own yet.
 - **Deviations:**
   - From the mockups:
     - no "Motyw" or "Wejścia (30 dni)" columns (Theme SDK, analytics in 4b);

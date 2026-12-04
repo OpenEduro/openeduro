@@ -21,8 +21,10 @@ export interface Site {
  * can answer 404 themselves.
  */
 export const currentSite = cache(async (): Promise<Site | null> => {
+  // The request first: reading it makes the routes that ask dynamic, so none is rendered when the app is built.
+  const host = (await headers()).get('host') ?? '';
   const auth = getAuth();
-  const platform = await auth.platformOfHost((await headers()).get('host') ?? '');
+  const platform = await auth.platformOfHost(host);
   if (!platform) return null;
   const profile = await platformProfile(platform.id);
   if (profile.deletionDueAt !== null) return null;
