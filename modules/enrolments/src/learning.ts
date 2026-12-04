@@ -304,8 +304,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 /**
  * A heartbeat of the player in a lesson the student may open now: counts the seconds watched since the previous one
- * (`countedSeconds`: at most 30, and no more than the time that passed, so a burst of reports counts next to
- * nothing), adds them up to the video's length and keeps the position. A lesson completed by watching completes once
+ * (`countedSeconds`: at most 30, and no more than twice the time that passed, so 2x playback counts in full and a
+ * burst of reports next to nothing), adds them up to the video's length and keeps the position. A lesson completed by watching completes once
  * {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
  *
  * `durationSeconds` must be the video module's stored length, read on the server (`getVideo`), never a value from

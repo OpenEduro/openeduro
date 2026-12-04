@@ -107,6 +107,7 @@ function summaryOf(row: EnrolmentRow): EnrolmentSummary {
   };
 }
 
+// Statuses use the stored completedAt (the filter is SQL), brought up to date by the student's next step.
 const statusOf = (row: EnrolmentRow, now: Date): StudentStatus =>
   studentStatus(summaryOf(row), now);
 

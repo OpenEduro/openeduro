@@ -23,6 +23,7 @@ import {
   Enrolment,
   EnrolmentError,
   LessonProgress,
+  MAX_PLAYBACK_RATE,
   StudentActivity,
   activeStudents,
   completeLesson,
@@ -413,10 +414,30 @@ describe('watching a video lesson (heartbeats of the player)', () => {
     // Twenty reports within the next second count next to nothing: no ten-minute lesson completes that way.
     for (let beat = 1; beat <= 20; beat++) await report(30, beat * 0.05);
     expect((await progressRows(s))[0]?.watchedSeconds).toBe(30);
-    // A late report counts the time since the previous one, with a little slack for the network.
-    expect(await report(30, 11)).toMatchObject({ countedSeconds: 15 });
-    expect(await report(15, 26)).toMatchObject({ countedSeconds: 15 });
-    expect(await report(15, 26)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
+    // A report counts at most twice the time since the previous one (2x playback), plus a little slack.
+    expect(await report(30, 6)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 21)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 21)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
+  });
+
+  it('completes a lesson watched at double speed, and counts a faster one only up to that', async () => {
+    const double = await student([{ lessons: [{}] }]);
+    const triple = await student([{ lessons: [{}] }]);
+    const report = (s: Student, delta: number, at: number) =>
+      watch(s, s.lessons[0] ?? '', { delta, duration: 600, now: seconds(at) });
+
+    expect(MAX_PLAYBACK_RATE).toBe(2);
+    // At 2x a report every 15 seconds says 30 seconds of video: a ten-minute video completes in about five minutes.
+    const results = [];
+    for (let beat = 0; beat < 18; beat++) results.push(await report(double, 30, beat * 15));
+    expect(results.map((result) => result.countedSeconds)).toEqual(Array(18).fill(30));
+    expect(results.at(-1)).toMatchObject({ watchedPercent: 90, completed: true });
+    // At 3x a report every 10 seconds says 30 seconds: only 25 of them count (2 x 10 + 5).
+    await report(triple, 30, 0);
+    for (let beat = 1; beat <= 5; beat++) {
+      expect(await report(triple, 30, beat * 10)).toMatchObject({ countedSeconds: 25 });
+    }
+    expect((await progressRows(triple))[0]?.watchedSeconds).toBe(155);
   });
 
   it('refuses a video longer than the video module takes, or a position beyond it', async () => {
