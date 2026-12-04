@@ -367,6 +367,10 @@ const monthOf = (date: Date) => date.toISOString().slice(0, 7);
  * A heartbeat of the student player for a video of the platform: a video played from storage adds the seconds played
  * since the last one (0–{@link WATCH_HEARTBEAT_MAX_SECONDS}) to the month of `now`, in one atomic statement so
  * heartbeats at once add up. A Bunny video adds nothing (Bunny counts it); an unknown or discarded one is `not-found`.
+ *
+ * This module does not check who plays or how much time passed: callers pass only the `countedSeconds` that the
+ * enrolments module's `recordWatch` returned for the same heartbeat, which bounds them by real time and by the
+ * student's access to the lesson. Never pass seconds taken from the request.
  */
 export async function recordStoragePlayback(
   context: TenantContext,
