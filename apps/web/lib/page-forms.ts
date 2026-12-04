@@ -5,6 +5,7 @@ import {
   PAGE_NAME_MIN_LENGTH,
   PAGE_TEMPLATES,
   normalizePagePath,
+  pagePathFromName,
   pagePathProblem,
   type PageLanguage,
   type PageTemplate,
@@ -65,6 +66,15 @@ export function pageSettingsErrors(values: PageSettingsValues): PageFieldErrors<
 
 export const newPageErrors = (values: NewPageValues): PageFieldErrors<'name' | 'path'> =>
   pageSettingsErrors(values);
+
+/**
+ * A new page's values after its name changes. The address follows the name while it is empty or still the one built
+ * from the name; once the creator types another address, it stays.
+ */
+export function newPageName(values: NewPageValues, name: string): NewPageValues {
+  const follows = values.path === '' || values.path === pagePathFromName(values.name);
+  return { ...values, name, path: follows ? pagePathFromName(name) : values.path };
+}
 
 const templateOf = (value: string): PageTemplate =>
   PAGE_TEMPLATES.find((template) => template === value) ?? 'blank';

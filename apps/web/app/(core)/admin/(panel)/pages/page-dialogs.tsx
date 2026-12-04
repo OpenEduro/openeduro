@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import {
   newPageErrors,
+  newPageName,
   type NewPageValues,
   type PageFieldError,
   type PageFieldErrors,
@@ -30,6 +31,10 @@ import {
 } from './actions';
 
 const NEW_PAGE: NewPageValues = { name: '', path: '', template: 'sales' };
+
+function withoutFields(errors: PageFieldErrors, fields: readonly string[]): PageFieldErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([name]) => !fields.includes(name)));
+}
 
 function usePageErrorText(): (error: PageFieldError | undefined) => string | undefined {
   const t = useTranslations('web.pages.errors');
@@ -90,8 +95,19 @@ function PageForm({
 
   function change(field: keyof NewPageValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
+    setServerErrors((current) => withoutFields(current, [field]));
+  }
+
+  /**
+   * A new name. For a new page the address follows it (and loses an error about the old address); an existing page
+   * keeps its address, so its links keep working.
+   */
+  function changeName(name: string) {
+    if (page) return change('name', name);
+    const next = newPageName(values, name);
+    setValues(next);
     setServerErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([name]) => name !== field)),
+      withoutFields(current, next.path === values.path ? ['name'] : ['name', 'path']),
     );
   }
 
@@ -157,7 +173,7 @@ function PageForm({
             {...field}
             required
             value={values.name}
-            onChange={(event) => change('name', event.target.value)}
+            onChange={(event) => changeName(event.target.value)}
           />
         )}
       </FormField>

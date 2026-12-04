@@ -39,6 +39,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
     - server actions up to 2 MB; messages in PL and EN.
     - public pages on the platform's address: `proxy.ts` rewrites `<address>.<PLATFORM_DOMAIN>/<path>` (outside the app's own paths) to `app/(site)/%5Fsite`, which renders the published version with its metadata and JSON-LD, `sitemap.xml`, `robots.txt` and a 404 in the platform's document (`lib/site-routing.ts`, `lib/site.ts`);
     - 2.3a's routes (`app/learn`, the course students) moved into `(core)` with the merge of main.
+    - asked by the developer after the first build: the new page's address follows its name until the creator types another (`pagePathFromName` in the module's rules, `newPageName`), as a new course's does; a page's settings keep its address when its name changes, so its links keep working.
   - ADR 0027; CLAUDE.md lists the package.
 - **Tests:**
   - `packages/page-document`: `document.test.ts`, `rich-text.test.ts` (`richTextPlain`).
@@ -46,7 +47,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - `modules/files/test`: JPEG and WebP sizes, the image purpose, `openImage`, `readyImages`.
   - `apps/web/lib`: `page-forms.test.ts`, `page-seo.test.ts`, `site-routing.test.ts`; `page-builder/sample-page.test.ts` (the sandbox's page passes the save check).
   - E2E: `apps/web/e2e/pages.spec.ts`:
-    - the list with its dialogs and field errors, search;
+    - the list with its dialogs and field errors, the address built from the name, search;
     - autosave, publishing, versions, unpublishing;
     - two tabs in conflict;
     - an image uploaded, the preview (`lang`, `noindex`, the image's size and alt) and the image's response headers;

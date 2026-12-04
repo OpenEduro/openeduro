@@ -94,3 +94,17 @@ export function searchKey(text: string): string {
     .replace(/\p{Diacritic}/gu, '')
     .slice(0, PAGE_NAME_MAX_LENGTH);
 }
+
+/**
+ * The address a new page gets from its name (dialog "Nowa strona"): one segment of the search text, with every run of
+ * other characters as one dash, cut to the longest segment. A name without letters or digits gives `''`; anything
+ * else passes `pagePathProblem`, unless its segment is reserved.
+ */
+export function pagePathFromName(name: string): string {
+  const segment = searchKey(name)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, PAGE_PATH_SEGMENT_MAX_LENGTH)
+    .replace(/-$/, '');
+  return segment === '' ? '' : `/${segment}`;
+}

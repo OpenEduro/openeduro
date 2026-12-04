@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   newPageErrors,
+  newPageName,
   newPagePayload,
   pageFailure,
   pageSettingsErrors,
@@ -74,6 +75,30 @@ describe('page forms (mockups PagesList, Builder; PLAN 4)', () => {
     expect(savedAgo(new Date('2026-12-04T11:57:00Z'), now)).toEqual({ value: -3, unit: 'minute' });
     expect(savedAgo(new Date('2026-12-04T09:00:00Z'), now)).toEqual({ value: -3, unit: 'hour' });
     expect(savedAgo(new Date('2026-12-01T12:00:00Z'), now)).toEqual({ value: -3, unit: 'day' });
+  });
+});
+
+describe('newPageName (the address follows the name)', () => {
+  const NEW_PAGE = { name: '', path: '', template: 'sales' };
+
+  it('fills an empty address from the name', () => {
+    expect(newPageName(NEW_PAGE, 'Pewność siebie')).toEqual({
+      ...NEW_PAGE,
+      name: 'Pewność siebie',
+      path: '/pewnosc-siebie',
+    });
+  });
+
+  it('keeps following while the address is still the one built from the name', () => {
+    const typed = { ...NEW_PAGE, name: 'Pewność', path: '/pewnosc' };
+    expect(newPageName(typed, 'Pewność siebie').path).toBe('/pewnosc-siebie');
+    expect(newPageName(typed, '').path).toBe('');
+  });
+
+  it('keeps an address the creator typed', () => {
+    const typed = { ...NEW_PAGE, name: 'Pewność', path: '/kursy/pewnosc' };
+    expect(newPageName(typed, 'Pewność siebie')).toEqual({ ...typed, name: 'Pewność siebie' });
+    expect(newPageName({ ...typed, path: '/' }, 'Strona główna').path).toBe('/');
   });
 });
 

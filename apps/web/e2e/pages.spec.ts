@@ -86,11 +86,18 @@ test.describe('pages list (mockup PagesList)', () => {
     const path = dialog.getByRole('textbox', { name: 'Adres' });
     await expect(name).toBeFocused();
     await expect(name).toHaveAccessibleDescription(/To pole jest wymagane\./);
+    // The address follows the name until the creator types their own.
+    await name.fill(`Pewność ${run}`);
+    await expect(path).toHaveValue(`/pewnosc-${run}`);
     await name.fill(`O mnie ${run}`);
+    await expect(path).toHaveValue(`/o-mnie-${run}`);
     await path.fill('admin/strona');
     await expect(path).toHaveAccessibleDescription(
       /Tego adresu używa sama platforma\. Wybierz inny\./,
     );
+    await name.fill(`O mnie ${run} `);
+    await expect(path).toHaveValue('admin/strona');
+    await name.fill(`O mnie ${run}`);
     await expectAccessible(page, 'New page dialog');
     await path.fill(`o-mnie-${run}`);
     await dialog.getByRole('radio', { name: /^O mnie/ }).click();
@@ -107,7 +114,12 @@ test.describe('pages list (mockup PagesList)', () => {
 
     await row.getByRole('button', { name: `Ustawienia strony O mnie ${run}` }).click();
     const settings = page.getByRole('dialog', { name: `Ustawienia strony O mnie ${run}` });
+    const settingsName = settings.getByRole('textbox', { name: 'Nazwa strony' });
     const settingsPath = settings.getByRole('textbox', { name: 'Adres' });
+    // An existing page keeps its address when its name changes: its links keep working.
+    await settingsName.fill(`Kim jestem ${run}`);
+    await expect(settingsPath).toHaveValue(`/o-mnie-${run}`);
+    await settingsName.fill(`O mnie ${run}`);
     await settingsPath.fill(`zajeta-${run}`);
     await settings.getByRole('button', { name: 'Zapisz' }).click();
     await expect(settingsPath).toHaveAccessibleDescription(/Ten adres ma już inna strona\./);

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePagePath, pagePathProblem, searchKey } from '../src/rules';
+import {
+  PAGE_PATH_SEGMENT_MAX_LENGTH,
+  normalizePagePath,
+  pagePathFromName,
+  pagePathProblem,
+  searchKey,
+} from '../src/rules';
 
 describe('page rules (mockups PagesList, Builder; ADR 0027)', () => {
   it.each(['/', '/o-mnie', '/kursy/pewnosc-siebie', '/a/b/c', '/2026-webinar'])(
@@ -47,6 +53,31 @@ describe('page rules (mockups PagesList, Builder; ADR 0027)', () => {
 
   it('compares search text without case or Polish diacritics, ł included', () => {
     expect(searchKey('Łódź — Strona Główna')).toBe('lodz — strona glowna');
+  });
+});
+
+describe('pagePathFromName (the address a new page gets from its name)', () => {
+  it.each([
+    ['O mnie', '/o-mnie'],
+    ['Łódź – Pewność Siebie, część 2!', '/lodz-pewnosc-siebie-czesc-2'],
+    ['  --Webinar   2026__edycja--  ', '/webinar-2026-edycja'],
+    ['ŻÓŁW & Co.', '/zolw-co'],
+    ['Kursy / Pewność siebie', '/kursy-pewnosc-siebie'],
+  ])('builds the address of the page named %s', (name, path) => {
+    expect(pagePathFromName(name)).toBe(path);
+    expect(pagePathProblem(pagePathFromName(name))).toBeNull();
+  });
+
+  it('builds no address from a name without letters or digits', () => {
+    expect(pagePathFromName('')).toBe('');
+    expect(pagePathFromName(' — !? ')).toBe('');
+  });
+
+  it('cuts a long name to one segment of the longest length, without a dash at the end', () => {
+    const max = PAGE_PATH_SEGMENT_MAX_LENGTH;
+    expect(pagePathFromName(`${'a'.repeat(max - 1)} b`)).toBe(`/${'a'.repeat(max - 1)}`);
+    expect(pagePathFromName('abc '.repeat(30))).toHaveLength(max);
+    expect(pagePathProblem(pagePathFromName('abc '.repeat(30)))).toBeNull();
   });
 });
 

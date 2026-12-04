@@ -31,16 +31,18 @@ Manual checks for PLAN item 4 "Pages module" (ADR 0027): the list of pages, a pa
 **Steps:**
 
 1. Press "+ Nowa strona"; press "Utwórz stronę" with empty fields.
-2. Type the name "O mnie" and the address "admin"; then "o mnie"; then "o-mnie/".
-3. Choose each template in turn (look only), then "Strona sprzedażowa", and press "Utwórz stronę".
-4. Create a second page with the address of the first.
+2. Type the name "Łódź — Pewność siebie!"; then change it to "O mnie".
+3. Type the address "admin"; change the name to "O mnie 2"; then type the address "o mnie"; then "o-mnie/".
+4. Choose each template in turn (look only), then "Strona sprzedażowa", and press "Utwórz stronę".
+5. Create a second page with the address of the first.
 
 **Expected result:**
 
 - (1) "To pole jest wymagane." under both fields; the focus goes to the name.
-- (2) "Tego adresu używa sama platforma. Wybierz inny." for "admin"; the format rule for "o mnie"; "o-mnie/" is accepted as "/o-mnie".
-- (3) The three templates have their titles and descriptions; the builder opens on the new page, whose text is in the platform's language (Polish on a Polish platform, whatever the panel's language), with the page's name as its search engine title.
-- (4) "Ten adres ma już inna strona." under the address; the dialog stays open.
+- (2) The address fills in as the name is typed: "/lodz-pewnosc-siebie", then "/o-mnie".
+- (3) "Tego adresu używa sama platforma. Wybierz inny." for "admin"; the typed address stays when the name changes; the format rule for "o mnie"; "o-mnie/" is accepted as "/o-mnie".
+- (4) The three templates have their titles and descriptions; the builder opens on the new page, whose text is in the platform's language (Polish on a Polish platform, whatever the panel's language), with the page's name as its search engine title.
+- (5) "Ten adres ma już inna strona." under the address; the dialog stays open.
 
 ## TC-4-PAGES-03 — Settings and deletion
 
@@ -48,7 +50,7 @@ Manual checks for PLAN item 4 "Pages module" (ADR 0027): the list of pages, a pa
 
 **Steps:**
 
-1. Press "Ustawienia strony …" on a draft page; change its name and address; save.
+1. Press "Ustawienia strony …" on a draft page; change its name (the address stays as it was), then its address; save.
 2. Press "Usuń stronę …" on a draft page; then on a published page; confirm the second.
 3. Use only the keyboard; check with a screen reader.
 
