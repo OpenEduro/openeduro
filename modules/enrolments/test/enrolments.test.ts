@@ -15,6 +15,7 @@ import { ZodError } from 'zod';
 import {
   Enrolment,
   EnrolmentError,
+  LessonProgress,
   StudentActivity,
   courseStudents,
   enrolStudent,
@@ -438,7 +439,7 @@ describe('the enrolments module', () => {
     expect(enrolmentsModule).toMatchObject({
       id: 'enrolments',
       dependsOn: ['courses'],
-      entities: [Enrolment, StudentActivity],
+      entities: [Enrolment, StudentActivity, LessonProgress],
       emits: [studentEnrolled],
       listens: [],
     });

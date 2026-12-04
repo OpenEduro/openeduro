@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type LessonRelease,
   HEARTBEAT_MAX_SECONDS,
   WATCH_COMPLETION_RATIO,
   calendarDateIn,
@@ -9,7 +10,11 @@ import {
 } from '../src/rules';
 
 const WARSAW = 'Europe/Warsaw';
-const none = { moduleReleaseAfterDays: null, lessonReleaseAfterDays: null, lessonReleaseOn: null };
+const none: Omit<LessonRelease, 'enrolledAt' | 'timeZone'> = {
+  moduleReleaseAfterDays: null,
+  lessonReleaseAfterDays: null,
+  lessonReleaseOn: null,
+};
 
 describe('the calendar date in the platform time zone', () => {
   it.each([

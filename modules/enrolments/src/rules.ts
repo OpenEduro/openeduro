@@ -73,7 +73,19 @@ export const WATCH_COMPLETION_RATIO = 0.9;
 /** `part` of `whole` in whole percent, rounded down: 100 only once all of it is done; 0 of nothing. */
 export function percentOf(part: number, whole: number): number {
   if (whole <= 0) return 0;
-  return Math.min(100, Math.floor((part / whole) * 100));
+  // Whole numbers first: 29 / 100 * 100 is 28.999… in floating point.
+  return Math.min(100, Math.floor((part * 100) / whole));
+}
+
+/** Whether `Intl` knows the time zone, e.g. `Europe/Warsaw`. */
+export function isTimeZone(value: string): boolean {
+  try {
+    return Boolean(
+      new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone,
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** The calendar date (`YYYY-MM-DD`) of `date` in `timeZone`. */

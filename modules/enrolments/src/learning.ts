@@ -1,0 +1,342 @@
+import { LockMode, type InferEntity } from '@mikro-orm/core';
+import {
+  getCourse,
+  type CourseDetail,
+  type LessonSummary,
+  type ModuleDetail,
+} from '@openeduro/courses';
+import type { TenantContext } from '@openeduro/platform';
+import { recordActivity } from './activity';
+import { Enrolment, LessonProgress } from './entity';
+import { EnrolmentError } from './errors';
+import {
+  HEARTBEAT_MAX_SECONDS,
+  WATCH_COMPLETION_RATIO,
+  hasAccess,
+  isOpenOn,
+  lessonOpensOn,
+  percentOf,
+} from './rules';
+import {
+  COURSE_PROGRESS_SCHEMA,
+  LESSON_STEP_SCHEMA,
+  WATCH_SCHEMA,
+  type CourseProgressInput,
+  type LessonStepInput,
+  type WatchInput,
+} from './schemas';
+
+type EnrolmentRow = InferEntity<typeof Enrolment>;
+type ProgressRow = InferEntity<typeof LessonProgress>;
+
+/**
+ * Whether a student may open a lesson (mockup Lesson and its variants):
+ * - `available`;
+ * - `locked` until `opensOn` (`YYYY-MM-DD` in the platform's time zone; drip);
+ * - `no-access`: not enrolled, the course is not published, or access ended at `expiredAt`;
+ * - `prerequisite`: the student has not completed the course `courseId` yet.
+ */
+export type LessonAvailability =
+  | { state: 'available' }
+  | { state: 'locked'; opensOn: string }
+  | { state: 'no-access'; expiredAt: Date | null }
+  | { state: 'prerequisite'; courseId: string };
+
+type CourseRefusal = Extract<LessonAvailability, { state: 'no-access' | 'prerequisite' }>;
+
+/** A lesson of the student's course page (mockup StudentCourse). */
+export interface LessonProgressSummary {
+  lessonId: string;
+  completed: boolean;
+  /** 0–100 of the video watched, for video lessons whose length the caller passed; null otherwise. */
+  watchedPercent: number | null;
+  /** Where the player resumes, in seconds. */
+  positionSeconds: number;
+  availability: LessonAvailability;
+}
+
+/** A student's progress in a course (mockups StudentHome and StudentCourse). */
+export interface CourseProgress {
+  /** Every lesson of the course's current program, in order. */
+  lessons: LessonProgressSummary[];
+  completedCount: number;
+  total: number;
+  /** 0–100, rounded down. */
+  percent: number;
+  /** The first lesson in program order that is open and not completed. */
+  nextLessonId: string | null;
+  /** "Kontynuuj": the open lesson the student last worked on and did not complete, else the next one. */
+  resumeLessonId: string | null;
+  /** When nothing is left to take now: the earliest date a locked lesson opens. */
+  opensOn: string | null;
+}
+
+export interface WatchResult {
+  watchedPercent: number;
+  completed: boolean;
+}
+
+interface Placed {
+  module: ModuleDetail;
+  lesson: LessonSummary;
+}
+
+/** The course's lessons in program order, with their modules. */
+const programOf = (course: CourseDetail): Placed[] =>
+  course.modules.flatMap((module) => module.lessons.map((lesson) => ({ module, lesson })));
+
+async function requireCourse(context: TenantContext, courseId: string): Promise<CourseDetail> {
+  const course = await getCourse(context, courseId);
+  if (!course) throw new EnrolmentError('not-found');
+  return course;
+}
+
+function requireLesson(course: CourseDetail, lessonId: string): Placed {
+  const placed = programOf(course).find(({ lesson }) => lesson.id === lessonId);
+  if (!placed) throw new EnrolmentError('not-found');
+  return placed;
+}
+
+/**
+ * The student's enrolment in the course. `lock` holds it until the transaction ends: every progress step of one
+ * enrolment runs after the previous one committed, so heartbeats at once add up and the course's completion sees
+ * every completed lesson.
+ */
+function enrolmentIn(
+  { em }: TenantContext,
+  userId: string,
+  courseId: string,
+  lock: boolean,
+): Promise<EnrolmentRow | null> {
+  return em.findOne(
+    Enrolment,
+    { courseId, userId },
+    lock ? { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true } : {},
+  );
+}
+
+/** Why the student may open none of the course's lessons at `now`; null when the course is open to them. */
+async function courseRefusal(
+  { em }: TenantContext,
+  course: CourseDetail,
+  enrolment: EnrolmentRow | null,
+  now: Date,
+): Promise<CourseRefusal | null> {
+  if (!enrolment || course.status !== 'published') return { state: 'no-access', expiredAt: null };
+  const accessUntil = enrolment.accessUntil ?? null;
+  if (!hasAccess(accessUntil, now)) return { state: 'no-access', expiredAt: accessUntil };
+  const prerequisite = course.prerequisiteCourseId;
+  if (prerequisite) {
+    const completed = await em.count(Enrolment, {
+      courseId: prerequisite,
+      userId: enrolment.userId,
+      completedAt: { $ne: null },
+    });
+    if (completed === 0) return { state: 'prerequisite', courseId: prerequisite };
+  }
+  return null;
+}
+
+function lessonState(
+  refusal: CourseRefusal | null,
+  enrolment: EnrolmentRow | null,
+  { module, lesson }: Placed,
+  timeZone: string,
+  now: Date,
+): LessonAvailability {
+  if (refusal || !enrolment) return refusal ?? { state: 'no-access', expiredAt: null };
+  const opensOn = lessonOpensOn({
+    enrolledAt: enrolment.enrolledAt,
+    moduleReleaseAfterDays: module.releaseAfterDays,
+    lessonReleaseAfterDays: lesson.releaseAfterDays,
+    lessonReleaseOn: lesson.releaseOn,
+    timeZone,
+  });
+  return opensOn !== null && !isOpenOn(opensOn, now, timeZone)
+    ? { state: 'locked', opensOn }
+    : { state: 'available' };
+}
+
+/** Whether the student may open the lesson at `now`; a lesson that is not the course's is `not-found`. */
+export async function lessonAvailability(
+  context: TenantContext,
+  input: LessonStepInput,
+): Promise<LessonAvailability> {
+  const {
+    userId,
+    courseId,
+    lessonId,
+    timeZone,
+    now = new Date(),
+  } = LESSON_STEP_SCHEMA.parse(input);
+  const course = await requireCourse(context, courseId);
+  const placed = requireLesson(course, lessonId);
+  const enrolment = await enrolmentIn(context, userId, course.id, false);
+  const refusal = await courseRefusal(context, course, enrolment, now);
+  return lessonState(refusal, enrolment, placed, timeZone, now);
+}
+
+/** The video's length in seconds when the caller knows it; the module never reads the video module's tables. */
+function durationOf({ kind, videoId }: LessonSummary, durations: Record<string, number>) {
+  const seconds = kind === 'video' && videoId ? durations[videoId] : undefined;
+  return seconds && seconds > 0 ? seconds : null;
+}
+
+/** The student's progress in the course at `now`, for the course page and the home page's "Kontynuuj". */
+export async function courseProgress(
+  context: TenantContext,
+  input: CourseProgressInput,
+): Promise<CourseProgress> {
+  const {
+    userId,
+    courseId,
+    timeZone,
+    durations = {},
+    now = new Date(),
+  } = COURSE_PROGRESS_SCHEMA.parse(input);
+  const course = await requireCourse(context, courseId);
+  const enrolment = await enrolmentIn(context, userId, course.id, false);
+  const refusal = await courseRefusal(context, course, enrolment, now);
+  const rows = enrolment ? await context.em.find(LessonProgress, { enrolment: enrolment.id }) : [];
+  const rowOf = new Map(rows.map((row) => [row.lessonId, row]));
+  const lessons = programOf(course).map((placed): LessonProgressSummary => {
+    const row = rowOf.get(placed.lesson.id);
+    const duration = durationOf(placed.lesson, durations);
+    return {
+      lessonId: placed.lesson.id,
+      completed: Boolean(row?.completedAt),
+      watchedPercent: duration === null ? null : percentOf(row?.watchedSeconds ?? 0, duration),
+      positionSeconds: row?.positionSeconds ?? 0,
+      availability: lessonState(refusal, enrolment, placed, timeZone, now),
+    };
+  });
+  const open = lessons.filter((each) => each.availability.state === 'available' && !each.completed);
+  const nextLessonId = open[0]?.lessonId ?? null;
+  const openIds = new Set(open.map((each) => each.lessonId));
+  const [lastWorkedOn] = rows
+    .filter((row) => openIds.has(row.lessonId))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  const opensOn = lessons
+    .flatMap(({ availability }) => (availability.state === 'locked' ? [availability.opensOn] : []))
+    .sort()[0];
+  const completedCount = lessons.filter((each) => each.completed).length;
+  return {
+    lessons,
+    completedCount,
+    total: lessons.length,
+    percent: percentOf(completedCount, lessons.length),
+    nextLessonId,
+    resumeLessonId: lastWorkedOn?.lessonId ?? nextLessonId,
+    opensOn: nextLessonId === null ? (opensOn ?? null) : null,
+  };
+}
+
+interface Step {
+  course: CourseDetail;
+  placed: Placed;
+  enrolment: EnrolmentRow;
+  /** Every progress row of the enrolment, `row` included. */
+  rows: ProgressRow[];
+  row: ProgressRow;
+  now: Date;
+}
+
+/**
+ * Starts a student's step in a lesson they may open now, with the enrolment locked and the lesson's progress row
+ * (new rows are saved by {@link finishStep}). `check` refuses the lesson before anything is locked.
+ */
+async function startStep(
+  context: TenantContext,
+  { userId, courseId, lessonId, timeZone, now }: Omit<LessonStepInput, 'now'> & { now: Date },
+  check: (placed: Placed) => void = () => {},
+): Promise<Step> {
+  const course = await requireCourse(context, courseId);
+  const placed = requireLesson(course, lessonId);
+  check(placed);
+  const enrolment = await enrolmentIn(context, userId, course.id, true);
+  const refusal = await courseRefusal(context, course, enrolment, now);
+  const state = lessonState(refusal, enrolment, placed, timeZone, now);
+  if (!enrolment || state.state !== 'available') throw new EnrolmentError('not-available');
+  const { em, tenantId } = context;
+  const rows = await em.find(LessonProgress, { enrolment: enrolment.id });
+  const existing = rows.find((row) => row.lessonId === placed.lesson.id);
+  const row =
+    existing ??
+    em.create(LessonProgress, {
+      tenantId,
+      enrolment,
+      lessonId: placed.lesson.id,
+      watchedSeconds: 0,
+      positionSeconds: 0,
+      completedAt: null,
+      updatedAt: now,
+    });
+  return { course, placed, enrolment, rows: existing ? rows : [...rows, row], row, now };
+}
+
+/**
+ * Saves a step: the lesson's last change, the enrolment's start (once) and last activity, the course's completion
+ * (every lesson of its current program completed; it keeps the first day it was reached) and the active month.
+ */
+async function finishStep(context: TenantContext, step: Step): Promise<void> {
+  const { course, enrolment, rows, row, now } = step;
+  row.updatedAt = now;
+  enrolment.startedAt ??= now;
+  enrolment.lastActivityAt = now;
+  const completed = new Set(rows.filter((each) => each.completedAt).map((each) => each.lessonId));
+  const program = programOf(course);
+  const courseCompleted =
+    program.length > 0 && program.every(({ lesson }) => completed.has(lesson.id));
+  enrolment.completedAt = courseCompleted ? (enrolment.completedAt ?? now) : null;
+  await context.em.flush();
+  await recordActivity(context, enrolment.userId, now);
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+/**
+ * A heartbeat of the player in a lesson the student may open now: adds the seconds watched since the last one
+ * (0–{@link HEARTBEAT_MAX_SECONDS}, capped at the video's length) and keeps the position. A lesson completed by
+ * watching completes once {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
+ */
+export async function recordWatch(context: TenantContext, input: WatchInput): Promise<WatchResult> {
+  const { positionSeconds, deltaSeconds, durationSeconds, ...lesson } = WATCH_SCHEMA.parse(input);
+  const step = await startStep(context, { ...lesson, now: lesson.now ?? new Date() });
+  const { row, placed, now } = step;
+  const added = Math.round(clamp(deltaSeconds, 0, HEARTBEAT_MAX_SECONDS));
+  row.watchedSeconds = Math.min(row.watchedSeconds + added, durationSeconds);
+  row.positionSeconds = Math.round(clamp(positionSeconds, 0, durationSeconds));
+  const watchedEnough = row.watchedSeconds / durationSeconds >= WATCH_COMPLETION_RATIO;
+  if (placed.lesson.completion === 'watch' && watchedEnough) row.completedAt ??= now;
+  await finishStep(context, step);
+  return {
+    watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
+    completed: Boolean(row.completedAt),
+  };
+}
+
+function manualOnly({ lesson }: Placed): void {
+  if (lesson.completion !== 'button') throw new EnrolmentError('not-manual');
+}
+
+/** "Ukończ": completes a lesson completed with the button, which the student may open now. */
+export async function completeLesson(
+  context: TenantContext,
+  input: LessonStepInput,
+): Promise<void> {
+  const { now = new Date(), ...lesson } = LESSON_STEP_SCHEMA.parse(input);
+  const step = await startStep(context, { ...lesson, now }, manualOnly);
+  step.row.completedAt ??= now;
+  await finishStep(context, step);
+}
+
+/** Takes back "Ukończ" on a lesson completed with the button; the course is no longer completed then. */
+export async function uncompleteLesson(
+  context: TenantContext,
+  input: LessonStepInput,
+): Promise<void> {
+  const { now = new Date(), ...lesson } = LESSON_STEP_SCHEMA.parse(input);
+  const step = await startStep(context, { ...lesson, now }, manualOnly);
+  step.row.completedAt = null;
+  await finishStep(context, step);
+}
