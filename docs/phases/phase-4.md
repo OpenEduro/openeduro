@@ -13,6 +13,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - `/dev/builder` kept as a sandbox.
 
   Later the developer decided that public serving waits for 2.3's host resolution.
+
 - **Change:** PR (this branch, `feat/4-pages-module`).
 - **Built:**
   - `@openeduro/page-document` (`packages/page-document`):
@@ -52,6 +53,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 
   The unit and module tests were written first and seen failing; the e2e spec after the screens.
   - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 08.
+
 - **Review** (`security-reviewer`, `typescript-reviewer`); no critical or high security findings.
   - **Fixed:**
     - security, medium: a page's address was normalized with a regular expression that is quadratic on a long run of slashes, on server action input bounded only by the request size (about 4 s for 100,000 slashes). Normalizing is now linear, reads at most 1000 characters, and the actions refuse longer names and addresses;

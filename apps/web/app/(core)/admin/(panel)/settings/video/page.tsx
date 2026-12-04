@@ -4,7 +4,11 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../../../lib/db';
 import { getVideoDeps } from '../../../../../../lib/media';
-import { bunnyWebhookUrl, videoSettingsValues, watchPeriod } from '../../../../../../lib/media-forms';
+import {
+  bunnyWebhookUrl,
+  videoSettingsValues,
+  watchPeriod,
+} from '../../../../../../lib/media-forms';
 import { requirePlatform } from '../../../../../../lib/platform';
 import { VideoSettingsForm } from './video-settings-form';
 
