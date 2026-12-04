@@ -20,6 +20,7 @@ import {
   RELEASE_DAYS_MIN,
   completionsFor,
   coursePath,
+  courseSlug,
   isCalendarDate,
   type CourseLanguage,
   type CourseStatus,
@@ -127,6 +128,15 @@ export function newCourseErrors(
     slug: slugError(values.slug, 'slugFormat'),
     sourceId: values.start === 'copy' && !values.sourceId ? { key: 'chooseSource' } : undefined,
   });
+}
+
+/**
+ * The values after the name changes. The address follows the name while it is empty or still the one built from the
+ * name; once the creator types another address, it stays.
+ */
+export function newCourseTitle(values: NewCourseValues, title: string): NewCourseValues {
+  const follows = values.slug === '' || values.slug === courseSlug(values.title);
+  return { ...values, title, slug: follows ? courseSlug(title) : values.slug };
 }
 
 /** What `createCourse` gets; NEW_COURSE_SCHEMA checks the language and the source again. */

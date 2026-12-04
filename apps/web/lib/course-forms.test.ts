@@ -30,6 +30,7 @@ import {
   hoverPlace,
   newCourseErrors,
   newCoursePayload,
+  newCourseTitle,
   newLessonErrors,
   pageCount,
   releaseMarker,
@@ -87,6 +88,30 @@ describe('newCourseErrors (mockup NewCourse)', () => {
     });
     expect(newCourseErrors({ ...NEW_COURSE, start: 'copy', sourceId: SOURCE_ID })).toEqual({});
     expect(newCourseErrors({ ...NEW_COURSE, sourceId: '' })).toEqual({});
+  });
+});
+
+describe('newCourseTitle (the address follows the name)', () => {
+  it('fills an empty address from the name', () => {
+    expect(newCourseTitle({ ...NEW_COURSE, title: '', slug: '' }, 'Pewność siebie')).toEqual({
+      ...NEW_COURSE,
+      title: 'Pewność siebie',
+      slug: 'pewnosc-siebie',
+    });
+  });
+
+  it('keeps following while the address is still the one built from the name', () => {
+    const typed = { ...NEW_COURSE, title: 'Pewność', slug: 'pewnosc' };
+    expect(newCourseTitle(typed, 'Pewność siebie').slug).toBe('pewnosc-siebie');
+    expect(newCourseTitle(typed, '').slug).toBe('');
+  });
+
+  it('keeps an address the creator typed', () => {
+    const typed = { ...NEW_COURSE, title: 'Pewność', slug: 'moj-kurs' };
+    expect(newCourseTitle(typed, 'Pewność siebie')).toEqual({
+      ...typed,
+      title: 'Pewność siebie',
+    });
   });
 });
 
