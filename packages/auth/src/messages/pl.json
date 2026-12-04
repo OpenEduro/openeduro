@@ -22,5 +22,25 @@
   "deletionCancelled": {
     "subject": "Anulowano usunięcie platformy {platform}",
     "text": "Cześć {name},\n\nusunięcie platformy {platform} w OpenEduro zostało anulowane. Platforma znów działa, a dane zostają.\n\nJeśli to nie Ty, zmień hasło i sprawdź aktywne sesje w ustawieniach konta."
+  },
+  "studentLoginLink": {
+    "subject": "Twój link do logowania",
+    "text": "Cześć {name},\n\nktoś (mamy nadzieję, że Ty) poprosił o zalogowanie się na platformie {platform}:\n{url}\n\nLink działa 15 minut i można go użyć tylko raz. Jeśli to nie Ty — zignoruj tę wiadomość."
+  },
+  "studentWelcome": {
+    "subject": "Masz dostęp: {course}",
+    "text": "Cześć {name},\n\nmasz dostęp do kursu „{course}” na platformie {platform}. {access}\n\nZaloguj się i zacznij kurs:\n{url}\n\n{linkNote}",
+    "accessLifetime": "Dostęp jest bez limitu czasu.",
+    "accessUntil": "Dostęp masz do {date}.",
+    "magicLinkNote": "Link działa 15 minut. Potem możesz logować się linkiem wysyłanym na ten adres albo ustawić hasło.",
+    "loginNote": "Zaloguj się tym samym adresem e-mail co zwykle."
+  },
+  "studentResetPassword": {
+    "subject": "Ustaw nowe hasło",
+    "text": "Cześć {name},\n\nustaw nowe hasło do konta na platformie {platform}:\n{url}\n\nLink jest ważny przez 1 godzinę. Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość."
+  },
+  "studentVerifyEmail": {
+    "subject": "Potwierdź adres e-mail",
+    "text": "Cześć {name},\n\npotwierdź adres e-mail swojego konta na platformie {platform}:\n{url}\n\nJeśli to nie Ty, zignoruj tę wiadomość."
   }
 }

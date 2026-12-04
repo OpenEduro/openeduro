@@ -185,7 +185,9 @@
       "verified": "E-mail potwierdzony. Możesz się zalogować.",
       "verifyLinkInvalid": "Link potwierdzający wygasł albo jest nieprawidłowy. Zaloguj się, a wyślemy nowy.",
       "googleAccountExists": "Konto z tym adresem już istnieje. Zaloguj się e-mailem i hasłem.",
-      "signInFailed": "Nie udało się zalogować. Spróbuj ponownie."
+      "signInFailed": "Nie udało się zalogować. Spróbuj ponownie.",
+      "linkExpired": "Link wygasł albo został już użyty. Wyślij nowy.",
+      "useSignInLink": "Ten adres e-mail nie jest jeszcze potwierdzony. Zaloguj się linkiem na e-mail, który go potwierdzi."
     }
   },
   "onboarding": {
@@ -663,6 +665,7 @@
       "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
       "tabs": "Sekcje kursu",
       "program": "Program",
+      "students": "Kursanci",
       "settings": "Ustawienia",
       "publish": "Opublikuj",
       "unpublish": "Cofnij publikację",
@@ -864,7 +867,28 @@
         }
       },
       "save": "Zapisz zmiany",
-      "saved": "✓ Zapisano zmiany"
+      "saved": "✓ Zapisano zmiany",
+      "access": {
+        "section": "Dostęp",
+        "length": "Długość dostępu",
+        "lengths": {
+          "lifetime": {
+            "title": "Bez limitu czasu",
+            "description": "z przyszłymi aktualizacjami"
+          },
+          "days": {
+            "title": "Przez X dni",
+            "description": "liczone od zakupu"
+          }
+        },
+        "days": "Liczba dni dostępu",
+        "daysUnit": "dni",
+        "daysHint": "1–3650.",
+        "prerequisite": "Wymagany wcześniejszy kurs",
+        "noPrerequisite": "Brak",
+        "capacity": "Limit miejsc (opcjonalnie)",
+        "capacityHint": "Puste = bez limitu."
+      }
     },
     "errors": {
       "required": "To pole jest wymagane.",
@@ -878,6 +902,9 @@
       "integer": "Wpisz liczbę całkowitą.",
       "daysMin": "{min, plural, one {Najmniejsza wartość to # dzień.} other {Najmniejsza wartość to # dni.}}",
       "daysMax": "{max, plural, one {Największa wartość to # dzień.} other {Największa wartość to # dni.}}",
+      "valueMin": "Najmniejsza wartość to {min}.",
+      "valueMax": "Największa wartość to {max}.",
+      "prerequisiteCycle": "Ten kurs nie może być wymagany — powstałaby pętla wymagań.",
       "chooseTarget": "Wybierz moduł docelowy.",
       "nameMismatch": "Nazwa nie zgadza się z nazwą modułu.",
       "chooseDate": "Wybierz datę.",
@@ -887,6 +914,102 @@
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
       "notFound": "Tego elementu już nie ma. Odśwież stronę.",
       "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie."
+    }
+  },
+  "students": {
+    "title": "Kursanci",
+    "export": "Eksport CSV",
+    "add": "+ Dodaj kursanta",
+    "search": "Szukaj kursanta…",
+    "filters": {
+      "label": "Status kursantów",
+      "all": "Wszyscy ({count})",
+      "in-progress": "W trakcie",
+      "completed": "Ukończyli",
+      "inactive": "Nieaktywni",
+      "expired": "Dostęp wygasł"
+    },
+    "table": "Kursanci kursu {course}",
+    "columns": {
+      "student": "Kursant",
+      "email": "E-mail",
+      "progress": "Postęp",
+      "status": "Status",
+      "access": "Dostęp",
+      "lastActivity": "Ostatnia aktywność"
+    },
+    "progress": "{value}%",
+    "status": {
+      "not-started": "Nie rozpoczął",
+      "in-progress": "W trakcie",
+      "completed": "Ukończył",
+      "inactive": "Nieaktywny 30 dni",
+      "expired": "Dostęp wygasł"
+    },
+    "access": {
+      "lifetime": "bez limitu",
+      "until": "do {date}",
+      "expired": "wygasł {date}"
+    },
+    "activity": {
+      "none": "—",
+      "noneLabel": "brak",
+      "today": "dziś",
+      "yesterday": "wczoraj"
+    },
+    "pagination": {
+      "label": "Paginacja",
+      "range": "{from}–{to} z {total}",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {page}"
+    },
+    "loading": "Wczytywanie",
+    "noResults": "Brak wyników dla „{query}”",
+    "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "noStatus": "Nikt w tym kursie nie ma tego statusu.",
+    "showAll": "Pokaż wszystkich",
+    "empty": "Ten kurs nie ma jeszcze kursantów",
+    "emptyDescription": "Dodaj kursanta po adresie e-mail. Dostanie e-mail z linkiem do logowania na Twojej platformie.",
+    "emptyAction": "Dodaj kursanta",
+    "dialog": {
+      "title": "Dodaj kursanta do kursu",
+      "email": "E-mail kursanta",
+      "emailHint": "Jeśli konto nie istnieje, wyślemy zaproszenie.",
+      "access": "Dostęp",
+      "accesses": {
+        "lifetime": "Bez limitu czasu",
+        "until": "Do wybranej daty"
+      },
+      "date": "Dostęp do",
+      "welcome": "Wyślij e-mail powitalny",
+      "note": "Dodanie ręczne nie tworzy zamówienia ani faktury.",
+      "cancel": "Anuluj",
+      "submit": "Dodaj",
+      "close": "Zamknij",
+      "added": "Dodano kursanta. Wysłaliśmy e-mail powitalny.",
+      "addedQuietly": "Dodano kursanta."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "email": "Wpisz poprawny adres e-mail, np. anna@domena.pl.",
+      "chooseDate": "Wybierz datę końca dostępu.",
+      "date": "Wpisz prawdziwą datę.",
+      "futureDate": "Data musi być w przyszłości.",
+      "alreadyEnrolled": "Ta osoba ma już dostęp do kursu.",
+      "courseFull": "Kurs nie ma już wolnych miejsc.",
+      "notFound": "Tego kursu już nie ma. Odśwież stronę.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    },
+    "csv": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "status": "Status",
+      "progress": "Postęp (%)",
+      "access": "Dostęp do",
+      "enrolledAt": "Dodano",
+      "lifetime": "bez limitu"
     }
   },
   "builder": {
@@ -1679,6 +1802,52 @@
       "uploadFailed": "Wysyłka została przerwana. Sprawdź połączenie i spróbuj ponownie.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
       "cancelled": "Anulowano wysyłanie."
+    }
+  },
+  "learn": {
+    "login": {
+      "title": "Zaloguj się",
+      "subtitle": "Do swoich kursów w {platform}",
+      "emailPlaceholder": "twoj@email.pl",
+      "emailHint": "Ten sam, na który dostałeś dostęp do kursu.",
+      "mode": "Jak chcesz się zalogować?",
+      "modes": {
+        "link": {
+          "title": "Link na e-mail",
+          "description": "bez hasła"
+        },
+        "password": {
+          "title": "Hasło",
+          "description": "jeśli je ustawiłeś"
+        }
+      },
+      "sendLink": "Wyślij link do logowania",
+      "submit": "Zaloguj się",
+      "linkSent": "Wysłaliśmy link do logowania na {email}. Link działa 15 minut.",
+      "signedIn": "Zalogowano. Przekierowanie do Twoich kursów…"
+    },
+    "home": {
+      "title": "Moje kursy",
+      "greeting": "Dzień dobry, {name}",
+      "myCourses": "Moje kursy",
+      "courseMeta": "{modules} · {lessons}",
+      "modules": "{count, plural, one {# moduł} few {# moduły} many {# modułów} other {# modułu}}",
+      "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
+      "empty": "Nie masz jeszcze kursów",
+      "emptyDescription": "Gdy autor doda Cię do kursu, pojawi się tutaj."
+    },
+    "noAccess": {
+      "title": "Nie masz dostępu do tej platformy",
+      "description": "Jesteś zalogowany jako {email}, a to konto nie ma kursów na platformie {platform}. Wyloguj się i zaloguj adresem, na który dostałeś dostęp."
+    },
+    "closed": {
+      "title": "Platforma jest niedostępna",
+      "description": "Ta platforma jest teraz zamknięta. Jeśli masz pytania, skontaktuj się z jej autorem."
+    },
+    "account": {
+      "menu": "Moje konto: {name}",
+      "signOut": "Wyloguj",
+      "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie."
     }
   },
   "pages": {

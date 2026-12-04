@@ -20,6 +20,19 @@ export const COURSE_VISIBILITIES = ['public', 'hidden', 'private'] as const;
 export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 
 /**
+ * How long a student keeps a course (mockup CourseSettings "Dostęp"): without a time limit, or some days counted
+ * from the purchase. Courses that sell apply it (Phase 3); a creator adding a student by hand chooses the end.
+ */
+export const COURSE_ACCESSES = ['lifetime', 'days'] as const;
+export type CourseAccess = (typeof COURSE_ACCESSES)[number];
+export const ACCESS_DAYS_MIN = 1;
+export const ACCESS_DAYS_MAX = 3650;
+
+/** Most students a course takes at once ("Limit miejsc"); no capacity means no limit. */
+export const CAPACITY_MIN = 1;
+export const CAPACITY_MAX = 100_000;
+
+/**
  * How a new course starts: empty, from the video template (ADR 0025) or as a copy. The certificate template comes
  * with certificates (ADR 0023).
  */
@@ -80,6 +93,18 @@ export function searchKey(text: string): string {
     .replaceAll('ł', 'l')
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
+}
+
+/**
+ * The address a new course gets from its name: the search text with every run of other characters as one dash,
+ * cut to the longest address. A name without letters or digits gives `''`; anything else matches COURSE_SLUG.
+ */
+export function courseSlug(title: string): string {
+  return searchKey(title)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, COURSE_SLUG_MAX_LENGTH)
+    .replace(/-$/, '');
 }
 
 /** Most files to download from one lesson. */

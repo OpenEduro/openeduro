@@ -37,9 +37,10 @@ export function AuthCard({
   );
 }
 
-export function BackToLogin({ label }: { label: string }) {
+/** "Wróć do logowania": the creator's login page, or the student area's (`/learn/login`). */
+export function BackToLogin({ label, href = '/login' }: { label: string; href?: string }) {
   return (
-    <Link href="/login" className={cn(TEXT_LINK, 'inline-flex items-center gap-1.5 text-sm')}>
+    <Link href={href} className={cn(TEXT_LINK, 'inline-flex items-center gap-1.5 text-sm')}>
       <ArrowLeft className="size-4" aria-hidden="true" />
       {label}
     </Link>

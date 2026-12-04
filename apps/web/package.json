@@ -22,6 +22,7 @@
     "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/design-tokens": "workspace:*",
+    "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",

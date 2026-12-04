@@ -1,0 +1,56 @@
+import { randomUUID } from 'node:crypto';
+import { defineEntity, p } from '@mikro-orm/core';
+import { tenantProperties, tenantScoped } from '@openeduro/db';
+
+/**
+ * A student's access to a course. The course (courses module) and the student (a Better Auth user) are referenced
+ * by id only: a module never reads another module's tables, and no name or email is stored here.
+ */
+export const Enrolment = defineEntity({
+  name: 'Enrolment',
+  tableName: 'enrolment',
+  ...tenantScoped,
+  uniques: [{ properties: ['courseId', 'userId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    courseId: p.uuid(),
+    userId: p.uuid().index(),
+    /** The end of access; null is access without an end. */
+    accessUntil: p.datetime().nullable(),
+    /** `manual` (added by the creator) or `purchase` (Phase 3). */
+    source: p.string().length(16),
+    enrolledAt: p
+      .datetime()
+      .defaultRaw('current_timestamp')
+      .onCreate(() => new Date()),
+    /** Recorded by the student area (2.3b). */
+    startedAt: p.datetime().nullable(),
+    completedAt: p.datetime().nullable(),
+    lastActivityAt: p.datetime().nullable(),
+  },
+});
+
+/**
+ * A student who used the student area in a calendar month (UTC `YYYY-MM`), once per month and platform: the
+ * monthly active students a hosted edition counts through `activeStudents` (ADR 0018). A Better Auth user may be a
+ * student of several platforms, so the platform is part of the key.
+ */
+export const StudentActivity = defineEntity({
+  name: 'StudentActivity',
+  tableName: 'student_activity',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId', 'userId', 'month'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    userId: p.uuid(),
+    month: p.string().length(7),
+  },
+});

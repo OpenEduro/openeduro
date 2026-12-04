@@ -58,6 +58,12 @@ export interface CourseDetail {
   language: CourseLanguage;
   status: CourseStatus;
   visibility: CourseVisibility;
+  /** Days of access from the purchase; null is access without a time limit. */
+  accessDays: number | null;
+  /** Another course of the platform to complete first; null is none. */
+  prerequisiteCourseId: string | null;
+  /** Most students at once; null is no limit. */
+  capacity: number | null;
   modules: ModuleDetail[];
 }
 
@@ -148,6 +154,9 @@ async function detailOf(context: TenantContext, course: CourseRow): Promise<Cour
     language: oneOf(COURSE_LANGUAGES, course.language),
     status: oneOf(COURSE_STATUSES, course.status),
     visibility: oneOf(COURSE_VISIBILITIES, course.visibility),
+    accessDays: course.accessDays ?? null,
+    prerequisiteCourseId: course.prerequisiteCourseId ?? null,
+    capacity: course.capacity ?? null,
     modules: modules.map((module) => ({
       id: module.id,
       title: module.title,
@@ -209,6 +218,9 @@ export async function createCourse(
     language: data.language,
     status: 'draft',
     visibility: source?.visibility ?? 'public',
+    accessDays: source?.accessDays ?? null,
+    prerequisiteCourseId: source?.prerequisiteCourseId ?? null,
+    capacity: source?.capacity ?? null,
   });
   if (source) await copyProgram(context, source.id, course);
   if (data.start === 'video') videoTemplate(context, course);
@@ -344,16 +356,56 @@ export async function hasCourses({ em }: TenantContext): Promise<boolean> {
   return (await em.count(Course, {})) > 0;
 }
 
+/**
+ * Prerequisite changes of one platform run one after another until their transactions end: two of them could
+ * otherwise close a cycle together (A set to require B while B is set to require A).
+ */
+async function lockPrerequisites({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `courses-prerequisites:${tenantId}`,
+  ]);
+}
+
+/**
+ * `prerequisiteId` must be another course of the platform (looked up through RLS), and its own prerequisites must
+ * never lead back to `courseId`: a cycle of any length would let no student in.
+ */
+async function assertPrerequisite(
+  { em }: TenantContext,
+  courseId: string,
+  prerequisiteId: string,
+): Promise<void> {
+  if (prerequisiteId === courseId || !(await em.findOne(Course, { id: prerequisiteId }))) {
+    throw new CourseError('invalid-prerequisite');
+  }
+  const seen = new Set<string>();
+  let next: string | null = prerequisiteId;
+  while (next !== null && !seen.has(next)) {
+    if (next === courseId) throw new CourseError('invalid-prerequisite');
+    seen.add(next);
+    const row: CourseRow | null = await em.findOne(Course, { id: next });
+    next = row?.prerequisiteCourseId ?? null;
+  }
+}
+
+/** The address, visibility and access rules ("Dostęp") of a course. */
 export async function updateCourseSettings(
   context: TenantContext,
   id: string,
   input: CourseSettingsInput,
 ): Promise<void> {
   const data = COURSE_SETTINGS_SCHEMA.parse(input);
+  if (data.prerequisiteCourseId) await lockPrerequisites(context);
   const course = await requireCourse(context, id);
   await assertSlugFree(context, data.slug, course.id);
+  if (data.prerequisiteCourseId) {
+    await assertPrerequisite(context, course.id, data.prerequisiteCourseId);
+  }
   course.slug = data.slug;
   course.visibility = data.visibility;
+  course.accessDays = data.access === 'days' ? data.days : null;
+  course.prerequisiteCourseId = data.prerequisiteCourseId;
+  course.capacity = data.capacity;
   await flushCourse(context);
 }
 

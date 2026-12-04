@@ -22,13 +22,15 @@ function definedEnv(env) {
 const WORKER_READY = /Worker running/;
 
 /**
- * Shared Playwright setup for apps: tests in `./e2e`, run against a production build. With `freshInstall`, the specs
- * in `e2e/fresh-install/` run against a second server with its own, empty database (e.g. onboarding, which only
- * works once per installation), and optionally a worker on that database for what the jobs do (e.g. emails).
+ * Shared Playwright setup for apps: tests in `./e2e`, run against a production build and, with `workerCommand`, a
+ * worker on its database for what the jobs do (e.g. emails). With `freshInstall`, the specs in `e2e/fresh-install/`
+ * run against a second server with its own, empty database (e.g. onboarding, which only works once per installation),
+ * and optionally a worker on that database.
  * `extraServers` start before the tests too, e.g. a stub of an outside API; each is ready once its `url` answers.
  * @param {{
  *   port: number,
  *   startCommand: string,
+ *   workerCommand?: string,
  *   freshInstall?: {
  *     port: number,
  *     startCommand: string,
@@ -38,7 +40,13 @@ const WORKER_READY = /Worker running/;
  *   extraServers?: { command: string, url: string }[],
  * }} options
  */
-export function definePlaywrightConfig({ port, startCommand, freshInstall, extraServers = [] }) {
+export function definePlaywrightConfig({
+  port,
+  startCommand,
+  workerCommand,
+  freshInstall,
+  extraServers = [],
+}) {
   const baseURL = `http://localhost:${port}`;
   const isCI = Boolean(process.env.CI);
   const server = (/** @type {string} */ command, /** @type {string} */ url) => ({
@@ -49,6 +57,13 @@ export function definePlaywrightConfig({ port, startCommand, freshInstall, extra
   });
   const chrome = devices['Desktop Chrome'];
   const freshURL = freshInstall ? `http://localhost:${freshInstall.port}` : undefined;
+  /** No URL to check: started for every run and ready once it says so. */
+  const worker = (/** @type {string} */ command, /** @type {Record<string, string>} */ env) => ({
+    command,
+    wait: { stdout: WORKER_READY },
+    timeout: 120_000,
+    env,
+  });
 
   return defineConfig({
     testDir: './e2e',
@@ -70,6 +85,7 @@ export function definePlaywrightConfig({ port, startCommand, freshInstall, extra
     ],
     webServer: [
       server(startCommand, baseURL),
+      ...(workerCommand ? [worker(workerCommand, definedEnv(process.env))] : []),
       ...(freshInstall && freshURL
         ? [
             {
@@ -78,16 +94,8 @@ export function definePlaywrightConfig({ port, startCommand, freshInstall, extra
             },
           ]
         : []),
-      // No URL to check: started for every run and ready once it says so.
       ...(freshInstall?.workerCommand
-        ? [
-            {
-              command: freshInstall.workerCommand,
-              wait: { stdout: WORKER_READY },
-              timeout: 120_000,
-              env: definedEnv({ ...process.env, ...freshInstall.env }),
-            },
-          ]
+        ? [worker(freshInstall.workerCommand, definedEnv({ ...process.env, ...freshInstall.env }))]
         : []),
       ...extraServers.map((extra) => server(extra.command, extra.url)),
     ],

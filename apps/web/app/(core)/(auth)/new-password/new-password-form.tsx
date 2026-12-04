@@ -29,9 +29,14 @@ const MESSAGE_LINK =
 export function NewPasswordForm({
   token,
   expired,
+  forgotPasswordPath = '/forgot-password',
+  loginPath = '/login',
 }: {
   token: string | undefined;
   expired: boolean;
+  /** The student area links to its own screens. */
+  forgotPasswordPath?: string;
+  loginPath?: string;
 }) {
   const t = useTranslations('web.auth');
   const errorText = useErrorText();
@@ -61,7 +66,7 @@ export function NewPasswordForm({
     return (
       <Alert tone="error">
         {t('newPassword.expired')}{' '}
-        <Link href="/forgot-password" className={MESSAGE_LINK}>
+        <Link href={forgotPasswordPath} className={MESSAGE_LINK}>
           {t('newPassword.requestNew')}
         </Link>
       </Alert>
@@ -71,7 +76,7 @@ export function NewPasswordForm({
     return (
       <Alert ref={changedRef} tabIndex={-1} tone="success" className="outline-none">
         {t('newPassword.changed')}{' '}
-        <Link href="/login" className={MESSAGE_LINK}>
+        <Link href={loginPath} className={MESSAGE_LINK}>
           {t('newPassword.login')}
         </Link>
       </Alert>

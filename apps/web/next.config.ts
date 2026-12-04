@@ -32,6 +32,19 @@ const nextConfig: NextConfig = {
       },
       // The panel changes passwords, 2FA and deletes the platform: no other site may frame it (PLAN 1.7).
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
+      // The student area is private: search engines skip it, and no other site frames its sign-in (ADR 0028).
+      {
+        source: '/learn/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+      // Its sign-in screens carry tokens in their URLs, like the creator's.
+      {
+        source: '/learn/:page(login|forgot-password|new-password)',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ];
   },
   // A page's draft travels in a server action: up to 1,000,000 bytes of JSON in UTF-8 (ADR 0027), more than the 1 MB
@@ -42,6 +55,7 @@ const nextConfig: NextConfig = {
     '@openeduro/auth',
     '@openeduro/design-tokens',
     '@openeduro/db',
+    '@openeduro/enrolments',
     '@openeduro/files',
     '@openeduro/i18n',
     '@openeduro/organization',

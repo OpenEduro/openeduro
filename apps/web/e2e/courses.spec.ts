@@ -158,7 +158,7 @@ test('a new course: inline errors, a taken address and a copy of another course'
   await expect(page.getByText('Kurs online · szkic · 0 modułów · 0 lekcji')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Dodaj pierwszy moduł' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Sekcje kursu' }).getByRole('link')).toHaveText(
-    ['Program', 'Ustawienia'],
+    ['Program', 'Kursanci', 'Ustawienia'],
   );
   await addModule(page, 'Moduł 1 · Fundamenty');
   await addLesson(page, 'Moduł 1 · Fundamenty', 'Skąd bierze się niepewność');
@@ -189,6 +189,47 @@ test('a new course: inline errors, a taken address and a copy of another course'
   await expect(moduleTitles(page)).toHaveText(['Moduł 1 · Fundamenty']);
   await expect(lessonRows(page, 'Moduł 1 · Fundamenty')).toHaveText([/Skąd bierze się niepewność/]);
   await expectAccessible(page, 'program');
+});
+
+test('a new course: the address follows the name until the creator types one', async ({ page }) => {
+  const title = `Łódź – Pewność Siebie ${run}`;
+  const slug = `lodz-pewnosc-siebie-${run}`;
+  await page.goto('/admin/courses/new');
+  const create = page.getByRole('button', { name: 'Utwórz kurs' });
+  await hydrated(create);
+  const name = page.getByRole('textbox', { name: 'Nazwa kursu' });
+  const address = page.getByRole('textbox', { name: 'Adres kursu' });
+
+  // The address is built from the name, and the course is saved with it.
+  await name.fill(title);
+  await expect(address).toHaveValue(slug);
+  await expect(address).toHaveAccessibleDescription(new RegExp(`/courses/${slug}$`));
+  await create.click();
+  await expect(page).toHaveURL(COURSE_URL);
+  await expect(heading(page)).toHaveText(title);
+  await page
+    .getByRole('navigation', { name: 'Sekcje kursu' })
+    .getByRole('link', { name: 'Ustawienia' })
+    .click();
+  await expect(page.getByRole('textbox', { name: 'Adres kursu' })).toHaveValue(slug);
+
+  // The same name gives a taken address; a new name moves the address on and clears the error.
+  await page.goto('/admin/courses/new');
+  await hydrated(create);
+  await name.fill(title);
+  await create.click();
+  await expect(address).toHaveAccessibleDescription('Ten adres ma już inny kurs.');
+  await name.fill(`${title} 2`);
+  await expect(address).toHaveValue(`${slug}-2`);
+  await expect(address).toHaveAccessibleDescription(new RegExp(`/courses/${slug}-2$`));
+
+  // An address the creator typed stays; an emptied one follows the name again.
+  await address.fill(`moj-kurs-${run}`);
+  await name.fill(`Inna nazwa ${run}`);
+  await expect(address).toHaveValue(`moj-kurs-${run}`);
+  await address.fill('');
+  await name.fill(`Asertywność ${run}`);
+  await expect(address).toHaveValue(`asertywnosc-${run}`);
 });
 
 test('the program: module dialog, lessons, order by keyboard and by dragging, deleting modules', async ({

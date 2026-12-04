@@ -136,3 +136,50 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - 2.3: the student player (signed playback for students, watch hours of stored videos), files to download for students, the logo on the platform's pages.
   - Phase 7 "Video extras": Cloudflare Stream, captions, moving videos to another provider, cleaning up unfinished uploads.
   - After merging: add `ENCRYPTION_KEY` and the `S3_*` settings from `.env.example` to `.env`, run `pnpm install`, `pnpm db:migrate` (new tables and columns) and `pnpm storage:setup`, then restart `pnpm dev` (it starts SeaweedFS).
+
+## 2026-12-04 — 2.1 Courses: the address follows the name
+
+- **Item:** 2.1, mockup `NewCourse`. Developer's request: the course address fills itself from the course name as a slug.
+- **Change:** PR (this branch, `feat/2.1-course-slug-from-title`).
+- **Built:**
+  - `@openeduro/courses`: `courseSlug(title)` in `rules.ts`, built on `searchKey` (lowercase, no diacritics, `ł` → `l`), every run of other characters as one dash, cut to 80 characters; the result always matches `COURSE_SLUG` or is empty.
+  - `apps/web`: `newCourseTitle()` in `lib/course-forms.ts`; on `/admin/courses/new` the address follows the name while it is empty or still the one built from the name, and stays once the creator types another; an address error from the server goes when the followed address changes. Only the new course form: the course settings keep their address, so a published course keeps its links.
+- **Tests:**
+  - `modules/courses/test/rules.test.ts` (`courseSlug`: Polish letters, punctuation, no letters, the cut), `apps/web/lib/course-forms.test.ts` (`newCourseTitle`). Written first and seen failing.
+  - E2E: `apps/web/e2e/courses.spec.ts`, "a new course: the address follows the name until the creator types one" (saved with the built address, a taken address cleared by a new name, a typed address kept, an emptied one following again).
+  - Manual: TC-2.1-11 in `docs/test-cases/2.1-courses.md`.
+- **Deviations:** none.
+- **Follow-ups:** none.
+
+## 2026-12-04 — 2.3a Student access
+
+- **Item:** 2.3a (PLAN 2.3 split into 2.3a access, 2.3b learning and 2.3c lesson content and onboarding; ADR 0028). Developer's decisions while planning: students are members of the platform with the role `student`, one account per person across platforms; sign-in by a link from the email (students without two-step verification only) or a password; host-only sessions on each platform's address, the app's address serving the installation's only platform; routes under `/learn`; access settings in the courses module, enrolments in a new module; basic comments in 2.3b; students in the panel search, the CSV import and `Students` in Phase 3; plain-text emails through a new email package.
+- **Change:** PR (this branch, `feat/2.3a-student-access`).
+- **Built:**
+  - `@openeduro/email` (new): the email sender, moved from `@openeduro/auth`, with the sender's name.
+  - `@openeduro/auth`: the role `student` (no permissions; refused on Better Auth's organization endpoints wherever the person only learns); the magic link plugin (15 minutes, single use, hashed, no sign-up, at most 3 per address in 15 minutes, checked again when opened, prepared in the background); a dynamic base URL with `PLATFORM_DOMAIN` (`<address>.<PLATFORM_DOMAIN>`); changes refused from another address's origin; `platformOfHost`, `studentAreaOrigin`, `ensureStudent`, `memberRole`, `studentsOf`, `sendStudentWelcome`; the platform's name on a student's sign-in, welcome, reset and confirmation emails; sessions start on a platform the person runs.
+  - `@openeduro/courses`: access duration, prerequisite course (no cycles, under a lock) and capacity (migration `Migration20261204105533CourseAccess`).
+  - `@openeduro/enrolments` (new): tables `enrolment` and `student_activity` (migration `Migration20261204110148EnrolmentsInit`); enrolling with capacity under a lock, student lists with statuses, access, monthly active students, the export; event `enrolments.student-enrolled`.
+  - `@openeduro/app`: `addStudentToCourse` and the welcome email job (`student-welcome`); a demo student (`tomasz@example.com`) in the seed.
+  - `apps/web`:
+    - the student area under `/learn` on the platform's address (`lib/student-platform.ts` maps a host to its platform): `StudentLogin` (link or password), the platform's own password reset, a basic `StudentHome` (courses without progress), the closed platform page, the "no access" page, `noindex`; the platform's brand colour with AA contrast in light and dark modes;
+    - `CourseStudents` (tab "Kursanci"): search, status chips, pages, the add-student dialog, CSV export;
+    - the "Dostęp" section of `CourseSettings`; `enrolments` with students' names and emails in the data export; students are sent from the panel to their student area.
+  - Infrastructure: e2e runs with `PLATFORM_DOMAIN=localhost:3100` (student areas on `*.localhost`) and a worker beside the main e2e server (`workerCommand`).
+  - ADR 0028; PLAN 2.3 split, 2.3a ticked; `.env.example` explains `PLATFORM_DOMAIN`.
+- **Tests:**
+  - `packages/auth/test/students.test.ts` (platforms by address, students, organization endpoints, links and their limits, 2FA and roles at the link's use, redirects, cross-origin changes, welcome, reset, confirmation), `env.test.ts`, the ADR 0016 plugin guard; `packages/email`; `modules/courses` (access settings, cycles, lock), `modules/enrolments` (enrolment, capacity race, statuses, lists, activity, isolation); `packages/app/test/students.test.ts`, `seed.test.ts`; `apps/web/lib` (`brand`, `student-forms`, `course-forms`, `auth-forms`).
+  - E2E: `apps/web/e2e/students.spec.ts` (adding students and the welcome email, the link and password sign-in, the reset, the panel refused to students, the list, its search and CSV, access settings, capacity, `noindex`), `courses.spec.ts` (the tab), `fresh-install` (the closed student area).
+  - Manual: `docs/test-cases/2.3a-student-access.md` TC-2.3a-01 … 08.
+- **Review** (`security-reviewer` on the backend and the screens, `react-reviewer`); one high finding, fixed.
+  - **Fixed:** a student could read the platform's member list through an organization address next to a foreign id; changes from another platform's address were trusted; `ensureStudent` took any text as an address; adding a student told whether the account existed; the link limit could be passed by simultaneous requests; the link request's timing told whether an address had an account; a failed welcome could store the recipient in the job; an unconfirmed student's confirmation email was OpenEduro's; a used welcome link ended without the sign-in page; screen findings (focus after dialogs and pages, a dialog closed during a save, stale notices, the closed check for every student page).
+  - **Accepted (ADR 0028):** a refused enrolment can leave a student without a course; in a hosted edition a creator sees the name of an existing account they add; anyone can use up an address's three links in 15 minutes; a sibling platform address could set a domain cookie (no creator scripts yet; production cookies are `__Secure-`); creator pages also answer on platform addresses.
+- **Deviations:**
+  - `StudentLogin`: "Ten sam, na który dostałeś dostęp do kursu." instead of the purchase hint; no "Zobacz kursy" (Phase 3).
+  - `StudentHome`: no search, notifications, sidebar, "Kontynuuj" or "Do zrobienia"; cards without links or progress until 2.3b; an account menu with "Wyloguj".
+  - `CourseStudents`: 20 rows per page; an extra "Dostęp wygasł" chip; a message for a status nobody has; no student count in the header; names link nowhere until `StudentDetail`.
+  - A new student's account is named after the address until they change it (`StudentAccount`, Phase 3).
+- **Follow-ups:**
+  - 2.3b: links from the home cards, `StudentCourse`, `Lesson`, progress, comments; 2.3c: lesson content, the onboarding step.
+  - The pages module adds the platform-host rewrite to its public pages on top of `lib/student-platform.ts` (agreed with its session); a student-branded sign-up and `StudentAccount` (Phase 3).
+  - After merging: run `pnpm install` and `pnpm db:migrate` (new tables, columns and the auth role); set `PLATFORM_DOMAIN` (with wildcard DNS) to serve student areas on subdomains.

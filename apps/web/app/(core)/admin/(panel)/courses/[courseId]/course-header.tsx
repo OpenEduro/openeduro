@@ -7,14 +7,14 @@ import { useRef, useState, type ReactNode } from 'react';
 import { courseBadge, type CourseNotice } from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
 
-export type CourseTab = 'program' | 'settings';
+export type CourseTab = 'program' | 'students' | 'settings';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
  * The top of mockup `CourseEditor` on each tab: back arrow and breadcrumbs, the title, the status with the counts,
- * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program and Ustawienia in PLAN 2.1).
+ * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program, Kursanci (PLAN 2.3a) and Ustawienia).
  */
 export function CourseHeader({
   course,
@@ -34,6 +34,7 @@ export function CourseHeader({
   const lessons = course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
   const tabs = [
     { id: 'program', href: `/admin/courses/${course.id}` },
+    { id: 'students', href: `/admin/courses/${course.id}/students` },
     { id: 'settings', href: `/admin/courses/${course.id}/settings` },
   ] as const;
 

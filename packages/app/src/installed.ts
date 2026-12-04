@@ -1,5 +1,6 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { coursesModule } from '@openeduro/courses';
+import { enrolmentsModule } from '@openeduro/enrolments';
 import {
   createS3Storage,
   filesModule,
@@ -17,6 +18,7 @@ import {
 } from '@openeduro/platform';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { platformDeletionModule } from './platform-deletion';
+import { studentWelcomeModule } from './students';
 
 // Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
 // process that only reads the module list.
@@ -25,6 +27,7 @@ let auth: Auth | undefined;
 let storage: FileStorage | undefined;
 let video: VideoDeps | undefined;
 const fileStorage = () => (storage ??= createS3Storage(storageConfigFromEnv()));
+const authInstance = () => (auth ??= createAuth(authConfigFromEnv()));
 const videoDeps = () =>
   (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
 
@@ -39,10 +42,12 @@ export const installedModules: ModuleDefinition[] = [
   filesModule({ storage: fileStorage }),
   videoModule({ deps: videoDeps }),
   coursesModule,
+  enrolmentsModule,
+  studentWelcomeModule({ auth: authInstance }),
   pagesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
-    auth: () => (auth ??= createAuth(authConfigFromEnv())),
+    auth: authInstance,
     storage: fileStorage,
   }),
 ];

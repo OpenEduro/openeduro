@@ -1,0 +1,34 @@
+/* The creator's brand in the student area (ADR 0028): the wrapper sets the --brand-* shades of the brand colour
+   (apps/web/lib/brand.ts), and these map them onto the design tokens, in the colour scheme the page shows. */
+
+.student-brand {
+  --primary: var(--brand-primary);
+  --primary-hover: var(--brand-primary-hover);
+  --primary-active: var(--brand-primary-hover);
+  --primary-foreground: var(--brand-primary-foreground);
+  --ring: var(--brand-primary);
+  --accent: var(--brand-accent);
+  --accent-foreground: var(--brand-accent-foreground);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .student-brand {
+    --primary: var(--brand-dark-primary);
+    --primary-hover: var(--brand-dark-primary-hover);
+    --primary-active: var(--brand-dark-primary-hover);
+    --primary-foreground: var(--brand-dark-primary-foreground);
+    --ring: var(--brand-dark-primary);
+    --accent: var(--brand-dark-accent);
+    --accent-foreground: var(--brand-dark-accent-foreground);
+  }
+}
+
+:root.dark .student-brand {
+  --primary: var(--brand-dark-primary);
+  --primary-hover: var(--brand-dark-primary-hover);
+  --primary-active: var(--brand-dark-primary-hover);
+  --primary-foreground: var(--brand-dark-primary-foreground);
+  --ring: var(--brand-dark-primary);
+  --accent: var(--brand-dark-accent);
+  --accent-foreground: var(--brand-dark-accent-foreground);
+}

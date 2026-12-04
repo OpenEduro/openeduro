@@ -1,12 +1,17 @@
 // Browser-safe: client forms import this file, so it takes only types from the module and the platform (their
 // entry points load the database layer) and the rules from `@openeduro/courses/rules`.
 import type {
+  CourseSettingsInput,
   DeleteModuleInput,
   LessonInput,
   ModuleInput,
   NewCourseInput,
 } from '@openeduro/courses';
 import {
+  ACCESS_DAYS_MAX,
+  ACCESS_DAYS_MIN,
+  CAPACITY_MAX,
+  CAPACITY_MIN,
   COURSE_SLUG,
   COURSE_SLUG_MAX_LENGTH,
   COURSE_TITLE_MAX_LENGTH,
@@ -20,6 +25,7 @@ import {
   RELEASE_DAYS_MIN,
   completionsFor,
   coursePath,
+  courseSlug,
   isCalendarDate,
   type CourseLanguage,
   type CourseStatus,
@@ -45,6 +51,9 @@ export type CourseErrorKey =
   | 'integer'
   | 'daysMin'
   | 'daysMax'
+  | 'valueMin'
+  | 'valueMax'
+  | 'prerequisiteCycle'
   | 'chooseTarget'
   | 'nameMismatch'
   | 'chooseDate'
@@ -97,14 +106,27 @@ function daysNumber(value: string): number {
   return Number(value.trim().replace(',', '.'));
 }
 
-function daysError(value: string): CourseFieldError | undefined {
-  if (value.trim() === '') return { key: 'required' };
-  const days = daysNumber(value);
-  if (!Number.isFinite(days)) return { key: 'number' };
-  if (!Number.isInteger(days)) return { key: 'integer' };
-  if (days < RELEASE_DAYS_MIN) return { key: 'daysMin', values: { min: RELEASE_DAYS_MIN } };
-  if (days > RELEASE_DAYS_MAX) return { key: 'daysMax', values: { max: RELEASE_DAYS_MAX } };
+/** A whole number typed by the creator within `min`–`max`; empty is "required" unless `optional`. */
+function wholeNumberError(
+  value: string,
+  {
+    min,
+    max,
+    unit,
+    optional = false,
+  }: { min: number; max: number; unit: 'days' | 'value'; optional?: boolean },
+): CourseFieldError | undefined {
+  if (value.trim() === '') return optional ? undefined : { key: 'required' };
+  const number = daysNumber(value);
+  if (!Number.isFinite(number)) return { key: 'number' };
+  if (!Number.isInteger(number)) return { key: 'integer' };
+  if (number < min) return { key: unit === 'days' ? 'daysMin' : 'valueMin', values: { min } };
+  if (number > max) return { key: unit === 'days' ? 'daysMax' : 'valueMax', values: { max } };
   return undefined;
+}
+
+function daysError(value: string): CourseFieldError | undefined {
+  return wholeNumberError(value, { min: RELEASE_DAYS_MIN, max: RELEASE_DAYS_MAX, unit: 'days' });
 }
 
 // ---- NewCourse -------------------------------------------------------------------------------------------------
@@ -129,6 +151,15 @@ export function newCourseErrors(
   });
 }
 
+/**
+ * The values after the name changes. The address follows the name while it is empty or still the one built from the
+ * name; once the creator types another address, it stays.
+ */
+export function newCourseTitle(values: NewCourseValues, title: string): NewCourseValues {
+  const follows = values.slug === '' || values.slug === courseSlug(values.title);
+  return { ...values, title, slug: follows ? courseSlug(title) : values.slug };
+}
+
 /** What `createCourse` gets; NEW_COURSE_SCHEMA checks the language and the source again. */
 export function newCoursePayload(values: NewCourseValues): NewCourseInput {
   const course = {
@@ -144,11 +175,68 @@ export function newCoursePayload(values: NewCourseValues): NewCourseInput {
 
 export interface CourseSettingsValues {
   slug: string;
-  visibility: string;
+  visibility: CourseVisibility;
+  /** "Długość dostępu": `lifetime` or `days`. */
+  access: 'lifetime' | 'days';
+  /** "Liczba dni dostępu", when `access` is `days`. */
+  days: string;
+  /** "Wymagany wcześniejszy kurs": another course's id, or '' for none. */
+  prerequisiteCourseId: string;
+  /** "Limit miejsc (opcjonalnie)": empty is no limit. */
+  capacity: string;
 }
 
-export function courseSettingsErrors(values: CourseSettingsValues): FieldErrors<'slug'> {
-  return only({ slug: slugError(values.slug, 'slugFormatExample') });
+/** The saved settings as the form shows them. */
+export function courseSettingsValues(course: {
+  slug: string;
+  visibility: CourseVisibility;
+  accessDays: number | null;
+  prerequisiteCourseId: string | null;
+  capacity: number | null;
+}): CourseSettingsValues {
+  return {
+    slug: course.slug,
+    visibility: course.visibility,
+    access: course.accessDays === null ? 'lifetime' : 'days',
+    days: course.accessDays === null ? '' : String(course.accessDays),
+    prerequisiteCourseId: course.prerequisiteCourseId ?? '',
+    capacity: course.capacity === null ? '' : String(course.capacity),
+  };
+}
+
+export function courseSettingsErrors(
+  values: CourseSettingsValues,
+): FieldErrors<'slug' | 'days' | 'capacity'> {
+  return only({
+    slug: slugError(values.slug, 'slugFormatExample'),
+    days:
+      values.access === 'days'
+        ? wholeNumberError(values.days, {
+            min: ACCESS_DAYS_MIN,
+            max: ACCESS_DAYS_MAX,
+            unit: 'days',
+          })
+        : undefined,
+    capacity: wholeNumberError(values.capacity, {
+      min: CAPACITY_MIN,
+      max: CAPACITY_MAX,
+      unit: 'value',
+      optional: true,
+    }),
+  });
+}
+
+/** What `updateCourseSettings` gets; COURSE_SETTINGS_SCHEMA checks it again, the prerequisite's cycles included. */
+export function courseSettingsPayload(values: CourseSettingsValues): CourseSettingsInput {
+  const settings = {
+    slug: values.slug.trim(),
+    visibility: values.visibility,
+    prerequisiteCourseId: values.prerequisiteCourseId || null,
+    capacity: values.capacity.trim() === '' ? null : daysNumber(values.capacity),
+  };
+  return values.access === 'days'
+    ? { ...settings, access: 'days', days: daysNumber(values.days) }
+    : { ...settings, access: 'lifetime' };
 }
 
 /** The public address of a course as the creator will share it, e.g. `anna.openeduro.app/courses/kurs`. */
@@ -349,6 +437,9 @@ export function courseFailure(error: unknown): CourseFailure {
   if (refusal) {
     if (refusal.code === 'slug-taken') {
       return { kind: 'fields', fields: { slug: { key: 'slugTaken' } } };
+    }
+    if (refusal.code === 'invalid-prerequisite') {
+      return { kind: 'fields', fields: { prerequisiteCourseId: { key: 'prerequisiteCycle' } } };
     }
     if (refusal.code === 'no-lessons') return { kind: 'notice', notice: 'noLessons' };
     if (refusal.code === 'not-found') return { kind: 'notice', notice: 'notFound' };

@@ -31,6 +31,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0025](0025-video-and-file-storage.md)                   | Video and file storage                                                | Accepted                                              |
 | [0026](0026-builder-classes-and-custom-css.md)           | Builder classes and custom CSS                                        | Accepted                                              |
 | [0027](0027-pages-module.md)                             | Pages module                                                          | Accepted                                              |
+| [0028](0028-student-accounts-and-access.md)              | Student accounts and access                                           | Accepted                                              |
 
 ## Writing a new ADR
 

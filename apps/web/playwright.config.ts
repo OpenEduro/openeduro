@@ -7,17 +7,26 @@ const bunnyPort = Number(process.env.E2E_BUNNY_PORT ?? 3102);
 // Set by scripts/ci/local.sh: an empty database for the specs in e2e/fresh-install (ADR 0014).
 const freshDatabaseUrl = process.env.E2E_FRESH_DATABASE_URL;
 
+// The worker sends what the jobs send, e.g. a student's welcome email (PLAN 2.3a).
+const workerCommand = 'pnpm --filter @openeduro/worker start';
+
 export default definePlaywrightConfig({
   port,
   startCommand: `pnpm start --port ${port}`,
+  workerCommand,
   ...(freshDatabaseUrl
     ? {
         freshInstall: {
           port: freshPort,
           startCommand: `pnpm start --port ${freshPort}`,
           // The owner's deletion notices are sent by a worker job (ADR 0017).
-          workerCommand: 'pnpm --filter @openeduro/worker start',
-          env: { DATABASE_URL: freshDatabaseUrl, BETTER_AUTH_URL: `http://localhost:${freshPort}` },
+          workerCommand,
+          // Student areas live at `<address>.localhost:<port>` (ADR 0028); Chromium resolves *.localhost itself.
+          env: {
+            DATABASE_URL: freshDatabaseUrl,
+            BETTER_AUTH_URL: `http://localhost:${freshPort}`,
+            PLATFORM_DOMAIN: `localhost:${freshPort}`,
+          },
         },
       }
     : {}),

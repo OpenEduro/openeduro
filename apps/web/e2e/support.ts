@@ -53,6 +53,37 @@ export async function emailedSubject(
   throw new Error(`No email with a subject matching ${subject} for ${to}`);
 }
 
+/**
+ * The newest email to `to` whose subject matches: its text and its first link. Waits up to `timeoutMs`, as emails
+ * from the worker's jobs (e.g. a student's welcome) take a moment.
+ */
+export async function emailWithSubject(
+  request: APIRequestContext,
+  to: string,
+  subject: RegExp,
+  timeoutMs = 30_000,
+): Promise<{ subject: string; text: string; link: string }> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `to:"${to}"` },
+    });
+    expect(search.ok(), `Mailpit search failed (${search.status()}); is Mailpit running?`).toBe(
+      true,
+    );
+    const { messages } = (await search.json()) as { messages: { ID: string; Subject: string }[] };
+    // Mailpit lists the newest first.
+    const found = messages.find((message) => subject.test(message.Subject));
+    if (found) {
+      const message = await request.get(`${MAILPIT_URL}/api/v1/message/${found.ID}`);
+      const { Text } = (await message.json()) as { Text: string };
+      return { subject: found.Subject, text: Text, link: Text.match(/https?:\/\/\S+/)?.[0] ?? '' };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No email with a subject matching ${subject} for ${to}`);
+}
+
 /** No WCAG 2.2 AA violations in light and in dark mode. */
 export async function expectAccessible(page: Page, label: string): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -106,6 +137,18 @@ export function clientIp(): string {
 
 /** The demo creator from `pnpm db:seed` (CLAUDE.md, Commands). */
 export const ANNA = { email: 'anna@example.com', password: 'Demo12345!' } as const;
+
+/** The demo student of Akademia Anny from `pnpm db:seed` (PLAN 2.3a). */
+export const TOMASZ = { email: 'tomasz@example.com', password: 'Demo12345!' } as const;
+
+/**
+ * The student area of the demo platform: its address on the app's domain (PLATFORM_DOMAIN in local.sh, ADR 0028),
+ * e.g. `http://akademia-anny.localhost:3100`. Chromium resolves `*.localhost` to this machine itself.
+ */
+export function demoStudentArea(baseURL: string | undefined): string {
+  const url = new URL(baseURL ?? 'http://localhost:3100');
+  return `${url.protocol}//akademia-anny.${url.host}`;
+}
 
 /** Signs the page's browser context in through the auth API: faster than the login screen, which has its own spec. */
 export async function signInAsAnna(page: Page, baseURL: string | undefined): Promise<void> {

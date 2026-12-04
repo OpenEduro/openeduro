@@ -7,11 +7,16 @@ import { postAuth } from '../../../../lib/auth-client';
 import { emailError, failureNotice, fieldErrorFor } from '../../../../lib/auth-forms';
 import { NoticeAlert, RequiredLabel, useAuthForm, useErrorText } from '../form-kit';
 
-/** Where the emailed reset link leads; Better Auth adds `?token=…` or `?error=INVALID_TOKEN`. */
-const NEW_PASSWORD_PATH = '/new-password';
-
-/** The ForgotPassword mockup. The answer is the same whether or not the address has an account (ADR 0009). */
-export function ForgotPasswordForm() {
+/**
+ * The ForgotPassword mockup. The answer is the same whether or not the address has an account (ADR 0009).
+ * `newPasswordPath` is where the emailed reset link leads (the student area has its own); Better Auth adds
+ * `?token=…` or `?error=INVALID_TOKEN`.
+ */
+export function ForgotPasswordForm({
+  newPasswordPath = '/new-password',
+}: {
+  newPasswordPath?: string;
+}) {
   const t = useTranslations('web.auth');
   const errorText = useErrorText();
   const form = useAuthForm({ email: '' }, (values) => ({ email: emailError(values.email) }));
@@ -28,7 +33,7 @@ export function ForgotPasswordForm() {
       setSentAt(0);
       const result = await postAuth('/request-password-reset', {
         email: form.values.email.trim(),
-        redirectTo: NEW_PASSWORD_PATH,
+        redirectTo: newPasswordPath,
       });
       if (result.ok) {
         setSentAt(Date.now());
