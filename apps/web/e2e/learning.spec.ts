@@ -25,6 +25,8 @@ import {
 // media.spec.ts, whose tests keep the platform's video provider on the installation's storage. The e2e database is
 // reused between runs, so every course and student is this run's own.
 test.use({ locale: 'pl-PL' });
+// Each test is a journey through the panel and one or two student browsers (the comments one posts 23 comments).
+test.describe.configure({ timeout: 90_000 });
 
 const run = randomUUID().slice(0, 8);
 const LESSON_URL = /\/learn\/courses\/[a-z0-9-]+\/lessons\/[0-9a-f-]{36}$/;

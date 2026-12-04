@@ -302,6 +302,8 @@ test('a student watches a lesson video from storage to its end: progress, resume
   baseURL,
   request,
 }) => {
+  // The creator's upload, the student's sign-in and the video played twice.
+  test.slow();
   await useStorage(page);
   const title = `Oglądanie ${run}`;
   const slug = `ogladanie-${run}`;
