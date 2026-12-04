@@ -1558,8 +1558,7 @@
       "empty": "Najpierw skopiuj style innego elementu."
     },
     "advanced": {
-      "html": "HTML",
-      "none": "Ten element nie ma ustawień HTML."
+      "html": "HTML"
     },
     "insert": {
       "action": "Wstaw: {block}",
@@ -1578,6 +1577,56 @@
     "a11y": {
       "previewTitle": "Podgląd strony",
       "zoom": "Powiększenie podglądu"
+    },
+    "classes": {
+      "label": "Klasy",
+      "hint": "Klasa to wspólny styl wielu elementów. Własny styl elementu wygrywa z klasą.",
+      "none": "Ten element nie ma klas.",
+      "remove": "Usuń klasę z elementu: {name}",
+      "choose": "Klasa strony",
+      "add": "Dodaj klasę",
+      "noneLeft": "Ten element ma już wszystkie klasy strony.",
+      "newName": "Nazwa nowej klasy",
+      "create": "Utwórz i dodaj",
+      "nameRequired": "Wpisz nazwę klasy.",
+      "nameTaken": "Klasa o tej nazwie już jest.",
+      "limit": "Strona ma już {max} klas.",
+      "perBlockLimit": "Element ma już {max} klas.",
+      "added": "Dodano klasę {name}.",
+      "removed": "Usunięto klasę {name} z elementu.",
+      "created": "Utworzono klasę {name}.",
+      "pageTitle": "Klasy strony",
+      "pageNone": "Strona nie ma jeszcze klas. Utworzysz je w zakładce Zaawansowane elementu.",
+      "rename": "Nazwa klasy: {name}",
+      "usage": "{count, plural, =0 {nieużywana} one {# element} few {# elementy} many {# elementów} other {# elementu}}",
+      "delete": "Usuń klasę {name}",
+      "confirmTitle": "Usunąć klasę {name}?",
+      "confirmBody": "{count, plural, =0 {Żaden element jej nie używa.} one {Używa jej # element; straci jej styl.} few {Używają jej # elementy; stracą jej styl.} many {Używa jej # elementów; stracą jej styl.} other {Używa jej # elementu; stracą jej styl.}}",
+      "confirm": "Usuń klasę",
+      "cancel": "Anuluj",
+      "deleted": "Usunięto klasę {name}.",
+      "renamed": "Zmieniono nazwę klasy na {name}.",
+      "target": "Styl dla",
+      "element": "Ten element",
+      "targetNote": "Zmieniasz klasę {name}: {count, plural, one {ma ją # element} few {mają ją # elementy} many {ma ją # elementów} other {ma ją # elementu}}."
+    },
+    "customCss": {
+      "block": "Własny CSS",
+      "page": "CSS strony",
+      "blockHint": "Deklaracje (color: red;) albo reguły, w których & to ten element. CSS dla: {device}; działa też na innych urządzeniach, chyba że je nadpiszą.",
+      "pageHint": "Reguły dla całej strony; body, html i :root oznaczają stronę. Style elementów wygrywają z CSS strony. Bez url(), @import i @font-face.",
+      "problems": "{count, plural, one {# problem} few {# problemy} many {# problemów} other {# problemu}}: te części nie trafią na stronę.",
+      "problem": {
+        "syntax": "Linia {line}: błąd składni.",
+        "atRule": "Linia {line}: reguła {subject} jest niedozwolona.",
+        "property": "Linia {line}: właściwość „{subject}” jest nieznana lub niedozwolona.",
+        "value": "Linia {line}: wartość „{subject}” jest niepoprawna lub niedozwolona (bez url() i podobnych).",
+        "selector": "Linia {line}: selektor „{subject}” wychodzi poza {scope, select, page {stronę} other {element}}.",
+        "unsafe": "Linia {line}: znak < jest niedozwolony.",
+        "length": "CSS jest dłuższy niż {subject} znaków.",
+        "count": "Linia {line}: za dużo reguł (najwięcej {subject}).",
+        "complexity": "Linia {line}: zbyt złożone ({subject})."
+      }
     }
   },
   "media": {

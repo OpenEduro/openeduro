@@ -55,11 +55,10 @@ test.describe('the style panel', () => {
     await expect(tabs.getByRole('tab', { name: 'Styl' })).toHaveAttribute('aria-selected', 'true');
 
     await tabs.getByRole('tab', { name: 'Zaawansowane' }).click();
-    await expect(
-      page
-        .getByRole('tabpanel', { name: 'Zaawansowane' })
-        .getByText('Ten element nie ma ustawień HTML.'),
-    ).toBeVisible();
+    // Every block has its classes and its own CSS there (B4).
+    const advancedTab = page.getByRole('tabpanel', { name: 'Zaawansowane' });
+    await expect(advancedTab.getByRole('group', { name: 'Klasy' })).toBeVisible();
+    await expect(advancedTab.getByRole('textbox', { name: 'Własny CSS' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kopiuj style' })).toBeVisible();
   });
 

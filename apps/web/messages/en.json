@@ -1558,8 +1558,7 @@
       "empty": "Copy another element's styles first."
     },
     "advanced": {
-      "html": "HTML",
-      "none": "This element has no HTML settings."
+      "html": "HTML"
     },
     "insert": {
       "action": "Insert: {block}",
@@ -1578,6 +1577,56 @@
     "a11y": {
       "previewTitle": "Page preview",
       "zoom": "Preview zoom"
+    },
+    "classes": {
+      "label": "Classes",
+      "hint": "A class is a style shared by many elements. An element's own style wins over its classes.",
+      "none": "This element has no classes.",
+      "remove": "Remove the class from the element: {name}",
+      "choose": "The page's class",
+      "add": "Add the class",
+      "noneLeft": "This element already has all the page's classes.",
+      "newName": "Name of a new class",
+      "create": "Create and add",
+      "nameRequired": "Type a name for the class.",
+      "nameTaken": "A class with this name already exists.",
+      "limit": "The page already has {max} classes.",
+      "perBlockLimit": "The element already has {max} classes.",
+      "added": "Class {name} added.",
+      "removed": "Class {name} removed from the element.",
+      "created": "Class {name} created.",
+      "pageTitle": "The page's classes",
+      "pageNone": "The page has no classes yet. Create them on an element's Advanced tab.",
+      "rename": "Name of the class: {name}",
+      "usage": "{count, plural, =0 {not used} one {# element} other {# elements}}",
+      "delete": "Delete the class {name}",
+      "confirmTitle": "Delete the class {name}?",
+      "confirmBody": "{count, plural, =0 {No element uses it.} one {# element uses it and will lose its style.} other {# elements use it and will lose its style.}}",
+      "confirm": "Delete the class",
+      "cancel": "Cancel",
+      "deleted": "Class {name} deleted.",
+      "renamed": "Class renamed to {name}.",
+      "target": "Style for",
+      "element": "This element",
+      "targetNote": "You are changing the class {name}: {count, plural, one {# element has it} other {# elements have it}}."
+    },
+    "customCss": {
+      "block": "Custom CSS",
+      "page": "Page CSS",
+      "blockHint": "Declarations (color: red;) or rules where & is this element. CSS for: {device}; it applies on other devices too unless they override it.",
+      "pageHint": "Rules for the whole page; body, html and :root mean the page. Elements' styles win over the page's CSS. No url(), @import or @font-face.",
+      "problems": "{count, plural, one {# problem} other {# problems}}: these parts will not reach the page.",
+      "problem": {
+        "syntax": "Line {line}: a syntax error.",
+        "atRule": "Line {line}: the rule {subject} is not allowed.",
+        "property": "Line {line}: the property \"{subject}\" is unknown or not allowed.",
+        "value": "Line {line}: the value of \"{subject}\" is wrong or not allowed (no url() and the like).",
+        "selector": "Line {line}: the selector \"{subject}\" reaches outside the {scope, select, page {page} other {element}}.",
+        "unsafe": "Line {line}: the character < is not allowed.",
+        "length": "The CSS is longer than {subject} characters.",
+        "count": "Line {line}: too many rules (at most {subject}).",
+        "complexity": "Line {line}: too complex ({subject})."
+      }
     }
   },
   "media": {

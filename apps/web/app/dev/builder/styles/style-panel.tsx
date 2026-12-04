@@ -66,7 +66,7 @@ import {
   TransformControl,
   TransitionsControl,
 } from './list-controls';
-import { setLiveStyles } from './live-styles';
+import { blockPatch, setLivePatch, type LivePatch } from './live-styles';
 import { useEditedDevice, useEditedState, usePanelState, usePuck } from './panel-state';
 
 /** The box model's properties: one drawing edits the three (`box-model.tsx`). */
@@ -149,8 +149,8 @@ const CONTROLS: Controls = {
 };
 
 interface FieldContext {
-  /** The selected block, whose styles the preview shows while a value moves. */
-  id: string | undefined;
+  /** How the preview shows these styles while a value still moves (a colour being picked). */
+  preview: ((styles: Styles) => LivePatch) | undefined;
   styles: Styles;
   base: Declarations;
   device: Device;
@@ -160,7 +160,7 @@ interface FieldContext {
 
 function PropertyField<P extends FieldProperty>({
   property,
-  id,
+  preview,
   styles,
   base,
   device,
@@ -195,10 +195,10 @@ function PropertyField<P extends FieldProperty>({
         value={resolved?.value ?? baseValue}
         onChange={(next) => {
           onChange(withStyle(styles, device, state, property, next));
-          setLiveStyles(null);
+          setLivePatch(null);
         }}
         onLiveChange={(next) => {
-          if (id) setLiveStyles({ id, styles: withStyle(styles, device, state, property, next) });
+          if (preview) setLivePatch(preview(withStyle(styles, device, state, property, next)));
         }}
         onEditStart={() => {
           before.current = styles;
@@ -289,7 +289,10 @@ export function StylesField({
   base,
   value,
   onChange,
+  preview,
 }: {
+  /** How the preview shows the styles while a value moves; by default, as the selected block's. */
+  preview?: (styles: Styles) => LivePatch;
   properties: readonly PropertyName[];
   /** The block's base look (`BASE_LOOK`), as `builder.css` gives it. */
   base: Declarations;
@@ -310,8 +313,15 @@ export function StylesField({
     return typeof selected === 'string' ? selected : undefined;
   });
   // A value left moving (another block selected, the panel closed) is not previewed any more.
-  useEffect(() => () => setLiveStyles(null), [id]);
-  const context: FieldContext = { id, styles, base, device, state, onChange };
+  useEffect(() => () => setLivePatch(null), [id]);
+  const context: FieldContext = {
+    preview: preview ?? (id ? (next) => blockPatch(id, { styles: next }) : undefined),
+    styles,
+    base,
+    device,
+    state,
+    onChange,
+  };
   return (
     // Keyed by the block: a field's draft or chosen unit never carries over to another block.
     <div key={id ?? 'none'} className="-mx-4 flex flex-col border-b border-border">

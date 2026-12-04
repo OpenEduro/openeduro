@@ -1,10 +1,12 @@
 'use client';
 
-import { Button, Tabs } from '@openeduro/ui';
+import { Button, Select, Tabs } from '@openeduro/ui';
 import { useGetPuck } from '@puckeditor/core';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
+import { blockClassIds, sanitizeClasses } from '../../../lib/page-styles/classes';
 import { pasteStyles, sanitizeStyles } from '../../../lib/page-styles/model';
+import { ClassStylesField } from './classes-fields';
 import type { BlockType } from './blocks';
 import { STYLE_PROPERTIES } from './editor-config';
 import { HeadingOutlinePanel } from './editor-fields';
@@ -25,6 +27,46 @@ const TABS: readonly PanelTab[] = ['content', 'style', 'advanced'];
 interface ItemSelector {
   index: number;
   zone?: string;
+}
+
+/** Whose styles the "Styl" tab edits: the element's own or one of its classes (B4). Only shown with classes. */
+function StyleTarget({
+  classIds,
+  target,
+  onChange,
+}: {
+  classIds: string[];
+  target: string | null;
+  onChange: (classId: string | null) => void;
+}) {
+  const t = useTranslations('web.builder');
+  const fieldId = useId();
+  const names = usePuck((puck) => {
+    const root = puck.appState.data.root as { props?: Record<string, unknown> };
+    return root.props?.classes;
+  });
+  if (classIds.length === 0) return null;
+  const classes = sanitizeClasses(names);
+  return (
+    <div className="mb-4 flex flex-col gap-1">
+      <label htmlFor={fieldId} className="text-sm font-medium text-text-primary">
+        {t('classes.target')}
+      </label>
+      <Select
+        id={fieldId}
+        value={target ?? ''}
+        className="h-8 text-sm"
+        onChange={(event) => onChange(event.target.value || null)}
+      >
+        <option value="">{t('classes.element')}</option>
+        {classIds.map((id) => (
+          <option key={id} value={id}>
+            {classes.find((item) => item.id === id)?.name ?? id}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
 }
 
 /** Copying a block's styles and pasting them onto another block (B3). */
@@ -110,23 +152,40 @@ export function PanelFields({
   itemSelector?: ItemSelector | null;
 }) {
   const t = useTranslations('web.builder');
-  const { tab, setTab } = usePanelState();
+  const { tab, setTab, styleTarget, setStyleTarget } = usePanelState();
   const type = usePuck((puck) => puck.selectedItem?.type);
+  const selectedId = usePuck((puck) => puck.selectedItem?.props.id);
+  const blockClasses = usePuck((puck) => puck.selectedItem?.props.classes);
+  const pageClasses = sanitizeClasses(
+    usePuck(
+      (puck) => (puck.appState.data.root as { props?: Record<string, unknown> }).props?.classes,
+    ),
+  );
+  // Another block's styles start with the element's own.
+  useEffect(() => setStyleTarget(null), [selectedId, setStyleTarget]);
   if (!itemSelector || !isBlockType(type)) {
     return (
       <>
-        <HeadingOutlinePanel />
+        <div className="px-4 pt-4">
+          <HeadingOutlinePanel />
+        </div>
         {children}
       </>
     );
   }
-  const advanced = ADVANCED_FIELDS[type] ?? [];
+  // Classes and custom CSS are every block's HTML and CSS settings (B4).
+  const advanced = [...(ADVANCED_FIELDS[type] ?? []), 'classes', 'css'];
+  // Only classes the page still has: an id left from an undo or a stored page is not offered.
+  const classIds = blockClassIds(blockClasses, new Set(pageClasses.map(({ id }) => id)));
+  const target = styleTarget !== null && classIds.includes(styleTarget) ? styleTarget : null;
   const named = Object.entries(fields);
   const content = named.filter(([name]) => name !== 'styles' && !advanced.includes(name));
   const html = named.filter(([name]) => advanced.includes(name));
   return (
     <>
-      <HeadingOutlinePanel />
+      <div className="px-4 pt-4">
+        <HeadingOutlinePanel />
+      </div>
       <Tabs
         label={t('tabs.label')}
         value={tab}
@@ -147,8 +206,9 @@ export function PanelFields({
             label: t('tabs.style'),
             content: (
               <div className="px-4">
+                <StyleTarget classIds={classIds} target={target} onChange={setStyleTarget} />
                 <StateSwitcher />
-                {fields.styles}
+                {target ? <ClassStylesField key={target} classId={target} /> : fields.styles}
               </div>
             ),
           },
@@ -157,11 +217,7 @@ export function PanelFields({
             label: t('tabs.advanced'),
             content: (
               <div className="flex flex-col">
-                {html.length > 0 ? (
-                  fieldsOf(html)
-                ) : (
-                  <p className="px-4 pb-4 text-sm text-text-secondary">{t('advanced.none')}</p>
-                )}
+                {fieldsOf(html)}
                 <StyleClipboard type={type} />
               </div>
             ),
