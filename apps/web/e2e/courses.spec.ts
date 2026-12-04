@@ -158,7 +158,7 @@ test('a new course: inline errors, a taken address and a copy of another course'
   await expect(page.getByText('Kurs online · szkic · 0 modułów · 0 lekcji')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Dodaj pierwszy moduł' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Sekcje kursu' }).getByRole('link')).toHaveText(
-    ['Program', 'Ustawienia'],
+    ['Program', 'Kursanci', 'Ustawienia'],
   );
   await addModule(page, 'Moduł 1 · Fundamenty');
   await addLesson(page, 'Moduł 1 · Fundamenty', 'Skąd bierze się niepewność');
