@@ -54,6 +54,7 @@ describe('organization profile (Onboarding mockups, ADR 0014)', () => {
       currency: 'PLN',
       timeZone: 'Europe/Warsaw',
       brandColor: null,
+      logoFileId: null,
       setupListHidden: false,
       deletionDueAt: null,
     });

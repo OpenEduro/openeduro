@@ -203,7 +203,7 @@ export function NewCourseForm({
                 // Nothing to copy on a platform without courses.
                 disabled: start === 'copy' && sources.length === 0,
               }))}
-              className="sm:grid-cols-2"
+              className="sm:grid-cols-3"
             />
           </fieldset>
           {values.start === 'copy' ? (

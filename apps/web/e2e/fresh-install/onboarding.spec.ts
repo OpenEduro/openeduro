@@ -4,11 +4,13 @@ import { totpCode } from '@openeduro/testing/totp';
 import { expect, test, type Page } from '@playwright/test';
 import {
   alertBox,
+  chooseFiles,
   clientIp,
   emailedLink,
   emailedSubject,
   expectAccessible,
   hydrated,
+  pngImage,
 } from '../support';
 
 // PLAN items 1.6 and 1.7 on an empty installation: a second server with its own database, because the open-source
@@ -138,6 +140,26 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   const preview = page.getByRole('region', { name: 'Podgląd strony kursanta' });
   await expect(preview).toContainText(PLATFORM.name);
   await expect(preview.getByText('Kontynuuj lekcję')).toBeVisible();
+
+  // The logo (PLAN 2.2): a PNG or SVG of at least 256×256 px, checked by the server, shown in the preview.
+  const uploadLogo = page.getByRole('button', { name: 'Wgraj logo' });
+  await expect(uploadLogo).toHaveAccessibleDescription('SVG lub PNG, min. 256×256 px, do 2 MB');
+  await chooseFiles(page, uploadLogo, {
+    name: 'male-logo.png',
+    mimeType: 'image/png',
+    buffer: pngImage(100, 100),
+  });
+  await expect(alertBox(page)).toHaveText('Logo musi być plikiem PNG lub SVG, min. 256×256 px.');
+  await chooseFiles(page, uploadLogo, {
+    name: 'logo-akademia.png',
+    mimeType: 'image/png',
+    buffer: pngImage(300, 300),
+  });
+  await expect(page.getByText('logo-akademia.png · 300×300 px')).toBeVisible();
+  await expect(alertBox(page)).toHaveCount(0);
+  const logo = preview.getByRole('img', { name: `Logo platformy ${PLATFORM.name}` });
+  await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(300);
+  await expect(page.getByRole('button', { name: 'Usuń logo' })).toBeVisible();
   await expectAccessible(page, 'brand');
   await page.getByRole('button', { name: 'Dalej' }).click();
 
@@ -148,6 +170,7 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(heading(page)).toHaveText('Język i waluta');
   await page.getByRole('button', { name: 'Wstecz' }).click();
   await expect(color).toHaveValue('#0F766E');
+  await expect(page.getByText('logo-akademia.png · 300×300 px')).toBeVisible();
   await page.getByRole('button', { name: 'Wstecz' }).click();
   await expect(name).toHaveValue(PLATFORM.name);
   await expect(address).toHaveValue(PLATFORM.address);

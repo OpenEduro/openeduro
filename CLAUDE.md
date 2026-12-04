@@ -126,7 +126,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 ## Commands (added as the phases deliver them; keep this list current)
 
 ```
-pnpm dev            # web + worker + postgres + Mailpit (docker compose; email UI on http://localhost:8025)
+pnpm dev            # web + worker + postgres + Mailpit + S3 storage (docker compose; email UI on http://localhost:8025)
 pnpm build
 pnpm lint
 pnpm typecheck
@@ -135,6 +135,7 @@ pnpm test:e2e       # Playwright
 pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migrations, Better Auth tables, job queues; then app role login
 pnpm db:migration <module> <Name>   # a module's next migration, generated from its entities on a throwaway test database (ADR 0023)
 pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!) + demo data of installed modules, local only
+pnpm storage:setup  # creates the S3_BUCKET if missing and allows uploads from BETTER_AUTH_URL (CORS); once per bucket (ADR 0025)
 ```
 
 ## Conventions

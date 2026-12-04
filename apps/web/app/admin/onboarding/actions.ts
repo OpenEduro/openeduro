@@ -2,6 +2,7 @@
 
 import { tenantIdOf } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
+import { abortUpload, completeUpload, startUpload, type UploadTarget } from '@openeduro/files';
 import {
   ABOUT_SCHEMA,
   BRAND_SCHEMA,
@@ -11,11 +12,17 @@ import {
   saveBrand,
   saveLocaleSettings,
   saveSeller,
+  setLogo,
   type AboutInput,
 } from '@openeduro/organization';
 import { headers } from 'next/headers';
+import { z } from 'zod';
 import { getAuth } from '../../../lib/auth';
+import { getBus } from '../../../lib/bus';
 import { getOrm } from '../../../lib/db';
+import { getStorage, usage } from '../../../lib/media';
+import { mediaNotice, type LogoView, type MediaResult } from '../../../lib/media-forms';
+import { logoView } from './logo-view';
 import {
   brandErrors,
   localeErrors,
@@ -195,4 +202,75 @@ export async function saveSellerStep(values: SellerValues): Promise<StepResult> 
   const seller = SELLER_SCHEMA.safeParse(sellerPayload(input));
   if (!seller.success) return UNEXPECTED;
   return inTenant(tenantId, (context) => saveSeller(context, seller.data));
+}
+
+const PICKED_LOGO = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
+const FILE_ID = z.string().max(100);
+
+/** Runs a logo change for the platform; a module's refusal becomes its notice, anything else is logged by kind. */
+async function inLogo<T>(
+  work: (context: TenantContext) => Promise<MediaResult<T>>,
+): Promise<MediaResult<T>> {
+  const tenantId = await managedTenant();
+  if (!tenantId) return { ok: false, notice: 'unexpected' };
+  try {
+    return await withTenant(await getOrm(), tenantId, (em) => work({ em, tenantId }));
+  } catch (error) {
+    const notice = mediaNotice(error);
+    if (notice === 'unexpected') console.error('Changing the logo failed:', errorKind(error));
+    return { ok: false, notice };
+  }
+}
+
+/** "Wgraj logo" (mockup Onboarding3, step "Marka"): the signed request the browser sends the logo with. */
+export async function startLogoUploadAction(
+  picked: unknown,
+): Promise<MediaResult<{ fileId: string; target: UploadTarget }>> {
+  const input = PICKED_LOGO.safeParse(picked);
+  if (!input.success) return { ok: false, notice: 'unexpected' };
+  return inLogo(async (context) => {
+    const plan = await startUpload(context, getStorage(), usage, {
+      purpose: 'logo',
+      ...input.data,
+    });
+    if (plan.method !== 'single') return { ok: false, notice: 'unexpected' };
+    return { ok: true, value: { fileId: plan.fileId, target: plan.target } };
+  });
+}
+
+/**
+ * The logo arrived: the files module checks it is a safe PNG or SVG of at least 256×256 px, and it becomes the
+ * platform's logo (the previous one is discarded).
+ */
+export async function completeLogoUploadAction(fileId: unknown): Promise<MediaResult<LogoView>> {
+  const id = FILE_ID.safeParse(fileId);
+  if (!id.success) return { ok: false, notice: 'unexpected' };
+  const events = await getBus();
+  return inLogo(async (context) => {
+    const completed = await completeUpload(context, getStorage(), id.data);
+    // The refused file is already deleted: answer, so that the transaction commits.
+    if (!completed.ok) return { ok: false, notice: 'invalidFile' };
+    await setLogo(context, events, id.data);
+    const logo = await logoView(context, id.data);
+    return logo ? { ok: true, value: logo } : { ok: false, notice: 'unexpected' };
+  });
+}
+
+/** A logo transfer that failed: what storage received of it is deleted. */
+export async function abortLogoUploadAction(fileId: unknown): Promise<MediaResult> {
+  const id = FILE_ID.safeParse(fileId);
+  if (!id.success) return { ok: false, notice: 'unexpected' };
+  return inLogo(async (context) => {
+    await abortUpload(context, getStorage(), id.data);
+    return { ok: true, value: null };
+  });
+}
+
+/** "Usuń" next to the logo: the platform shows its initial again. */
+export async function removeLogoAction(): Promise<MediaResult> {
+  const events = await getBus();
+  return inLogo(async (context) => {
+    await setLogo(context, events, null);
+    return { ok: true, value: null };
+  });
 }

@@ -1,4 +1,5 @@
-import type { TenantContext } from '@openeduro/platform';
+import { discardFile, requireReadyFile } from '@openeduro/files';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { OrganizationProfile } from './entity';
 import { getSeller } from './seller';
@@ -55,6 +56,8 @@ export interface Profile {
   timeZone: string | null;
   /** #RRGGBB in capitals; white text on it has at least AA contrast. */
   brandColor: string | null;
+  /** The logo (an uploaded PNG or SVG in the files module); null without one. */
+  logoFileId: string | null;
   /** The creator hid the "Dokończ konfigurację" list on the dashboard. */
   setupListHidden: boolean;
   /** When the scheduled deletion runs; null when none is scheduled (ADR 0015). */
@@ -85,6 +88,7 @@ export async function getProfile(context: TenantContext): Promise<Profile> {
     timeZone: row?.timeZone ?? null,
     // It ends up in inline styles; only a #RRGGBB value written through BRAND_SCHEMA is handed out.
     brandColor: row?.brandColor && isHexColor(row.brandColor) ? row.brandColor : null,
+    logoFileId: row?.logoFileId ?? null,
     setupListHidden: Boolean(row?.setupListHiddenAt),
     deletionDueAt: row?.deletionDueAt ? new Date(row.deletionDueAt) : null,
   };
@@ -164,6 +168,27 @@ export async function saveBrand(context: TenantContext, input: BrandInput): Prom
     { tenantId: context.tenantId, brandColor },
     { onConflictFields: ['tenantId'], onConflictMergeFields: ['brandColor'] },
   );
+}
+
+/**
+ * Sets the platform's logo (onboarding brand step, ADR 0014): an uploaded, checked logo of the files module, or null
+ * to remove it. The logo it replaces is discarded.
+ */
+export async function setLogo(
+  context: TenantContext,
+  events: EventBus,
+  fileId: string | null,
+): Promise<void> {
+  if (fileId) await requireReadyFile(context, fileId, 'logo');
+  const row = await context.em.findOne(OrganizationProfile, { tenantId: context.tenantId });
+  const previous = row?.logoFileId ?? null;
+  if (previous === fileId) return;
+  await context.em.upsert(
+    OrganizationProfile,
+    { tenantId: context.tenantId, logoFileId: fileId },
+    { onConflictFields: ['tenantId'], onConflictMergeFields: ['logoFileId'] },
+  );
+  if (previous) await discardFile(context, events, previous);
 }
 
 /** "Ukryj" on the dashboard's setup list: remembered for the platform, not the browser. */

@@ -169,12 +169,10 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 
 ### 2.2 Video and files
 
-- [ ] **Video module.**
-  - Adapter interface with the Bunny Stream implementation: resumable direct upload (TUS), status webhooks with signature verification, signed playback.
-  - Watch-hour counter per tenant. The creator can also choose their own Bunny or Cloudflare account.
-  - Open item: one Bunny library per tenant vs a shared library.
-- [ ] **File storage** (S3-compatible): lesson audio and attachments, the logo in the Brand step (ADR 0014).
-- [ ] **Screens.** `LessonEditor` upload states, `SettingsVideo`; the "Kurs wideo" template in `NewCourse`.
+- [x] **Video module.** Adapter interface with two providers (ADR 0025): the installation's storage (MP4/WebM without adaptive bitrate, the default) and Bunny Stream: resumable direct upload (TUS), status webhooks with signature verification, signed playback, watch hours from the library's statistics. One Bunny library per platform, the creator's own (developer's decision); its keys are sealed with `ENCRYPTION_KEY`.
+- [x] **File storage** (S3-compatible, SeaweedFS locally): lesson audio and files to download, the logo in the Brand step (ADR 0014), stored videos; signed uploads and downloads, background deletion.
+- [x] **Screens.** `LessonEditor` upload states, `SettingsVideo`; the "Kurs wideo" template in `NewCourse`.
+- Moved (developer's decisions): the creator's own Cloudflare Stream account, captions and moving videos to another provider come with "Video extras" (Phase 7); the hosted edition's "OpenEduro" option and spending cap live in its own repository.
 
 ### 2.3 Student area
 
@@ -261,13 +259,14 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 - [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them. Invitations ask the usage limits extension point for a `seat`, and Better Auth's default caps (100 members, 100 pending invitations per organization) are set for the open-source app (ADR 0018).
 - [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
 - [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required. Ship third-party licence notices, including the LGPL-3.0 notice for libvips (used by sharp).
+- [ ] **Video extras** (from 2.2, ADR 0025): the Cloudflare Stream adapter (the creator's own account), captions, moving existing videos when the provider changes, and a clean-up of uploads that were never finished.
 - [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
 
 ---
 
 ## Open items (resolve before the phase that needs them)
 
-- Bunny library per tenant vs shared. Needed in 2.
+- Bunny library per tenant vs shared. Settled in 2.2: one library per platform (ADR 0025).
 - Puck per-device controls feasibility. Settled in 1.9.
 - **Legal:**
   - CLA text (blocks the first external contribution);

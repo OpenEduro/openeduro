@@ -28,6 +28,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0022](0022-builder-elements-and-rich-text.md)           | Builder elements, safe rich text and editing in place                 | Accepted                                              |
 | [0023](0023-courses-search-and-generated-migrations.md)  | Courses, module search and generated migrations                       | Accepted                                              |
 | [0024](0024-builder-style-panel.md)                      | Builder style panel and an accessible editor                          | Accepted                                              |
+| [0025](0025-video-and-file-storage.md)                   | Video and file storage                                                | Accepted                                              |
 | [0026](0026-builder-classes-and-custom-css.md)           | Builder classes and custom CSS                                        | Accepted                                              |
 
 ## Writing a new ADR

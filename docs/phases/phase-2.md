@@ -89,3 +89,50 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - 2.3: enrolments (access duration, prerequisite, capacity, `CourseStudents`), release and completion applied, lesson content in the builder after 1.10 B3, the "Pierwszy kurs" onboarding step.
   - Course deletion and archiving once mocked up; filter chips on the list; per-member course roles with the team (Phase 7).
   - After merging: run `pnpm db:migrate` (new tables and renamed policies), then restart `pnpm dev`.
+
+## 2026-12-04 — 2.2 Video and files
+
+- **Item:** 2.2. Developer's decisions while planning (ADR 0025): one Bunny library per platform; Cloudflare Stream later; the installation's storage as the open-source default instead of the mockup's "OpenEduro (w planie)"; five Bunny fields instead of three; earlier videos stay at their provider when it changes; on a platform's deletion its files go, videos in the creator's own Bunny library stay there; a separate `ENCRYPTION_KEY`; SeaweedFS for local S3; Uppy for uploads; watch hours from Bunny's statistics.
+- **Change:** PR (this branch, `feat/2.2-video-files`).
+- **Built:**
+  - `@openeduro/files` (`modules/files`): table `stored_file`; S3 storage (`createS3Storage`, `S3_*`); uploads straight from the browser with the size and type signed, single uploads copied once checked, multipart for videos with parts of a fixed size, joined from storage's list; the logo checked as a PNG or a safe SVG of at least 256×256 px; signed downloads as attachments; discarding with a background job (`files.file-discarded`); a platform's files deleted by prefix; `pnpm storage:setup` (bucket and CORS).
+  - `@openeduro/video` (`modules/video`): tables `video_settings`, `video_account`, `video`; a provider adapter with the storage provider (the default) and Bunny Stream (signed TUS tickets, the signed player, webhooks verified with the read-only key and the state read back from the API, a video's state never moving back, watch hours from the statistics); Bunny keys sealed with `ENCRYPTION_KEY`, checked against Bunny before saving, asked again when they no longer open; another library refused while the saved one's videos are in lessons; background deletion (`video.video-discarded`); `BUNNY_STREAM_API_URL` for the e2e stub, on this machine only.
+  - `@openeduro/courses`: a lesson's video, audio and files to download (`course_lesson_file`, at most 20), released when no lesson uses them (a course copy shares them) under a per-platform advisory lock; the "Kurs wideo" start; `deleteLesson`/`deleteModule` take the event bus; the export lists each lesson's media.
+  - `@openeduro/organization`: the logo (`logoFileId`, `setLogo`).
+  - `@openeduro/platform`: `createSecretBox`/`secretBoxFromEnv` (AES-256-GCM bound to a context).
+  - `@openeduro/app`: the files and video modules installed; the deletion job deletes the platform's files first; `pnpm storage:setup`.
+  - `apps/web`:
+    - the lesson editor's video (five states, resumable upload, processing refreshed while open, preview), audio and files to download (mockup `LessonEditor`); `/admin/settings/video` (`SettingsVideo`); "Kurs wideo" in `NewCourse`; the logo in the onboarding brand step; `files` and `videos` in the data export;
+    - `POST /api/webhooks/video/bunny/[tenantId]`; `lib/media.ts`; Uppy's TUS client (`@uppy/core` 6.3.2, `@uppy/tus` 6.0.1, MIT) for Bunny and the app's own part uploader for storage;
+    - one database connection per bundle of the entities (route handlers are bundled apart from pages).
+  - Infrastructure: SeaweedFS (`chrislusf/seaweedfs:4.56`, Apache-2.0) in docker compose and CI (through `scripts/ci/local.sh`), its own e2e bucket, a Bunny stub server for e2e (`extraServers` in the Playwright config), more heap for the type-aware lint.
+  - ADR 0025; PLAN 2.2 ticked, "Video extras" added to Phase 7, the open item on Bunny libraries settled; CLAUDE.md lists `pnpm storage:setup`; `.env.example` has `ENCRYPTION_KEY` and `S3_*`.
+- **Tests:**
+  - `modules/files/test` (rules, image checks, uploads against SeaweedFS: signed sizes and types, multipart sizes and joins, link reuse, the logo, discarding, prefix deletion, isolation), `modules/video/test` (Bunny signatures, states and client against an in-memory fake; settings, both providers, webhooks, playback, discarding, watch hours, isolation), `modules/courses/test/media.test.ts` (media, releases, copies, the template, the lock), `modules/organization/test/logo.test.ts`, `packages/platform/test/secrets.test.ts`, `packages/app/test/platform-deletion.test.ts` (files deleted with the platform); the drift and generic isolation tests cover the new tables.
+  - `apps/web/lib/media-forms.test.ts`, `course-forms.test.ts`.
+  - E2E: `apps/web/e2e/media.spec.ts` (a stored video uploaded and played, replacing it, files to download and audio, refused files, the video template, the video settings with the Bunny stub, the webhook route), `e2e/fresh-install/onboarding.spec.ts` (the logo), `dashboard-account.spec.ts`.
+
+  Written first and seen failing, in RED commits, except the screens, whose e2e was written with them.
+  - Manual: `docs/test-cases/2.2-video-files.md` TC-2.2-01 … 08 (a real Bunny library: TC-2.2-04, 05).
+
+- **Review** (`security-reviewer` and `typescript-reviewer` on the modules, `security-reviewer` and `react-reviewer` on the screens); no critical or high security findings.
+  - **Fixed:**
+    - a multipart upload could store more than it announced (and was counted for); parts now have a fixed, signed size and are joined only when they add up;
+    - a single upload's link could replace a checked logo afterwards; uploads now land on their own key and are copied once checked; links live 15 minutes;
+    - the SVG check missed namespaced scripts, animations and character references; file names kept direction overrides and could be cut inside a character; GCM accepted short tags;
+    - a shared video or file could be discarded while another lesson attached it (no lock across courses);
+    - changing the Bunny library re-pointed earlier videos at the new one; a late webhook could move a ready video back; keys that no longer opened locked the settings; the files module's errors reached video callers unmapped; a Bunny video created for a failed start was never deleted;
+    - the webhook buffered a chunked body before its size check and told platforms without a library apart;
+    - `BUNNY_STREAM_API_URL` would have sent creators' keys to any address in production;
+    - the webhook route failed in production (entities of another bundle); `turbo.json` did not pass the storage settings to e2e;
+    - the screens' review findings (uploads aborted, cancelled and guarded, focus after actions, announcements, retries, polling) — see the commits after the review.
+  - **Accepted (ADR 0025):** unfinished uploads stay until a clean-up job exists; a closed tab means picking the same file again; a stored video's playback link lives 6 hours; Bunny's watch-time unit is checked by hand; Bunny videos do not count against the storage limit; members who are not owners or admins see the lesson editor's media and the video settings (they change nothing, as in 2.1).
+- **Deviations:**
+  - `SettingsVideo` without "OpenEduro (w planie)", the spending cap and Cloudflare; five Bunny fields; Bunny's refusals as an alert above the form; the webhook address to copy; the switching text says earlier videos keep playing.
+  - `LessonEditor`: no captions line; a player and "Czas trwania" instead of the thumbnail; "Materiały do pobrania" as its own card (no content card yet); the processing hint says the state refreshes itself instead of a notification; a failed video names Bunny's error code only when it is known; resuming after a closed tab means picking the same file again.
+  - "Kurs wideo" promises no quiz (quizzes come later).
+  - `@uppy/aws-s3` is not used: its version 6 sends multipart requests to storage itself.
+- **Follow-ups:**
+  - 2.3: the student player (signed playback for students, watch hours of stored videos), files to download for students, the logo on the platform's pages.
+  - Phase 7 "Video extras": Cloudflare Stream, captions, moving videos to another provider, cleaning up unfinished uploads.
+  - After merging: add `ENCRYPTION_KEY` and the `S3_*` settings from `.env.example` to `.env`, run `pnpm install`, `pnpm db:migrate` (new tables and columns) and `pnpm storage:setup`, then restart `pnpm dev` (it starts SeaweedFS).

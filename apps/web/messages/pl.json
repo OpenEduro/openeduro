@@ -271,7 +271,15 @@
       "contrastUnknown": "Kontrast z białym tekstem: —",
       "preview": "Podgląd strony kursanta",
       "previewText": "Tak zobaczą to kursanci",
-      "previewButton": "Kontynuuj lekcję"
+      "previewButton": "Kontynuuj lekcję",
+      "logoUpload": "Wgraj logo",
+      "logoRules": "SVG lub PNG, min. 256×256 px, do 2 MB",
+      "logoFile": "{name} · {width}×{height} px",
+      "logoRemove": "Usuń",
+      "logoRemoveLabel": "Usuń logo",
+      "logoAlt": "Logo platformy {name}",
+      "logoInvalid": "Logo musi być plikiem PNG lub SVG, min. 256×256 px.",
+      "logoTooLarge": "Logo może mieć najwyżej 2 MB."
     },
     "locale": {
       "language": "Język domyślny",
@@ -493,7 +501,58 @@
     "subtitle": "Twoje dane należą do Ciebie — eksport w każdej chwili",
     "nav": "Sekcje ustawień",
     "sections": {
-      "data": "Dane i RODO"
+      "data": "Dane i RODO",
+      "video": "Wideo"
+    },
+    "video": {
+      "title": "Wideo",
+      "operator": "Operator wideo",
+      "source": "Skąd odtwarzamy wideo",
+      "providers": {
+        "storage": {
+          "title": "Własny magazyn (MP4)",
+          "description": "pliki z magazynu tej instalacji, bez dopasowania jakości"
+        },
+        "bunny": {
+          "title": "Własne konto Bunny",
+          "description": "płacisz Bunny bezpośrednio"
+        }
+      },
+      "libraryId": "ID biblioteki",
+      "cdnHost": "Host CDN",
+      "cdnHostPlaceholder": "vz-xxxx.b-cdn.net",
+      "apiKey": "Klucz API biblioteki",
+      "apiKeyHint": "Klucze zapisujemy zaszyfrowane. Włącz w Bunny „Embed view token authentication”.",
+      "readOnlyKey": "Klucz API tylko do odczytu",
+      "readOnlyKeyHint": "Podpisuje webhooki.",
+      "tokenKey": "Klucz uwierzytelniania tokenem",
+      "tokenKeyHint": "Security → „Embed view token authentication”.",
+      "keySaved": "Klucz jest zapisany — zostaw puste, aby go nie zmieniać.",
+      "webhook": "Adres webhooka",
+      "webhookHint": "Wklej go w Bunny w ustawieniach biblioteki (Webhook URL), aby stan filmów aktualizował się sam.",
+      "copy": "Kopiuj adres",
+      "copied": "Skopiowano adres webhooka.",
+      "copyFailed": "Nie udało się skopiować. Zaznacz adres w polu i skopiuj go ręcznie.",
+      "watchHours": "Godziny oglądania: {hours, number} {month, select, 1 {w styczniu} 2 {w lutym} 3 {w marcu} 4 {w kwietniu} 5 {w maju} 6 {w czerwcu} 7 {w lipcu} 8 {w sierpniu} 9 {we wrześniu} 10 {w październiku} 11 {w listopadzie} other {w grudniu}}",
+      "switching": "Zmiana operatora nie przenosi istniejących filmów: zostają u poprzedniego i dalej się odtwarzają. Nowe filmy trafią do wybranego.",
+      "cancel": "Anuluj",
+      "save": "Zapisz zmiany",
+      "saved": "✓ Zapisano zmiany",
+      "errors": {
+        "required": "To pole jest wymagane.",
+        "libraryId": "ID biblioteki to liczba (3–10 cyfr).",
+        "cdnHost": "Format: vz-xxxx.b-cdn.net",
+        "apiKeyRequired": "Wklej klucz API biblioteki.",
+        "readOnlyKeyRequired": "Wklej klucz API tylko do odczytu.",
+        "tokenKeyRequired": "Wklej klucz uwierzytelniania tokenem.",
+        "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+        "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+        "libraryInUse": "Ta biblioteka ma już filmy w kursach. Aby zmienić bibliotekę, najpierw usuń je z lekcji.",
+        "invalid": "Sprawdź tę wartość.",
+        "bunnyRejected": "Bunny odrzucił ID biblioteki lub klucz API.",
+        "bunnyUnreachable": "Nie udało się połączyć z Bunny. Spróbuj ponownie za chwilę.",
+        "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+      }
     }
   },
   "privacy": {
@@ -573,6 +632,10 @@
         "empty": {
           "title": "Pusty kurs",
           "description": "zaczynasz od zera"
+        },
+        "video": {
+          "title": "Kurs wideo",
+          "description": "3 moduły, lekcje wideo"
         },
         "copy": {
           "title": "Kopia kursu",
@@ -707,6 +770,7 @@
           "description": "nagranie MP3"
         }
       },
+      "kindLocked": "Typ lekcji zmienisz po zakończeniu wysyłania pliku.",
       "access": "Dostęp i ukończenie",
       "release": "Kiedy dostępna",
       "releases": {
@@ -725,6 +789,55 @@
       "date": "Data udostępnienia",
       "freePreview": "Darmowy podgląd",
       "freePreviewHint": "Lekcja widoczna na stronie sprzedażowej przed zakupem.",
+      "video": {
+        "title": "Wideo",
+        "description": "Odtwarzanie tylko dla kursantów z dostępem (podpisane, krótkotrwałe linki).",
+        "drop": "Przeciągnij plik wideo lub <pick>wybierz z dysku</pick>",
+        "rules": "{types} · do {max} · wysyłka wznawialna",
+        "resumeHint": "Jeśli zamkniesz kartę, wybierz ten sam plik ponownie — wysyłka wznowi się.",
+        "interrupted": "Wysyłka pliku {name} nie została dokończona. Wybierz ten sam plik ponownie — wysyłka wznowi się.",
+        "processing": "Przetwarzanie wideo…",
+        "processingHint": "Tworzymy wersje 1080p / 720p / 480p. Zwykle trwa to kilka minut — stan odświeży się sam.",
+        "ready": "✓ Gotowe",
+        "readyResolutions": "✓ Gotowe · {resolutions}",
+        "duration": "Czas trwania: {duration}",
+        "player": "Podgląd wideo {name}",
+        "replace": "Zamień plik",
+        "replaceTitle": "Zamienić plik wideo?",
+        "replaceDescription": "Obecne wideo zostanie usunięte, gdy zacznie się wysyłanie nowego pliku.",
+        "replaceConfirm": "Wybierz nowy plik",
+        "cancel": "Anuluj",
+        "failed": "Nie udało się przetworzyć pliku.",
+        "failedHint": "Plik jest uszkodzony lub w nieobsługiwanym kodeku. Wyeksportuj go jako MP4 (H.264) i spróbuj ponownie.",
+        "failedCode": "Plik jest uszkodzony lub w nieobsługiwanym kodeku (kod błędu: {code}). Wyeksportuj go jako MP4 (H.264) i spróbuj ponownie.",
+        "retry": "Wyślij ponownie",
+        "announce": {
+          "processing": "Przetwarzanie wideo…",
+          "ready": "Wideo jest gotowe.",
+          "failed": "Nie udało się przetworzyć pliku."
+        }
+      },
+      "audio": {
+        "title": "Audio",
+        "description": "Nagranie odtwarzane tylko kursantom z dostępem (podpisane, krótkotrwałe linki).",
+        "drop": "Przeciągnij nagranie lub <pick>wybierz z dysku</pick>",
+        "rules": "{types} · do {max}",
+        "file": "{name} · {size}",
+        "player": "Odsłuchaj {name}",
+        "replace": "Zamień plik",
+        "remove": "Usuń"
+      },
+      "files": {
+        "title": "Materiały do pobrania",
+        "rules": "{types} · maks. {max} · do {count, plural, one {# pliku} other {# plików}}",
+        "list": "Pliki do pobrania",
+        "file": "{name} · {size}",
+        "remove": "Usuń",
+        "removeFile": "Usuń plik {name}",
+        "dismiss": "Usuń komunikat o pliku {name}",
+        "add": "+ Dodaj plik",
+        "full": "Lekcja ma już {max, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}} — usuń któryś, aby dodać kolejny."
+      },
       "delete": "Usuń lekcję",
       "deleteTitle": "Usunąć lekcję?",
       "deleteDescription": "Lekcja „{title}” zniknie z programu kursu. Tej operacji nie można cofnąć.",
@@ -1514,6 +1627,34 @@
         "count": "Linia {line}: za dużo reguł (najwięcej {subject}).",
         "complexity": "Linia {line}: zbyt złożone ({subject})."
       }
+    }
+  },
+  "media": {
+    "uploading": "{name} · wysyłanie {percent}%",
+    "progress": "Wysyłanie",
+    "sent": "{sent} z {total}",
+    "cancel": "Anuluj wysyłanie",
+    "started": "Wysyłanie pliku {name}…",
+    "finished": "Wysłano plik {name}.",
+    "cancelledFile": "Anulowano wysyłanie pliku {name}.",
+    "problems": {
+      "invalidType": "<file>{name}</file> — nieobsługiwany format. Dozwolone: {types} · maks. {max}.",
+      "tooLarge": "<file>{name}</file> — plik jest za duży. Dozwolone: {types} · maks. {max}.",
+      "empty": "<file>{name}</file> — plik jest pusty."
+    },
+    "notices": {
+      "invalidType": "Nieobsługiwany format pliku.",
+      "tooLarge": "Plik jest za duży.",
+      "invalidFile": "Plik jest uszkodzony albo jego zawartość nie zgadza się z rozszerzeniem.",
+      "notUploaded": "Plik nie dotarł w całości. Spróbuj ponownie.",
+      "notFound": "Tego pliku już nie ma. Odśwież stronę.",
+      "tooManyFiles": "Lekcja ma już {max, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}} — usuń któryś, aby dodać kolejny.",
+      "noAccount": "Konto wideo z Ustawień → Wideo nie działa. Sprawdź klucze Bunny i spróbuj ponownie.",
+      "bunnyUnreachable": "Bunny nie odpowiada. Spróbuj ponownie za chwilę.",
+      "limitReached": "Osiągnięto limit miejsca na pliki w planie.",
+      "uploadFailed": "Wysyłka została przerwana. Sprawdź połączenie i spróbuj ponownie.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "cancelled": "Anulowano wysyłanie."
     }
   }
 }

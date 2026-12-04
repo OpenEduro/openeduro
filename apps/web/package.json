@@ -22,11 +22,15 @@
     "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/design-tokens": "workspace:*",
+    "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/ui": "workspace:*",
+    "@openeduro/video": "workspace:*",
     "@puckeditor/core": "0.24.2",
+    "@uppy/core": "6.3.2",
+    "@uppy/tus": "6.0.1",
     "css-tree": "3.2.1",
     "geist": "^1.9.2",
     "htmlparser2": "^12.0.0",
@@ -50,6 +54,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

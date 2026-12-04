@@ -1,4 +1,4 @@
-export { Course, CourseLesson, CourseModule } from './entity';
+export { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 export { CourseError, type CourseErrorCode } from './errors';
 export {
   createCourse,
@@ -11,6 +11,7 @@ export {
   unpublishCourse,
   updateCourseSettings,
   type CourseDetail,
+  type ExportedCourse,
   type CourseSummary,
   type LessonSummary,
   type ModuleDetail,
@@ -27,6 +28,14 @@ export {
   updateModule,
   type LessonDetail,
 } from './outline';
+export {
+  addLessonFile,
+  lockMedia,
+  removeLessonFile,
+  setLessonAudio,
+  setLessonVideo,
+  type LessonMedia,
+} from './media';
 export { coursesModule } from './module';
 export {
   COURSE_SETTINGS_SCHEMA,

@@ -113,6 +113,17 @@ describe('newCoursePayload', () => {
     });
     expect(NEW_COURSE_SCHEMA.safeParse(payload).success).toBe(true);
   });
+
+  it('sends the video template without a source', () => {
+    const payload = newCoursePayload({ ...NEW_COURSE, start: 'video', sourceId: SOURCE_ID });
+    expect(payload).toEqual({
+      start: 'video',
+      title: 'Asertywna komunikacja',
+      slug: 'asertywna-komunikacja',
+      language: 'pl',
+    });
+    expect(NEW_COURSE_SCHEMA.safeParse(payload).success).toBe(true);
+  });
 });
 
 describe('courseSettingsErrors (mockup CourseSettings)', () => {

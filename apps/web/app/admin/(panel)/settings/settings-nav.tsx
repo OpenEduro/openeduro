@@ -4,8 +4,14 @@ import { cn, Link } from '@openeduro/ui';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
-/** Only sections that exist are listed; brand, payments, team and the rest join with their modules (PLAN 1.7). */
-const SECTIONS = [{ id: 'data', href: '/admin/settings/data' }] as const;
+/**
+ * Only sections that exist are listed, in the mockups' order; brand, payments, team and the rest join with their
+ * modules (PLAN 1.7).
+ */
+const SECTIONS = [
+  { id: 'video', href: '/admin/settings/video' },
+  { id: 'data', href: '/admin/settings/data' },
+] as const;
 
 export function SettingsNav() {
   const t = useTranslations('web.settings');

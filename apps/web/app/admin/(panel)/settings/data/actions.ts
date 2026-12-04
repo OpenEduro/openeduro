@@ -2,6 +2,7 @@
 
 import { exportCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
+import { exportFiles } from '@openeduro/files';
 import {
   cancelDeletion,
   deletionCancelled,
@@ -10,6 +11,7 @@ import {
   exportOrganizationData,
   scheduleDeletion,
 } from '@openeduro/organization';
+import { exportVideos } from '@openeduro/video';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { getAuth } from '../../../../../lib/auth';
@@ -89,7 +91,7 @@ export type ExportResult = { ok: true; filename: string; json: string } | { ok: 
 
 /**
  * "Pobierz dane (JSON)" (PLAN 1.7): the account, the platform, its organization data and its courses with their
- * programs (PLAN 2.1) as one file, for owners and admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
+ * programs (PLAN 2.1), its files and videos (PLAN 2.2) as one file, for owners and admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
  * (ADR 0015). A server action, not a route handler: route handlers are bundled apart from the pages, and the
  * shared ORM would not know their copies of the entity classes.
  */
@@ -108,6 +110,9 @@ export async function exportData(): Promise<ExportResult> {
     return {
       ...(await exportOrganizationData(context)),
       courses: await exportCourses(context),
+      // Names, types and sizes, without links (PLAN 2.2); the files themselves come with the ZIP export (ADR 0015).
+      files: await exportFiles(context),
+      videos: await exportVideos(context),
     };
   });
   const exportedAt = new Date();

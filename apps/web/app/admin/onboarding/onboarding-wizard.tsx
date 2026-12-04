@@ -18,6 +18,7 @@ import {
   type PlatformValues,
   type SellerValues,
 } from '../../../lib/onboarding-forms';
+import type { LogoView } from '../../../lib/media-forms';
 import {
   saveBrandStep,
   saveLocale,
@@ -70,6 +71,8 @@ export interface OnboardingWizardProps {
   platform: PlatformValues | null;
   about: AboutValues | null;
   brandColor: string | null;
+  /** The platform's logo, uploaded at once in the brand step (PLAN 2.2). */
+  logo: LogoView | null;
   seller: SellerValues | null;
 }
 
@@ -85,6 +88,7 @@ export function OnboardingWizard({
   platform,
   about,
   brandColor,
+  logo: savedLogo,
   seller,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
@@ -104,6 +108,7 @@ export function OnboardingWizard({
     color: brandColor ?? DEFAULT_BRAND_COLOR,
   });
   const [brandSaved, setBrandSaved] = useState(brandColor !== null);
+  const [logo, setLogo] = useState(savedLogo);
   const [localeValues, setLocaleValues] = useState<LocaleValues>({
     locale: '',
     currency: '',
@@ -280,6 +285,8 @@ export function OnboardingWizard({
           onChange={change(setBrandValues)}
           errors={errors}
           platformName={platformValues.name.trim()}
+          logo={logo}
+          onLogoChange={setLogo}
         />
       ) : null}
       {step.id === 'locale' ? (

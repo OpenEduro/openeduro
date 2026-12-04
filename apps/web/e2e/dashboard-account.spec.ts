@@ -133,7 +133,7 @@ test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) 
   await expect(page).toHaveTitle('Dane i RODO · OpenEduro');
   await expect(heading(page)).toHaveText('Ustawienia');
   const nav = page.getByRole('navigation', { name: 'Sekcje ustawień' });
-  await expect(nav.getByRole('link')).toHaveText(['Dane i RODO']);
+  await expect(nav.getByRole('link')).toHaveText(['Wideo', 'Dane i RODO']);
   await expect(nav.getByRole('link', { name: 'Dane i RODO' })).toHaveAttribute(
     'aria-current',
     'page',

@@ -25,6 +25,7 @@ const WORKER_READY = /Worker running/;
  * Shared Playwright setup for apps: tests in `./e2e`, run against a production build. With `freshInstall`, the specs
  * in `e2e/fresh-install/` run against a second server with its own, empty database (e.g. onboarding, which only
  * works once per installation), and optionally a worker on that database for what the jobs do (e.g. emails).
+ * `extraServers` start before the tests too, e.g. a stub of an outside API; each is ready once its `url` answers.
  * @param {{
  *   port: number,
  *   startCommand: string,
@@ -34,9 +35,10 @@ const WORKER_READY = /Worker running/;
  *     workerCommand?: string,
  *     env: Record<string, string>,
  *   },
+ *   extraServers?: { command: string, url: string }[],
  * }} options
  */
-export function definePlaywrightConfig({ port, startCommand, freshInstall }) {
+export function definePlaywrightConfig({ port, startCommand, freshInstall, extraServers = [] }) {
   const baseURL = `http://localhost:${port}`;
   const isCI = Boolean(process.env.CI);
   const server = (/** @type {string} */ command, /** @type {string} */ url) => ({
@@ -87,6 +89,7 @@ export function definePlaywrightConfig({ port, startCommand, freshInstall }) {
             },
           ]
         : []),
+      ...extraServers.map((extra) => server(extra.command, extra.url)),
     ],
   });
 }

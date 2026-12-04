@@ -28,6 +28,8 @@ import {
   type PlatformValues,
   type SellerValues,
 } from '../../../lib/onboarding-forms';
+import type { LogoView } from '../../../lib/media-forms';
+import { LogoField } from './logo-field';
 
 // The fields of each onboarding step (mockups Onboarding1–8). Element ids are the field names, so the error
 // summary and the wizard can move the focus to them.
@@ -309,7 +311,13 @@ export function BrandStep({
   onChange,
   errors,
   platformName,
-}: StepProps<BrandValues> & { platformName: string }) {
+  logo,
+  onLogoChange,
+}: StepProps<BrandValues> & {
+  platformName: string;
+  logo: LogoView | null;
+  onLogoChange: (logo: LogoView | null) => void;
+}) {
   const t = useTranslations('web.onboarding.brand');
   const errorText = useOnboardingErrorText();
   const ids = useId();
@@ -318,6 +326,7 @@ export function BrandStep({
   const colorError = errorText(errors.color);
   return (
     <>
+      <LogoField logo={logo} onChange={onLogoChange} />
       <fieldset>
         <legend id={`${ids}-swatches`} className={legendClasses}>
           {t('swatches')}
@@ -371,7 +380,16 @@ export function BrandStep({
         aria-label={t('preview')}
         className="flex flex-col items-start gap-3 rounded-lg border border-border p-5"
       >
-        <strong>{platformName}</strong>
+        <span className="flex items-center gap-2.5">
+          {logo ? (
+            <img
+              src={logo.url}
+              alt={t('logoAlt', { name: platformName })}
+              className="size-7 rounded-md object-contain"
+            />
+          ) : null}
+          <strong>{platformName}</strong>
+        </span>
         <p className="text-sm text-text-secondary">{t('previewText')}</p>
         <span
           // White text on the brand colour is exactly what the contrast check measures.

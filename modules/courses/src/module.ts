@@ -1,15 +1,18 @@
 import { defineModule } from '@openeduro/platform';
 import { searchCourses } from './courses';
-import { Course, CourseLesson, CourseModule } from './entity';
+import { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 import { Migration20261203221502CourseInit } from './migrations/Migration20261203221502CourseInit';
+import { Migration20261204092325LessonMedia } from './migrations/Migration20261204092325LessonMedia';
 
 /** Courses and their program (PLAN 2.1, ADR 0023). Parents first: a platform's deletion removes children first. */
 export const coursesModule = defineModule({
   id: 'courses',
   version: '1.0.0',
-  entities: [Course, CourseModule, CourseLesson],
+  dependsOn: ['files', 'video'],
+  entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
   migrations: [
     { name: 'Migration20261203221502CourseInit', class: Migration20261203221502CourseInit },
+    { name: 'Migration20261204092325LessonMedia', class: Migration20261204092325LessonMedia },
   ],
   search: searchCourses,
 });

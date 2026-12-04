@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { withTenant } from '@openeduro/db';
-import { createRegistry, usageGate, type TenantContext } from '@openeduro/platform';
+import { createRegistry, usageGate, type EventBus, type TenantContext } from '@openeduro/platform';
 import { createTestDatabase, type TestDatabase } from '@openeduro/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import {
   Course,
   CourseLesson,
+  CourseLessonFile,
   CourseModule,
   addLesson,
   addModule,
@@ -24,9 +25,13 @@ import {
 
 let db: TestDatabase;
 const usage = usageGate(createRegistry([]));
+// Lessons without media emit nothing when deleted.
+const events: EventBus = { emit: () => Promise.resolve(), close: () => Promise.resolve() };
 
 beforeAll(async () => {
-  db = await createTestDatabase({ entities: [Course, CourseModule, CourseLesson] });
+  db = await createTestDatabase({
+    entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
+  });
 });
 
 afterAll(async () => {
@@ -171,7 +176,7 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     const { courseId, ids } = await program(tenant);
 
     await inTenant(tenant, (ctx) =>
-      deleteModule(ctx, id(ids, 'A'), { lessons: 'move', targetModuleId: id(ids, 'B') }),
+      deleteModule(ctx, events, id(ids, 'A'), { lessons: 'move', targetModuleId: id(ids, 'B') }),
     );
 
     expect(outlineOf(await inTenant(tenant, (ctx) => getCourse(ctx, courseId)))).toEqual([
@@ -184,9 +189,9 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     const { courseId, ids } = await program(tenant);
 
     const refused = await inTenant(tenant, (ctx) =>
-      deleteModule(ctx, id(ids, 'A'), { lessons: 'move', targetModuleId: id(ids, 'A') }),
+      deleteModule(ctx, events, id(ids, 'A'), { lessons: 'move', targetModuleId: id(ids, 'A') }),
     ).catch((error: unknown) => error);
-    await inTenant(tenant, (ctx) => deleteModule(ctx, id(ids, 'A'), { lessons: 'delete' }));
+    await inTenant(tenant, (ctx) => deleteModule(ctx, events, id(ids, 'A'), { lessons: 'delete' }));
 
     expect(refused).toMatchObject({ code: 'invalid-target' });
     expect(outlineOf(await inTenant(tenant, (ctx) => getCourse(ctx, courseId)))).toEqual([
@@ -234,7 +239,7 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     const tenant = randomUUID();
     const { courseId, ids } = await program(tenant);
 
-    await inTenant(tenant, (ctx) => deleteLesson(ctx, id(ids, 'a1')));
+    await inTenant(tenant, (ctx) => deleteLesson(ctx, events, id(ids, 'a1')));
     await inTenant(tenant, (ctx) =>
       addLesson(ctx, id(ids, 'A'), { title: 'Lekcja a3', kind: 'text' }),
     );
@@ -283,7 +288,7 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     ).toMatchObject({
       code: 'not-found',
     });
-    expect(await attempt((ctx) => deleteLesson(ctx, id(ids, 'a1')))).toMatchObject({
+    expect(await attempt((ctx) => deleteLesson(ctx, events, id(ids, 'a1')))).toMatchObject({
       code: 'not-found',
     });
     expect(await attempt((ctx) => moveModule(ctx, id(ids, 'B'), 0))).toMatchObject({
