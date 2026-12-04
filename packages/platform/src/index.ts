@@ -24,6 +24,7 @@ export {
   type SearchOptions,
 } from './search';
 export { renderMigration, tablesOf } from './migration-source';
+export { createSecretBox, secretBoxFromEnv, type SecretBox } from './secrets';
 export {
   usageGate,
   UsageLimitReached,

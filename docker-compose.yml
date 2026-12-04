@@ -32,5 +32,25 @@ services:
       timeout: 3s
       retries: 30
 
+  # S3-compatible storage for uploads in development and e2e (ADR 0024). SeaweedFS: MinIO's community edition is
+  # no longer published. Run `pnpm storage:setup` once to allow uploads from the app's address (bucket CORS).
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: ['mini', '-dir=/data', '-bucket=openeduro']
+    environment:
+      # Local machine only: well-known development credentials.
+      AWS_ACCESS_KEY_ID: openeduro
+      AWS_SECRET_ACCESS_KEY: openeduro-dev-secret
+    ports:
+      - '127.0.0.1:${S3_PORT:-8333}:8333'
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   pgdata:
+  s3data:
