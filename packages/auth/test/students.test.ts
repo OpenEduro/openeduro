@@ -172,8 +172,68 @@ describe('students of a platform', () => {
       await call(anna.origin, '/sign-in/email', { email, password: PASSWORD }),
     );
 
-    for (const path of ['/organization/get-full-organization', '/organization/list-members']) {
+    for (const path of [
+      '/organization/get-full-organization',
+      '/organization/list-members',
+      // The platform named by its address next to an id it does not belong to.
+      `/organization/list-members?organizationId=${randomUUID()}&organizationSlug=${anna.slug}`,
+      `/organization/get-full-organization?organizationSlug=${anna.slug}`,
+      `/organization/list-invitations?organizationId=${anna.id}`,
+    ]) {
       expect((await call(anna.origin, path, undefined, cookie)).status, path).toBe(403);
+    }
+  });
+
+  it('keeps someone who runs one platform out of the member lists of another where they only learn', async () => {
+    const own = await platform();
+    const other = await platform();
+    await auth.ensureStudent(other.id, own.ownerEmail);
+    const cookie = cookieOf(
+      await call(APP, '/sign-in/email', { email: own.ownerEmail, password: PASSWORD }),
+    );
+
+    expect((await call(APP, '/organization/list-members', undefined, cookie)).status).toBe(200);
+    for (const path of [
+      `/organization/list-members?organizationSlug=${other.slug}`,
+      `/organization/get-full-organization?organizationId=${other.id}`,
+    ]) {
+      expect((await call(APP, path, undefined, cookie)).status, path).toBe(403);
+    }
+  });
+
+  it("refuses a change sent from another platform's address (cross-platform request forgery)", async () => {
+    const anna = await platform();
+    const bob = await platform();
+    const email = `student-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.linkAccount({
+      userId,
+      providerId: 'credential',
+      accountId: userId,
+      password: await ctx.password.hash(PASSWORD),
+    });
+    await ctx.internalAdapter.updateUser(userId, { emailVerified: true });
+    const cookie = cookieOf(
+      await call(anna.origin, '/sign-in/email', { email, password: PASSWORD }),
+    );
+
+    const forged = await auth.handler(
+      new Request(`${anna.origin}/api/auth/update-user`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: bob.origin, cookie },
+        body: JSON.stringify({ name: 'Zmienione' }),
+      }),
+    );
+
+    expect(forged.status).toBe(403);
+    expect((await ctx.internalAdapter.findUserById(userId))?.name).not.toBe('Zmienione');
+  });
+
+  it('refuses an address that is not a single valid email', async () => {
+    const anna = await platform();
+    for (const email of ['a@x.com,victim@y.com', 'not-an-email', 'a b@x.com', '<a@x.com>']) {
+      await expect(auth.ensureStudent(anna.id, email), email).rejects.toThrow(/email/i);
     }
   });
 });
@@ -276,6 +336,22 @@ describe("a student's sign-in link (mockups StudentLogin, EmailLoginLink)", () =
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
     }
+    await settle();
+
+    expect(mailsTo(email)).toHaveLength(3);
+  });
+
+  it('keeps the limit when requests for one address arrive at the same time', async () => {
+    const anna = await platform();
+    const email = `student-${randomUUID()}@example.com`;
+    await auth.ensureStudent(anna.id, email);
+
+    await Promise.all(
+      Array.from({ length: 8 }, () =>
+        call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' }),
+      ),
+    );
+    await settle();
     await settle();
 
     expect(mailsTo(email)).toHaveLength(3);

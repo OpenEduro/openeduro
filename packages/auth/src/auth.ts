@@ -9,6 +9,7 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access';
 import { Pool } from 'pg';
+import { z } from 'zod';
 import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
 import type { EmailSender } from './email';
 import { authEmail, studentEmail, studentWelcomeEmail, type Locale } from './emails';
@@ -31,6 +32,7 @@ import {
   memberRole,
   platformById,
   platformOfHost,
+  rolesOf,
   STUDENT_ROLE,
   studentAreaOrigin,
   studentsOf,
@@ -211,14 +213,46 @@ async function rejectStudentsOnOrganizationEndpoints(
   if (!ctx.path.startsWith('/organization/') || ctx.path === '/organization/list') return;
   const session = await getSessionFromCtx(ctx);
   if (!session) return;
+  const roles = await rolesOf(pool, session.user.id);
+  const studying = roles.filter((each) => each.role === STUDENT_ROLE);
+  if (studying.length === 0) return;
+  const forbidden = () => new APIError('FORBIDDEN', { code: 'STUDENT', message: 'STUDENT' });
+  // Someone who only learns never uses these endpoints.
+  if (studying.length === roles.length) throw forbidden();
+  // Someone who also runs a platform: every way an endpoint can name a platform is checked, as Better Auth prefers
+  // an address (slug) over an id.
   const query = (ctx.query ?? {}) as Record<string, unknown>;
-  const target = [
+  const named = [
     body.organizationId,
     query.organizationId,
+    body.organizationSlug,
+    query.organizationSlug,
     session.session.activeOrganizationId,
-  ].find((value): value is string => typeof value === 'string' && value !== '');
-  if (target && (await memberRole(pool, target, session.user.id)) === STUDENT_ROLE) {
-    throw new APIError('FORBIDDEN', { code: 'STUDENT', message: 'STUDENT' });
+  ].filter((value): value is string => typeof value === 'string' && value !== '');
+  if (studying.some((each) => named.includes(each.organizationId) || named.includes(each.slug))) {
+    throw forbidden();
+  }
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * A change must come from the address it is sent to. Better Auth trusts every allowed host as an origin, and
+ * platforms' addresses are the same site, so a page on one platform could otherwise send a signed-in student's
+ * changes to another platform (ADR 0028).
+ */
+function rejectOtherOrigins(request: Request | undefined, base: URL): void {
+  if (!request || SAFE_METHODS.has(request.method)) return;
+  const origin = request.headers.get('origin');
+  if (!origin) return;
+  let host: string | null;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    host = null;
+  }
+  if (host !== base.host) {
+    throw new APIError('FORBIDDEN', { code: 'CROSS_ORIGIN', message: 'CROSS_ORIGIN' });
   }
 }
 
@@ -230,6 +264,7 @@ const accountRules = (fallbackBase: URL, pool: Pool) =>
     // Redirects stay on the address the request came to: the app's, or a platform's own (ADR 0028).
     const base = ctx.context.baseURL ? new URL(ctx.context.baseURL) : fallbackBase;
     rejectUnsafeRedirects([body, (ctx.query ?? {}) as Record<string, unknown>], base);
+    rejectOtherOrigins(ctx.request, base);
     await rejectStudentsOnOrganizationEndpoints(ctx, pool, body);
     // A Google id token signs in without the redirect, so the second step could not be asked for; the app never
     // uses it (ADR 0016).
@@ -350,6 +385,8 @@ export function createAuth(config: AuthConfig) {
       ): Promise<{ userId: string; created: boolean }> => {
         const ctx = await auth.$context;
         const address = email.trim().toLowerCase();
+        // One plain address: the account and every email to it use it as it is.
+        if (!z.email().safeParse(address).success) throw new Error('Not a valid email address');
         const found = await ctx.internalAdapter.findUserByEmail(address);
         const user =
           found?.user ??
@@ -388,28 +425,37 @@ export function createAuth(config: AuthConfig) {
         const user = await ctx.internalAdapter.findUserById(userId);
         if (!platform || !user) return;
         const origin = studentAreaOrigin(hosts, platform);
-        if (await mayUseMagicLink(pool, organizationId, user)) {
-          await welcomeInProgress.run({ courseTitle, accessUntil, timeZone }, () =>
-            auth.api.signInMagicLink({
-              body: { email: user.email, callbackURL: '/learn' },
-              headers: new Headers({ host: new URL(origin).host }),
+        try {
+          if (await mayUseMagicLink(pool, organizationId, user)) {
+            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone }, () =>
+              auth.api.signInMagicLink({
+                body: { email: user.email, callbackURL: '/learn' },
+                headers: new Headers({ host: new URL(origin).host }),
+              }),
+            );
+            return;
+          }
+          // Someone who also runs a platform gets the sign-in page instead of a sign-in link.
+          await config.email.send(
+            studentWelcomeEmail({
+              locale: localeOf(user, config.locale),
+              to: user.email,
+              name: user.name,
+              platform: platform.name,
+              url: `${origin}/learn/login`,
+              course: courseTitle,
+              accessUntil,
+              timeZone,
+              magicLink: false,
             }),
           );
-          return;
+        } catch (error) {
+          // Only the error code: SMTP errors often quote the recipient, and failed jobs are stored (CLAUDE.md 11).
+          const code = (error as { code?: unknown } | null)?.code;
+          throw new Error(
+            `Sending a welcome email failed (${typeof code === 'string' ? code : 'no code'})`,
+          );
         }
-        await config.email.send(
-          studentWelcomeEmail({
-            locale: localeOf(user, config.locale),
-            to: user.email,
-            name: user.name,
-            platform: platform.name,
-            url: `${origin}/learn/login`,
-            course: courseTitle,
-            accessUntil,
-            timeZone,
-            magicLink: false,
-          }),
-        );
       },
     });
   } catch (error) {
@@ -459,6 +505,49 @@ function buildAuth(
   const locale = config.locale ?? 'pl';
   const schema = schemaOptions(pool);
 
+  type MagicLinkContext = Parameters<Parameters<typeof magicLink>[0]['sendMagicLink']>[1];
+
+  /** Emails a sign-in link (or, inside `sendStudentWelcome`, the welcome that carries it) to an eligible student. */
+  async function deliverMagicLink(
+    { email, url }: { email: string; url: string },
+    ctx: MagicLinkContext,
+  ): Promise<void> {
+    const found = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+    const platform = found
+      ? await studentPlatform(pool, hosts, ctx?.context.baseURL, found.user)
+      : null;
+    if (!found || !platform) return;
+    const welcome = welcomeInProgress.getStore();
+    const user = found.user;
+    if (welcome) {
+      await config.email.send(
+        studentWelcomeEmail({
+          locale: localeOf(user, config.locale),
+          to: user.email,
+          name: user.name,
+          platform: platform.name,
+          url,
+          course: welcome.courseTitle,
+          accessUntil: welcome.accessUntil,
+          timeZone: welcome.timeZone,
+          magicLink: true,
+        }),
+      );
+      return;
+    }
+    if (!(await takeMagicLinkSend(pool, user.email))) return;
+    sendInBackground(
+      config.email,
+      studentEmail('studentLoginLink', {
+        locale: localeOf(user, config.locale),
+        to: user.email,
+        name: user.name,
+        platform: platform.name,
+        url,
+      }),
+    );
+  }
+
   return betterAuth({
     ...schema,
     // Same plugin as the schema options (the policy does not change tables), plus who may create an organization.
@@ -478,41 +567,12 @@ function buildAuth(
         expiresIn: MAGIC_LINK_SECONDS,
         disableSignUp: true,
         storeToken: 'hashed',
-        sendMagicLink: async ({ email, url }, ctx) => {
-          const found = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-          const platform = found
-            ? await studentPlatform(pool, hosts, ctx?.context.baseURL, found.user)
-            : null;
-          if (!found || !platform) return;
-          const welcome = welcomeInProgress.getStore();
-          const user = found.user;
-          if (welcome) {
-            await config.email.send(
-              studentWelcomeEmail({
-                locale: localeOf(user, config.locale),
-                to: user.email,
-                name: user.name,
-                platform: platform.name,
-                url,
-                course: welcome.courseTitle,
-                accessUntil: welcome.accessUntil,
-                timeZone: welcome.timeZone,
-                magicLink: true,
-              }),
-            );
-            return;
-          }
-          if (!(await takeMagicLinkSend(pool, user.email))) return;
-          sendInBackground(
-            config.email,
-            studentEmail('studentLoginLink', {
-              locale: localeOf(user, config.locale),
-              to: user.email,
-              name: user.name,
-              platform: platform.name,
-              url,
-            }),
-          );
+        sendMagicLink: async (link, ctx) => {
+          const deliver = () => deliverMagicLink(link, ctx);
+          // A welcome is awaited by its job; any other request answers at once, so its timing does not tell whether
+          // the address has an account.
+          if (welcomeInProgress.getStore()) return deliver();
+          deliver().catch(() => console.error('Sending a sign-in link failed'));
         },
       }),
       // Codes from an authenticator app; turned on only after the first correct code (PLAN 1.7). Asked for after a

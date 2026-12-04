@@ -123,23 +123,51 @@ export async function mayUseMagicLink(
   );
 }
 
-/** Records a sign-in link sent to `email`; false when the address had its share in the window. */
+/**
+ * Records a sign-in link sent to `email`; false when the address had its share in the window. Requests for one address
+ * wait for each other (a transaction lock), so simultaneous ones cannot all pass the count.
+ */
 export async function takeMagicLinkSend(
   pool: Pool,
   email: string,
   now = new Date(),
 ): Promise<boolean> {
   const identifier = `${THROTTLE_PREFIX}${email.toLowerCase()}`;
-  const sent = await pool.query<{ count: number }>(
-    'select count(*)::int as count from verification where identifier = $1 and "expiresAt" > $2',
-    [identifier, now],
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [identifier]);
+    const sent = await client.query<{ count: number }>(
+      'select count(*)::int as count from verification where identifier = $1 and "expiresAt" > $2',
+      [identifier, now],
+    );
+    const allowed = (sent.rows[0]?.count ?? 0) < MAGIC_LINK_SENDS_PER_WINDOW;
+    if (allowed) {
+      await client.query(
+        'insert into verification (id, identifier, value, "expiresAt", "createdAt", "updatedAt") values (gen_random_uuid(), $1, $2, $3, $4, $4)',
+        [identifier, 'sent', new Date(now.getTime() + MAGIC_LINK_SECONDS * 1000), now],
+      );
+    }
+    await client.query('commit');
+    return allowed;
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** The person's roles on every platform, with each platform's address. */
+export async function rolesOf(
+  pool: Pool,
+  userId: string,
+): Promise<{ organizationId: string; slug: string; role: string }[]> {
+  const rows = await pool.query<{ organizationId: string; slug: string; role: string }>(
+    'select m."organizationId", o.slug, m.role from member m join organization o on o.id = m."organizationId" where m."userId" = $1',
+    [userId],
   );
-  if ((sent.rows[0]?.count ?? 0) >= MAGIC_LINK_SENDS_PER_WINDOW) return false;
-  await pool.query(
-    'insert into verification (id, identifier, value, "expiresAt", "createdAt", "updatedAt") values (gen_random_uuid(), $1, $2, $3, $4, $4)',
-    [identifier, 'sent', new Date(now.getTime() + MAGIC_LINK_SECONDS * 1000), now],
-  );
-  return true;
+  return rows.rows;
 }
 
 /** `query` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */

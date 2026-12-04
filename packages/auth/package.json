@@ -16,7 +16,8 @@
     "@openeduro/email": "workspace:*",
     "better-auth": "^1.7.29",
     "pg": "^8.23.1",
-    "use-intl": "^4.15.1"
+    "use-intl": "^4.15.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",

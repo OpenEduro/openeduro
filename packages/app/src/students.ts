@@ -29,8 +29,10 @@ export async function addStudentToCourse(
   { auth, orm, events }: StudentServices,
   tenantId: string,
   input: AddStudentInput,
-): Promise<{ enrolmentId: string; userId: string; created: boolean }> {
-  const { userId, created } = await auth.ensureStudent(tenantId, input.email);
+): Promise<{ enrolmentId: string; userId: string }> {
+  // Whether the account existed is not passed on: in a hosted edition it would tell a creator that the person has an
+  // account on another platform (ADR 0028).
+  const { userId } = await auth.ensureStudent(tenantId, input.email);
   const enrolmentId = await withTenant(orm, tenantId, (em) =>
     enrolStudent({ em, tenantId }, events, {
       courseId: input.courseId,
@@ -39,7 +41,7 @@ export async function addStudentToCourse(
       welcome: input.welcome,
     }),
   );
-  return { enrolmentId, userId, created };
+  return { enrolmentId, userId };
 }
 
 /**

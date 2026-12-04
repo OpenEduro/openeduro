@@ -90,7 +90,7 @@ async function platformWithCourse(): Promise<{ tenantId: string; courseId: strin
 const services = (events: EventBus) => ({ auth, orm: db.orm, events });
 
 describe('adding a student to a course', () => {
-  it('makes the person a student of the platform and enrols them, telling whether the account is new', async () => {
+  it('makes the person a student of the platform and enrols them', async () => {
     const { tenantId, courseId } = await platformWithCourse();
     const bus = recordingBus();
     const email = `julia-${randomUUID()}@example.com`;
@@ -102,7 +102,7 @@ describe('adding a student to a course', () => {
       welcome: true,
     });
 
-    expect(added.created).toBe(true);
+    expect(added).not.toHaveProperty('created');
     expect(await auth.memberRole(tenantId, added.userId)).toBe('student');
     const enrolment = await withTenant(db.orm, tenantId, (em) =>
       getEnrolment({ em, tenantId }, added.enrolmentId),
