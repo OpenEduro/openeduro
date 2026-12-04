@@ -3,17 +3,36 @@ import { readFile } from 'node:fs/promises';
 import { multipartPartCount } from '@openeduro/files/rules';
 import { expect, test, type Page } from '@playwright/test';
 import { BUNNY_LIBRARY } from './stubs/bunny-library';
-import { alertBox, chooseFiles, expectAccessible, hydrated, signInAsAnna } from './support';
+import {
+  addLesson,
+  addModule,
+  addStudent,
+  alertBox,
+  chooseFiles,
+  dayFromToday,
+  demoStudentArea,
+  emailWithSubject,
+  expectAccessible,
+  hydrated,
+  newBrowser,
+  newCourse,
+  newStudent,
+  publishCourse,
+  signInAsAnna,
+} from './support';
 
 // PLAN item 2.2 on the demo platform: the "Kurs wideo" start (mockup NewCourse), a lesson's video, audio and files
 // to download (mockup LessonEditor) and the video settings with a Bunny library (mockup SettingsVideo) against the
 // Bunny stub, and Bunny's webhook. Videos go to the installation's storage (SeaweedFS). The settings test switches
-// the provider and back, so the tests of this file run in order; the e2e database is reused between runs.
+// the provider and back, so the tests of this file run in order, and every test that uploads a video lives here
+// (PLAN 2.3b: a student watching one to its end); the e2e database is reused between runs.
 test.describe.configure({ mode: 'serial' });
 test.use({ locale: 'pl-PL' });
 
 const run = randomUUID().slice(0, 8);
 const FIXTURE = 'e2e/fixtures/lesson.mp4';
+// Six seconds of VP9 without sound: Playwright's Chromium plays WebM, not H.264 (ADR 0029).
+const PLAYABLE = 'e2e/fixtures/lesson.webm';
 const COURSE_URL = /\/admin\/courses\/[0-9a-f-]{36}$/;
 const LESSON_URL = /\/lessons\/[0-9a-f-]{36}$/;
 
@@ -275,6 +294,107 @@ test('files to download and the audio of a lesson', async ({ page }) => {
   await expectAccessible(page, 'lesson audio');
   await audio.getByRole('button', { name: 'Usuń' }).click();
   await expect(audio).toContainText('Przeciągnij nagranie lub wybierz z dysku');
+});
+
+test('a student watches a lesson video from storage to its end: progress, resume and completion (PLAN 2.3b)', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  await useStorage(page);
+  const title = `Oglądanie ${run}`;
+  const slug = `ogladanie-${run}`;
+  const courseId = await newCourse(page, title, slug);
+  await addModule(page, 'Start');
+  await addLesson(page, 'Start', 'Film powitalny', 'Wideo', async (editor) => {
+    const video = editor.getByRole('region', { name: 'Wideo' });
+    await chooseFiles(page, video.getByRole('button', { name: 'wybierz z dysku' }), PLAYABLE);
+    await expect(video).toContainText('✓ Gotowe');
+    await expect(video).toContainText('Czas trwania: 0:06');
+    await expect(editor.getByRole('combobox', { name: 'Kiedy ukończona' })).toHaveValue('watch');
+  });
+  await publishCourse(page);
+  const student = newStudent(run, 'widz');
+  await addStudent(page, courseId, student.email, { welcome: true });
+
+  // The student signs in from the welcome email and opens the course from its card.
+  const area = demoStudentArea(baseURL);
+  const welcome = await emailWithSubject(
+    request,
+    student.email,
+    new RegExp(`^Masz dostęp: ${title}$`),
+  );
+  const learner = await newBrowser(browser, baseURL);
+  await learner.goto(welcome.link);
+  await expect(learner).toHaveURL(`${area}/learn`);
+  const card = learner.getByRole('main').getByRole('listitem').filter({ hasText: title });
+  await expect(card).toContainText('0% · następna: „Film powitalny”');
+  await card.getByRole('link', { name: title }).click();
+  await expect(learner.getByText('0% ukończone · 0 z 1 lekcji')).toBeVisible();
+  await expect(
+    learner.getByRole('region', { name: 'Moduł 1 · Start' }).getByRole('link'),
+  ).toHaveText(/Film powitalny\s*Wideo · 0:06/);
+  await learner.getByRole('link', { name: 'Zacznij' }).click();
+  await expect(learner.getByRole('heading', { level: 1 })).toHaveText('Film powitalny');
+  await expect(learner.getByText('Obejrzano 0%')).toBeVisible();
+  await expect(learner.getByRole('button', { name: 'Oznacz jako ukończoną' })).toHaveCount(0);
+  const player = learner.getByLabel('Wideo lekcji Film powitalny');
+  await expect
+    .poll(() => player.evaluate((element: HTMLVideoElement) => element.readyState))
+    .toBeGreaterThan(0);
+  await hydrated(player);
+  await expectAccessible(learner, 'video lesson');
+
+  // Two seconds, then a pause: the player reports them.
+  await player.evaluate((element: HTMLVideoElement) => {
+    element.muted = true;
+    element.addEventListener('timeupdate', function stop() {
+      if (element.currentTime < 2) return;
+      element.removeEventListener('timeupdate', stop);
+      element.pause();
+    });
+    return element.play();
+  });
+  await expect(learner.getByText('Obejrzano 33%')).toBeVisible();
+
+  // After a reload the player resumes where it was paused.
+  await learner.reload();
+  await expect
+    .poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime))
+    .toBeGreaterThanOrEqual(1.5);
+
+  // The rest at double speed, to its end: watched, so completed.
+  await hydrated(player);
+  await player.evaluate((element: HTMLVideoElement) => {
+    element.muted = true;
+    element.playbackRate = 2;
+    return element.play();
+  });
+  await expect
+    .poll(() => player.evaluate((element: HTMLVideoElement) => element.ended), { timeout: 15_000 })
+    .toBe(true);
+  await expect(learner.getByText('Obejrzano 100%')).toBeVisible();
+  await expect(learner.getByText('✓ Ukończona')).toBeVisible();
+
+  const today = dayFromToday(0);
+  await learner.getByRole('link', { name: 'Cały program →' }).click();
+  await expect(learner.getByText('100% ukończone · 1 z 1 lekcji')).toBeVisible();
+  await expect(learner.getByText(`✓ Ukończony ${today}`)).toBeVisible();
+  await expect(learner.getByRole('img', { name: 'ukończona' })).toBeVisible();
+  await learner.getByRole('link', { name: 'Wróć: Moje kursy' }).click();
+  await expect(card).toContainText(`✓ Ukończony ${today}`);
+  await expect(card).toContainText('Zobacz kurs');
+  await expect(card.getByRole('progressbar', { name: 'Postęp: 100%' })).toBeVisible();
+  await learner.context().close();
+
+  // The creator sees the student completed the course, and the storage's watch time this month.
+  await page.goto(`/admin/courses/${courseId}/students`);
+  const row = page.getByRole('row').filter({ hasText: student.email });
+  await expect(row.getByRole('cell')).toContainText(['100%', 'Ukończył']);
+  await page.goto('/admin/settings/video');
+  await expect(page.getByRole('radio', { name: /^Własny magazyn \(MP4\)/ })).toBeChecked();
+  await expect(page.getByText(/^Godziny oglądania: [\d,]+ w /)).toBeVisible();
 });
 
 test('video settings: a Bunny library checked with Bunny, its webhook, and back to storage', async ({
