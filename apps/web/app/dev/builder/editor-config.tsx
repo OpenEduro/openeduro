@@ -12,11 +12,15 @@ import {
   plainText,
 } from '../../../lib/page-content';
 import type { Styles } from '../../../lib/page-styles/model';
-import type { PropertyName } from '../../../lib/page-styles/properties';
+import {
+  GROUP_PROPERTIES,
+  type PropertyName,
+  type StyleGroup,
+} from '../../../lib/page-styles/properties';
 import type { Sides } from '../../../lib/page-styles/values';
 import { BASE_LOOK, renderConfig, type BlockType, type BuilderConfig } from './blocks';
 import { AreaLabelField } from './editor-fields';
-import { StylesField } from './style-fields';
+import { StylesField } from './styles/style-panel';
 import { EditableTable } from './table-editor';
 
 type FieldLabel =
@@ -58,38 +62,53 @@ export type BuilderLabel =
   | 'no';
 export type Translate = (key: BuilderLabel) => string;
 
-/** The style properties each kind of block offers (stage B3 adds the other groups of ADR 0020). */
-const LAYOUT_STYLES = [
-  'display',
-  'flexDirection',
-  'flexWrap',
-  'justifyContent',
-  'alignItems',
-  'gap',
-  'gridColumns',
-] as const;
-const CONTAINER_STYLES = [
-  ...LAYOUT_STYLES,
-  'padding',
-  'textAlign',
-  'color',
-  'backgroundColor',
-] as const;
-const TEXT_STYLES = ['fontSize', 'textAlign', 'color', 'backgroundColor', 'display'] as const;
-const BOX_TEXT_STYLES = [...TEXT_STYLES, 'padding'] as const;
-const BUTTON_STYLES = ['fontSize', 'padding', 'color', 'backgroundColor', 'display'] as const;
-const ICON_STYLES = ['fontSize', 'color', 'display'] as const;
-const DIVIDER_STYLES = ['color', 'display'] as const;
-const TABLE_STYLES = [...BOX_TEXT_STYLES, 'columnWidths', 'rowHeights'] as const;
+/** The style properties of some groups (ADR 0024). */
+const groups = (...names: StyleGroup[]): PropertyName[] =>
+  names.flatMap((group) => GROUP_PROPERTIES[group]);
 
-const stylesField = (
-  block: BlockType,
-  properties: readonly PropertyName[],
-): CustomField<Styles> => ({
+/** What every block offers: hiding, its place in a container, its box, background, border, effects and motion. */
+const COMMON_STYLES: readonly PropertyName[] = [
+  'display',
+  ...groups(
+    'child',
+    'spacing',
+    'size',
+    'position',
+    'background',
+    'border',
+    'effects',
+    'transforms',
+    'transitions',
+  ),
+];
+const TEXT_STYLES = [...COMMON_STYLES, ...groups('typography')];
+
+/**
+ * The style properties each kind of block offers (PLAN 1.10 B3): a container lays out its children, text blocks
+ * have typography, a table sizes its columns and rows; an icon and a divider only take a size or a colour.
+ */
+export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
+  Container: [...TEXT_STYLES, ...groups('layout')],
+  Heading: TEXT_STYLES,
+  Text: TEXT_STYLES,
+  Quote: TEXT_STYLES,
+  DefinitionList: TEXT_STYLES,
+  Divider: [...COMMON_STYLES, 'color'],
+  Table: [...TEXT_STYLES, ...groups('table')],
+  Details: TEXT_STYLES,
+  Icon: [...COMMON_STYLES, 'fontSize', 'color'],
+  Button: TEXT_STYLES,
+};
+
+/** The slot a container keeps its children in (`lib/block-moves.ts`). */
+export const slotOf = (type: string): string | undefined =>
+  type === 'Container' || type === 'Details' ? 'items' : undefined;
+
+const stylesField = (block: BlockType): CustomField<Styles> => ({
   type: 'custom',
   render: ({ value, onChange }) => (
     <StylesField
-      properties={properties}
+      properties={STYLE_PROPERTIES[block]}
       base={BASE_LOOK[block]}
       value={value}
       onChange={onChange}
@@ -173,7 +192,7 @@ export function editorConfig(t: Translate): BuilderConfig {
             options: CONTAINER_TAGS.map((tag) => ({ label: t(`tags.${tag}`), value: tag })),
           },
           label: areaLabelField,
-          styles: stylesField('Container', CONTAINER_STYLES),
+          styles: stylesField('Container'),
           items: { type: 'slot' },
         },
         // Only a landmark is named (`containerLabel`); the field is offered only there.
@@ -200,7 +219,7 @@ export function editorConfig(t: Translate): BuilderConfig {
             label: t('fields.level'),
             options: HEADING_LEVELS.map((level) => ({ label: t(`levels.${level}`), value: level })),
           },
-          styles: stylesField('Heading', TEXT_STYLES),
+          styles: stylesField('Heading'),
         },
         // A new heading is smaller on the phone, as in 1.9.
         defaultProps: {
@@ -212,7 +231,7 @@ export function editorConfig(t: Translate): BuilderConfig {
       Text: {
         ...components.Text,
         label: t('blocks.Text'),
-        fields: { text: richTextField(t('fields.text')), styles: stylesField('Text', TEXT_STYLES) },
+        fields: { text: richTextField(t('fields.text')), styles: stylesField('Text') },
         defaultProps: { text: '', styles: {} },
       },
       Quote: {
@@ -221,7 +240,7 @@ export function editorConfig(t: Translate): BuilderConfig {
         fields: {
           quote: richTextField(t('fields.quote')),
           source: { type: 'text', label: t('fields.source'), contentEditable: true },
-          styles: stylesField('Quote', BOX_TEXT_STYLES),
+          styles: stylesField('Quote'),
         },
         defaultProps: { quote: '', source: '', styles: {} },
       },
@@ -244,14 +263,14 @@ export function editorConfig(t: Translate): BuilderConfig {
             defaultItemProps: { term: '', description: '' },
             getItemSummary: (item) => plainText(item?.term) || t('fields.term'),
           },
-          styles: stylesField('DefinitionList', BOX_TEXT_STYLES),
+          styles: stylesField('DefinitionList'),
         },
         defaultProps: { items: [], styles: {} },
       },
       Divider: {
         ...components.Divider,
         label: t('blocks.Divider'),
-        fields: { styles: stylesField('Divider', DIVIDER_STYLES) },
+        fields: { styles: stylesField('Divider') },
         defaultProps: { styles: {} },
       },
       Table: {
@@ -292,7 +311,7 @@ export function editorConfig(t: Translate): BuilderConfig {
                 .filter(Boolean)
                 .join(' · ') || t('fields.rows'),
           },
-          styles: stylesField('Table', TABLE_STYLES),
+          styles: stylesField('Table'),
         },
         defaultProps: {
           caption: '',
@@ -308,7 +327,7 @@ export function editorConfig(t: Translate): BuilderConfig {
         fields: {
           summary: { type: 'text', label: t('fields.summary'), contentEditable: true },
           open: yesNo(t('fields.open')),
-          styles: stylesField('Details', BOX_TEXT_STYLES),
+          styles: stylesField('Details'),
           items: { type: 'slot' },
         },
         defaultProps: { summary: '', open: false, styles: {}, items: [] },
@@ -323,7 +342,7 @@ export function editorConfig(t: Translate): BuilderConfig {
             options: ICON_NAMES.map((name) => ({ label: t(`icons.${name}`), value: name })),
           },
           label: { type: 'text', label: t('fields.iconLabel') },
-          styles: stylesField('Icon', ICON_STYLES),
+          styles: stylesField('Icon'),
         },
         defaultProps: { icon: 'star', label: '', styles: {} },
       },
@@ -339,7 +358,7 @@ export function editorConfig(t: Translate): BuilderConfig {
             label: t('fields.rel'),
             options: LINK_RELS.map((rel) => ({ label: t(`rels.${rel}`), value: rel })),
           },
-          styles: stylesField('Button', BUTTON_STYLES),
+          styles: stylesField('Button'),
         },
         defaultProps: { label: '', href: '', newTab: false, rel: [], styles: {} },
       },

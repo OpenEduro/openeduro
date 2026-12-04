@@ -199,36 +199,64 @@
 }
 
 /*
- * The table's own controls in the editor only (table-editor.tsx): a toolbar under it while it is selected, laid over
- * what follows so selecting the table moves nothing, and handles over the columns' and rows' edges, placed by script.
+ * The table's own controls in the editor only (table-editor.tsx): buttons to add and remove columns and rows, and
+ * handles over the columns' and rows' edges, all laid over the table and placed by script, so selecting the table
+ * moves nothing.
  */
 .oe-table-editor,
 .oe-table-editor .oe-table-scroll {
   position: relative;
 }
 
-.oe-table-tools {
+/* A "−" in a column's or row's corner and a "+" on an edge: shown where the pointer is, or when focused. */
+.oe-table-control {
   position: absolute;
-  top: 100%;
-  left: 0;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background-color: var(--surface);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
-  font-size: 14px;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
 }
 
-.oe-table-tools-status {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--text-secondary);
+.oe-table-control-remove {
+  border-color: var(--border-strong);
+  background-color: var(--surface);
+  color: var(--danger-foreground);
+}
+
+.oe-table-control[data-oe-shown],
+.oe-table-control:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.oe-table-control[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.oe-table-control[aria-disabled='true'][data-oe-shown] {
+  opacity: 0.5;
+}
+
+.oe-table-control:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oe-table-control {
+    transition: none;
+  }
 }
 
 /* The cell's in-place field (Puck's) takes the cell's whole width, so an empty cell can be clicked too. */
@@ -256,4 +284,87 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
   background-color: var(--primary);
+}
+
+/* The editor's own chrome (PLAN 1.10 B3). The wrapper only carries settings for Puck's layout. */
+.oe-builder {
+  display: contents;
+}
+
+/* A wider panel for the style groups on a large screen; Puck's own widths apply below. */
+@media (min-width: 1198px) {
+  .oe-builder {
+    --puck-user-sidebar-right-width: 21rem;
+  }
+}
+
+/* Inserting a block from the list without dragging (ADR 0019). */
+.oe-insert-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.oe-insert-action:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.oe-insert-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Puck draws a list item twice (a copy stays behind while it is dragged): the copy gets no second button. */
+[class*='Drawer-draggableBg'] .oe-insert-action {
+  visibility: hidden;
+}
+
+/* Moving a block, in its action bar: like Puck's own actions, with a 24 px target at least (WCAG 2.5.8). */
+.oe-block-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--puck-color-text-inverse);
+  cursor: pointer;
+}
+
+.oe-block-action:hover:not([aria-disabled='true']) {
+  color: var(--puck-color-interactive-inverse-hover);
+}
+
+.oe-block-action[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.54;
+}
+
+.oe-block-action:focus-visible {
+  outline: 2px solid var(--puck-color-focus-ring);
+  outline-offset: -2px;
+}
+
+/*
+ * Puck draws an action bar for a block under the pointer too, only see-through: it would still be read and reached
+ * with Tab. Only the selected block's bar is kept (ADR 0024).
+ */
+[data-puck-overlay]:not([class*='isSelected']) [class*='DraggableComponent-actionsOverlay'] {
+  visibility: hidden;
+}
+
+/* Puck's category titles in the list of blocks, with the contrast text needs (WCAG 1.4.3). */
+button[aria-controls^='puck-drawer-category-'] > div:first-child {
+  color: var(--text-secondary);
 }

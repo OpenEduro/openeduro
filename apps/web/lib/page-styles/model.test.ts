@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   contrastOf,
+  hidesFocus,
+  pasteStyles,
   resolveStyle,
   sanitizeStyles,
   withStyle,
@@ -167,5 +169,57 @@ describe('contrastOf (WCAG 1.4.3 in the editor)', () => {
         'normal',
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('pasteStyles (styles copied from one block onto another, B3)', () => {
+  it('keeps every device and state of the properties the other block offers, and names the others', () => {
+    const copied: Styles = {
+      desktop: { normal: { gap: px(24), color: '#0f172a', opacity: 0.8 }, hover: { opacity: 1 } },
+      mobile: { normal: { gridColumns: 1 } },
+    };
+
+    const pasted = pasteStyles(copied, ['color', 'opacity']);
+
+    expect(pasted.styles).toEqual({
+      desktop: { normal: { color: '#0f172a', opacity: 0.8 }, hover: { opacity: 1 } },
+    });
+    expect(pasted.skipped).toEqual(['gap', 'gridColumns']);
+  });
+
+  it('pastes nothing that is not a valid style', () => {
+    const pasted = pasteStyles(
+      { desktop: { normal: { color: 'red', opacity: 2 } } } as unknown as Styles,
+      ['color', 'opacity'],
+    );
+    expect(pasted).toEqual({ styles: {}, skipped: [] });
+  });
+});
+
+describe('hidesFocus (WCAG 2.4.7 in the editor, B3)', () => {
+  it('warns when the keyboard focus look only removes the outline', () => {
+    expect(hidesFocus({ desktop: { focus: { outlineStyle: 'none' } } }, 'tablet')).toBe(true);
+    expect(hidesFocus({ desktop: { focus: { outlineWidth: px(0) } } }, 'desktop')).toBe(true);
+  });
+
+  it('accepts a focus look that shows the focus another way, or keeps the outline', () => {
+    expect(
+      hidesFocus(
+        { desktop: { focus: { outlineStyle: 'none', backgroundColor: '#e0e7ff' } } },
+        'desktop',
+      ),
+    ).toBe(false);
+    expect(hidesFocus({ desktop: { focus: { outlineColor: '#4338ca' } } }, 'desktop')).toBe(false);
+    expect(hidesFocus({}, 'desktop')).toBe(false);
+  });
+
+  it('looks at the focus look the device shows, inherited ones included', () => {
+    const styles: Styles = {
+      desktop: { focus: { outlineStyle: 'none', boxShadow: [] } },
+      mobile: { focus: { outlineStyle: 'solid' } },
+    };
+    expect(hidesFocus(styles, 'mobile')).toBe(false);
+    // An empty shadow list shows nothing.
+    expect(hidesFocus(styles, 'desktop')).toBe(true);
   });
 });
