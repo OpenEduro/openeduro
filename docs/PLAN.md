@@ -186,8 +186,8 @@ Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are
 
 #### 2.3b Learning
 
-- [ ] **Student screens** (creator-branded): `StudentHome` with progress and "Kontynuuj", `StudentCourse`, `Lesson` (drip / no-access variants, prerequisite, mark complete, basic comments), `LessonMobile`, `StudentHomeMobile`; files to download and audio for students.
-- [ ] **Progress:** release and completion rules applied (watching 90% completes a video lesson, from the player's heartbeats; the "Ukończ" button otherwise), resume position, watch hours of videos played from storage.
+- [x] **Student screens** (creator-branded): `StudentHome` with progress and "Kontynuuj", `StudentCourse`, `Lesson` (drip / no-access variants, prerequisite, mark complete, basic comments), `LessonMobile`, `StudentHomeMobile`; files to download and audio for students.
+- [x] **Progress:** release and completion rules applied (watching 90% completes a video lesson, from the player's heartbeats; the "Ukończ" button otherwise), resume position, watch hours of videos played from storage.
 
 #### 2.3c Lesson content and onboarding
 

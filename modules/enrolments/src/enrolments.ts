@@ -6,13 +6,20 @@ import {
 import { getCourse } from '@openeduro/courses';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
-import { Enrolment } from './entity';
+import {
+  completedCounts,
+  completedLessons,
+  programCompletion,
+  programLessonIds,
+} from './completion';
+import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
 import { studentEnrolled } from './events';
 import {
   ENROLMENT_SOURCES,
   hasAccess,
   inactiveBefore,
+  percentOf,
   studentStatus,
   type EnrolmentSource,
   type StudentStatus,
@@ -46,21 +53,35 @@ export interface CourseStudent {
   enrolledAt: Date;
   accessUntil: Date | null;
   lastActivityAt: Date | null;
-  /** Percent of the course completed, 0–100; recorded by the student area (2.3b), 0 until then. */
+  /** Percent of the lessons of the course's current program completed, 0–100 rounded down. */
   progress: number;
   status: StudentStatus;
 }
 
-/** One of a student's courses. */
+/** One of a student's courses (mockup StudentHome). */
 export interface StudentCourse {
   enrolmentId: string;
   courseId: string;
   accessUntil: Date | null;
   hasAccess: boolean;
+  /** Percent of the lessons of the course's current program completed, 0–100 rounded down. */
+  percent: number;
+  /** When the last lesson of the current program was completed; null while one is not (see `programCompletion`). */
+  completedAt: Date | null;
+}
+
+/** A student's progress in one lesson, for the data export. */
+export interface ExportedLessonProgress {
+  lessonId: string;
+  watchedSeconds: number;
+  positionSeconds: number;
+  completedAt: Date | null;
+  updatedAt: Date;
 }
 
 export interface ExportedEnrolment extends EnrolmentSummary {
   status: StudentStatus;
+  lessons: ExportedLessonProgress[];
 }
 
 const UUID = z.uuid();
@@ -86,6 +107,7 @@ function summaryOf(row: EnrolmentRow): EnrolmentSummary {
   };
 }
 
+// Statuses use the stored completedAt (the filter is SQL), brought up to date by the student's next step.
 const statusOf = (row: EnrolmentRow, now: Date): StudentStatus =>
   studentStatus(summaryOf(row), now);
 
@@ -177,7 +199,7 @@ export async function enrolStudent(
  * `status` keeps those with that status at `now`.
  */
 export async function courseStudents(
-  { em }: TenantContext,
+  context: TenantContext,
   courseId: string,
   options: CourseStudentsOptions,
 ): Promise<{ items: CourseStudent[]; total: number }> {
@@ -196,11 +218,17 @@ export async function courseStudents(
       ...(status ? [withStatus(status, now)] : []),
     ],
   };
-  const [rows, total] = await em.findAndCount(Enrolment, where, {
+  const [rows, total] = await context.em.findAndCount(Enrolment, where, {
     orderBy: { enrolledAt: 'desc', id: 'desc' },
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
+  const lessonIds = rows.length > 0 ? await programLessonIds(context, courseId) : [];
+  const completed = await completedCounts(
+    context,
+    rows.map((row) => row.id),
+    lessonIds,
+  );
   return {
     total,
     items: rows.map((row) => ({
@@ -209,30 +237,48 @@ export async function courseStudents(
       enrolledAt: row.enrolledAt,
       accessUntil: row.accessUntil ?? null,
       lastActivityAt: row.lastActivityAt ?? null,
-      progress: 0,
+      progress: percentOf(completed.get(row.id) ?? 0, lessonIds.length),
       status: statusOf(row, now),
     })),
   };
 }
 
-/** The student's courses on the platform, newest first, with whether access lasts at `now`. */
+/**
+ * The student's courses on the platform, newest first, with whether access lasts at `now`, how much of each course's
+ * current program they completed and when they completed all of it.
+ */
 export async function studentCourses(
-  { em }: TenantContext,
+  context: TenantContext,
   userId: string,
   { now = new Date() }: { now?: Date } = {},
 ): Promise<StudentCourse[]> {
   if (!isId(userId)) return [];
-  const rows = await em.find(
+  const rows = await context.em.find(
     Enrolment,
     { userId },
     { orderBy: { enrolledAt: 'desc', id: 'desc' } },
   );
-  return rows.map((row) => ({
-    enrolmentId: row.id,
-    courseId: row.courseId,
-    accessUntil: row.accessUntil ?? null,
-    hasAccess: hasAccess(row.accessUntil ?? null, now),
-  }));
+  const completed = await completedLessons(
+    context,
+    rows.map((row) => row.id),
+  );
+  // One program read per course: the courses module reads programs one at a time, and a student has few courses.
+  const programs = new Map<string, string[]>();
+  for (const courseId of new Set(rows.map((row) => row.courseId))) {
+    programs.set(courseId, await programLessonIds(context, courseId));
+  }
+  return rows.map((row) => {
+    const lessonIds = programs.get(row.courseId) ?? [];
+    const completion = programCompletion(lessonIds, completed.get(row.id));
+    return {
+      enrolmentId: row.id,
+      courseId: row.courseId,
+      accessUntil: row.accessUntil ?? null,
+      hasAccess: hasAccess(row.accessUntil ?? null, now),
+      percent: percentOf(completion.count, lessonIds.length),
+      completedAt: completion.completedAt,
+    };
+  });
 }
 
 /** Whether the student may open the course at `now`: enrolled, with access that did not end. */
@@ -256,9 +302,24 @@ export async function getEnrolment(
   return row ? summaryOf(row) : null;
 }
 
-/** Every enrolment of the platform with its dates and current status, for the data export (ADR 0015). */
+/**
+ * Every enrolment of the platform with its dates, current status and progress in each lesson, for the data export
+ * (ADR 0015).
+ */
 export async function exportEnrolments({ em }: TenantContext): Promise<ExportedEnrolment[]> {
   const now = new Date();
   const rows = await em.find(Enrolment, {}, { orderBy: { enrolledAt: 'asc', id: 'asc' } });
-  return rows.map((row) => ({ ...summaryOf(row), status: statusOf(row, now) }));
+  const progress = await em.find(LessonProgress, {}, { orderBy: { updatedAt: 'asc', id: 'asc' } });
+  const lessonsOf = Map.groupBy(progress, (row) => row.enrolment.id);
+  return rows.map((row) => ({
+    ...summaryOf(row),
+    status: statusOf(row, now),
+    lessons: (lessonsOf.get(row.id) ?? []).map((lesson) => ({
+      lessonId: lesson.lessonId,
+      watchedSeconds: lesson.watchedSeconds,
+      positionSeconds: lesson.positionSeconds,
+      completedAt: lesson.completedAt ?? null,
+      updatedAt: lesson.updatedAt,
+    })),
+  }));
 }

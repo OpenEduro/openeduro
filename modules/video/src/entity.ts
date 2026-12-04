@@ -88,3 +88,23 @@ export const Video = defineEntity({
       .onUpdate(() => new Date()),
   },
 });
+
+/**
+ * Seconds of the platform's videos played from storage in a calendar month (UTC `YYYY-MM`), added up from the student
+ * player's heartbeats: storage has no statistics of its own (ADR 0025). Bunny's videos are counted by Bunny.
+ */
+export const VideoWatch = defineEntity({
+  name: 'VideoWatch',
+  tableName: 'video_watch',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId', 'month'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    month: p.string().length(7),
+    seconds: p.bigint('number'),
+  },
+});

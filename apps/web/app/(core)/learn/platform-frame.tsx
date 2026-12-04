@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { StudentPlatform } from '../../../lib/student-platform';
+import { SignOutButton } from './account-menu';
 import { BrandMark } from './brand-mark';
 
 /** The frame of the student sign-in screens (mockup StudentLogin): the platform's mark above a centred column. */
@@ -35,6 +36,22 @@ export function PlatformClosed({ area }: { area: StudentPlatform }) {
   return (
     <PlatformFrame area={area}>
       <ClosedNotice />
+    </PlatformFrame>
+  );
+}
+
+/** Signed in with an account that has no place on this platform (e.g. another platform's student). */
+export async function PlatformNoAccess({ area, email }: { area: StudentPlatform; email: string }) {
+  const t = await getTranslations('web.learn.noAccess');
+  return (
+    <PlatformFrame area={area}>
+      <div className="flex w-full flex-col gap-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        <p className="text-text-secondary">
+          {t('description', { email, platform: area.platform.name })}
+        </p>
+        <SignOutButton className="self-start" />
+      </div>
     </PlatformFrame>
   );
 }
