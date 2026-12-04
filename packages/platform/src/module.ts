@@ -1,6 +1,7 @@
 import type { EntitySchema, MigrationObject } from '@mikro-orm/core';
 import type { EntityManager } from '@mikro-orm/postgresql';
 import type { EventDef, EventPayload } from './events';
+import type { ModuleSearch } from './search';
 import type { UsageLimits } from './usage-limits';
 
 /** What a listener gets: the tenant's entity manager (inside its transaction) and the tenant id. */
@@ -72,23 +73,28 @@ export interface ModuleInput {
   messages?: { pl: Messages; en: Messages };
   /** Only a hosted edition's module sets this; the open-source app has no limits (ADR 0018). */
   usageLimits?: UsageLimits;
+  /** The module's part of the panel search (ADR 0023). */
+  search?: ModuleSearch;
 }
 
 /** A module's public registration (ADR 0005, ADR 0010). Routes, admin pages, settings and permissions come later. */
-export interface ModuleDefinition extends Required<Omit<ModuleInput, 'messages' | 'usageLimits'>> {
+export interface ModuleDefinition extends Required<
+  Omit<ModuleInput, 'messages' | 'usageLimits' | 'search'>
+> {
   messages?: ModuleInput['messages'];
   usageLimits?: UsageLimits;
+  search?: ModuleSearch;
 }
 
 const MODULE_ID = /^[a-z][a-z0-9-]*$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 
-/** A hosted edition's module may be plain JavaScript: a misconfigured provider must not quietly turn limits off. */
-function assertFunction(moduleId: string, usageLimits: UsageLimits): UsageLimits {
-  if (typeof usageLimits !== 'function') {
-    throw new TypeError(`The usageLimits of module "${moduleId}" must be a function`);
+/** A module may be plain JavaScript: a misconfigured hook must fail at once, not be quietly ignored. */
+function assertFunction<T>(moduleId: string, name: string, hook: T): T {
+  if (typeof hook !== 'function') {
+    throw new TypeError(`The ${name} of module "${moduleId}" must be a function`);
   }
-  return usageLimits;
+  return hook;
 }
 
 export function defineModule(input: ModuleInput): ModuleDefinition {
@@ -117,7 +123,10 @@ export function defineModule(input: ModuleInput): ModuleDefinition {
     listens: input.listens ?? [],
     ...(input.messages ? { messages: input.messages } : {}),
     ...(input.usageLimits !== undefined
-      ? { usageLimits: assertFunction(input.id, input.usageLimits) }
+      ? { usageLimits: assertFunction(input.id, 'usageLimits', input.usageLimits) }
+      : {}),
+    ...(input.search !== undefined
+      ? { search: assertFunction(input.id, 'search', input.search) }
       : {}),
   };
 }

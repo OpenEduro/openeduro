@@ -236,4 +236,27 @@ describe('expectTenantIsolation helper', () => {
       expectTenantIsolation({ orm: db.orm, entity: LeakyProbe, makeData: () => ({ label: 'x' }) }),
     ).rejects.toThrow(/tenant isolation/i);
   });
+
+  it("plants the row for a given owner, whose own rows (e.g. a child's parent) the test prepared", async () => {
+    const owner = randomUUID();
+    await withTenant(db.orm, owner, async (em) => {
+      em.create(IsolationProbe, { tenantId: owner, label: 'parent' });
+      await em.flush();
+    });
+
+    await expect(
+      expectTenantIsolation({
+        orm: db.orm,
+        entity: IsolationProbe,
+        owner,
+        makeData: () => ({ label: 'child' }),
+      }),
+    ).resolves.toBeUndefined();
+    // The helper deletes only its own row.
+    expect(
+      await withTenant(db.orm, owner, (em) => em.find(IsolationProbe, {})).then((rows) =>
+        rows.map((row) => row.label),
+      ),
+    ).toEqual(['parent']);
+  });
 });

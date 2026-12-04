@@ -14,6 +14,11 @@ export interface DialogProps {
   onOpenChange?: (open: boolean) => void;
   footer?: ReactNode;
   children?: ReactNode;
+  /**
+   * Runs when the dialog has closed, before focus returns to the trigger; call `event.preventDefault()` and focus
+   * something else when the trigger is gone (e.g. the dialog deleted what it was opened from).
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -29,6 +34,7 @@ export function Dialog({
   onOpenChange,
   footer,
   children,
+  onCloseAutoFocus,
 }: DialogProps) {
   return (
     <DialogPrimitive.Root
@@ -41,6 +47,7 @@ export function Dialog({
         <DialogPrimitive.Content
           className="fixed top-1/2 left-1/2 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-elevated p-6 text-text-primary shadow-lg focus-visible:outline-2 focus-visible:outline-ring"
           {...(description ? {} : { 'aria-describedby': undefined })}
+          {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
         >
           <DialogPrimitive.Title className="pr-10 text-lg font-semibold">
             {title}

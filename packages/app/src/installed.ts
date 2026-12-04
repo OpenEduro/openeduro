@@ -1,4 +1,5 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
+import { coursesModule } from '@openeduro/courses';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
 import { createRegistry, type ModuleDefinition, type Registry } from '@openeduro/platform';
@@ -17,6 +18,7 @@ let auth: Auth | undefined;
 export const installedModules: ModuleDefinition[] = [
   i18nModule,
   organizationModule,
+  coursesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: () => (auth ??= createAuth(authConfigFromEnv())),

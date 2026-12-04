@@ -2,8 +2,12 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
+import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
 import noLiteralUiText from './rules/no-literal-ui-text.js';
+
+/** Root of the monorepo, where ESLint runs; the project service resolves each file's tsconfig from here. */
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Commercial and hosted-edition code lives in a private repository (CLAUDE.md, invariant 4). */
 const PRIVATE_CODE = {
@@ -36,6 +40,8 @@ export default defineConfig(
     '**/test-results/',
     '**/next-env.d.ts',
     'docs/',
+    // Planted failures that the config's own tests lint on purpose.
+    'packages/config/test/fixtures/',
   ]),
   js.configs.recommended,
   tseslint.configs.strict,
@@ -46,6 +52,13 @@ export default defineConfig(
   {
     files: ['modules/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [PRIVATE_CODE, NEXT_JS] }] },
+  },
+  {
+    // Type-aware: a promise nobody awaits fails silently, e.g. a usage gate that never runs before the creation
+    // (ADR 0018). Every TypeScript file belongs to a package's tsconfig, so the project service finds its types.
+    files: ['**/*.ts', '**/*.tsx'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: REPO_ROOT } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
     files: ['apps/web/**/*.tsx'],

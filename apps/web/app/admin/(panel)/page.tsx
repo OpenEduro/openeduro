@@ -1,8 +1,12 @@
-import { Card, CardContent, CardHeader, CardTitle, EmptyState } from '@openeduro/ui';
+import { listCourses, type CourseSummary } from '@openeduro/courses';
+import { withTenant } from '@openeduro/db';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getAuth } from '../../../lib/auth';
+import { courseBadge } from '../../../lib/course-forms';
+import { getOrm } from '../../../lib/db';
 import { requirePlatform } from '../../../lib/platform';
 import { SetupList } from './setup-list';
 
@@ -11,12 +15,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('nav.dashboard') };
 }
 
-const LISTS = ['todo', 'orders', 'courses'] as const;
+const LISTS = ['todo', 'orders'] as const;
+
+/** Courses shown on the dashboard; "Wszystkie" opens the rest. */
+const DASHBOARD_COURSES = 3;
+
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
  * Mockup `Main` (PLAN 1.7): the greeting with today's date and the platform, the setup list, the KPI tiles and the
- * three lists. Orders, students and courses arrive with their modules; until then the tiles show zero and the lists
- * their empty states, without links to sections that do not exist yet.
+ * three lists. Orders and students arrive with their modules; until then the tiles show zero and those lists their
+ * empty states, without links to sections that do not exist yet. "Twoje kursy" lists the first courses (PLAN 2.1).
  */
 export default async function DashboardPage() {
   const { session, tenantId, profile } = await requirePlatform();
@@ -39,6 +49,9 @@ export default async function DashboardPage() {
   const date = `${today.charAt(0).toLocaleUpperCase(locale)}${today.slice(1)}`;
   // The setup list leads to settings only owners and admins can change.
   const canManage = await getAuth().canManageOrganization(requestHeaders);
+  const courses = await withTenant(await getOrm(), tenantId, (em) =>
+    listCourses({ em, tenantId }, { page: 1, pageSize: DASHBOARD_COURSES }),
+  );
   const kpis = [
     {
       id: 'revenue',
@@ -85,7 +98,67 @@ export default async function DashboardPage() {
             </CardContent>
           </Card>
         ))}
+        <CoursesCard courses={courses.courses} total={courses.total} />
       </div>
     </div>
+  );
+}
+
+async function CoursesCard({
+  courses,
+  total,
+}: {
+  courses: readonly CourseSummary[];
+  total: number;
+}) {
+  const tHome = await getTranslations('web.dashboardHome.courses');
+  const tCourses = await getTranslations('web.courses');
+  return (
+    <Card aria-labelledby="courses-title">
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle id="courses-title">{tHome('title')}</CardTitle>
+        {total > 0 ? (
+          <Link
+            href="/admin/courses"
+            className={`rounded-sm text-sm font-medium text-primary hover:underline ${focusRing}`}
+          >
+            {tHome('all', { count: total })}
+          </Link>
+        ) : null}
+      </CardHeader>
+      <CardContent>
+        {courses.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {courses.map((course) => (
+              <li key={course.id}>
+                <Link
+                  href={`/admin/courses/${course.id}`}
+                  className={`flex flex-col rounded-md p-2 hover:bg-surface-muted ${focusRing}`}
+                >
+                  <span className="font-medium">{course.title}</span>
+                  <span className="text-sm text-text-secondary">
+                    {tHome('meta', {
+                      status: tCourses(`status.${courseBadge(course.status, course.visibility)}`),
+                      lessons: tCourses('list.lessons', { count: course.lessonCount }),
+                    })}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            headingLevel={3}
+            title={tHome('empty')}
+            description={tHome('emptyDescription')}
+            action={
+              <Button asChild size="sm">
+                <Link href="/admin/courses/new">{tHome('create')}</Link>
+              </Button>
+            }
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }

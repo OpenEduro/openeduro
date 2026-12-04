@@ -1,9 +1,7 @@
-import { ESLint } from 'eslint';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { untypedEslint } from './untyped-eslint';
 
-const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
-const eslint = new ESLint({ cwd: repoRoot });
+const eslint = untypedEslint();
 
 async function literalErrors(
   code: string,

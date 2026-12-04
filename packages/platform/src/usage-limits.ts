@@ -65,6 +65,11 @@ export interface UsageGate {
   assertCanCreate(context: TenantContext, kind: CountedCreation, count?: number): Promise<void>;
   /** A file of `bytes`; the size is required, as a missing one would let any file pass a storage limit. */
   assertCanCreate(context: TenantContext, kind: 'file', bytes: number): Promise<void>;
+  /**
+   * Read-only: whether one more `kind` can be created now, for a list that shows the limit before the creator tries
+   * (mockup `CourseList`). It never throws `UsageLimitReached`; creating still goes through `assertCanCreate`.
+   */
+  canCreate(context: TenantContext, kind: CountedCreation): Promise<LimitDecision>;
 }
 
 /** The gate over the installed modules: without a `usageLimits` provider it allows everything and asks nothing. */
@@ -86,6 +91,16 @@ export function usageGate(registry: Registry): UsageGate {
       if (!decision.allowed) {
         throw new UsageLimitReached({ kind, amount }, decision.used, decision.limit);
       }
+    },
+    async canCreate(context: TenantContext, kind: CountedCreation) {
+      const limits = registry.usageLimits;
+      if (!limits) return { allowed: true };
+      assertTransactionTenant(
+        context,
+        'Check usage limits',
+        "the answer is about the transaction's tenant",
+      );
+      return limits(context, { kind, amount: 1 });
     },
   };
 }

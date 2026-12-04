@@ -190,10 +190,15 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
   const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
-  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 2');
+  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 3');
   await expect(setup.getByRole('link', { name: /Ustaw kolor marki/ })).toHaveCount(0);
   const invoiceTask = setup.getByRole('link', { name: /Dodaj dane do faktur/ });
   await expect(invoiceTask).toHaveAttribute('href', '/admin/onboarding?step=invoice');
+  // The courses module adds its task: a new platform has no course yet (PLAN 2.1).
+  await expect(setup.getByRole('link', { name: /Utwórz pierwszy kurs/ })).toHaveAttribute(
+    'href',
+    '/admin/courses/new',
+  );
   await expectAccessible(page, 'dashboard with the setup list');
 
   // "Ukryj" is remembered for the platform.
@@ -226,6 +231,44 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   // A finished setup does not show the wizard again.
   await page.goto('/admin/onboarding');
   await expect(page).toHaveURL(/\/admin$/);
+});
+
+test('a new platform has no courses yet: the empty course list and dashboard card', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin');
+  const courses = page.getByRole('region', { name: 'Twoje kursy' });
+  await expect(courses.getByRole('heading', { level: 3 })).toHaveText('Nie masz jeszcze kursów');
+  await expect(courses.getByRole('link', { name: 'Utwórz kurs' })).toHaveAttribute(
+    'href',
+    '/admin/courses/new',
+  );
+
+  // Mockup CourseList, state "empty".
+  await page
+    .getByRole('navigation', { name: 'Menu główne' })
+    .getByRole('link', { name: 'Kursy' })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await expect(heading(page)).toHaveText('Kursy');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Utwórz swój pierwszy kurs');
+  await expect(
+    page.getByText(
+      'Kurs składa się z modułów i lekcji. Możesz zacząć od szablonu albo od pustego kursu.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '+ Nowy kurs' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expectAccessible(page, 'empty course list');
+  await page.getByRole('link', { name: 'Utwórz kurs' }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/new$/);
+  // Nothing to copy yet.
+  await expect(page.getByRole('radio', { name: /^Kopia kursu/ })).toBeDisabled();
 });
 
 test('a second creator cannot create another platform on this installation', async ({

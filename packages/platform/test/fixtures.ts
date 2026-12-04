@@ -44,10 +44,21 @@ class NotesInit extends Migration {
 /** Part of the notes module's public contract: how many notes the tenant has (another module counts through it). */
 export const countNotes = ({ em }: TenantContext): Promise<number> => em.count(Note, {});
 
+/** The notes module's search: notes whose title contains the query, the tenant's own only (RLS). */
+const searchNotes = async ({ em }: TenantContext, query: string, { limit }: { limit: number }) =>
+  (
+    await em.find(
+      Note,
+      { title: { $ilike: `%${query.replace(/[\\%_]/g, '\\$&')}%` } },
+      { limit, orderBy: { title: 'asc' } },
+    )
+  ).map((note) => ({ kind: 'note', id: note.id, title: note.title }));
+
 export const notesModule = defineModule({
   id: 'notes',
   version: '1.0.0',
   entities: [Note],
+  search: searchNotes,
   migrations: [{ name: 'Migration20261202100000NotesInit', class: NotesInit }],
   emits: [noteCreated],
   messages: { pl: { title: 'Notatki' }, en: { title: 'Notes' } },

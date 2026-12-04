@@ -1,0 +1,80 @@
+// Rules of the course screens (mockups NewCourse, CourseSettings, ModuleEditor, LessonEditor; ADR 0023). Browsers
+// load this file through `@openeduro/courses/rules` for inline validation, so it stays free of server-only imports.
+
+export const COURSE_TITLE_MIN_LENGTH = 3;
+export const COURSE_TITLE_MAX_LENGTH = 120;
+
+/** A course's address: lowercase letters, digits and single dashes (mockup NewCourse). */
+export const COURSE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const COURSE_SLUG_MAX_LENGTH = 80;
+
+export const COURSE_LANGUAGES = ['pl', 'en'] as const;
+export type CourseLanguage = (typeof COURSE_LANGUAGES)[number];
+
+/** A draft is seen only in the panel; a published course is open according to its visibility. */
+export const COURSE_STATUSES = ['draft', 'published'] as const;
+export type CourseStatus = (typeof COURSE_STATUSES)[number];
+
+/** Public: in the catalogue; hidden: only through its link; private: only students added by hand. */
+export const COURSE_VISIBILITIES = ['public', 'hidden', 'private'] as const;
+export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
+
+/** How a new course starts. Templates with video and certificates come with their modules (ADR 0023). */
+export const COURSE_STARTS = ['empty', 'copy'] as const;
+export type CourseStart = (typeof COURSE_STARTS)[number];
+
+export const MODULE_TITLE_MIN_LENGTH = 2;
+export const MODULE_TITLE_MAX_LENGTH = 80;
+export const MODULE_DESCRIPTION_MAX_LENGTH = 300;
+
+/** Days after the student's enrolment (drip), for modules and lessons. */
+export const RELEASE_DAYS_MIN = 1;
+export const RELEASE_DAYS_MAX = 365;
+
+/** When a module opens: at once or some days after enrolment. */
+export const MODULE_RELEASES = ['immediately', 'days'] as const;
+export type ModuleRelease = (typeof MODULE_RELEASES)[number];
+
+/** When a lesson opens: at once, some days after enrolment or on a date (in the platform's time zone). */
+export const LESSON_RELEASES = ['immediately', 'days', 'date'] as const;
+export type LessonRelease = (typeof LESSON_RELEASES)[number];
+
+export const LESSON_TITLE_MIN_LENGTH = 3;
+export const LESSON_TITLE_MAX_LENGTH = 120;
+
+/** What a lesson holds; its content arrives with the video module, file storage and the page builder. */
+export const LESSON_KINDS = ['video', 'text', 'audio'] as const;
+export type LessonKind = (typeof LESSON_KINDS)[number];
+
+/** How a student completes a lesson: watching 90% of its video, or the "Ukończ" button. Quizzes come in Phase 5. */
+export const LESSON_COMPLETIONS = ['watch', 'button'] as const;
+export type LessonCompletion = (typeof LESSON_COMPLETIONS)[number];
+
+/** The ways a lesson of this kind can be completed; the first is the default. */
+export function completionsFor(kind: LessonKind): readonly LessonCompletion[] {
+  return kind === 'video' ? ['watch', 'button'] : ['button'];
+}
+
+/** A calendar date, `YYYY-MM-DD`. */
+export const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether `value` is a real calendar date like 2027-01-15. */
+export function isCalendarDate(value: string): boolean {
+  if (!DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Where a course is served on the platform's address. Routes are in English, whatever the language (ADR 0023). */
+export function coursePath(slug: string): string {
+  return `/courses/${slug}`;
+}
+
+/** Text compared by search: lowercase, without diacritics; `ł` has no decomposition, so it is mapped by hand. */
+export function searchKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll('ł', 'l')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+}
