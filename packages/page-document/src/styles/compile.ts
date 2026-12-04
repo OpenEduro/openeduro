@@ -1,4 +1,4 @@
-import { walkBlocks } from '../walk';
+import { BLOCK_ID, walkBlocks } from '../walk';
 import { classNameOf, sanitizeClasses } from './classes';
 import { sanitizeBlockCss, sanitizePageCss, type SanitizedCss } from './custom-css';
 import {
@@ -35,9 +35,6 @@ const MAX_DECLARATIONS = 50_000;
 const MAX_CUSTOM_CSS_CHARACTERS = 100_000;
 /** Motion is kept from visitors who asked their system for less of it (WCAG 2.3.3). */
 const MOTION_MEDIA = '(prefers-reduced-motion:no-preference)';
-
-/** Block ids go into a selector, so only these characters are used; a block with another id gets no styles. */
-const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 interface StyledBlock {
   id: string;

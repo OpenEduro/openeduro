@@ -12,6 +12,9 @@ const MAX_BLOCKS = 2000;
 const MAX_ITEMS = 20_000;
 const MAX_DEPTH = 32;
 
+/** Block ids go into a selector and a namespace, so only these characters are allowed. */
+export const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

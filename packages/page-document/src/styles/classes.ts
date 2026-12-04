@@ -9,7 +9,7 @@ import { sanitizeStyles, type Styles } from './model';
 
 export const CLASS_LIMITS = { classes: 200, name: 40, perBlock: 20 } as const;
 
-const CLASS_ID = /^[a-z0-9]{1,16}$/;
+export const CLASS_ID = /^[a-z0-9]{1,16}$/;
 
 export interface StyleClass {
   id: string;
