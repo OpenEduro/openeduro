@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import { raw } from '@mikro-orm/core';
 import { cleanFileName } from '@openeduro/files';
 import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
 import { z } from 'zod';
 import { verifyBunnySignature, type ProviderState } from './bunny';
-import { Video, VideoAccount, VideoSettings } from './entity';
+import { Video, VideoAccount, VideoSettings, VideoWatch } from './entity';
 import { VideoError } from './errors';
 import { videoDiscarded } from './events';
 import {
@@ -17,15 +19,18 @@ import {
 import {
   BUNNY_KEYS,
   VIDEO_RULES,
+  WATCH_HEARTBEAT_MAX_SECONDS,
   videoTypeFor,
   type BunnyKey,
   type VideoProvider,
   type VideoStatus,
 } from './rules';
 import {
+  STORAGE_PLAYBACK_SCHEMA,
   VIDEO_COMPLETE_SCHEMA,
   VIDEO_SETTINGS_SCHEMA,
   VIDEO_UPLOAD_SCHEMA,
+  type StoragePlaybackInput,
   type VideoCompleteInput,
   type VideoSettingsInput,
   type VideoUploadInput,
@@ -355,23 +360,63 @@ export async function handleBunnyWebhook(
   return 'updated';
 }
 
+/** The UTC calendar month (`YYYY-MM`) of `date`. */
+const monthOf = (date: Date) => date.toISOString().slice(0, 7);
+
 /**
- * Hours watched on the platform's Bunny library in a period, to one decimal place (PLAN 2.2: the watch-hour
- * counter); null without a library. Videos played from storage are counted by the student player (PLAN 2.3).
+ * A heartbeat of the student player for a video of the platform: a video played from storage adds the seconds played
+ * since the last one (0–{@link WATCH_HEARTBEAT_MAX_SECONDS}) to the month of `now`, in one atomic statement so
+ * heartbeats at once add up. A Bunny video adds nothing (Bunny counts it); an unknown or discarded one is `not-found`.
+ */
+export async function recordStoragePlayback(
+  context: TenantContext,
+  input: StoragePlaybackInput,
+): Promise<void> {
+  const { videoId, seconds, now = new Date() } = STORAGE_PLAYBACK_SCHEMA.parse(input);
+  const video = await requireRow(context, videoId);
+  if (video.provider !== 'storage') return;
+  const added = Math.round(Math.min(Math.max(seconds, 0), WATCH_HEARTBEAT_MAX_SECONDS));
+  if (added === 0) return;
+  await context.em
+    .createQueryBuilder(VideoWatch)
+    .insert({ id: randomUUID(), tenantId: context.tenantId, month: monthOf(now), seconds: added })
+    .onConflict(['tenantId', 'month'])
+    .merge({ seconds: raw('video_watch.seconds + excluded.seconds') })
+    .execute();
+}
+
+/** Seconds of videos played from storage in the months of the period; null when none were recorded. */
+async function storageWatchSeconds(
+  { em }: TenantContext,
+  { from, to }: { from: Date; to: Date },
+): Promise<number | null> {
+  const months = await em.find(VideoWatch, {
+    month: { $gte: monthOf(from), $lte: monthOf(to) },
+  });
+  return months.length === 0 ? null : months.reduce((sum, month) => sum + month.seconds, 0);
+}
+
+/**
+ * Hours watched on the platform in a period, to one decimal place (PLAN 2.2: the watch-hour counter): the Bunny
+ * library's statistics plus the months of the period recorded for videos played from storage (PLAN 2.3b). Null when
+ * the platform has neither a library nor storage watch time in the period.
  */
 export async function watchHours(
   context: TenantContext,
   deps: VideoDeps,
-  { from, to }: { from: Date; to: Date },
+  period: { from: Date; to: Date },
 ): Promise<number | null> {
+  const stored = await storageWatchSeconds(context, period);
   const access = await bunnyAccess(context, deps);
-  if (!access) return null;
-  const seconds = await deps.bunny.watchSeconds(
-    { libraryId: access.libraryId, apiKey: access.apiKey },
-    from,
-    to,
-  );
-  return Math.round((seconds / 3600) * 10) / 10;
+  if (!access && stored === null) return null;
+  const bunny = access
+    ? await deps.bunny.watchSeconds(
+        { libraryId: access.libraryId, apiKey: access.apiKey },
+        period.from,
+        period.to,
+      )
+    : 0;
+  return Math.round(((bunny + (stored ?? 0)) / 3600) * 10) / 10;
 }
 
 /** The platform's videos for its data export, without keys or links. */

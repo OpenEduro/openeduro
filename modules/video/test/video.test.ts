@@ -18,12 +18,14 @@ import {
   VideoAccount,
   VideoError,
   VideoSettings,
+  VideoWatch,
   completeVideoUpload,
   discardVideo,
   exportVideos,
   getVideo,
   getVideoSettings,
   handleBunnyWebhook,
+  recordStoragePlayback,
   refreshVideo,
   requireVideo,
   resumeVideoUpload,
@@ -51,7 +53,9 @@ const KEYS = {
 const LIBRARY = { libraryId: '123456', cdnHost: 'vz-abc123.b-cdn.net' };
 
 beforeAll(async () => {
-  db = await createTestDatabase({ entities: [StoredFile, Video, VideoAccount, VideoSettings] });
+  db = await createTestDatabase({
+    entities: [StoredFile, Video, VideoAccount, VideoSettings, VideoWatch],
+  });
 });
 
 afterAll(async () => {
@@ -489,6 +493,101 @@ describe("Bunny's webhooks (invariant 11: signatures verified)", () => {
   });
 });
 
+const DECEMBER = new Date('2026-12-15T12:00:00Z');
+
+/** A video row of the platform, without uploading anything. */
+const videoRow = (tenantId: string, provider: 'storage' | 'bunny', status = 'ready') =>
+  inTenant(tenantId, async (ctx) => {
+    const id = randomUUID();
+    await ctx.em.insert(Video, {
+      id,
+      tenantId,
+      provider,
+      name: 'lekcja.mp4',
+      size: 1,
+      status,
+      durationSeconds: 600,
+    });
+    return id;
+  });
+
+const played = (tenantId: string, videoId: string, seconds: number, now = DECEMBER) =>
+  inTenant(tenantId, (ctx) => recordStoragePlayback(ctx, { videoId, seconds, now }));
+
+const storedSeconds = (tenantId: string) =>
+  inTenant(tenantId, async (ctx) =>
+    (await ctx.em.find(VideoWatch, {}, { orderBy: { month: 'asc' } })).map(({ month, seconds }) => [
+      month,
+      seconds,
+    ]),
+  );
+
+describe('watch time of videos played from storage (PLAN 2.3b, ADR 0025)', () => {
+  it("adds the student player's seconds to the month, at most 30 per heartbeat", async () => {
+    const { tenantId } = setup();
+    const videoId = await videoRow(tenantId, 'storage');
+
+    await played(tenantId, videoId, 15);
+    await played(tenantId, videoId, 600);
+    await played(tenantId, videoId, -20);
+    await played(tenantId, videoId, 14.6);
+    // The last second of the year is December's; the next one is January's (UTC).
+    await played(tenantId, videoId, 10, new Date('2026-12-31T23:59:59Z'));
+    await played(tenantId, videoId, 5, new Date('2027-01-01T00:00:00Z'));
+
+    expect(await storedSeconds(tenantId)).toEqual([
+      ['2026-12', 70],
+      ['2027-01', 5],
+    ]);
+  });
+
+  it('loses no seconds when heartbeats arrive at once', async () => {
+    const { tenantId } = setup();
+    const videoId = await videoRow(tenantId, 'storage');
+
+    await Promise.all(Array.from({ length: 8 }, () => played(tenantId, videoId, 30)));
+
+    expect(await storedSeconds(tenantId)).toEqual([['2026-12', 240]]);
+  });
+
+  it('counts only videos of the platform played from storage', async () => {
+    const { tenantId } = setup();
+    const bunny = await videoRow(tenantId, 'bunny');
+    const discarded = await videoRow(tenantId, 'storage', 'discarded');
+    const foreign = await videoRow(setup().tenantId, 'storage');
+
+    // Bunny counts its own videos.
+    await played(tenantId, bunny, 30);
+    for (const videoId of [discarded, foreign, randomUUID(), 'nie-uuid']) {
+      const refused = await played(tenantId, videoId, 30).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(VideoError);
+      expect(refused).toMatchObject({ code: 'not-found' });
+    }
+    expect(await storedSeconds(tenantId)).toEqual([]);
+  });
+
+  it("adds storage's watch time to Bunny's statistics, and counts it without a library", async () => {
+    const both = setup();
+    const storageOnly = setup();
+    const neither = setup();
+    await withBunny(both.tenantId, both.deps);
+    both.bunny.watchTime({ '2026-12-01T00:00:00Z': 3600 });
+    for (const { tenantId } of [both, storageOnly]) {
+      const videoId = await videoRow(tenantId, 'storage');
+      for (let beat = 0; beat < 60; beat++) await played(tenantId, videoId, 30);
+      // Another month is outside the period.
+      await played(tenantId, videoId, 30, new Date('2026-11-30T23:59:59Z'));
+    }
+    const month = { from: new Date('2026-12-01'), to: new Date('2026-12-31') };
+    const hours = ({ tenantId, deps }: ReturnType<typeof setup>) =>
+      inTenant(tenantId, (ctx) => watchHours(ctx, deps, month));
+
+    expect(await hours(both)).toBe(1.5);
+    expect(await hours(storageOnly)).toBe(0.5);
+    expect(await hours(neither)).toBeNull();
+  });
+});
+
 describe('discarding, watch hours, export and tenancy', () => {
   it('discards a video at once and deletes it from its provider in the background, idempotently', async () => {
     const { tenantId, deps, bunny } = setup();
@@ -584,6 +683,11 @@ describe('discarding, watch hours, export and tenancy', () => {
       orm: db.orm,
       entity: VideoSettings,
       makeData: () => ({ provider: 'storage' }),
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: VideoWatch,
+      makeData: () => ({ month: '2026-12', seconds: 30 }),
     });
     await expectTenantIsolation({
       orm: db.orm,

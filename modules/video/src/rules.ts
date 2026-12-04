@@ -46,3 +46,6 @@ export type BunnyKey = (typeof BUNNY_KEYS)[number];
 
 /** The longest a video may last, in seconds (Bunny: 72 hours). */
 export const VIDEO_MAX_SECONDS = 72 * 60 * 60;
+
+/** Most seconds one heartbeat of the student player adds to the watch time of videos played from storage. */
+export const WATCH_HEARTBEAT_MAX_SECONDS = 30;
