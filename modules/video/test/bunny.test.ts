@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   BUNNY_TUS_URL,
+  bunnyClientFromEnv,
   bunnyState,
   createBunnyClient,
   embedUrl,
@@ -63,6 +64,38 @@ describe('Bunny Stream signatures (docs.bunny.net, ADR 0007, 0024)', () => {
       ),
     ).toBe(false);
     expect(verifyBunnySignature(body, new Headers(), 'read-only-key')).toBe(false);
+  });
+});
+
+describe('the Bunny client of the app', () => {
+  it("talks to Bunny, and to a stub only on this machine: a creator's keys never go elsewhere", async () => {
+    const stub = createFakeBunny(library, { apiUrl: 'http://localhost:3102' });
+    const seen: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      seen.push(String(input));
+      return stub.fetch(String(input), init);
+    };
+    try {
+      await bunnyClientFromEnv({ BUNNY_STREAM_API_URL: 'http://localhost:3102' }).checkLibrary(
+        library,
+      );
+    } finally {
+      globalThis.fetch = original;
+    }
+
+    expect(seen[0]).toMatch(/^http:\/\/localhost:3102\/library\/123456\//);
+    expect(() => bunnyClientFromEnv({})).not.toThrow();
+    for (const elsewhere of [
+      'https://evil.example',
+      'http://10.0.0.5:3102',
+      'http://localhost.evil.example',
+      'not a url',
+    ]) {
+      expect(() => bunnyClientFromEnv({ BUNNY_STREAM_API_URL: elsewhere }), elsewhere).toThrow(
+        /BUNNY_STREAM_API_URL/,
+      );
+    }
   });
 });
 

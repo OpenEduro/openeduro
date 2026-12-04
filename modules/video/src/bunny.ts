@@ -204,9 +204,22 @@ export function createBunnyClient({
   };
 }
 
-/** The client for the app: `BUNNY_STREAM_API_URL` replaces Bunny's address in e2e tests only. */
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The client for the app. `BUNNY_STREAM_API_URL` replaces Bunny's address for the e2e stub only: it must be on this
+ * machine, so a misconfigured setting can never send a creator's API key to another host.
+ */
 export function bunnyClientFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): BunnyClient {
-  return createBunnyClient({ apiUrl: env.BUNNY_STREAM_API_URL || BUNNY_API_URL });
+  const override = env.BUNNY_STREAM_API_URL;
+  if (!override) return createBunnyClient();
+  const url = URL.canParse(override) ? new URL(override) : null;
+  if (!url || url.protocol !== 'http:' || !LOOPBACK.has(url.hostname)) {
+    throw new Error(
+      'BUNNY_STREAM_API_URL may only point at a local stub (http://localhost:<port>)',
+    );
+  }
+  return createBunnyClient({ apiUrl: url.origin });
 }
