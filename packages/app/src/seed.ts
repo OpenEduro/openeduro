@@ -1,5 +1,5 @@
 import type { MikroORM } from '@mikro-orm/postgresql';
-import { seedDemo, type Auth } from '@openeduro/auth';
+import { DEMO, seedDemo, type Auth } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
 import { setOverride } from '@openeduro/i18n';
 import {
@@ -29,9 +29,38 @@ export const DEMO_PROFILE = {
   brand: { brandColor: '#0F766E' },
 } satisfies { about: AboutInput; locale: LocaleSettingsInput; brand: BrandInput };
 
-/** `pnpm db:seed`: the demo tenant "Akademia Anny" (ADR 0009) and its demo data from the installed modules. */
+/**
+ * Tomasz, a student of the demo platform (ADR 0028): verified, with a password, so he can sign in on the student
+ * area at once. Only fills in what is missing: a developer's changes to him stay. The seed has no courses to enrol
+ * him in; added to one in the panel, he sees it on the student area.
+ */
+export async function seedDemoStudent(auth: Auth, organizationId: string): Promise<string> {
+  const ctx = await auth.$context;
+  const { name, email, password } = DEMO.student;
+  const { userId, created } = await auth.ensureStudent(organizationId, email);
+  const user = await ctx.internalAdapter.findUserById(userId);
+  if (created || !user?.emailVerified) {
+    await ctx.internalAdapter.updateUser(userId, {
+      ...(created ? { name } : {}),
+      emailVerified: true,
+    });
+  }
+  const accounts = await ctx.internalAdapter.findAccounts(userId);
+  if (!accounts.some((account) => account.providerId === 'credential')) {
+    await ctx.internalAdapter.linkAccount({
+      userId,
+      providerId: 'credential',
+      accountId: userId,
+      password: await ctx.password.hash(password),
+    });
+  }
+  return userId;
+}
+
+/** `pnpm db:seed`: the demo tenant "Akademia Anny" (ADR 0009), its student and the installed modules' demo data. */
 export async function seedAll(auth: Auth, orm: MikroORM): Promise<{ created: boolean }> {
   const { organizationId, created } = await seedDemo(auth);
+  await seedDemoStudent(auth, organizationId);
   await withTenant(orm, organizationId, async (em) => {
     const context = { em, tenantId: organizationId };
     await setOverride(context, DEMO_OVERRIDE);
