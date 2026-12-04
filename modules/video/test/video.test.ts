@@ -209,6 +209,39 @@ describe('video settings (mockup SettingsVideo, ADR 0024)', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('lets the creator enter the keys again once ENCRYPTION_KEY changed, and treats them as missing meanwhile', async () => {
+    const { tenantId, deps } = setup();
+    await withBunny(tenantId, deps);
+    const rotated = { ...deps, box: createSecretBox(randomBytes(32)) };
+    const body = '{}';
+
+    expect(
+      await inTenant(tenantId, (ctx) => handleBunnyWebhook(ctx, rotated, body, signed(body))),
+    ).toBe('no-account');
+    expect(
+      await inTenant(tenantId, (ctx) =>
+        watchHours(ctx, rotated, { from: new Date('2026-12-01'), to: new Date('2026-12-31') }),
+      ),
+    ).toBeNull();
+    await expect(
+      inTenant(tenantId, (ctx) =>
+        saveVideoSettings(ctx, rotated, {
+          ...bunnySettings(),
+          apiKey: '',
+          readOnlyKey: '',
+          tokenKey: '',
+        }),
+      ),
+    ).rejects.toMatchObject({
+      code: 'keys-required',
+      fields: ['apiKey', 'readOnlyKey', 'tokenKey'],
+    });
+    await inTenant(tenantId, (ctx) => saveVideoSettings(ctx, rotated, bunnySettings()));
+
+    const { videoId } = await bunnyVideo(tenantId, rotated);
+    expect(videoId).toBeTruthy();
+  });
+
   it("checks the fields with the mockup's rules", async () => {
     const { tenantId, deps } = setup();
     const mistakes: Record<string, string>[] = [

@@ -120,7 +120,8 @@ async function saveBunnyAccount(
   data: Extract<z.output<typeof VIDEO_SETTINGS_SCHEMA>, { provider: 'bunny' }>,
 ): Promise<void> {
   const saved = await bunnyAccess(context, deps);
-  if (saved && saved.libraryId !== data.libraryId) {
+  const current = await context.em.findOne(VideoAccount, { provider: 'bunny' });
+  if (current && current.libraryId !== data.libraryId) {
     const inUse = await context.em.count(Video, {
       provider: 'bunny',
       status: { $ne: 'discarded' },

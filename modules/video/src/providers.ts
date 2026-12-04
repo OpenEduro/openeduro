@@ -63,19 +63,24 @@ export interface BunnyAccess {
 export const keyContext = (tenantId: string, key: BunnyKey) =>
   `video-account:${tenantId}:bunny:${key}`;
 
-/** The platform's Bunny library with its keys opened, or null when it has none. */
+/**
+ * The platform's Bunny library with its keys opened, or null when it has none, or when its keys no longer open (e.g.
+ * after ENCRYPTION_KEY changed): then the creator enters them again (ADR 0024).
+ */
 export async function bunnyAccess(
   context: TenantContext,
   { box }: Pick<VideoDeps, 'box'>,
 ): Promise<BunnyAccess | null> {
   const account = await context.em.findOne(VideoAccount, { provider: 'bunny' });
   if (!account) return null;
-  const open = (key: BunnyKey) => box.open(account[key], keyContext(context.tenantId, key));
-  return {
-    libraryId: account.libraryId,
-    cdnHost: account.cdnHost,
-    ...(Object.fromEntries(BUNNY_KEYS.map((key) => [key, open(key)])) as Record<BunnyKey, string>),
-  };
+  try {
+    const keys = Object.fromEntries(
+      BUNNY_KEYS.map((key) => [key, box.open(account[key], keyContext(context.tenantId, key))]),
+    ) as Record<BunnyKey, string>;
+    return { libraryId: account.libraryId, cdnHost: account.cdnHost, ...keys };
+  } catch {
+    return null;
+  }
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
