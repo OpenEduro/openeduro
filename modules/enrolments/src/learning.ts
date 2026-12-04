@@ -78,6 +78,11 @@ export interface WatchResult {
   completed: boolean;
   /** The seconds this heartbeat counted: what the caller passes on to the video module's watch time. */
   countedSeconds: number;
+  /**
+   * The report came within HEARTBEAT_MIN_SECONDS of the last saved one and was not saved: the caller sends its
+   * seconds again with the next report, so none are lost.
+   */
+  skipped: boolean;
 }
 
 interface Placed {
@@ -310,7 +315,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
  * {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
  *
  * A report within {@link HEARTBEAT_MIN_SECONDS} of the lesson's last saved one is answered with the current state
- * and saves nothing (`countedSeconds` 0): its position is not kept, and its time counts with the next report.
+ * and saves nothing (`countedSeconds` 0, `skipped` true): the caller adds its seconds to the next report and sends
+ * its position again then.
  *
  * `durationSeconds` must be the video module's stored length, read on the server (`getVideo`), never a value from
  * the request. The result's `countedSeconds` is what the caller passes to the video module's
@@ -326,6 +332,7 @@ export async function recordWatch(context: TenantContext, input: WatchInput): Pr
       watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
       completed: Boolean(row.completedAt),
       countedSeconds: 0,
+      skipped: true,
     };
   }
   const counted = countedSeconds(deltaSeconds, elapsed);
@@ -338,6 +345,7 @@ export async function recordWatch(context: TenantContext, input: WatchInput): Pr
     watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
     completed: Boolean(row.completedAt),
     countedSeconds: counted,
+    skipped: false,
   };
 }
 

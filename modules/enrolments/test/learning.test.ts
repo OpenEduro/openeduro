@@ -384,17 +384,20 @@ describe('watching a video lesson (heartbeats of the player)', () => {
       watchedPercent: 15,
       completed: false,
       countedSeconds: 15,
+      skipped: false,
     });
     // A heartbeat adds at most 30 seconds, never less than nothing.
     expect(await watch(s, lessonId, { delta: 600, position: 45, now: seconds(40) })).toEqual({
       watchedPercent: 45,
       completed: false,
       countedSeconds: 30,
+      skipped: false,
     });
     expect(await watch(s, lessonId, { delta: -50, position: -3, now: seconds(55) })).toEqual({
       watchedPercent: 45,
       completed: false,
       countedSeconds: 0,
+      skipped: false,
     });
     const [row] = await progressRows(s);
     expect(row).toMatchObject({ lessonId, watchedSeconds: 45, positionSeconds: 0 });
@@ -418,6 +421,7 @@ describe('watching a video lesson (heartbeats of the player)', () => {
         watchedPercent: 5,
         completed: false,
         countedSeconds: 0,
+        skipped: true,
       });
     }
     expect(await progressRows(s)).toEqual([
@@ -425,9 +429,9 @@ describe('watching a video lesson (heartbeats of the player)', () => {
     ]);
     expect(await enrolmentOf(s)).toMatchObject({ lastActivityAt: seconds(0) });
     // Within 5 seconds of the last saved report nothing is saved; the time is counted by the next report instead.
-    expect(await report(30, 4.9)).toMatchObject({ countedSeconds: 0 });
+    expect(await report(30, 4.9)).toMatchObject({ countedSeconds: 0, skipped: true });
     // A report counts at most twice the time since the previous saved one (2x playback), plus a little slack.
-    expect(await report(30, 5)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(30, 5)).toMatchObject({ countedSeconds: 15, skipped: false });
     expect(await report(15, 20)).toMatchObject({ countedSeconds: 15 });
     expect(await report(15, 20)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
   });
@@ -477,16 +481,19 @@ describe('watching a video lesson (heartbeats of the player)', () => {
       watchedPercent: 89,
       completed: false,
       countedSeconds: 0,
+      skipped: false,
     });
     expect(await watch(s, lessonId, { delta: 1, now: seconds(80) })).toEqual({
       watchedPercent: 90,
       completed: true,
       countedSeconds: 1,
+      skipped: false,
     });
     expect(await watch(s, lessonId, { delta: 5, now: seconds(90) })).toEqual({
       watchedPercent: 95,
       completed: true,
       countedSeconds: 5,
+      skipped: false,
     });
     const [row] = await progressRows(s);
     expect(row?.completedAt).toEqual(seconds(80));
@@ -504,6 +511,7 @@ describe('watching a video lesson (heartbeats of the player)', () => {
       watchedPercent: 100,
       completed: false,
       countedSeconds: 30,
+      skipped: false,
     });
   });
 
@@ -551,6 +559,7 @@ describe('watching a video lesson (heartbeats of the player)', () => {
     );
 
     expect(results.map((result) => result.countedSeconds).sort()).toEqual([0, 0, 0, 0, 0, 15]);
+    expect(results.filter((result) => result.skipped)).toHaveLength(5);
     expect((await progressRows(s))[0]?.watchedSeconds).toBe(25);
   });
 });
