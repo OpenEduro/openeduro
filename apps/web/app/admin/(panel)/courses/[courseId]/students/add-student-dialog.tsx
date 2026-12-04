@@ -13,7 +13,7 @@ import {
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   addStudentErrors,
   STUDENT_ACCESSES,
@@ -29,24 +29,43 @@ const INITIAL: AddStudentValues = { email: '', access: 'lifetime', date: '', wel
 
 /**
  * "Dodaj kursanta do kursu" (mockup CourseStudents): the email, the access (without an end or until a day) and the
- * welcome email. Validation applies to the open dialog only; on success it closes and a snackbar confirms.
+ * welcome email. Validation applies to the open dialog only; on success it closes, a snackbar confirms and `onAdded`
+ * runs before the dialog gives the focus back (`onCloseAutoFocus`).
  */
 export function AddStudentDialog({
   courseId,
   today,
   open,
   onOpenChange,
+  onAdded,
+  onCloseAutoFocus,
 }: {
   courseId: string;
   /** The platform's calendar day: the access must end after it. */
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onAdded: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const t = useTranslations('web.students.dialog');
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t('title')} closeLabel={t('close')}>
-      <AddStudentForm courseId={courseId} today={today} onDone={() => onOpenChange(false)} />
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('title')}
+      closeLabel={t('close')}
+      onCloseAutoFocus={onCloseAutoFocus}
+    >
+      <AddStudentForm
+        courseId={courseId}
+        today={today}
+        onCancel={() => onOpenChange(false)}
+        onAdded={() => {
+          onAdded();
+          onOpenChange(false);
+        }}
+      />
     </Dialog>
   );
 }
@@ -54,11 +73,13 @@ export function AddStudentDialog({
 function AddStudentForm({
   courseId,
   today,
-  onDone,
+  onCancel,
+  onAdded,
 }: {
   courseId: string;
   today: string;
-  onDone: () => void;
+  onCancel: () => void;
+  onAdded: () => void;
 }) {
   const t = useTranslations('web.students');
   const router = useRouter();
@@ -71,6 +92,14 @@ function AddStudentForm({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  // Closed while the save ran (Escape, "Anuluj"): the answer must not close or confirm a dialog opened since.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const errors: StudentFieldErrors = {
     ...(submitted ? addStudentErrors(values, today) : {}),
     ...serverErrors,
@@ -107,11 +136,16 @@ function AddStudentForm({
     pendingRef.current = true;
     setPending(true);
     const result = await addStudentAction(courseId, values).catch(() => null);
+    if (!mountedRef.current) {
+      // The list still shows what the server did.
+      if (result?.ok) router.refresh();
+      return;
+    }
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
       snackbar.show(t(values.welcome ? 'dialog.added' : 'dialog.addedQuietly'));
-      onDone();
+      onAdded();
       router.refresh();
       return;
     }
@@ -198,7 +232,7 @@ function AddStudentForm({
       </div>
       <p className="text-sm text-text-secondary">{t('dialog.note')}</p>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" onClick={onCancel}>
           {t('dialog.cancel')}
         </Button>
         <Button type="submit">{t('dialog.submit')}</Button>

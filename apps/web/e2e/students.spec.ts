@@ -139,8 +139,10 @@ test('the creator adds a student with the welcome email, whose link signs them i
   ).toBeVisible();
   await expectAccessible(page, 'course students, empty');
 
-  // The dialog's errors appear under their fields, and only after "Dodaj".
-  await openAddDialog(page);
+  // The dialog's errors appear under their fields, and only after "Dodaj". Opened from the empty state.
+  const addFromEmpty = page.getByRole('button', { name: 'Dodaj kursanta', exact: true });
+  await hydrated(addFromEmpty);
+  await addFromEmpty.click();
   const dialog = addDialog(page);
   const email = dialog.getByRole('textbox', { name: 'E-mail kursanta' });
   await expect(email).toHaveAccessibleDescription('Jeśli konto nie istnieje, wyślemy zaproszenie.');
@@ -169,6 +171,9 @@ test('the creator adds a student with the welcome email, whose link signs them i
   await add.click();
   await expect(dialog).toHaveCount(0);
   await expect(snackbar(page, 'Dodano kursanta. Wysłaliśmy e-mail powitalny.')).toBeVisible();
+  // The empty state's button is gone with the empty state: the header's takes the focus.
+  const addFromHeader = page.getByRole('button', { name: '+ Dodaj kursanta' });
+  await expect(addFromHeader).toBeFocused();
   const row = studentRow(page, student.email);
   await expect(row.getByRole('rowheader')).toHaveText(student.name);
   await expect(row.getByRole('cell')).toHaveText([
@@ -194,6 +199,7 @@ test('the creator adds a student with the welcome email, whose link signs them i
   ).toHaveAccessibleDescription('Ta osoba ma już dostęp do kursu.');
   await addDialog(page).getByRole('button', { name: 'Anuluj' }).click();
   await expect(addDialog(page)).toHaveCount(0);
+  await expect(addFromHeader).toBeFocused();
 
   // The welcome email, sent by the worker in the platform's name, signs the student in on its address.
   const welcome = await emailWithSubject(
@@ -283,9 +289,10 @@ test('a student signs in with a link from the login page, a used link is refused
   await expect(learner).toHaveURL(`${area}/learn/login?error=INVALID_TOKEN`);
   await expect(alertBox(learner)).toHaveText('Link wygasł albo został już użyty. Wyślij nowy.');
 
-  // A password through the platform's own reset screens.
+  // A password through the platform's own reset screens; the link's message goes with the other way of signing in.
   await hydrated(send);
   await learner.getByRole('radio', { name: /^Hasło/ }).click();
+  await expect(alertBox(learner)).toHaveCount(0);
   await learner.getByRole('link', { name: 'Nie pamiętasz hasła?' }).click();
   await expect(learner).toHaveURL(`${area}/learn/forgot-password`);
   await expect(learner).toHaveTitle('Nie pamiętasz hasła? · Akademia Anny');
@@ -427,7 +434,8 @@ test('the student list: search, no results, a status chip and the CSV export', a
       email: ola.email,
       status: 'not-started',
       source: 'manual',
-      accessUntil: expect.stringMatching(/^2099-12-31T/),
+      // The end of 31 December in the platform's time zone (Europe/Warsaw, winter time).
+      accessUntil: '2099-12-31T22:59:59.999Z',
     }),
   );
 });

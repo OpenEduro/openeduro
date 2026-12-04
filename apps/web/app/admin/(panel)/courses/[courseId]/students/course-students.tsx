@@ -14,6 +14,7 @@ import {
   useState,
   useTransition,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { pageCount, searchTerm } from '../../../../../../lib/course-forms';
 import {
@@ -89,6 +90,11 @@ export function CourseStudents({
   const pathname = usePathname();
   const [input, setInput] = useState(query);
   const [adding, setAdding] = useState(false);
+  // The dialog has no trigger of its own, so it hands the focus back itself: to the button that opened it, or after an
+  // addition to the header's "+ Dodaj kursanta" (the empty state's button is gone by then).
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const addedRef = useRef(false);
   const [pending, startTransition] = useTransition();
   const sent = useRef(query);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -129,9 +135,22 @@ export function CourseStudents({
     searchRef.current?.focus();
   }
 
-  const add = (label: string) => <Button onClick={() => setAdding(true)}>{label}</Button>;
+  const add = (label: string, ref?: RefObject<HTMLButtonElement | null>) => (
+    <Button
+      ref={ref}
+      onClick={(event) => {
+        openerRef.current = event.currentTarget;
+        addedRef.current = false;
+        setAdding(true);
+      }}
+    >
+      {label}
+    </Button>
+  );
   const pages = pageCount(total, STUDENTS_PAGE_SIZE);
   const range = pageRange(page, total);
+  // A chip or a page clicked while the search waits for its pause takes what is typed, in one navigation.
+  const typed = searchTerm(input);
   return (
     <div className="flex flex-col gap-6">
       <CourseHeader
@@ -144,7 +163,7 @@ export function CourseStudents({
                 {t('export')}
               </a>
             </Button>
-            {add(t('add'))}
+            {add(t('add'), addButtonRef)}
           </>
         }
       />
@@ -155,6 +174,14 @@ export function CourseStudents({
         today={today}
         open={adding}
         onOpenChange={setAdding}
+        onAdded={() => {
+          addedRef.current = true;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const opener = openerRef.current;
+          (!addedRef.current && opener?.isConnected ? opener : addButtonRef.current)?.focus();
+        }}
       />
       {courseTotal === 0 ? (
         <EmptyState
@@ -187,7 +214,7 @@ export function CourseStudents({
             <div role="group" aria-label={t('filters.label')} className="flex flex-wrap gap-2">
               <Chip
                 pressed={status === null}
-                onClick={() => show({ query, status: null, page: 1 })}
+                onClick={() => show({ query: typed, status: null, page: 1 })}
               >
                 {t('filters.all', { count: courseTotal })}
               </Chip>
@@ -195,7 +222,7 @@ export function CourseStudents({
                 <Chip
                   key={filter}
                   pressed={status === filter}
-                  onClick={() => show({ query, status: filter, page: 1 })}
+                  onClick={() => show({ query: typed, status: filter, page: 1 })}
                 >
                   {t(`filters.${filter}`)}
                 </Chip>
@@ -218,7 +245,7 @@ export function CourseStudents({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => show({ query, status: null, page: 1 })}
+                    onClick={() => show({ query: typed, status: null, page: 1 })}
                   >
                     {t('showAll')}
                   </Button>
@@ -255,8 +282,11 @@ export function CourseStudents({
                     variant="outline"
                     size="icon"
                     aria-label={t('pagination.previous')}
-                    disabled={page <= 1}
-                    onClick={() => show({ query, status, page: page - 1 })}
+                    // Not `disabled`: a button that is disabled while it has the focus drops it.
+                    aria-disabled={page <= 1 || undefined}
+                    onClick={() => {
+                      if (page > 1) show({ query: typed, status, page: page - 1 });
+                    }}
                   >
                     <ChevronLeft aria-hidden="true" />
                   </Button>
@@ -271,7 +301,7 @@ export function CourseStudents({
                         variant="outline"
                         aria-label={t('pagination.page', { page: each })}
                         aria-current={each === page ? 'page' : undefined}
-                        onClick={() => show({ query, status, page: each })}
+                        onClick={() => show({ query: typed, status, page: each })}
                         className={cn(
                           'min-w-9 px-2 tabular-nums',
                           each === page && 'border border-primary bg-accent text-accent-foreground',
@@ -285,8 +315,10 @@ export function CourseStudents({
                     variant="outline"
                     size="icon"
                     aria-label={t('pagination.next')}
-                    disabled={page >= pages}
-                    onClick={() => show({ query, status, page: page + 1 })}
+                    aria-disabled={page >= pages || undefined}
+                    onClick={() => {
+                      if (page < pages) show({ query: typed, status, page: page + 1 });
+                    }}
                   >
                     <ChevronRight aria-hidden="true" />
                   </Button>
