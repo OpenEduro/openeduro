@@ -24,6 +24,7 @@ import { AreaLabelField } from './editor-fields';
 import { ClassPicker, ClassesManager } from './classes-fields';
 import { BlockCssField, PageCssField } from './custom-css-field';
 import { StylesField } from './styles/style-panel';
+import { DecorativeField, ImageField } from './image-field';
 import { EditableTable } from './table-editor';
 
 type FieldLabel =
@@ -50,12 +51,18 @@ type FieldLabel =
   | 'icon'
   | 'iconLabel'
   | 'newTab'
-  | 'rel';
+  | 'rel'
+  | 'image'
+  | 'alt'
+  | 'altHint'
+  | 'ogImage'
+  | 'ogImageHint'
+  | 'noindex';
 
 /** Labels of the editor, from `web.builder`. */
 export type BuilderLabel =
   | `blocks.${BlockType}`
-  | `categories.${'structure' | 'text' | 'actions'}`
+  | `categories.${'structure' | 'text' | 'media' | 'actions'}`
   | `fields.${FieldLabel}`
   | `levels.${HeadingLevel}`
   | `tags.${ContainerTag}`
@@ -101,6 +108,7 @@ export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
   Details: TEXT_STYLES,
   Icon: [...COMMON_STYLES, 'fontSize', 'color'],
   Button: TEXT_STYLES,
+  Image: COMMON_STYLES,
 };
 
 /** The slot a container keeps its children in (`block-moves.ts`). */
@@ -190,6 +198,19 @@ export function editorConfig(t: Translate): BuilderConfig {
           type: 'custom',
           render: ({ value, onChange }) => <PageCssField value={value} onChange={onChange} />,
         },
+        // Search engines and sharing (PLAN 4).
+        ogImage: {
+          type: 'custom',
+          render: ({ value, onChange }) => (
+            <ImageField
+              label={t('fields.ogImage')}
+              hint={t('fields.ogImageHint')}
+              value={value}
+              onChange={onChange}
+            />
+          ),
+        },
+        noindex: yesNo(t('fields.noindex')),
       },
     },
     categories: {
@@ -201,6 +222,7 @@ export function editorConfig(t: Translate): BuilderConfig {
         title: t('categories.text'),
         components: ['Heading', 'Text', 'Quote', 'DefinitionList', 'Table'],
       },
+      media: { title: t('categories.media'), components: ['Image'] },
       actions: { title: t('categories.actions'), components: ['Button', 'Icon'] },
     },
     components: {
@@ -404,6 +426,27 @@ export function editorConfig(t: Translate): BuilderConfig {
           css: cssField,
         },
         defaultProps: { label: '', href: '', newTab: false, rel: [], styles: {} },
+      },
+      Image: {
+        ...components.Image,
+        label: t('blocks.Image'),
+        fields: {
+          image: {
+            type: 'custom',
+            render: ({ value, onChange }) => (
+              <ImageField label={t('fields.image')} value={value} onChange={onChange} />
+            ),
+          },
+          alt: { type: 'textarea', label: t('fields.alt'), placeholder: t('fields.altHint') },
+          decorative: {
+            type: 'custom',
+            render: ({ value, onChange }) => <DecorativeField value={value} onChange={onChange} />,
+          },
+          styles: stylesField('Image'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { image: null, alt: '', decorative: false, styles: {} },
       },
     },
   };

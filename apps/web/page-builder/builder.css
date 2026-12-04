@@ -172,6 +172,20 @@
   line-height: 0;
 }
 
+/* A page's image: never wider than its place, keeping its proportions (its size is in the HTML, so nothing shifts). */
+:where(.oe-image) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* An image block without its image yet, shown only in the editor. */
+:where(.oe-image-missing) {
+  width: 100%;
+  min-height: 120px;
+  outline: 2px dashed var(--border-strong);
+}
+
 /* An icon the stored page names wrongly, shown only in the editor. */
 :where(.oe-icon-missing) {
   width: 1em;

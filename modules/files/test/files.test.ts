@@ -370,7 +370,12 @@ describe('files (ADR 0025)', () => {
   it("checks a page's image: a JPEG, PNG or WebP whose size it keeps, at most 20,000 px a side", async () => {
     const anna = newTenant();
 
-    const photo = await uploaded(anna, 'image', 'Zdjęcie.JPG', jpeg(1200, 800, { exifBytes: 2000 }));
+    const photo = await uploaded(
+      anna,
+      'image',
+      'Zdjęcie.JPG',
+      jpeg(1200, 800, { exifBytes: 2000 }),
+    );
     expect(photo).toMatchObject({
       purpose: 'image',
       contentType: 'image/jpeg',

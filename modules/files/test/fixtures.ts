@@ -42,7 +42,10 @@ export function jpeg(
   frame.writeUInt8(3, 5);
   return Buffer.concat([
     Buffer.from([0xff, 0xd8]),
-    segment(0xe0, Buffer.from('JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000', 'latin1')),
+    segment(
+      0xe0,
+      Buffer.from('JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000', 'latin1'),
+    ),
     ...(exifBytes > 0 ? [segment(0xe1, Buffer.alloc(exifBytes))] : []),
     segment(progressive ? 0xc2 : 0xc0, frame),
     Buffer.from([0xff, 0xd9]),
@@ -59,7 +62,11 @@ const riff = (chunk: string, body: Buffer) => {
 };
 
 /** A WebP's header in each of its three forms: lossy (VP8), lossless (VP8L) and extended (VP8X). */
-export function webp(width: number, height: number, form: 'lossy' | 'lossless' | 'extended'): Uint8Array {
+export function webp(
+  width: number,
+  height: number,
+  form: 'lossy' | 'lossless' | 'extended',
+): Uint8Array {
   if (form === 'lossy') {
     const body = Buffer.alloc(10);
     body.set([0x9d, 0x01, 0x2a], 3);

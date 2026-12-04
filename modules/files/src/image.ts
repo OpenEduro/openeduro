@@ -70,7 +70,9 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
 }
 
 /** Frame markers that carry the image's size: baseline, progressive, lossless and arithmetic (not DHT, JPG, DAC). */
-const JPEG_FRAMES = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+const JPEG_FRAMES = new Set([
+  0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
+]);
 /** Markers without a length: restarts, start and end of image, and TEM. */
 const isStandalone = (marker: number) => (marker >= 0xd0 && marker <= 0xd9) || marker === 0x01;
 
@@ -114,7 +116,8 @@ function webpSize(bytes: Uint8Array): ImageSize | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const chunk = ascii(bytes, 12, 16);
   if (chunk === 'VP8 ') {
-    if (bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+    if (bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a)
+      return null;
     return positive(view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff);
   }
   if (chunk === 'VP8L') {

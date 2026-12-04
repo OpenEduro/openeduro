@@ -110,11 +110,7 @@ async function requirePage(
   { lock = false }: { lock?: boolean } = {},
 ): Promise<PageRow> {
   assertId(id);
-  const page = await em.findOne(
-    Page,
-    { id },
-    lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
-  );
+  const page = await em.findOne(Page, { id }, lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {});
   if (!page) throw new PageError('not-found');
   return page;
 }
@@ -442,7 +438,9 @@ export async function listPublishedPages(
     { orderBy: { path: 'asc' } },
   );
   const versions = await em.find(PageVersion, {
-    id: { $in: pages.flatMap((page) => (page.publishedVersionId ? [page.publishedVersionId] : [])) },
+    id: {
+      $in: pages.flatMap((page) => (page.publishedVersionId ? [page.publishedVersionId] : [])),
+    },
   });
   const noindex = new Map(
     versions.map((version) => [version.id, version.document.root.props.noindex === true]),

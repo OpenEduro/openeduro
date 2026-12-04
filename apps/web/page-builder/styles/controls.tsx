@@ -10,11 +10,7 @@ import {
   type Corners,
   type Gap,
 } from '@openeduro/page-document/styles/grammars';
-import {
-  KEYWORD_OPTIONS,
-  optionKey,
-  type KeywordProperty,
-} from '../keywords';
+import { KEYWORD_OPTIONS, optionKey, type KeywordProperty } from '../keywords';
 import {
   COLUMN_WIDTH_BOUNDS,
   FONT_WEIGHT_RANGE,

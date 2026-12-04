@@ -16,7 +16,12 @@ const sides = (value: number) => ({
 });
 
 /** A section with room around it, less on a phone. */
-const section = (id: string, tag: string, label: string, items: DocumentBlock[]): DocumentBlock => ({
+const section = (
+  id: string,
+  tag: string,
+  label: string,
+  items: DocumentBlock[],
+): DocumentBlock => ({
   type: 'Container',
   props: {
     id,
@@ -151,7 +156,10 @@ function salesPage(language: PageLanguage): DocumentBlock[] {
     ]),
     section('Container-benefits', 'section', text.benefitsLabel, [
       heading('Heading-benefits', text.benefits, 'h2'),
-      { type: 'DefinitionList', props: { id: 'DefinitionList-benefits', items: text.items, styles: {} } },
+      {
+        type: 'DefinitionList',
+        props: { id: 'DefinitionList-benefits', items: text.items, styles: {} },
+      },
     ]),
     section('Container-faq', 'section', text.faqLabel, [
       heading('Heading-faq', text.faq, 'h2'),

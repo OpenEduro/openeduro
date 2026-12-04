@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CONTAINER_TAGS, HEADING_LEVELS, LINK_RELS, MAX_DEFINITIONS, TABLE_LIMITS } from './content';
+import {
+  CONTAINER_TAGS,
+  HEADING_LEVELS,
+  LINK_RELS,
+  MAX_DEFINITIONS,
+  TABLE_LIMITS,
+} from './content';
 import { CLASS_ID, CLASS_LIMITS } from './styles/classes';
 import { CUSTOM_CSS_LIMITS } from './styles/custom-css';
 import { DEVICES, STATES } from './styles/devices';
@@ -40,13 +46,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const hasOnly = (value: unknown, keys: readonly string[], inner: (value: unknown) => boolean) =>
-  isRecord(value) && Object.entries(value).every(([key, item]) => keys.includes(key) && inner(item));
+  isRecord(value) &&
+  Object.entries(value).every(([key, item]) => keys.includes(key) && inner(item));
 
 /** Devices of states of named values; the values themselves are kept unchecked. */
 const isStylesShape = (value: unknown): boolean =>
   hasOnly(value, DEVICES, (states) =>
-    hasOnly(states, STATES, (declarations) =>
-      isRecord(declarations) && Object.keys(declarations).every((name) => STYLE_KEY.test(name)),
+    hasOnly(
+      states,
+      STATES,
+      (declarations) =>
+        isRecord(declarations) && Object.keys(declarations).every((name) => STYLE_KEY.test(name)),
     ),
   );
 
@@ -74,10 +84,9 @@ const block = (props: z.ZodRawShape, slots: readonly string[] = []) => ({
 });
 
 const BLOCKS = {
-  Container: block(
-    { tag: z.enum(CONTAINER_TAGS).optional(), label: text(SHORT_TEXT).optional() },
-    ['items'],
-  ),
+  Container: block({ tag: z.enum(CONTAINER_TAGS).optional(), label: text(SHORT_TEXT).optional() }, [
+    'items',
+  ]),
   Heading: block({ text: text(SHORT_TEXT).optional(), level: z.enum(HEADING_LEVELS).optional() }),
   Text: block({ text: text(RICH_TEXT).optional() }),
   Quote: block({ quote: text(RICH_TEXT).optional(), source: text(SHORT_TEXT).optional() }),
@@ -168,20 +177,23 @@ export interface DocumentProblem {
 }
 
 export type DocumentCheck =
-  | { ok: true; document: PageDocument }
-  | { ok: false; problems: DocumentProblem[] };
+  { ok: true; document: PageDocument } | { ok: false; problems: DocumentProblem[] };
 
 const refuse = (reason: DocumentProblemReason, path = ''): DocumentCheck => ({
   ok: false,
   problems: [{ path, reason }],
 });
 
-const blockOf = (type: string) => (Object.hasOwn(BLOCKS, type) ? BLOCKS[type as BlockType] : undefined);
+const blockOf = (type: string) =>
+  Object.hasOwn(BLOCKS, type) ? BLOCKS[type as BlockType] : undefined;
 
 /** The page's size in blocks and depth, read before anything else; stops at the first limit passed. */
 function measure(content: readonly unknown[]): 'too-many-blocks' | 'too-deep' | undefined {
   let blocks = 0;
-  const visit = (list: readonly unknown[], depth: number): 'too-many-blocks' | 'too-deep' | undefined => {
+  const visit = (
+    list: readonly unknown[],
+    depth: number,
+  ): 'too-many-blocks' | 'too-deep' | undefined => {
     for (const item of list) {
       blocks += 1;
       if (blocks > DOCUMENT_LIMITS.blocks) return 'too-many-blocks';
@@ -232,7 +244,8 @@ export function validateDocument(raw: unknown): DocumentCheck {
     });
 
   const checkBlock = (item: unknown, path: string): DocumentBlock | undefined => {
-    const definition = isRecord(item) && typeof item.type === 'string' ? blockOf(item.type) : undefined;
+    const definition =
+      isRecord(item) && typeof item.type === 'string' ? blockOf(item.type) : undefined;
     if (!isRecord(item) || !definition) {
       report(path, 'unknown-block');
       return undefined;
@@ -326,7 +339,9 @@ export function withImageSizes(document: PageDocument, sizes: Sizes): PageDocume
     });
   const { ogImage } = document.root.props;
   return {
-    root: { props: { ...document.root.props, ...(ogImage ? { ogImage: sized(ogImage, sizes) } : {}) } },
+    root: {
+      props: { ...document.root.props, ...(ogImage ? { ogImage: sized(ogImage, sizes) } : {}) },
+    },
     content: mapList(document.content),
   };
 }

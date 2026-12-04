@@ -4,13 +4,7 @@ import { ActionBar, useGetPuck } from '@puckeditor/core';
 import { ArrowDown, ArrowUp, CornerDownRight, CornerLeftUp, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import {
-  insertPlace,
-  locateBlock,
-  movesFor,
-  type Move,
-  type Moves,
-} from './block-moves';
+import { insertPlace, locateBlock, movesFor, type Move, type Moves } from './block-moves';
 import type { BlockType } from './blocks';
 import { STYLE_PROPERTIES, slotOf } from './editor-config';
 import { usePanelState, usePuck } from './styles/panel-state';

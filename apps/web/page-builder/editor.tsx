@@ -5,14 +5,22 @@ import { Puck, createUsePuck, useGetPuck, type Overrides } from '@puckeditor/cor
 import '@puckeditor/core/puck.css';
 import { Laptop, Monitor, MonitorUp, Smartphone, Tablet } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { compilePageCss } from '@openeduro/page-document/styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '@openeduro/page-document/styles/devices';
-import type { BuilderData } from './blocks';
+import type { BuilderData, PageMetadata } from './blocks';
 import { editorConfig } from './editor-config';
 import { BlockActionBar, InsertableDrawerItem } from './block-actions';
 import { EditorAccessibility } from './editor-a11y';
+import { PageImagesContext, type PageImages } from './image-field';
 import { PanelFields } from './panel-tabs';
 import { useLivePatch } from './styles/live-styles';
 import { PanelStateProvider } from './styles/panel-state';
@@ -62,9 +70,16 @@ function PreviewStyles() {
   return <style data-oe-page-styles="">{css}</style>;
 }
 
+/** The top bar's actions of the page being edited; the sandbox shows its JSON instead. */
+const HeaderActionsContext = createContext<ReactNode>(null);
+
+function HeaderActions() {
+  return useContext(HeaderActionsContext) ?? <PublishAction />;
+}
+
 // One object for the editor's lifetime: a new override would remount what it renders and lose its focus.
 const OVERRIDES: Partial<Overrides> = {
-  headerActions: () => <PublishAction />,
+  headerActions: () => <HeaderActions />,
   // A selected block's fields in the mockup's tabs; the page's own fields without them.
   fields: ({ children, fields, itemSelector }) => (
     <PanelFields fields={fields} itemSelector={itemSelector ?? null}>
@@ -111,7 +126,29 @@ function useLightEditor() {
  * The Puck editor of the prototype (PLAN 1.9 and 1.10, ADR 0019 and 0020): the five devices as viewports, the state
  * being edited chosen above the fields, and Puck's own interface translated through `web.builder.puck`.
  */
-export function BuilderEditor({ data }: { data: BuilderData }) {
+export function BuilderEditor({
+  data,
+  title,
+  path,
+  actions,
+  onChange,
+  metadata,
+  images = null,
+}: {
+  data: BuilderData;
+  /** The top bar's title: the page's name (the sandbox's own title by default). */
+  title?: string;
+  /** The page's address under its title. */
+  path?: string;
+  /** The top bar's actions (save state, preview, versions, publish, close). */
+  actions?: ReactNode;
+  /** Every change of the page, for the autosave. */
+  onChange?: (data: BuilderData) => void;
+  /** What the blocks need to render, such as where images are served. */
+  metadata?: PageMetadata;
+  /** How images are uploaded; without it image fields say they are not available. */
+  images?: PageImages | null;
+}) {
   const t = useTranslations('web.builder');
   const config = useMemo(() => editorConfig((key) => t(key)), [t]);
   const viewports = useMemo(
@@ -129,24 +166,31 @@ export function BuilderEditor({ data }: { data: BuilderData }) {
   useLightEditor();
   return (
     <PanelStateProvider>
-      <div className="oe-builder">
-        <Puck
-          config={config}
-          data={data}
-          viewports={viewports}
-          // The editor opens on the base device.
-          ui={{
-            viewports: {
-              current: { width: EDITOR_WIDTHS.desktop, height: 'auto' },
-              controlsVisible: true,
-              options: viewports,
-            },
-          }}
-          dictionary={dictionary}
-          headerTitle={t('title')}
-          overrides={OVERRIDES}
-        />
-      </div>
+      <PageImagesContext.Provider value={images}>
+        <HeaderActionsContext.Provider value={actions ?? null}>
+          <div className="oe-builder">
+            <Puck
+              config={config}
+              data={data}
+              viewports={viewports}
+              // The editor opens on the base device.
+              ui={{
+                viewports: {
+                  current: { width: EDITOR_WIDTHS.desktop, height: 'auto' },
+                  controlsVisible: true,
+                  options: viewports,
+                },
+              }}
+              dictionary={dictionary}
+              headerTitle={title ?? t('title')}
+              {...(path ? { headerPath: path } : {})}
+              {...(onChange ? { onChange } : {})}
+              {...(metadata ? { metadata: { ...metadata } } : {})}
+              overrides={OVERRIDES}
+            />
+          </div>
+        </HeaderActionsContext.Provider>
+      </PageImagesContext.Provider>
     </PanelStateProvider>
   );
 }

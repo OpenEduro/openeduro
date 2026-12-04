@@ -126,7 +126,9 @@ describe('pages (PLAN 4, ADR 0027)', () => {
   it('asks the usage gate before creating, and creates nothing when it refuses', async () => {
     const tenant = randomUUID();
     await expect(
-      inTenant(tenant, (ctx) => createPage(ctx, refusingUsageGate({ used: 50, limit: 50 }), newPage('Strona', '/a'))),
+      inTenant(tenant, (ctx) =>
+        createPage(ctx, refusingUsageGate({ used: 50, limit: 50 }), newPage('Strona', '/a')),
+      ),
     ).rejects.toBeInstanceOf(UsageLimitReached);
     expect(await inTenant(tenant, (ctx) => listPages(ctx, { page: 1, pageSize: 10 }))).toEqual({
       pages: [],

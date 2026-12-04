@@ -21,12 +21,18 @@ describe('page rules (mockups PagesList, Builder; ADR 0027)', () => {
     expect(pagePathProblem(`/${'a'.repeat(61)}`)).toBe('invalid');
   });
 
-  it.each(['/admin', '/api/x', '/courses/kurs', '/learn', '/login', '/media', '/preview', '/register'])(
-    'keeps %s for the app itself',
-    (path) => {
-      expect(pagePathProblem(path)).toBe('reserved');
-    },
-  );
+  it.each([
+    '/admin',
+    '/api/x',
+    '/courses/kurs',
+    '/learn',
+    '/login',
+    '/media',
+    '/preview',
+    '/register',
+  ])('keeps %s for the app itself', (path) => {
+    expect(pagePathProblem(path)).toBe('reserved');
+  });
 
   it('allows a reserved word below the first segment', () => {
     expect(pagePathProblem('/oferta/admin')).toBeNull();

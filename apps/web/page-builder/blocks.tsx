@@ -16,7 +16,11 @@ import { withClasses, type StyleClass } from '@openeduro/page-document/styles/cl
 import type { Device } from '@openeduro/page-document/styles/devices';
 import type { Declarations, Styles } from '@openeduro/page-document/styles/model';
 import { mapBlocks } from '@openeduro/page-document/walk';
-import { inlineTextNode, richTextNode, sanitizeRichTextHtml } from '@openeduro/page-document/rich-text';
+import {
+  inlineTextNode,
+  richTextNode,
+  sanitizeRichTextHtml,
+} from '@openeduro/page-document/rich-text';
 
 /**
  * Every block carries its styles per device and state (ADR 0020); the page's stylesheet is compiled from them. Since
@@ -77,9 +81,25 @@ export interface ButtonProps extends Styled {
   newTab: boolean;
   rel: string[];
 }
+/** An image of the page: the files module's id with its size in pixels (ADR 0027). */
+export interface ImageRef {
+  fileId: string;
+  width: number;
+  height: number;
+}
+export interface ImageProps extends Styled {
+  image: ImageRef | null;
+  /** What the image shows, for screen readers and search engines; empty only when it is decorative. */
+  alt: string;
+  decorative: boolean;
+}
 export interface RootProps {
   title: string;
   description: string;
+  /** The image shown when the page is shared (Open Graph). */
+  ogImage?: ImageRef | null;
+  /** Keeps the page out of search engines. */
+  noindex?: boolean;
   /** The page's reusable classes (B4). */
   classes?: StyleClass[];
   /** The page's own CSS (B4). */
@@ -97,6 +117,7 @@ interface Components {
   Details: DetailsProps;
   Icon: IconProps;
   Button: ButtonProps;
+  Image: ImageProps;
 }
 export type BuilderConfig = Config<Components, RootProps>;
 export type BlockType = keyof Components;
@@ -124,6 +145,7 @@ export const BASE_LOOK: Record<BlockType, Declarations> = {
     backgroundColor: { token: 'primary' },
     display: 'inline-block',
   },
+  Image: {},
 };
 
 /**
@@ -166,6 +188,39 @@ export function editorSafeData(data: BuilderData): BuilderData {
 const slotsOnly = <Props extends DefaultComponentProps>(
   fields: Partial<Fields<Props>>,
 ): Fields<Props> => fields as Fields<Props>;
+
+/**
+ * Where the page's images are served (`/media/<tenant>`), given by the page that renders the blocks through Puck's
+ * metadata; without it (the sandbox) images are not shown.
+ */
+export interface PageMetadata {
+  mediaBase?: string;
+}
+
+const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_SIDE = 20_000;
+const side = (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_SIDE;
+
+/** A stored image reference that is safe to put in a URL, or null. */
+export function imageRef(value: unknown): ImageRef | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { fileId, width, height } = value as Record<string, unknown>;
+  return typeof fileId === 'string' && FILE_ID.test(fileId) && side(width) && side(height)
+    ? { fileId, width: width as number, height: height as number }
+    : null;
+}
+
+/** An image's address under the page's media base. */
+export const imageSrc = (mediaBase: string, image: ImageRef) => `${mediaBase}/${image.fileId}`;
+
+const mediaBaseOf = (metadata: unknown): string | undefined => {
+  const base =
+    typeof metadata === 'object' && metadata !== null
+      ? (metadata as PageMetadata).mediaBase
+      : undefined;
+  return typeof base === 'string' && /^\/media\/[0-9a-f-]{36}$/.test(base) ? base : undefined;
+};
 
 /** A name for screen readers, or none. */
 const ariaLabel = (value: unknown) => plainText(value).trim() || undefined;
@@ -354,6 +409,32 @@ export function renderConfig(): BuilderConfig {
                   : { 'aria-hidden': true })}
               />
             </span>
+          );
+        },
+      },
+      Image: {
+        render: ({ id, image, alt, decorative, classes, puck }) => {
+          const ref = imageRef(image);
+          const base = mediaBaseOf(puck.metadata);
+          if (!ref || !base) {
+            return puck.isEditing ? (
+              <span className="oe-image oe-image-missing" data-oe-id={id} />
+            ) : (
+              <></>
+            );
+          }
+          return (
+            <img
+              className={withClasses('oe-image', classes)}
+              data-oe-id={id}
+              src={imageSrc(base, ref)}
+              width={ref.width}
+              height={ref.height}
+              // A decorative image is hidden from screen readers; any other is described.
+              alt={decorative === true ? '' : plainText(alt).trim()}
+              loading="lazy"
+              decoding="async"
+            />
           );
         },
       },

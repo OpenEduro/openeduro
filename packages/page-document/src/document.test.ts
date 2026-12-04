@@ -39,7 +39,10 @@ describe('validateDocument', () => {
       container('Container-hero', [
         heading('Heading-hero'),
         { type: 'Text', props: { id: 'Text-1', text: '<p>Hej</p>', styles: {} } },
-        { type: 'Quote', props: { id: 'Quote-1', quote: '<p>Cytat</p>', source: 'Ania', styles: {} } },
+        {
+          type: 'Quote',
+          props: { id: 'Quote-1', quote: '<p>Cytat</p>', source: 'Ania', styles: {} },
+        },
         {
           type: 'DefinitionList',
           props: { id: 'DefinitionList-1', items: [{ term: 'A', description: 'B' }], styles: {} },
@@ -159,7 +162,10 @@ describe('validateDocument', () => {
       [heading('H-1', { level: 'h7' }), 'content.0.props.level'],
       [heading('H-1', { text: { html: 'x' } }), 'content.0.props.text'],
       [heading('H-1', { styles: { phone: {} } }), 'content.0.props.styles'],
-      [heading('H-1', { styles: { desktop: { normal: { __proto__x: 1 } } } }), 'content.0.props.styles'],
+      [
+        heading('H-1', { styles: { desktop: { normal: { __proto__x: 1 } } } }),
+        'content.0.props.styles',
+      ],
       [heading('H-1', { classes: ['Not-An-Id'] }), 'content.0.props.classes.0'],
       [heading('H-1', { css: { desktop: 1 } }), 'content.0.props.css.desktop'],
       [
@@ -203,12 +209,17 @@ describe('validateDocument', () => {
     const many = Array.from({ length: DOCUMENT_LIMITS.blocks + 1 }, (_, index) =>
       heading(`H-${index}`),
     );
-    expect(problemsOf(validateDocument(page(many)))).toEqual([{ path: '', reason: 'too-many-blocks' }]);
+    expect(problemsOf(validateDocument(page(many)))).toEqual([
+      { path: '', reason: 'too-many-blocks' },
+    ]);
     expect(problemsOf(validateDocument(page([nested(DOCUMENT_LIMITS.depth)])))).toEqual([]);
     expect(problemsOf(validateDocument(page([nested(DOCUMENT_LIMITS.depth + 1)])))).toEqual([
       { path: '', reason: 'too-deep' },
     ]);
-    const long = { type: 'Text', props: { id: 'T-1', text: 'x'.repeat(DOCUMENT_LIMITS.characters) } };
+    const long = {
+      type: 'Text',
+      props: { id: 'T-1', text: 'x'.repeat(DOCUMENT_LIMITS.characters) },
+    };
     expect(problemsOf(validateDocument(page([long])))).toEqual([{ path: '', reason: 'too-large' }]);
   });
 
@@ -272,7 +283,8 @@ describe('withImageSizes', () => {
         [OTHER_FILE, { width: 1200, height: 630 }],
       ]),
     );
-    const image = (sized.content[0]?.props.items as { props: { image: unknown } }[])[0]?.props.image;
+    const image = (sized.content[0]?.props.items as { props: { image: unknown } }[])[0]?.props
+      .image;
     expect(image).toEqual({ fileId: FILE, width: 1200, height: 800 });
     expect(sized.root.props.ogImage).toEqual({ fileId: OTHER_FILE, width: 1200, height: 630 });
     expect(data).toEqual(copy);

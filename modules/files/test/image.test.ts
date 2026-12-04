@@ -91,7 +91,10 @@ describe('inspectImage (a page’s image: JPEG, PNG or WebP)', () => {
 
   it("reads a WebP's size in each of its forms", () => {
     for (const form of ['lossy', 'lossless', 'extended'] as const) {
-      expect(inspectImage('image/webp', webp(1024, 576, form))).toEqual({ width: 1024, height: 576 });
+      expect(inspectImage('image/webp', webp(1024, 576, form))).toEqual({
+        width: 1024,
+        height: 576,
+      });
     }
   });
 
