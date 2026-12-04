@@ -1,6 +1,6 @@
 import { validateDocument } from '@openeduro/page-document/document';
 import { describe, expect, it } from 'vitest';
-import sample from '../app/dev/builder/sample-page.json';
+import sample from '../app/(core)/dev/builder/sample-page.json';
 
 describe('the sandbox’s sample page', () => {
   it('passes the check the pages module runs on save', () => {
