@@ -49,6 +49,10 @@ const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>)
 const newCourse = (title: string, slug: string) =>
   ({ title, slug, language: 'pl', start: 'empty' }) as const;
 
+/** The settings form with no access rules (lifetime access, no prerequisite, no capacity). */
+const settings = (slug: string, visibility: 'public' | 'hidden' | 'private') =>
+  ({ slug, visibility, access: 'lifetime', prerequisiteCourseId: null, capacity: null }) as const;
+
 async function courseWithLesson(tenantId: string, slug: string): Promise<string> {
   return inTenant(tenantId, async (ctx) => {
     const courseId = await createCourse(ctx, usage, newCourse('Pewność siebie', slug));
@@ -118,7 +122,7 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
     const tenant = randomUUID();
     const sourceId = await courseWithLesson(tenant, 'zrodlo');
     await inTenant(tenant, async (ctx) => {
-      await updateCourseSettings(ctx, sourceId, { slug: 'zrodlo', visibility: 'hidden' });
+      await updateCourseSettings(ctx, sourceId, settings('zrodlo', 'hidden'));
       await publishCourse(ctx, sourceId);
     });
 
@@ -239,10 +243,10 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
     await inTenant(tenant, (ctx) => createCourse(ctx, usage, newCourse('Drugi', 'drugi')));
 
     await inTenant(tenant, (ctx) =>
-      updateCourseSettings(ctx, id, { slug: 'nowy-adres', visibility: 'private' }),
+      updateCourseSettings(ctx, id, settings('nowy-adres', 'private')),
     );
     const taken = await inTenant(tenant, (ctx) =>
-      updateCourseSettings(ctx, id, { slug: 'drugi', visibility: 'private' }),
+      updateCourseSettings(ctx, id, settings('drugi', 'private')),
     ).catch((error: unknown) => error);
 
     expect(await inTenant(tenant, (ctx) => getCourse(ctx, id))).toMatchObject({

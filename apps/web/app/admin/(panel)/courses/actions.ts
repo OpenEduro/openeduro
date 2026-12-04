@@ -152,9 +152,17 @@ export async function saveCourseSettingsAction(
   const invalid = refused(courseSettingsErrors(input.data));
   if (invalid) return invalid;
   return inCourses(tenantId, async (context) => {
+    // Until the form has its "Dostęp" section (PLAN 2.3), the access rules keep their saved values.
+    const course = await getCourse(context, id.data);
+    if (!course) throw new CourseError('not-found');
     await updateCourseSettings(context, id.data, {
       slug: input.data.slug.trim(),
       visibility: input.data.visibility,
+      ...(course.accessDays === null
+        ? ({ access: 'lifetime' } as const)
+        : ({ access: 'days', days: course.accessDays } as const)),
+      prerequisiteCourseId: course.prerequisiteCourseId,
+      capacity: course.capacity,
     });
     return null;
   });

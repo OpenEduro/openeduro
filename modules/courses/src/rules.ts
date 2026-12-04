@@ -20,6 +20,19 @@ export const COURSE_VISIBILITIES = ['public', 'hidden', 'private'] as const;
 export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 
 /**
+ * How long a student keeps a course (mockup CourseSettings "Dostęp"): without a time limit, or some days counted
+ * from the purchase. Courses that sell apply it (Phase 3); a creator adding a student by hand chooses the end.
+ */
+export const COURSE_ACCESSES = ['lifetime', 'days'] as const;
+export type CourseAccess = (typeof COURSE_ACCESSES)[number];
+export const ACCESS_DAYS_MIN = 1;
+export const ACCESS_DAYS_MAX = 3650;
+
+/** Most students a course takes at once ("Limit miejsc"); no capacity means no limit. */
+export const CAPACITY_MIN = 1;
+export const CAPACITY_MAX = 100_000;
+
+/**
  * How a new course starts: empty, from the video template (ADR 0025) or as a copy. The certificate template comes
  * with certificates (ADR 0023).
  */

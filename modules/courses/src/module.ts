@@ -3,6 +3,7 @@ import { searchCourses } from './courses';
 import { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 import { Migration20261203221502CourseInit } from './migrations/Migration20261203221502CourseInit';
 import { Migration20261204092325LessonMedia } from './migrations/Migration20261204092325LessonMedia';
+import { Migration20261204105533CourseAccess } from './migrations/Migration20261204105533CourseAccess';
 
 /** Courses and their program (PLAN 2.1, ADR 0023). Parents first: a platform's deletion removes children first. */
 export const coursesModule = defineModule({
@@ -13,6 +14,7 @@ export const coursesModule = defineModule({
   migrations: [
     { name: 'Migration20261203221502CourseInit', class: Migration20261203221502CourseInit },
     { name: 'Migration20261204092325LessonMedia', class: Migration20261204092325LessonMedia },
+    { name: 'Migration20261204105533CourseAccess', class: Migration20261204105533CourseAccess },
   ],
   search: searchCourses,
 });
