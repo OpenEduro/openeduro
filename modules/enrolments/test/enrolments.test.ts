@@ -454,11 +454,13 @@ describe("a student's courses and access", () => {
         completedAt: null,
       },
     ]);
+    // A completion stored on the enrolment does not count while a lesson of the current program is not completed;
+    // a completed lesson the course no longer has does not either.
     await lessonDone(tenant, endedId, randomUUID());
     await progress(tenant, endedId, { completedAt: days(-4.5) });
     expect(
       (await inTenant(tenant, (ctx) => studentCourses(ctx, userId, { now: NOW })))[0],
-    ).toMatchObject({ percent: 0, completedAt: days(-4.5) });
+    ).toMatchObject({ percent: 0, completedAt: null });
     expect(await inTenant(tenant, (ctx) => studentCourses(ctx, 'nie-uuid'))).toEqual([]);
   });
 

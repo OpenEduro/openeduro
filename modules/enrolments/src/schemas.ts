@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { MONTH, STUDENTS_PAGE_SIZE_MAX, STUDENT_STATUSES, isTimeZone } from './rules';
+import {
+  MONTH,
+  STUDENTS_PAGE_SIZE_MAX,
+  STUDENT_STATUSES,
+  VIDEO_SECONDS_MAX,
+  isTimeZone,
+} from './rules';
 
 // What the module accepts, checked whatever the screen checked (CLAUDE.md invariant 11).
 
@@ -45,14 +51,14 @@ export const LESSON_STEP_SCHEMA = z.object(lessonFields);
 export type LessonStepInput = z.input<typeof LESSON_STEP_SCHEMA>;
 
 /**
- * A heartbeat of the player. Seconds are clamped by the module (a heartbeat adds 0–HEARTBEAT_MAX_SECONDS, the
- * position stays within the video); the duration is the video module's, passed by the caller.
+ * A heartbeat of the player. Seconds are clamped by the module (see `countedSeconds`; the position stays within the
+ * video). `durationSeconds` is the video module's stored length, read on the server: never a value from the request.
  */
 export const WATCH_SCHEMA = z.object({
   ...lessonFields,
-  positionSeconds: z.number(),
+  positionSeconds: z.number().max(VIDEO_SECONDS_MAX),
   deltaSeconds: z.number(),
-  durationSeconds: z.number().int().min(1),
+  durationSeconds: z.number().int().min(1).max(VIDEO_SECONDS_MAX),
 });
 export type WatchInput = z.input<typeof WATCH_SCHEMA>;
 

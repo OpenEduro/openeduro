@@ -7,11 +7,12 @@ import {
 } from '@openeduro/courses';
 import type { TenantContext } from '@openeduro/platform';
 import { recordActivity } from './activity';
+import { completionDates, hasCompletedCourse, programCompletion } from './completion';
 import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
 import {
-  HEARTBEAT_MAX_SECONDS,
   WATCH_COMPLETION_RATIO,
+  countedSeconds,
   hasAccess,
   isOpenOn,
   lessonOpensOn,
@@ -74,6 +75,8 @@ export interface CourseProgress {
 export interface WatchResult {
   watchedPercent: number;
   completed: boolean;
+  /** The seconds this heartbeat counted: what the caller passes on to the video module's watch time. */
+  countedSeconds: number;
 }
 
 interface Placed {
@@ -115,9 +118,12 @@ function enrolmentIn(
   );
 }
 
-/** Why the student may open none of the course's lessons at `now`; null when the course is open to them. */
+/**
+ * Why the student may open none of the course's lessons at `now`; null when the course is open to them. The
+ * prerequisite counts as completed by its current program, so a lesson added to it locks this course again.
+ */
 async function courseRefusal(
-  { em }: TenantContext,
+  context: TenantContext,
   course: CourseDetail,
   enrolment: EnrolmentRow | null,
   now: Date,
@@ -126,13 +132,8 @@ async function courseRefusal(
   const accessUntil = enrolment.accessUntil ?? null;
   if (!hasAccess(accessUntil, now)) return { state: 'no-access', expiredAt: accessUntil };
   const prerequisite = course.prerequisiteCourseId;
-  if (prerequisite) {
-    const completed = await em.count(Enrolment, {
-      courseId: prerequisite,
-      userId: enrolment.userId,
-      completedAt: { $ne: null },
-    });
-    if (completed === 0) return { state: 'prerequisite', courseId: prerequisite };
+  if (prerequisite && !(await hasCompletedCourse(context, enrolment.userId, prerequisite))) {
+    return { state: 'prerequisite', courseId: prerequisite };
   }
   return null;
 }
@@ -238,6 +239,8 @@ interface Step {
   /** Every progress row of the enrolment, `row` included. */
   rows: ProgressRow[];
   row: ProgressRow;
+  /** Whether the lesson had no progress row before this step. */
+  isNew: boolean;
   now: Date;
 }
 
@@ -271,23 +274,28 @@ async function startStep(
       completedAt: null,
       updatedAt: now,
     });
-  return { course, placed, enrolment, rows: existing ? rows : [...rows, row], row, now };
+  return {
+    course,
+    placed,
+    enrolment,
+    rows: existing ? rows : [...rows, row],
+    row,
+    isNew: !existing,
+    now,
+  };
 }
 
 /**
  * Saves a step: the lesson's last change, the enrolment's start (once) and last activity, the course's completion
- * (every lesson of its current program completed; it keeps the first day it was reached) and the active month.
+ * (see `programCompletion`) and the active month.
  */
 async function finishStep(context: TenantContext, step: Step): Promise<void> {
   const { course, enrolment, rows, row, now } = step;
   row.updatedAt = now;
   enrolment.startedAt ??= now;
   enrolment.lastActivityAt = now;
-  const completed = new Set(rows.filter((each) => each.completedAt).map((each) => each.lessonId));
-  const program = programOf(course);
-  const courseCompleted =
-    program.length > 0 && program.every(({ lesson }) => completed.has(lesson.id));
-  enrolment.completedAt = courseCompleted ? (enrolment.completedAt ?? now) : null;
+  const lessonIds = programOf(course).map(({ lesson }) => lesson.id);
+  enrolment.completedAt = programCompletion(lessonIds, completionDates(rows)).completedAt;
   await context.em.flush();
   await recordActivity(context, enrolment.userId, now);
 }
@@ -295,16 +303,22 @@ async function finishStep(context: TenantContext, step: Step): Promise<void> {
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /**
- * A heartbeat of the player in a lesson the student may open now: adds the seconds watched since the last one
- * (0–{@link HEARTBEAT_MAX_SECONDS}, capped at the video's length) and keeps the position. A lesson completed by
- * watching completes once {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
+ * A heartbeat of the player in a lesson the student may open now: counts the seconds watched since the previous one
+ * (`countedSeconds`: at most 30, and no more than the time that passed, so a burst of reports counts next to
+ * nothing), adds them up to the video's length and keeps the position. A lesson completed by watching completes once
+ * {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
+ *
+ * `durationSeconds` must be the video module's stored length, read on the server (`getVideo`), never a value from
+ * the request. The result's `countedSeconds` is what the caller passes to the video module's
+ * `recordStoragePlayback`.
  */
 export async function recordWatch(context: TenantContext, input: WatchInput): Promise<WatchResult> {
   const { positionSeconds, deltaSeconds, durationSeconds, ...lesson } = WATCH_SCHEMA.parse(input);
   const step = await startStep(context, { ...lesson, now: lesson.now ?? new Date() });
   const { row, placed, now } = step;
-  const added = Math.round(clamp(deltaSeconds, 0, HEARTBEAT_MAX_SECONDS));
-  row.watchedSeconds = Math.min(row.watchedSeconds + added, durationSeconds);
+  const elapsed = step.isNew ? null : (now.getTime() - row.updatedAt.getTime()) / 1000;
+  const counted = countedSeconds(deltaSeconds, elapsed);
+  row.watchedSeconds = Math.min(row.watchedSeconds + counted, durationSeconds);
   row.positionSeconds = Math.round(clamp(positionSeconds, 0, durationSeconds));
   const watchedEnough = row.watchedSeconds / durationSeconds >= WATCH_COMPLETION_RATIO;
   if (placed.lesson.completion === 'watch' && watchedEnough) row.completedAt ??= now;
@@ -312,6 +326,7 @@ export async function recordWatch(context: TenantContext, input: WatchInput): Pr
   return {
     watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
     completed: Boolean(row.completedAt),
+    countedSeconds: counted,
   };
 }
 

@@ -1,12 +1,17 @@
 import {
   UniqueConstraintViolationException,
-  raw,
   type FilterQuery,
   type InferEntity,
 } from '@mikro-orm/core';
 import { getCourse } from '@openeduro/courses';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
+import {
+  completedCounts,
+  completedLessons,
+  programCompletion,
+  programLessonIds,
+} from './completion';
 import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
 import { studentEnrolled } from './events';
@@ -61,6 +66,7 @@ export interface StudentCourse {
   hasAccess: boolean;
   /** Percent of the lessons of the course's current program completed, 0–100 rounded down. */
   percent: number;
+  /** When the last lesson of the current program was completed; null while one is not (see `programCompletion`). */
   completedAt: Date | null;
 }
 
@@ -128,32 +134,6 @@ function withStatus(status: StudentStatus, now: Date): Where {
   return {
     $and: [lasting(now), { completedAt: null, startedAt: { $ne: null } }, { $or: lastActivity }],
   };
-}
-
-/** The ids of the lessons of the course's current program; none when the platform has no such course. */
-async function lessonIdsOf(context: TenantContext, courseId: string): Promise<string[]> {
-  const course = await getCourse(context, courseId);
-  return (course?.modules ?? []).flatMap((module) => module.lessons.map((lesson) => lesson.id));
-}
-
-/** How many of `lessonIds` each enrolment completed; enrolments with none are left out. */
-async function completedCounts(
-  { em }: TenantContext,
-  enrolmentIds: readonly string[],
-  lessonIds: readonly string[],
-): Promise<Map<string, number>> {
-  if (enrolmentIds.length === 0 || lessonIds.length === 0) return new Map();
-  const rows = await em
-    .createQueryBuilder(LessonProgress, 'progress')
-    .select(['progress.enrolment', raw('count(*)::int as completed')])
-    .where({
-      enrolment: { $in: [...enrolmentIds] },
-      lessonId: { $in: [...lessonIds] },
-      completedAt: { $ne: null },
-    })
-    .groupBy('progress.enrolment')
-    .execute<{ enrolment: string; completed: number }[]>();
-  return new Map(rows.map((row) => [row.enrolment, row.completed]));
 }
 
 /**
@@ -242,7 +222,7 @@ export async function courseStudents(
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
-  const lessonIds = rows.length > 0 ? await lessonIdsOf(context, courseId) : [];
+  const lessonIds = rows.length > 0 ? await programLessonIds(context, courseId) : [];
   const completed = await completedCounts(
     context,
     rows.map((row) => row.id),
@@ -263,8 +243,8 @@ export async function courseStudents(
 }
 
 /**
- * The student's courses on the platform, newest first, with whether access lasts at `now` and how much of each
- * course's current program they completed.
+ * The student's courses on the platform, newest first, with whether access lasts at `now`, how much of each course's
+ * current program they completed and when they completed all of it.
  */
 export async function studentCourses(
   context: TenantContext,
@@ -277,20 +257,27 @@ export async function studentCourses(
     { userId },
     { orderBy: { enrolledAt: 'desc', id: 'desc' } },
   );
-  const courses: StudentCourse[] = [];
-  for (const row of rows) {
-    const lessonIds = await lessonIdsOf(context, row.courseId);
-    const completed = await completedCounts(context, [row.id], lessonIds);
-    courses.push({
+  const completed = await completedLessons(
+    context,
+    rows.map((row) => row.id),
+  );
+  // One program read per course: the courses module reads programs one at a time, and a student has few courses.
+  const programs = new Map<string, string[]>();
+  for (const courseId of new Set(rows.map((row) => row.courseId))) {
+    programs.set(courseId, await programLessonIds(context, courseId));
+  }
+  return rows.map((row) => {
+    const lessonIds = programs.get(row.courseId) ?? [];
+    const completion = programCompletion(lessonIds, completed.get(row.id));
+    return {
       enrolmentId: row.id,
       courseId: row.courseId,
       accessUntil: row.accessUntil ?? null,
       hasAccess: hasAccess(row.accessUntil ?? null, now),
-      percent: percentOf(completed.get(row.id) ?? 0, lessonIds.length),
-      completedAt: row.completedAt ?? null,
-    });
-  }
-  return courses;
+      percent: percentOf(completion.count, lessonIds.length),
+      completedAt: completion.completedAt,
+    };
+  });
 }
 
 /** Whether the student may open the course at `now`: enrolled, with access that did not end. */

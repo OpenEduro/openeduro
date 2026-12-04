@@ -67,6 +67,27 @@ export function monthOf(date: Date): string {
 /** Most seconds one heartbeat of the player may add: it reports about every 15 seconds. */
 export const HEARTBEAT_MAX_SECONDS = 30;
 
+/**
+ * How much a heartbeat may count beyond the time that passed since the previous one (network delays), at most as much
+ * again as that time: reports sent in a burst count next to nothing.
+ */
+export const HEARTBEAT_SLACK_SECONDS = 5;
+
+/** The longest video the video module takes (72 hours, its VIDEO_MAX_SECONDS); also keeps seconds within `int`. */
+export const VIDEO_SECONDS_MAX = 72 * 60 * 60;
+
+/**
+ * The seconds a heartbeat counts: what it reports (0–{@link HEARTBEAT_MAX_SECONDS}), never more than the time since
+ * the previous report of the lesson plus a little slack. The first report of a lesson (`elapsedSeconds` null) counts
+ * what it reports.
+ */
+export function countedSeconds(deltaSeconds: number, elapsedSeconds: number | null): number {
+  const reported = Math.min(Math.max(deltaSeconds, 0), HEARTBEAT_MAX_SECONDS);
+  if (elapsedSeconds === null) return Math.round(reported);
+  const elapsed = Math.max(elapsedSeconds, 0);
+  return Math.round(Math.min(reported, elapsed + Math.min(HEARTBEAT_SLACK_SECONDS, elapsed)));
+}
+
 /** A lesson completed by watching completes once this share of its video was watched. */
 export const WATCH_COMPLETION_RATIO = 0.9;
 

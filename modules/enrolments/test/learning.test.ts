@@ -7,6 +7,7 @@ import {
   addLesson,
   addModule,
   createCourse,
+  deleteLesson,
   publishCourse,
   updateCourseSettings,
   updateLesson,
@@ -17,6 +18,7 @@ import { withTenant } from '@openeduro/db';
 import { createRegistry, usageGate, type EventBus, type TenantContext } from '@openeduro/platform';
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
 import {
   Enrolment,
   EnrolmentError,
@@ -29,6 +31,7 @@ import {
   getEnrolment,
   lessonAvailability,
   recordWatch,
+  studentCourses,
   uncompleteLesson,
 } from '../src/index';
 
@@ -378,53 +381,95 @@ describe('watching a video lesson (heartbeats of the player)', () => {
     expect(await watch(s, lessonId, { delta: 15, position: 15 })).toEqual({
       watchedPercent: 15,
       completed: false,
+      countedSeconds: 15,
     });
     // A heartbeat adds at most 30 seconds, never less than nothing.
-    expect(await watch(s, lessonId, { delta: 600, position: 45 })).toEqual({
+    expect(await watch(s, lessonId, { delta: 600, position: 45, now: seconds(40) })).toEqual({
       watchedPercent: 45,
       completed: false,
+      countedSeconds: 30,
     });
-    expect(await watch(s, lessonId, { delta: -50, position: -3 })).toEqual({
+    expect(await watch(s, lessonId, { delta: -50, position: -3, now: seconds(55) })).toEqual({
       watchedPercent: 45,
       completed: false,
+      countedSeconds: 0,
     });
     const [row] = await progressRows(s);
     expect(row).toMatchObject({ lessonId, watchedSeconds: 45, positionSeconds: 0 });
 
-    await watch(s, lessonId, { delta: 30, position: 500, duration: 60 });
+    await watch(s, lessonId, { delta: 30, position: 500, duration: 60, now: seconds(90) });
     const [capped] = await progressRows(s);
     expect(capped).toMatchObject({ watchedSeconds: 60, positionSeconds: 60 });
+  });
+
+  it('counts no more than the time that passed since the previous report', async () => {
+    const s = await student([{ lessons: [{}] }]);
+    const lessonId = s.lessons[0] ?? '';
+    const report = (delta: number, at: number) =>
+      watch(s, lessonId, { delta, duration: 600, now: seconds(at) });
+
+    // The first report counts what it says, up to 30 seconds.
+    expect(await report(30, 0)).toMatchObject({ countedSeconds: 30 });
+    // Twenty reports within the next second count next to nothing: no ten-minute lesson completes that way.
+    for (let beat = 1; beat <= 20; beat++) await report(30, beat * 0.05);
+    expect((await progressRows(s))[0]?.watchedSeconds).toBe(30);
+    // A late report counts the time since the previous one, with a little slack for the network.
+    expect(await report(30, 11)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 26)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 26)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
+  });
+
+  it('refuses a video longer than the video module takes, or a position beyond it', async () => {
+    const s = await student([{ lessons: [{}] }]);
+    const tooLong = 72 * 60 * 60 + 1;
+
+    await expect(watch(s, s.lessons[0] ?? '', { duration: tooLong })).rejects.toBeInstanceOf(
+      ZodError,
+    );
+    await expect(watch(s, s.lessons[0] ?? '', { position: tooLong })).rejects.toBeInstanceOf(
+      ZodError,
+    );
+    expect(await progressRows(s)).toEqual([]);
   });
 
   it('completes a lesson completed by watching at 90% of its video, and keeps it completed', async () => {
     const s = await student([{ lessons: [{}, {}] }]);
     const lessonId = s.lessons[0] ?? '';
 
-    for (const delta of [30, 30, 29]) await watch(s, lessonId, { delta });
-    expect(await watch(s, lessonId, { delta: 0 })).toEqual({
+    for (const [beat, delta] of [30, 30, 29].entries()) {
+      await watch(s, lessonId, { delta, now: seconds(beat * 30) });
+    }
+    expect(await watch(s, lessonId, { delta: 0, now: seconds(70) })).toEqual({
       watchedPercent: 89,
       completed: false,
+      countedSeconds: 0,
     });
-    expect(await watch(s, lessonId, { delta: 1, now: seconds(60) })).toEqual({
+    expect(await watch(s, lessonId, { delta: 1, now: seconds(80) })).toEqual({
       watchedPercent: 90,
       completed: true,
+      countedSeconds: 1,
     });
     expect(await watch(s, lessonId, { delta: 5, now: seconds(90) })).toEqual({
       watchedPercent: 95,
       completed: true,
+      countedSeconds: 5,
     });
     const [row] = await progressRows(s);
-    expect(row?.completedAt).toEqual(seconds(60));
+    expect(row?.completedAt).toEqual(seconds(80));
   });
 
   it('never completes a lesson completed with the button by watching', async () => {
     const s = await student([{ lessons: [{ completion: 'button' }] }]);
 
-    for (let beat = 0; beat < 4; beat++) await watch(s, s.lessons[0] ?? '', { delta: 30 });
+    for (let beat = 0; beat < 4; beat++) {
+      await watch(s, s.lessons[0] ?? '', { delta: 30, now: seconds(beat * 30) });
+    }
 
-    expect(await watch(s, s.lessons[0] ?? '', { delta: 30 })).toEqual({
+    // Watching again still counts as watch time, while the share watched stays whole.
+    expect(await watch(s, s.lessons[0] ?? '', { delta: 30, now: seconds(120) })).toEqual({
       watchedPercent: 100,
       completed: false,
+      countedSeconds: 30,
     });
   });
 
@@ -461,15 +506,18 @@ describe('watching a video lesson (heartbeats of the player)', () => {
     expect(await inTenant(s.tenant, (ctx) => activeStudents(ctx, '2026-12'))).toBe(1);
   });
 
-  it('loses no seconds when heartbeats arrive at once', async () => {
+  it('counts the same stretch of time once when reports arrive at once (e.g. two tabs)', async () => {
     const s = await student([{ lessons: [{}] }]);
+    await watch(s, s.lessons[0] ?? '', { delta: 10, duration: 1000 });
 
-    await Promise.all(
-      Array.from({ length: 6 }, () => watch(s, s.lessons[0] ?? '', { delta: 10, duration: 1000 })),
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        watch(s, s.lessons[0] ?? '', { delta: 15, duration: 1000, now: seconds(15) }),
+      ),
     );
 
-    const [row] = await progressRows(s);
-    expect(row?.watchedSeconds).toBe(60);
+    expect(results.map((result) => result.countedSeconds).sort()).toEqual([0, 0, 0, 0, 0, 15]);
+    expect((await progressRows(s))[0]?.watchedSeconds).toBe(25);
   });
 });
 
@@ -547,6 +595,57 @@ describe('completing a lesson with the button ("Ukończ")', () => {
   });
 });
 
+describe("a course's completion follows its current program", () => {
+  const coursesOf = (tenant: string, userId: string) =>
+    inTenant(tenant, (ctx) => studentCourses(ctx, userId, { now: NOW }));
+
+  it('is completed no more once a lesson is added, and locks the course that requires it again', async () => {
+    const tenant = randomUUID();
+    const first = await student([{ lessons: [{ kind: 'text' }] }], { tenant });
+    const { courseId, lessons } = await courseWith(tenant, [{ lessons: [{}] }], {
+      prerequisite: first.courseId,
+    });
+    const enrolmentId = await enrol(tenant, courseId, { userId: first.userId });
+    const second: Student = { tenant, userId: first.userId, courseId, lessons, enrolmentId };
+    await complete(first, first.lessons[0] ?? '', seconds(5));
+    const firstCourse = async () =>
+      (await coursesOf(tenant, first.userId)).find((each) => each.courseId === first.courseId);
+
+    expect(await firstCourse()).toMatchObject({ percent: 100, completedAt: seconds(5) });
+    expect(await availability(second, lessons[0] ?? '')).toEqual({ state: 'available' });
+
+    // The creator adds a lesson; the student does nothing.
+    await inTenant(tenant, async (ctx) => {
+      const [module] = await ctx.em.find(CourseModule, { course: first.courseId });
+      await addLesson(ctx, module?.id ?? '', { title: 'Nowa lekcja', kind: 'text' });
+    });
+
+    expect(await firstCourse()).toMatchObject({ percent: 50, completedAt: null });
+    expect(await availability(second, lessons[0] ?? '')).toEqual({
+      state: 'prerequisite',
+      courseId: first.courseId,
+    });
+  });
+
+  it('is completed once the lessons left are all completed, from the last completion', async () => {
+    const tenant = randomUUID();
+    const first = await student([{ lessons: [{ kind: 'text' }, { kind: 'text' }] }], { tenant });
+    const { courseId, lessons } = await courseWith(tenant, [{ lessons: [{}] }], {
+      prerequisite: first.courseId,
+    });
+    const enrolmentId = await enrol(tenant, courseId, { userId: first.userId });
+    const second: Student = { tenant, userId: first.userId, courseId, lessons, enrolmentId };
+    await complete(first, first.lessons[0] ?? '', seconds(5));
+
+    await inTenant(tenant, (ctx) => deleteLesson(ctx, bus, first.lessons[1] ?? ''));
+
+    expect(
+      (await coursesOf(tenant, first.userId)).find((each) => each.courseId === first.courseId),
+    ).toMatchObject({ percent: 100, completedAt: seconds(5) });
+    expect(await availability(second, lessons[0] ?? '')).toEqual({ state: 'available' });
+  });
+});
+
 describe("a student's progress in a course (mockups StudentHome, StudentCourse)", () => {
   it('starts at the first lesson with nothing completed', async () => {
     const s = await student([
@@ -584,7 +683,7 @@ describe("a student's progress in a course (mockups StudentHome, StudentCourse)"
       return ids;
     });
     for (const beat of [1, 2, 3, 4]) {
-      await watch(s, first ?? '', { delta: 25, position: beat * 25, now: seconds(beat) });
+      await watch(s, first ?? '', { delta: 25, position: beat * 25, now: seconds(beat * 25) });
     }
     await watch(s, fourth ?? '', { delta: 20, position: 20, duration: 200, now: seconds(10) });
     await watch(s, second ?? '', { delta: 30, position: 31, now: seconds(20) });
