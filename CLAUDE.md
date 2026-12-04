@@ -29,7 +29,7 @@ apps/web        Next.js: UI + thin route handlers / server actions. No business 
 apps/worker     pg-boss workers. Imports the same modules as web.
 modules/*       Business modules (courses, products, payments, booking, community, pages, funnels, video, …).
                 Framework-agnostic TypeScript; must not import Next.js.
-packages/*      Shared: db, auth, i18n, ui, design-tokens, theme-sdk, config, testing.
+packages/*      Shared: db, auth, i18n, ui, design-tokens, page-document, theme-sdk, config, testing.
 docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases/
 ```
 

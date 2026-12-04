@@ -30,6 +30,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0024](0024-builder-style-panel.md)                      | Builder style panel and an accessible editor                          | Accepted                                              |
 | [0025](0025-video-and-file-storage.md)                   | Video and file storage                                                | Accepted                                              |
 | [0026](0026-builder-classes-and-custom-css.md)           | Builder classes and custom CSS                                        | Accepted                                              |
+| [0027](0027-pages-module.md)                             | Pages module                                                          | Accepted                                              |
 
 ## Writing a new ADR
 

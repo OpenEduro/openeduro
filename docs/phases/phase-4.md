@@ -1,0 +1,69 @@
+# Phase 4 — Builder and Theme SDK: development log
+
+What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item, newest last.
+
+## 2026-12-04 — Pages module (in progress: public serving waits for 2.3)
+
+- **Item:** Phase 4, "Pages module", with its screens `PagesList` and `Builder`. Developer's decisions while planning (ADR 0027):
+  - the document code in a package;
+  - autosave plus publishing with versions;
+  - the image block now;
+  - `Course` structured data with `SalesPage`;
+  - addresses of up to three segments, some reserved;
+  - `/dev/builder` kept as a sandbox.
+
+  Later the developer decided that public serving waits for 2.3's host resolution.
+- **Change:** PR (this branch, `feat/4-pages-module`).
+- **Built:**
+  - `@openeduro/page-document` (`packages/page-document`):
+    - the builder's document code moved from `apps/web/lib`: styles, custom CSS, classes, rich text, content checks, walk, outline, table edits;
+    - `validateDocument` and `documentImages`/`withImageSizes`;
+    - `richTextPlain`.
+  - `@openeduro/pages` (`modules/pages`):
+    - tables `page`, `page_version` and `page_image`, with RLS (generated migration `PageInit`);
+    - pages from three templates in the platform's language, behind the usage gate;
+    - the draft saved with its revision and checked;
+    - publishing with a compiled stylesheet, keeping 20 versions; restoring a version into the draft; unpublishing;
+    - addresses with reserved segments; deletion releasing the page's images;
+    - search, the data export and the list of published pages.
+  - `@openeduro/files`: the purpose `image` (JPEG, PNG, WebP, sizes from their headers), `readyImages`, `openImage`, `FileStorage.read`.
+  - `apps/web`:
+    - two root layouts: `(core)` for the app (with a catch-all 404) and `(site)` for built pages;
+    - `PagesList` at `/admin/pages`: search, pages, new page / settings / deletion dialogs, the empty, loading, error and limit states;
+    - `Builder` at `/admin/pages/<id>/edit`: autosave, conflict between tabs, publish, unpublish, version history, preview, X;
+    - the Image block and the sharing image (uploaded per page);
+    - the root's SEO title, description, sharing image and noindex;
+    - the preview at `/admin/pages/<id>/preview`; page images at `/media/<tenant>/<file>`;
+    - `lib/page-seo.ts`: metadata, JSON-LD (with `FAQPage`), sitemap and robots;
+    - server actions up to 2 MB; messages in PL and EN.
+  - ADR 0027; CLAUDE.md lists the package.
+- **Tests:**
+  - `packages/page-document`: `document.test.ts`, `rich-text.test.ts` (`richTextPlain`).
+  - `modules/pages/test`: rules, templates, the module's functions (drafts, conflicts, images, publishing, versions, deletion, list, search, export, isolation of all three tables).
+  - `modules/files/test`: JPEG and WebP sizes, the image purpose, `openImage`, `readyImages`.
+  - `apps/web/lib`: `page-forms.test.ts`, `page-seo.test.ts`; `page-builder/sample-page.test.ts` (the sandbox's page passes the save check).
+  - E2E: `apps/web/e2e/pages.spec.ts`:
+    - the list with its dialogs and field errors, search;
+    - autosave, publishing, versions, unpublishing;
+    - two tabs in conflict;
+    - an image uploaded, the preview (`lang`, `noindex`, the image's size and alt) and the image's response headers;
+    - axe on the list, the dialog and the preview.
+  - The existing builder specs still pass on `/dev/builder`.
+
+  The unit and module tests were written first and seen failing; the e2e spec after the screens.
+  - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 08.
+- **Deviations:**
+  - From the mockups:
+    - no "Motyw" or "Wejścia (30 dni)" columns (Theme SDK, analytics in 4b);
+    - Puck's own top bar keeps the page's name and address, with the mockup's actions in it and X at its end;
+    - "Historia wersji" and "Wycofaj publikację" added.
+  - The `alt` text is a plain field; editing text in the builder's e2e uses the panel's field (editing in place is covered by the sandbox's spec).
+- **Follow-ups:**
+  - **Pending in this PR, once 2.3a's host resolution is merged:**
+    - the rewrite of the platform's address to `/_site/…`;
+    - the public page route, `sitemap.xml` and `robots.txt`, with their e2e;
+    - then PLAN's "Pages module" is ticked.
+  - Theme SDK: the blocks and the editor move from `apps/web/page-builder`.
+  - Images: `srcset`; a clean-up of uploads never saved; a Content Security Policy for public pages.
+  - `SalesPage`: JSON-LD `Course`.
+  - After merging: run `pnpm db:migrate` (new tables), then restart `pnpm dev`.
