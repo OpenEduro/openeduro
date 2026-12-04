@@ -104,9 +104,9 @@ describe('payment accounts (PLAN 3, ADR 0030)', () => {
       { ...KEYS, webhookSecret: 'secret' },
       { ...KEYS, secretKey: 'sk_test_unknown' },
     ]) {
-      await expect(inTenant(tenant, (ctx) => saveStripeKeys(ctx, deps, keys))).rejects.toMatchObject(
-        { code: 'invalid-keys' },
-      );
+      await expect(
+        inTenant(tenant, (ctx) => saveStripeKeys(ctx, deps, keys)),
+      ).rejects.toMatchObject({ code: 'invalid-keys' });
     }
 
     await inTenant(tenant, (ctx) => saveStripeKeys(ctx, deps, KEYS));

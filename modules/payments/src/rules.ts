@@ -37,6 +37,8 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 /** What the module reads of a Stripe account (the fields of Stripe's Account object it needs). */
 export interface StripeAccountView {
   id: string;
+  /** The platform the installation's Connect platform created the account for (its metadata); null otherwise. */
+  tenantId?: string | null;
   detailsSubmitted: boolean;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;

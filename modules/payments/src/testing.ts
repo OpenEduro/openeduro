@@ -82,7 +82,8 @@ export function fakeStripe(): FakeStripe {
     return created;
   };
   const setAccount = (id: string, fields: Partial<StripeAccountView> = {}) => {
-    const account = { ...ready(id), ...fields };
+    // An account keeps the platform its metadata names.
+    const account = { ...ready(id), tenantId: accounts.get(id)?.tenantId ?? null, ...fields };
     accounts.set(id, account);
     return account;
   };
@@ -159,11 +160,13 @@ export function fakeStripe(): FakeStripe {
       return view;
     },
 
-    async createAccount() {
+    async createAccount({ tenantId }) {
       return {
-        id: setAccount(newId('acct'), { detailsSubmitted: false, chargesEnabled: false }).id,
+        id: setAccount(newId('acct'), { tenantId, detailsSubmitted: false, chargesEnabled: false })
+          .id,
       };
     },
+
     async accountLink(account, urls) {
       return `https://connect.stripe.test/setup/${account}?return=${encodeURIComponent(urls.return)}`;
     },

@@ -26,5 +26,17 @@ export {
   type StripeGateway,
   type StripeScope,
 } from './gateway';
+export {
+  cancelPlatformSubscriptions,
+  getOrder,
+  orderAccessGrants,
+  refundOrder,
+  startCourseCheckout,
+  type Buyer,
+  type CheckoutInput,
+  type OrderDetail,
+  type StartedCheckout,
+} from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';
+export { handleStripeEvent, receiveStripeEvent, tenantOfStripeAccount } from './stripe-events';
 export * from './rules';

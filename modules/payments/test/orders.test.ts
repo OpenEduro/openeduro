@@ -1,0 +1,375 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  Course,
+  CourseLesson,
+  CourseLessonFile,
+  CourseModule,
+  addLesson,
+  addModule,
+  createCourse,
+  publishCourse,
+  setCoursePrice,
+} from '@openeduro/courses';
+import { withTenant } from '@openeduro/db';
+import {
+  createRegistry,
+  createSecretBox,
+  usageGate,
+  type EventBus,
+  type TenantContext,
+} from '@openeduro/platform';
+import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  PaymentAccount,
+  PaymentCharge,
+  PaymentEvent,
+  PaymentOrder,
+  PaymentOrderItem,
+  cancelPlatformSubscriptions,
+  connectStripe,
+  getOrder,
+  handleStripeEvent,
+  orderAccessGrants,
+  orderCanceled,
+  orderPaid,
+  orderRefunded,
+  receiveStripeEvent,
+  refreshPaymentAccount,
+  refundOrder,
+  startCourseCheckout,
+  stripeEventReceived,
+  tenantOfStripeAccount,
+  type PaymentDeps,
+} from '../src/index';
+import { fakeStripe, type FakeStripe } from '../src/testing';
+
+let db: TestDatabase;
+let stripe: FakeStripe;
+let deps: PaymentDeps;
+let bus: EventBus & { emitted: { name: string; payload: unknown }[] };
+const box = createSecretBox(randomBytes(32));
+const usage = usageGate(createRegistry([]));
+
+beforeAll(async () => {
+  db = await createTestDatabase({
+    entities: [
+      Course,
+      CourseModule,
+      CourseLesson,
+      CourseLessonFile,
+      PaymentAccount,
+      PaymentOrder,
+      PaymentOrderItem,
+      PaymentCharge,
+      PaymentEvent,
+    ],
+  });
+});
+
+beforeEach(() => {
+  stripe = fakeStripe();
+  deps = { gateway: stripe, box, connect: true };
+  const emitted: { name: string; payload: unknown }[] = [];
+  bus = {
+    emitted,
+    emit: (_context, event, payload) => {
+      emitted.push({ name: event.name, payload });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  };
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+
+const BUYER = { userId: 'user-marta', email: 'marta@example.com', name: 'Marta Nowak' };
+const RETURN = 'https://anna.test/checkout/done';
+
+/** A platform whose Stripe account takes payments, and a published course sold at a price. */
+async function sellingPlatform(price: Record<string, unknown> = {}) {
+  const tenant = randomUUID();
+  const courseId = await inTenant(tenant, async (ctx) => {
+    const id = await createCourse(ctx, usage, {
+      title: 'Pewność siebie',
+      slug: 'pewnosc',
+      language: 'pl',
+      start: 'empty',
+    });
+    const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+    await addLesson(ctx, moduleId, { title: 'Powitanie', kind: 'video' });
+    await publishCourse(ctx, id);
+    await setCoursePrice(ctx, id, {
+      sale: 'on',
+      amount: 49_700,
+      currency: 'PLN',
+      ...price,
+    } as never);
+    await connectStripe(ctx, deps, { email: null, returnUrl: RETURN, refreshUrl: RETURN });
+    return id;
+  });
+  const [account] = [...stripe.accounts.keys()];
+  stripe.setAccount(account ?? '');
+  await inTenant(tenant, (ctx) => refreshPaymentAccount(ctx, deps));
+  return { tenant, courseId, account: account ?? '' };
+}
+
+const checkout = (tenant: string, courseId: string, installments = 1) =>
+  inTenant(tenant, (ctx) =>
+    startCourseCheckout(ctx, deps, { courseId, buyer: BUYER, installments, returnUrl: RETURN }),
+  );
+
+/** Stripe delivers an event: it is received, then handled in the background, as the webhook and the job do. */
+async function deliver(tenant: string, type: string, objectId: string) {
+  const event = stripe.event(type, objectId);
+  const received = await inTenant(tenant, (ctx) =>
+    receiveStripeEvent(ctx, bus, { stripeEventId: event.id, type }),
+  );
+  if (received) await inTenant(tenant, (ctx) => handleStripeEvent(ctx, deps, bus, received));
+  return event;
+}
+
+const emittedNames = () => bus.emitted.map(({ name }) => name);
+
+describe('orders and checkout (PLAN 3, ADR 0030)', () => {
+  it('starts a checkout for a course on the platform’s own account, with the methods it takes', async () => {
+    const { tenant, courseId, account } = await sellingPlatform();
+
+    const started = await checkout(tenant, courseId);
+    expect(started).toMatchObject({ number: 1, total: 49_700, currency: 'PLN' });
+    expect(started.clientSecret).toBeTruthy();
+    const [session] = [...stripe.checkouts.values()];
+    expect(session?.scope).toEqual({ mode: 'connect', account });
+    expect(session?.request).toMatchObject({
+      orderId: started.orderId,
+      currency: 'PLN',
+      amount: 49_700,
+      installments: null,
+      methods: ['card', 'blik', 'p24'],
+      name: 'Pewność siebie',
+      email: BUYER.email,
+    });
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      number: 1,
+      status: 'pending',
+      items: [{ kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 }],
+    });
+    expect((await checkout(tenant, courseId)).number).toBe(2);
+  });
+
+  it('refuses a checkout when the platform cannot take payments or the course is not for sale', async () => {
+    const { tenant, courseId, account } = await sellingPlatform();
+    await inTenant(tenant, (ctx) => setCoursePrice(ctx, courseId, { sale: 'off' }));
+    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-for-sale' });
+    await inTenant(tenant, (ctx) =>
+      setCoursePrice(ctx, courseId, { sale: 'on', amount: 49_700, currency: 'PLN' }),
+    );
+    await expect(checkout(tenant, courseId, 3)).rejects.toMatchObject({ code: 'not-for-sale' });
+    stripe.setAccount(account, { chargesEnabled: false, currentlyDue: ['individual.id_number'] });
+    await inTenant(tenant, (ctx) => refreshPaymentAccount(ctx, deps));
+    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-ready' });
+    await expect(checkout(randomUUID(), courseId)).rejects.toMatchObject({ code: 'not-ready' });
+  });
+
+  it('marks an order paid once, whatever Stripe delivers again, and says so to enrolments', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    stripe.pay(checkoutId ?? '');
+
+    const event = await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'paid',
+      paidInstallments: 1,
+    });
+    expect(bus.emitted).toContainEqual({
+      name: orderPaid.name,
+      payload: { orderId: started.orderId },
+    });
+    // The same event again: received once, handled once.
+    expect(
+      await inTenant(tenant, (ctx) =>
+        receiveStripeEvent(ctx, bus, { stripeEventId: event.id, type: event.type }),
+      ),
+    ).toBeNull();
+    await deliver(tenant, 'checkout.session.async_payment_succeeded', checkoutId ?? '');
+    expect(emittedNames().filter((name) => name === orderPaid.name)).toHaveLength(1);
+    expect(emittedNames().filter((name) => name === stripeEventReceived.name)).toHaveLength(2);
+    expect(await inTenant(tenant, (ctx) => orderAccessGrants(ctx, started.orderId))).toEqual([
+      { courseId, userId: BUYER.userId },
+    ]);
+  });
+
+  it('takes installments by card, ending the plan after the last one', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    const started = await checkout(tenant, courseId, 3);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    expect(stripe.checkouts.get(checkoutId ?? '')?.request).toMatchObject({
+      installments: { count: 3, first: 16_568, rest: 16_566 },
+      methods: ['card'],
+    });
+    const paid = stripe.pay(checkoutId ?? '');
+    await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+    const subscriptionId = paid.subscriptionId ?? '';
+    expect(stripe.subscriptions.get(subscriptionId)?.limit).toBe(3);
+
+    for (let index = 0; index < 2; index += 1) {
+      const invoice = stripe.payInvoice(subscriptionId, 16_566);
+      await deliver(tenant, 'invoice.paid', invoice.id);
+    }
+    stripe.endSubscription(subscriptionId);
+    await deliver(tenant, 'customer.subscription.deleted', subscriptionId);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'paid',
+      paidInstallments: 3,
+    });
+    expect(emittedNames()).not.toContain(orderCanceled.name);
+  });
+
+  it('ends access when an installment plan stops unpaid', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    const started = await checkout(tenant, courseId, 3);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    const paid = stripe.pay(checkoutId ?? '');
+    await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+    stripe.endSubscription(paid.subscriptionId ?? '');
+
+    await deliver(tenant, 'customer.subscription.deleted', paid.subscriptionId ?? '');
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'canceled',
+      paidInstallments: 1,
+    });
+    expect(bus.emitted).toContainEqual({
+      name: orderCanceled.name,
+      payload: { orderId: started.orderId },
+    });
+  });
+
+  it('refunds an order through Stripe; a refund from the dashboard counts too', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    const paid = stripe.pay(checkoutId ?? '');
+    await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+
+    await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
+    expect(stripe.refunds).toEqual([paid.paymentIntentId]);
+    const [charge] = [...stripe.charges.values()];
+    await deliver(tenant, 'charge.refunded', charge?.id ?? '');
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'refunded',
+      refunded: 49_700,
+    });
+    expect(bus.emitted).toContainEqual({
+      name: orderRefunded.name,
+      payload: { orderId: started.orderId },
+    });
+    await expect(
+      inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
+    ).rejects.toMatchObject({ code: 'not-refundable' });
+  });
+
+  it('counts a refund of one installment as partial, leaving access', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    const started = await checkout(tenant, courseId, 3);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    const paid = stripe.pay(checkoutId ?? '');
+    await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+    const charge = stripe.refundCharge(paid.paymentIntentId ?? '');
+
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'partially-refunded',
+      refunded: 16_568,
+    });
+    expect(emittedNames()).not.toContain(orderRefunded.name);
+  });
+
+  it('cancels the platform’s installment plans when its deletion is scheduled', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    await checkout(tenant, courseId, 3);
+    const [checkoutId] = [...stripe.checkouts.keys()];
+    const paid = stripe.pay(checkoutId ?? '');
+    await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
+
+    await inTenant(tenant, (ctx) => cancelPlatformSubscriptions(ctx, deps));
+    expect(stripe.subscriptions.get(paid.subscriptionId ?? '')?.status).toBe('canceled');
+  });
+
+  it('finds the platform of a connected account for Stripe’s webhook, and nothing else', async () => {
+    const { tenant, account } = await sellingPlatform();
+    expect(await tenantOfStripeAccount(db.orm, deps, account)).toBe(tenant);
+    expect(await tenantOfStripeAccount(db.orm, deps, 'acct_unknown')).toBeNull();
+    // An account whose metadata names a platform that does not have it is nobody's.
+    stripe.setAccount('acct_forged', { tenantId: tenant });
+    expect(await tenantOfStripeAccount(db.orm, deps, 'acct_forged')).toBeNull();
+  });
+
+  it('never reaches another platform’s orders', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    await inTenant(randomUUID(), async (ctx) => {
+      expect(await getOrder(ctx, started.orderId)).toBeNull();
+      await expect(refundOrder(ctx, deps, started.orderId)).rejects.toMatchObject({
+        code: 'not-found',
+      });
+    });
+    const owner = randomUUID();
+    const orderData = () => ({
+      number: Math.floor(Math.random() * 1_000_000),
+      status: 'pending',
+      currency: 'PLN',
+      total: 100,
+      refunded: 0,
+      installments: 1,
+      paidInstallments: 0,
+      buyerUserId: 'u',
+      buyerEmail: 'a@b.c',
+      buyerName: 'A',
+      checkoutSessionId: null,
+      subscriptionId: null,
+      paidAt: null,
+    });
+    const order = await inTenant(owner, async ({ em }) => {
+      const row = em.create(PaymentOrder, { tenantId: owner, ...orderData() });
+      await em.flush();
+      return row.id;
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: PaymentAccount,
+      makeData: () => ({
+        mode: 'connect',
+        stripeAccountId: null,
+        state: 'not-connected',
+        methods: [],
+        publishableKey: null,
+        sealedSecretKey: null,
+        sealedWebhookSecret: null,
+      }),
+    });
+    await expectTenantIsolation({ orm: db.orm, entity: PaymentOrder, makeData: orderData });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: PaymentOrderItem,
+      owner,
+      makeData: () => ({ order, kind: 'course', refId: randomUUID(), title: 'x', amount: 1 }),
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: PaymentCharge,
+      owner,
+      makeData: () => ({ order, paymentIntentId: `pi_${randomUUID()}`, amount: 1, refunded: 0 }),
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: PaymentEvent,
+      makeData: () => ({ stripeEventId: `evt_${randomUUID()}`, type: 'x', processedAt: null }),
+    });
+  });
+});
