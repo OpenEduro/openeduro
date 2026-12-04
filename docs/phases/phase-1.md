@@ -781,3 +781,49 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - B4: classes and custom CSS (on "Zaawansowane").
   - Phase 4, public pages: the platform's own layers above `z-index: 100`, or the page's content in its own stacking context (`isolation: isolate`), so a creator's fixed block cannot cover them.
   - Puck upgrades: both builder specs, which cover the markup `editor-a11y.tsx` relies on.
+
+## 2026-12-04 — 1.10 B4 Builder classes and custom CSS
+
+- **Item:** 1.10, stage B4 (plan approved by the developer, with three decisions: css-tree with its data's CC0-1.0 licence allowed, a block's CSS per device, `isolation: isolate` instead of `contain: paint`).
+- **Change:** PR (this branch, `feat/1.10-b4-classes-custom-css`).
+- **Built:**
+  - `apps/web/lib/page-styles`:
+    - `custom-css.ts`: the CSS sanitizer on css-tree; allowlists of at-rules, properties (with a syntax check per property) and functions; no `url()`; selectors rewritten for the block (`&`) or the page (`:where(.oe-page)`, the root as `.oe-page`); namespaced keyframes; limits; problems with their lines;
+    - `classes.ts`: the page's classes and a block's class ids, checked;
+    - `compile.ts`: the page's CSS, then classes before the blocks' own styles, then the blocks' own CSS per device; custom CSS within the page's declaration limit; sanitised results cached by text.
+  - `apps/web/app/dev/builder`:
+    - `classes-fields.tsx`: a block's classes (add, remove, create), a class's styles from "Styl dla", the page's classes (rename, delete with a confirmation);
+    - `custom-css-field.tsx`: a block's CSS per device and the page's CSS, previewed after a pause in typing, saved when the field is left, problems listed;
+    - `styles/live-styles.ts`: the live preview generalised to any change of the page (colours, classes, CSS);
+    - every block renders its classes; the page's root is isolated (`builder.css`).
+  - `css-tree` 3.2.1 added (MIT; `mdn-data` CC0-1.0 added to the licence allowlist with the developer's approval).
+  - ADR 0026 (supersedes ADR 0020's containment); PLAN B4 checked.
+- **Tests:**
+  - `apps/web/lib`:
+    - the sanitizer: declarations and rules, scoping (`&`, lists, functional pseudo-classes, media and support queries), selectors leaving the block or the page refused, keyframes, custom properties; a corpus of refused input (`@import`, `@font-face`, `@layer`, `@namespace`, `@charset`, `@property`, `@page`, `url()` in every form, `image-set`, `attr()`, `expression()`, escapes, `behavior`, `-moz-binding`, `</style>` in strings and selectors, media ranges with `<`, comments); lines of problems; limits;
+    - classes: sanitising, block ids, class names in the HTML, new ids;
+    - the stylesheet: the order of the page's CSS, classes, blocks and the blocks' CSS; a class's devices and states; stored text never reaching it; the declaration limit with custom CSS;
+    - the rendered page: a block's classes, never anything else.
+  - `apps/web/e2e/page-builder-custom-css.spec.ts` (3): a class created, given to two blocks, styled, renamed and deleted; a block's CSS per device with its problems listed and kept from the page, axe; the page's CSS with `body` as the page and weaker than the blocks' own styles, axe.
+  - `apps/web/e2e/page-builder.spec.ts`: the public page loads no css-tree (the editor does).
+
+  The sanitizer's, the classes' and the stylesheet's tests were written first and seen failing; the e2e specs were written after the panel's fields.
+  - Manual: `docs/test-cases/1.10-builder.md` TC-1.10-16 to 19.
+
+- **Review:** `/code-review` with typescript-reviewer and security-reviewer. Fixed:
+  - **Security, high:** the page's CSS starting with a combinator (`~ x`, `+ x`) styled the page's siblings (the platform's header or banner); now only `>` or a descendant is allowed.
+  - **Security, high:** a crafted page could carry 2000 blocks with 10,000 characters of CSS per device, all parsed before any limit (about 74 ms a block). Now at most 100,000 characters of the blocks' CSS are read per page, a text stops at 50 problems, and no CSS is read once the declaration budget is spent.
+  - **Security, low:** `isolation: isolate` does not clip a fixed block; ADR 0026 now asks the platform's own interface to be positioned with a `z-index` of 1 or more on public pages.
+  - The page's classes were read again on every change: they are read once per stored list. The CSS cache was first in, first out and filled by drafts: it is now least recently used, and drafts are checked without it.
+  - A block holding a class the page no longer has showed an empty "Styl dla"; such ids are not offered.
+  - Creating a class was two steps to undo; it is one, and the block's limit is checked first.
+  - A draft of CSS left by switching the device or the block was lost: it is saved. Another copy of the panel could end the preview of the field being typed in; a value changed by undo now shows in the field.
+  - The focus after removing a class from a block or deleting it from the page; a refused name stays with its error; names compared as they are kept (cut to 40 characters); the list of problems is not a live region (its count is announced when the field is left); the whole page kept when a class is deleted; the field keyed by the class it styles.
+- **Deviations:**
+  - A block's CSS is declarations alone or rules: css-tree 3.2 does not parse nested rules inside declarations, so declarations beside rules are reported.
+  - The page's root (`body`, `html`, `:root`) is written `.oe-page`, not `:where(.oe-page)`: with no specificity it tied with the blocks' base look (found by the e2e spec).
+  - Limits added after the security review: 50 problems per text, 100,000 characters of the blocks' CSS per page.
+  - ADR numbered 0026: 0025 went to 2.2 (video and file storage).
+- **Follow-ups:**
+  - Phase 2 file storage: `url()` and `@font-face` for our own storage (ADR 0020, 0026).
+  - Phase 4: classes and CSS stored by the pages module; classes shared across pages with the Theme SDK.

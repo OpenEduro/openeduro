@@ -11,6 +11,7 @@ import {
   type HeadingLevel,
   plainText,
 } from '../../../lib/page-content';
+import type { Device } from '../../../lib/page-styles/devices';
 import type { Styles } from '../../../lib/page-styles/model';
 import {
   GROUP_PROPERTIES,
@@ -20,6 +21,8 @@ import {
 import type { Sides } from '../../../lib/page-styles/values';
 import { BASE_LOOK, renderConfig, type BlockType, type BuilderConfig } from './blocks';
 import { AreaLabelField } from './editor-fields';
+import { ClassPicker, ClassesManager } from './classes-fields';
+import { BlockCssField, PageCssField } from './custom-css-field';
 import { StylesField } from './styles/style-panel';
 import { EditableTable } from './table-editor';
 
@@ -116,6 +119,16 @@ const stylesField = (block: BlockType): CustomField<Styles> => ({
   ),
 });
 
+/** A block's classes and its own CSS per device (B4, ADR 0026): every block has them, on "Zaawansowane". */
+const classesField: CustomField<string[] | undefined> = {
+  type: 'custom',
+  render: ({ value, onChange }) => <ClassPicker value={value} onChange={onChange} />,
+};
+const cssField: CustomField<Partial<Record<Device, string>> | undefined> = {
+  type: 'custom',
+  render: ({ value, onChange }) => <BlockCssField value={value} onChange={onChange} />,
+};
+
 const areaLabelField: CustomField<string> = {
   type: 'custom',
   render: ({ value, onChange }) => <AreaLabelField value={value} onChange={onChange} />,
@@ -168,6 +181,15 @@ export function editorConfig(t: Translate): BuilderConfig {
       fields: {
         title: { type: 'text', label: t('fields.title') },
         description: { type: 'textarea', label: t('fields.description') },
+        // The page's classes and its own CSS (B4).
+        classes: {
+          type: 'custom',
+          render: ({ value, onChange }) => <ClassesManager value={value} onChange={onChange} />,
+        },
+        css: {
+          type: 'custom',
+          render: ({ value, onChange }) => <PageCssField value={value} onChange={onChange} />,
+        },
       },
     },
     categories: {
@@ -193,6 +215,8 @@ export function editorConfig(t: Translate): BuilderConfig {
           },
           label: areaLabelField,
           styles: stylesField('Container'),
+          classes: classesField,
+          css: cssField,
           items: { type: 'slot' },
         },
         // Only a landmark is named (`containerLabel`); the field is offered only there.
@@ -220,6 +244,8 @@ export function editorConfig(t: Translate): BuilderConfig {
             options: HEADING_LEVELS.map((level) => ({ label: t(`levels.${level}`), value: level })),
           },
           styles: stylesField('Heading'),
+          classes: classesField,
+          css: cssField,
         },
         // A new heading is smaller on the phone, as in 1.9.
         defaultProps: {
@@ -231,7 +257,12 @@ export function editorConfig(t: Translate): BuilderConfig {
       Text: {
         ...components.Text,
         label: t('blocks.Text'),
-        fields: { text: richTextField(t('fields.text')), styles: stylesField('Text') },
+        fields: {
+          text: richTextField(t('fields.text')),
+          styles: stylesField('Text'),
+          classes: classesField,
+          css: cssField,
+        },
         defaultProps: { text: '', styles: {} },
       },
       Quote: {
@@ -241,6 +272,8 @@ export function editorConfig(t: Translate): BuilderConfig {
           quote: richTextField(t('fields.quote')),
           source: { type: 'text', label: t('fields.source'), contentEditable: true },
           styles: stylesField('Quote'),
+          classes: classesField,
+          css: cssField,
         },
         defaultProps: { quote: '', source: '', styles: {} },
       },
@@ -264,13 +297,15 @@ export function editorConfig(t: Translate): BuilderConfig {
             getItemSummary: (item) => plainText(item?.term) || t('fields.term'),
           },
           styles: stylesField('DefinitionList'),
+          classes: classesField,
+          css: cssField,
         },
         defaultProps: { items: [], styles: {} },
       },
       Divider: {
         ...components.Divider,
         label: t('blocks.Divider'),
-        fields: { styles: stylesField('Divider') },
+        fields: { styles: stylesField('Divider'), classes: classesField, css: cssField },
         defaultProps: { styles: {} },
       },
       Table: {
@@ -312,6 +347,8 @@ export function editorConfig(t: Translate): BuilderConfig {
                 .join(' · ') || t('fields.rows'),
           },
           styles: stylesField('Table'),
+          classes: classesField,
+          css: cssField,
         },
         defaultProps: {
           caption: '',
@@ -328,6 +365,8 @@ export function editorConfig(t: Translate): BuilderConfig {
           summary: { type: 'text', label: t('fields.summary'), contentEditable: true },
           open: yesNo(t('fields.open')),
           styles: stylesField('Details'),
+          classes: classesField,
+          css: cssField,
           items: { type: 'slot' },
         },
         defaultProps: { summary: '', open: false, styles: {}, items: [] },
@@ -343,6 +382,8 @@ export function editorConfig(t: Translate): BuilderConfig {
           },
           label: { type: 'text', label: t('fields.iconLabel') },
           styles: stylesField('Icon'),
+          classes: classesField,
+          css: cssField,
         },
         defaultProps: { icon: 'star', label: '', styles: {} },
       },
@@ -359,6 +400,8 @@ export function editorConfig(t: Translate): BuilderConfig {
             options: LINK_RELS.map((rel) => ({ label: t(`rels.${rel}`), value: rel })),
           },
           styles: stylesField('Button'),
+          classes: classesField,
+          css: cssField,
         },
         defaultProps: { label: '', href: '', newTab: false, rel: [], styles: {} },
       },

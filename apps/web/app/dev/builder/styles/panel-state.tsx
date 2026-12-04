@@ -47,6 +47,9 @@ interface PanelState {
   toggleGroup: (group: StyleGroup) => void;
   clipboard: CopiedStyles | null;
   setClipboard: (copied: CopiedStyles) => void;
+  /** The class whose styles the "Styl" tab edits, or none for the element's own (B4). */
+  styleTarget: string | null;
+  setStyleTarget: (classId: string | null) => void;
   /** Says a result that has no place of its own on screen (a block inserted or moved, styles pasted). */
   announce: (message: string) => void;
 }
@@ -59,6 +62,7 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<PanelTab>('content');
   const [openGroups, setOpenGroups] = useState<ReadonlySet<StyleGroup>>(new Set(['spacing']));
   const [clipboard, setClipboard] = useState<CopiedStyles | null>(null);
+  const [styleTarget, setStyleTarget] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const toggleGroup = useCallback((group: StyleGroup) => {
     setOpenGroups((open) => {
@@ -82,9 +86,11 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
       toggleGroup,
       clipboard,
       setClipboard,
+      styleTarget,
+      setStyleTarget,
       announce,
     }),
-    [state, tab, openGroups, toggleGroup, clipboard, announce],
+    [state, tab, openGroups, toggleGroup, clipboard, styleTarget, announce],
   );
   return (
     <PanelStateContext.Provider value={value}>

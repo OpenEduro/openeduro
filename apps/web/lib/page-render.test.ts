@@ -190,3 +190,42 @@ describe('editorSafeData (the page as the editor gets it)', () => {
     expect(editorSafeData(page([heading])).content).toEqual([heading]);
   });
 });
+
+describe('classes on the rendered page (B4, ADR 0026)', () => {
+  it('adds a block’s valid classes to its element, and nothing else', () => {
+    const html = renderToStaticMarkup(
+      createElement(Render, {
+        config: renderConfig(),
+        data: page([
+          {
+            type: 'Heading',
+            props: {
+              id: 'Heading-1',
+              text: 'Tytuł',
+              level: 'h2',
+              styles: {},
+              classes: ['brand', 'x" onclick="alert(1)', 'muted'],
+            },
+          },
+          {
+            type: 'Button',
+            props: {
+              id: 'Button-1',
+              label: 'Kup',
+              href: '/kup',
+              newTab: false,
+              rel: [],
+              styles: {},
+              classes: ['cta'],
+            },
+          },
+        ]),
+      }),
+    );
+    expect(html).toContain(
+      'class="oe-heading oe-class-brand oe-class-muted" data-oe-id="Heading-1"',
+    );
+    expect(html).toContain('class="oe-button oe-class-cta"');
+    expect(html).not.toContain('onclick');
+  });
+});

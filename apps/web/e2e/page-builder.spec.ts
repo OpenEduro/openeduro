@@ -138,7 +138,13 @@ async function scriptsOf(page: Page, path: string): Promise<string[]> {
  * Strings found only in the editor: Puck's own interface, our style fields, and htmlparser2 (an error message of its
  * parser), which the public page runs on the server only (ADR 0022).
  */
-const EDITOR_MARKERS = ['viewport-zoom-auto', 'data-oe-field', '.end() after done!'];
+// Puck's editor, the panel's fields, tiptap, and css-tree (the custom CSS parser compiles on the server for the page).
+const EDITOR_MARKERS = [
+  'viewport-zoom-auto',
+  'data-oe-field',
+  '.end() after done!',
+  'Identifier is expected',
+];
 const editorCode = (scripts: string[]) =>
   EDITOR_MARKERS.filter((marker) => scripts.some((source) => source.includes(marker)));
 
