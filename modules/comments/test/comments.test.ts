@@ -72,8 +72,11 @@ const comment = (
   { userId = randomUUID(), body = 'Świetna lekcja!', now = NOW } = {},
 ) => inTenant(tenantId, (ctx) => addComment(ctx, { courseId, lessonId, userId, body, now }));
 
-const list = (tenantId: string, lessonId: string, options: { limit: number; before?: Date }) =>
-  inTenant(tenantId, (ctx) => listComments(ctx, lessonId, options));
+const list = (
+  tenantId: string,
+  lessonId: string,
+  options: { limit: number; before?: { createdAt: Date; id: string } },
+) => inTenant(tenantId, (ctx) => listComments(ctx, lessonId, options));
 
 describe('comments under a lesson (mockup Lesson "Komentarze")', () => {
   it('adds a comment with its text trimmed and lists the newest first, with the total', async () => {
@@ -108,13 +111,33 @@ describe('comments under a lesson (mockup Lesson "Komentarze")', () => {
     }
 
     const newest = await list(tenant, lessonId, { limit: 2 });
-    const older = await list(tenant, lessonId, { limit: 2, before: minutes(4) });
-    const oldest = await list(tenant, lessonId, { limit: 2, before: minutes(2) });
+    const older = await list(tenant, lessonId, { limit: 2, before: newest.items[1] });
+    const oldest = await list(tenant, lessonId, { limit: 2, before: older.items[1] });
 
     expect(newest.items.map((item) => item.id)).toEqual([ids[4], ids[3]]);
     expect(older.items.map((item) => item.id)).toEqual([ids[2], ids[1]]);
     expect(oldest.items.map((item) => item.id)).toEqual([ids[0]]);
     expect([newest.total, older.total, oldest.total]).toEqual([5, 5, 5]);
+  });
+
+  it('pages through comments written at the same moment without skipping or repeating one', async () => {
+    const tenant = randomUUID();
+    const { courseId, lessons } = await course(tenant);
+    const lessonId = lessons[0] ?? '';
+    const ids: string[] = [];
+    for (let index = 0; index < 5; index++) ids.push(await comment(tenant, courseId, lessonId));
+    const earlier = await comment(tenant, courseId, lessonId, { now: minutes(-1) });
+
+    const seen: string[] = [];
+    let before: { createdAt: Date; id: string } | undefined;
+    for (let page = 0; page < 4; page++) {
+      const { items } = await list(tenant, lessonId, { limit: 2, ...(before ? { before } : {}) });
+      seen.push(...items.map((item) => item.id));
+      before = items.at(-1);
+    }
+
+    // Comments of the same moment come by id, newest first; the earlier one follows them, and nothing after it.
+    expect(seen).toEqual([...[...ids].sort().reverse(), earlier]);
   });
 
   it("refuses a lesson that is not the course's", async () => {

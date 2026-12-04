@@ -37,7 +37,8 @@ export type NewCommentInput = z.input<typeof NEW_COMMENT_SCHEMA>;
 
 const LIST_SCHEMA = z.object({
   limit: z.number().int().min(1).max(COMMENTS_PAGE_SIZE_MAX),
-  before: z.date().optional(),
+  /** The last comment shown (its `createdAt` and `id`): the page continues with the older ones. */
+  before: z.object({ createdAt: z.date(), id: z.uuid() }).optional(),
 });
 export type ListCommentsOptions = z.input<typeof LIST_SCHEMA>;
 
@@ -56,9 +57,10 @@ const summaryOf = (row: CommentRow): CommentSummary => ({
 });
 
 /**
- * Adds a student's comment under a lesson of the course. The caller has checked that the student may open the lesson
- * (enrolments' `lessonAvailability`); a lesson that is not the course's is `not-found`, a text out of the rules
- * `invalid`.
+ * Adds a student's comment under a lesson of the course; a lesson that is not the course's is `not-found`, a text out
+ * of the rules `invalid`. The caller checks first that the user may open the lesson (enrolments'
+ * `lessonAvailability`, or the course's creators) and takes `userId` from the session: this module knows nothing of
+ * access.
  */
 export async function addComment(context: TenantContext, input: NewCommentInput): Promise<string> {
   const { courseId, lessonId, userId, body, now = new Date() } = NEW_COMMENT_SCHEMA.parse(input);
@@ -81,7 +83,10 @@ export async function addComment(context: TenantContext, input: NewCommentInput)
   return comment.id;
 }
 
-/** A page of a lesson's comments, newest first; `before` continues below the oldest one shown. */
+/**
+ * A page of a lesson's comments, newest first (by time, then id, so comments of the same moment keep one order);
+ * `before` continues below the last one shown.
+ */
 export async function listComments(
   { em }: TenantContext,
   lessonId: string,
@@ -89,17 +94,26 @@ export async function listComments(
 ): Promise<{ items: CommentSummary[]; total: number }> {
   const { limit, before } = LIST_SCHEMA.parse(options);
   if (!isId(lessonId)) return { items: [], total: 0 };
+  const older = before
+    ? {
+        $or: [
+          { createdAt: { $lt: before.createdAt } },
+          { createdAt: before.createdAt, id: { $lt: before.id } },
+        ],
+      }
+    : {};
   const rows = await em.find(
     LessonComment,
-    { lessonId, ...(before ? { createdAt: { $lt: before } } : {}) },
+    { lessonId, ...older },
     { orderBy: { createdAt: 'desc', id: 'desc' }, limit },
   );
   return { items: rows.map(summaryOf), total: await em.count(LessonComment, { lessonId }) };
 }
 
 /**
- * Deletes a comment: its author may delete it, and so may a moderator (the caller decides who is one: the
- * platform's owners and admins); anyone else is `forbidden`.
+ * Deletes a comment: its author may delete it, and so may a moderator; anyone else is `forbidden`. The caller takes
+ * `userId` from the session and decides `moderator` from the session's role on the platform (owner or admin), never
+ * from the request.
  */
 export async function deleteComment(
   { em }: TenantContext,
