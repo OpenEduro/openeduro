@@ -216,3 +216,15 @@ export function inlineTextNode(value: unknown): ReactNode {
   if (typeof value === 'string') return value;
   return isValidElement(value) ? value : null;
 }
+
+/**
+ * The rich text's words without its markup, for search engines' structured data (an FAQ's answer): what the allowlist
+ * keeps, entities decoded, blocks and line breaks apart by a space.
+ */
+export function richTextPlain(html: unknown): string {
+  const flat = (node: CleanNode): string =>
+    typeof node === 'string'
+      ? node
+      : `${node.children.map(flat).join('')}${BLOCKS.has(node.tag) || node.tag === 'br' ? ' ' : ''}`;
+  return clean(html).map(flat).join('').replace(/\s+/g, ' ').trim();
+}

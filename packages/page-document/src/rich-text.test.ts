@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
-import { inlineTextNode, renderRichText, richTextNode, sanitizeRichTextHtml } from './rich-text';
+import {
+  inlineTextNode,
+  renderRichText,
+  richTextNode,
+  sanitizeRichTextHtml,
+  richTextPlain,
+} from './rich-text';
 
 // PLAN 1.10 (B2), ADR 0022: creator rich text (the editor's HTML) becomes React elements through an allowlist;
 // nothing is ever set as HTML.
@@ -128,5 +134,17 @@ describe('inlineTextNode (a text prop of a block, edited in place)', () => {
   it('renders nothing for any other value', () => {
     for (const value of [{ a: 1 }, [{}], 42, null, undefined])
       expect(inlineTextNode(value)).toBeNull();
+  });
+});
+
+describe('richTextPlain', () => {
+  it('gives the words without markup, entities decoded, blocks apart, scripts left out', () => {
+    expect(
+      richTextPlain(
+        '<p>Dostęp &amp; faktura</p><ul><li>raz</li><li>dwa</li></ul><script>x</script>',
+      ),
+    ).toBe('Dostęp & faktura raz dwa');
+    expect(richTextPlain('linia<br>druga')).toBe('linia druga');
+    expect(richTextPlain(7)).toBe('');
   });
 });
