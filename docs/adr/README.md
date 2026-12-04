@@ -26,6 +26,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0020](0020-page-styles.md)                              | Page styles: five devices, states and a compiled stylesheet           | Accepted                                              |
 | [0021](0021-job-queue-maintenance.md)                    | Job queue maintenance by the application role                         | Accepted                                              |
 | [0022](0022-builder-elements-and-rich-text.md)           | Builder elements, safe rich text and editing in place                 | Accepted                                              |
+| [0023](0023-courses-search-and-generated-migrations.md)  | Courses, module search and generated migrations                       | Accepted                                              |
 | [0024](0024-builder-style-panel.md)                      | Builder style panel and an accessible editor                          | Accepted                                              |
 
 ## Writing a new ADR

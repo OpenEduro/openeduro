@@ -38,3 +38,54 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - Index rebuilds stay off; check the job table's bloat in the Phase 7 load test (ADR 0021).
   - A per-listener retention or expiry (e.g. a long-running job), and a dead-letter queue for the platform deletion, when needed.
   - After merging: run `pnpm db:migrate` once, so existing queues get the retention and the role its grants.
+
+## 2026-12-04 — 2.1 Courses
+
+- **Item:** 2.1 (PLAN Phase 2 split into 2.1, 2.2 and 2.3 by the developer, ADR 0023). Developer's decisions while planning: price, access, prerequisite, capacity, certificate and community wait for the modules that use them; a lesson's content comes with the page builder after 1.10 B3; public routes are in English (`/courses/<slug>`).
+- **Change:** PR (this branch, `feat/2.1-courses`).
+- **Built:**
+  - `@openeduro/courses` (`modules/courses`):
+    - tables `course`, `course_module`, `course_lesson` (migration `Migration20261203221502CourseInit`, generated; forced RLS, foreign keys with `on delete cascade`, indexes);
+    - courses: create empty or as a copy (after the usage gate), list by title with search that ignores case and Polish letters, address and visibility, publish (needs a lesson) and unpublish, panel search, data export;
+    - program: modules and lessons with release and completion rules and free preview, moves within and across modules, deleting a module by moving or deleting its lessons; each change locks the course row;
+    - every parent is looked up through RLS, so nothing is attached to another platform's course.
+  - `@openeduro/platform`: `search` in `defineModule` and `searchModules()`; `schemaDrift()`; `renderMigration()`/`tablesOf()`; `UsageGate.canCreate()`; `@openeduro/platform/testing` with `refusingUsageGate()`.
+  - `@openeduro/app`: `pnpm db:migration <module> <Name>`; the courses module installed. New migrations give the `i18n` and `organization` tables MikroORM's index, constraint and policy names (`Migration20261204000000I18nOrmNames`, `Migration20261204000000OrganizationOrmNames`).
+  - `@openeduro/testing`: `expectTenantIsolation({ owner })`.
+  - `@openeduro/config`: ESLint with type information and `no-floating-promises`.
+  - `@openeduro/ui`: `DataList` takes its own no-results content and shows its label as the search placeholder; `Dialog` takes `onCloseAutoFocus`.
+  - `apps/web`:
+    - `/admin/courses` (`CourseList`), `/admin/courses/new` (`NewCourse`), `/admin/courses/[courseId]` (`CourseEditor`, Program tab, with the `ModuleEditor` dialog and a new-lesson dialog), `/admin/courses/[courseId]/settings` (`CourseSettings`), `/admin/courses/[courseId]/lessons/[lessonId]` (`LessonEditor`, full screen);
+    - drag and drop with `@dnd-kit/core` 6.3.1 and `@dnd-kit/sortable` 10.0.0 (MIT), plus ↑/↓ buttons on modules and lessons, moves announced to screen readers and saved one after another;
+    - the panel search shows courses; the dashboard lists them and the setup list has "Utwórz pierwszy kurs"; the data export has `courses`; the panel has a snackbar provider;
+    - course changes need the owner or an admin (`canManageOrganization`).
+  - ADR 0023; CLAUDE.md lists `pnpm db:migration` and the migration rule; PLAN Phase 2 rewritten as 2.1–2.3.
+- **Tests:**
+  - `modules/courses/test`: `rules.test.ts`, `courses.test.ts`, `outline.test.ts` (40 cases: validation, copy, address uniqueness, list search and pages, publishing, the gate's refusal, moves, deletions, concurrent additions, NUL in search, isolation of all three tables).
+  - `packages/platform/test`: `search.test.ts`, `migration-source.test.ts`, `usage-limits.test.ts` (read-only question, refusing gate); `packages/app/test/installed.test.ts`: no schema drift, and isolation of every installed entity with planted parents; `packages/config/test/floating-promises.test.ts`; `packages/testing` (`owner`); `packages/ui` (`DataList`, `Dialog`).
+  - `apps/web/lib/course-forms.test.ts`, `search-links.test.ts`.
+  - E2E: `apps/web/e2e/courses.spec.ts` (list, new course, program with keyboard and drag moves, module dialog and deletions, lesson editor, settings, publishing, panel search, dashboard, axe) and `e2e/fresh-install/onboarding.spec.ts` (empty course list, setup list); `dashboard-account.spec.ts` and `creator-shell.spec.ts` updated.
+
+  Written first and seen failing, in RED commits, except the module's first implementation, which was written against its RED tests in one go.
+  - Manual: `docs/test-cases/2.1-courses.md` TC-2.1-01 … 10.
+
+- **Review** (`security-reviewer`, `typescript-reviewer`, `/code-review`); no critical security findings.
+  - **Fixed:**
+    - "Zapisz moduł" could delete a module when a deletion choice was left behind; deleting is now its own button, and an empty module needs it too;
+    - a lesson dragged into another module could be saved one place off;
+    - moves were not announced, focus relied on timers, and a failed move did not stop the moves queued after it;
+    - concurrent edits of a program could give two items the same position;
+    - every platform member could change courses;
+    - a failing hosted limit provider broke the course list (a read path, invariant 9); the "disabled" create link still worked; the list flickered while typing;
+    - an unknown lesson release was saved as "at once"; a NUL in a search failed the page; the list took any page number;
+    - `pnpm db:migration` left its test database behind after an error.
+  - **Accepted (ADR 0023):** no composite `(tenant_id, id)` foreign keys; search without a trigram index and an export read course by course; typing a module's name before deleting it is a safeguard of the screen only.
+- **Deviations:**
+  - The list is a `DataList` without column headers, paged "Strona X z Y"; the limit texts leave out the hosted edition's plan name, billing link and archiving; day errors use Polish plurals ("1 dzień").
+  - New copy not in the mockups: the create-module dialog, the empty program, the delete-lesson dialog, snackbars, the publishing refusal, move announcements.
+  - The i18n and organization migrations were added to make the drift check hold for every module.
+- **Follow-ups:**
+  - 2.2: video and audio, attachments, `SettingsVideo`, the "Kurs wideo" template, the logo.
+  - 2.3: enrolments (access duration, prerequisite, capacity, `CourseStudents`), release and completion applied, lesson content in the builder after 1.10 B3, the "Pierwszy kurs" onboarding step.
+  - Course deletion and archiving once mocked up; filter chips on the list; per-member course roles with the team (Phase 7).
+  - After merging: run `pnpm db:migrate` (new tables and renamed policies), then restart `pnpm dev`.

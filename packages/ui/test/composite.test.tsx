@@ -55,6 +55,31 @@ describe('Dialog', () => {
 
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Email' }));
   });
+
+  it('lets the page put the focus elsewhere when it closes, e.g. when its trigger is gone', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Button>Add module</Button>
+        <Dialog
+          trigger={<Button>Edit</Button>}
+          title="Edit module"
+          closeLabel="Close"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            screen.getByRole('button', { name: 'Add module' }).focus();
+          }}
+        >
+          <Input aria-label="Name" />
+        </Dialog>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.keyboard('{Escape}');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add module' }));
+  });
 });
 
 describe('Snackbar', () => {
@@ -90,15 +115,21 @@ describe('Snackbar', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       await user.hover(screen.getByText('Saved'));
-      act(() => vi.advanceTimersByTime(6000));
+      await act(() => {
+        vi.advanceTimersByTime(6000);
+      });
       expect(screen.getByText('Saved')).toBeTruthy();
       await user.unhover(screen.getByText('Saved'));
       await user.tab();
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }));
-      act(() => vi.advanceTimersByTime(6000));
+      await act(() => {
+        vi.advanceTimersByTime(6000);
+      });
       expect(screen.getByText('Saved')).toBeTruthy();
       await user.tab();
-      act(() => vi.advanceTimersByTime(5000));
+      await act(() => {
+        vi.advanceTimersByTime(5000);
+      });
 
       expect(screen.queryByText('Saved')).toBeNull();
     } finally {
@@ -242,9 +273,36 @@ describe('DataList', () => {
     const search = within(screen.getByRole('search')).getByRole('searchbox', {
       name: 'Search courses',
     });
+    // The label is visually hidden; the field shows it as its placeholder (mockup CourseList).
+    expect(search.getAttribute('placeholder')).toBe('Search courses');
     await user.type(search, 'zzz');
 
     expect(within(screen.getByRole('list')).getByText('No courses match your search')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('No courses match your search');
+  });
+
+  it('shows its own content when a search finds nothing, and announces the label', () => {
+    render(
+      <DataList
+        labels={labels}
+        state="ready"
+        query="zzz"
+        onQueryChange={vi.fn()}
+        page={1}
+        pageCount={1}
+        onPageChange={vi.fn()}
+        items={[]}
+        getKey={(item: { id: string }) => item.id}
+        renderItem={() => null}
+        empty={<EmptyState title="No courses yet" />}
+        totalCount={12}
+        noResults={<button type="button">Clear search</button>}
+      />,
+    );
+
+    expect(
+      within(screen.getByRole('list')).getByRole('button', { name: 'Clear search' }),
+    ).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('No courses match your search');
   });
 

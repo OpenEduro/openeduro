@@ -1,36 +1,87 @@
-import { EmptyState } from '@openeduro/ui';
+import { withTenant } from '@openeduro/db';
+import { searchModules } from '@openeduro/platform';
+import { EmptyState, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { searchTerm } from '../../../../lib/course-forms';
+import { getOrm, registry } from '../../../../lib/db';
 import { requirePlatform } from '../../../../lib/platform';
+import { searchHitHref } from '../../../../lib/search-links';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.search');
   return { title: t('title') };
 }
 
-/** Longer text is no search term; it is cut before it reaches the page. */
-const MAX_QUERY_LENGTH = 200;
+/** Most hits shown per module. */
+const HITS_PER_MODULE = 20;
+
+/** Modules whose results the panel can name and open (ADR 0023); students, orders and posts join with theirs. */
+const MODULE_TITLES = new Set(['courses']);
+
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
- * Mockup `SearchResults` (PLAN 1.7): the topbar search lands here. Results come from the modules that have
- * searchable data (students, orders, courses, community) once they exist; until then every search is empty.
+ * Mockup `SearchResults` (PLAN 1.7): the topbar search lands here. Every installed module that can search answers
+ * in the tenant's transaction (ADR 0023); the results are grouped by module and link to their screens.
  */
 export default async function SearchPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePlatform();
+  const { tenantId } = await requirePlatform();
   const t = await getTranslations('web.search');
   const raw = (await searchParams).q;
-  const query = (typeof raw === 'string' ? raw : '').trim().slice(0, MAX_QUERY_LENGTH);
+  // Trimmed, cut to its start and without NUL characters, which PostgreSQL text cannot hold.
+  const query = searchTerm(typeof raw === 'string' ? raw : '');
+  const results = query
+    ? await withTenant(await getOrm(), tenantId, (em) =>
+        searchModules(registry, { em, tenantId }, query, { limit: HITS_PER_MODULE }),
+      )
+    : [];
+  const groups = results
+    .filter((result) => MODULE_TITLES.has(result.moduleId))
+    .map((result) => ({
+      moduleId: result.moduleId,
+      hits: result.hits.flatMap((hit) => {
+        const href = searchHitHref(result.moduleId, hit);
+        return href ? [{ ...hit, href }] : [];
+      }),
+    }))
+    .filter((group) => group.hits.length > 0);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">{query ? t('results', { query }) : t('title')}</h1>
-      {query ? (
+      {!query ? (
+        <EmptyState title={t('noQuery')} description={t('noQueryDescription')} />
+      ) : groups.length === 0 ? (
         <EmptyState title={t('empty')} description={t('emptyDescription')} />
       ) : (
-        <EmptyState title={t('noQuery')} description={t('noQueryDescription')} />
+        groups.map((group) => (
+          <section
+            key={group.moduleId}
+            aria-labelledby={`search-${group.moduleId}`}
+            className="flex max-w-3xl flex-col gap-2"
+          >
+            <h2 id={`search-${group.moduleId}`} className="text-lg font-semibold">
+              {t(`modules.${group.moduleId}`)}
+            </h2>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+              {group.hits.map((hit) => (
+                <li key={`${hit.kind}:${hit.id}`}>
+                  <Link
+                    href={hit.href}
+                    className={`block px-4 py-3 font-medium hover:bg-surface-muted ${focusRing}`}
+                  >
+                    {hit.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

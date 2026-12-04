@@ -1,5 +1,6 @@
 'use server';
 
+import { exportCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
   cancelDeletion,
@@ -87,8 +88,8 @@ const EXPORT_VERSION = 1;
 export type ExportResult = { ok: true; filename: string; json: string } | { ok: false };
 
 /**
- * "Pobierz dane (JSON)" (PLAN 1.7): the account, the platform and its organization data as one file, for owners and
- * admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
+ * "Pobierz dane (JSON)" (PLAN 1.7): the account, the platform, its organization data and its courses with their
+ * programs (PLAN 2.1) as one file, for owners and admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
  * (ADR 0015). A server action, not a route handler: route handlers are bundled apart from the pages, and the
  * shared ORM would not know their copies of the entity classes.
  */
@@ -102,9 +103,13 @@ export async function exportData(): Promise<ExportResult> {
     query: { organizationId: tenantId },
   });
   if (!organization) return { ok: false };
-  const data = await withTenant(await getOrm(), tenantId, (em) =>
-    exportOrganizationData({ em, tenantId }),
-  );
+  const data = await withTenant(await getOrm(), tenantId, async (em) => {
+    const context = { em, tenantId };
+    return {
+      ...(await exportOrganizationData(context)),
+      courses: await exportCourses(context),
+    };
+  });
   const exportedAt = new Date();
   const user = session.user as typeof session.user & { locale?: string | null };
   const body = {

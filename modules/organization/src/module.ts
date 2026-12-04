@@ -4,6 +4,7 @@ import { Migration20261203100000OrganizationProfile } from './migrations/Migrati
 import { deletionCancelled, deletionDue, deletionScheduled } from './events';
 import { Migration20261203120000OrganizationBrandAndSeller } from './migrations/Migration20261203120000OrganizationBrandAndSeller';
 import { Migration20261203130000OrganizationDeletion } from './migrations/Migration20261203130000OrganizationDeletion';
+import { Migration20261204000000OrganizationOrmNames } from './migrations/Migration20261204000000OrganizationOrmNames';
 
 /** A platform's settings from onboarding (ADR 0014). */
 export const organizationModule = defineModule({
@@ -22,6 +23,10 @@ export const organizationModule = defineModule({
     {
       name: 'Migration20261203130000OrganizationDeletion',
       class: Migration20261203130000OrganizationDeletion,
+    },
+    {
+      name: 'Migration20261204000000OrganizationOrmNames',
+      class: Migration20261204000000OrganizationOrmNames,
     },
   ],
   emits: [deletionScheduled, deletionDue, deletionCancelled],

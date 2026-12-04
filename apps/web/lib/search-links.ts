@@ -1,0 +1,12 @@
+// Where a hit of the panel search leads (ADR 0023): modules return `{ moduleId, kind, id }` and the web app owns
+// the routes. A hit without a screen yet gets no link and is left out of the results.
+
+type HitLink = (id: string) => string;
+
+const LINKS = new Map<string, ReadonlyMap<string, HitLink>>([
+  ['courses', new Map([['course', (id: string) => `/admin/courses/${encodeURIComponent(id)}`]])],
+]);
+
+export function searchHitHref(moduleId: string, hit: { kind: string; id: string }): string | null {
+  return LINKS.get(moduleId)?.get(hit.kind)?.(hit.id) ?? null;
+}

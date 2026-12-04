@@ -1,0 +1,27 @@
+import { z } from 'zod';
+
+/**
+ * - `not-found`: no such course, module or lesson on this platform (RLS hides other platforms' rows);
+ * - `slug-taken`: another course of the platform has the address;
+ * - `no-lessons`: a course without lessons cannot be published;
+ * - `invalid-target`: a lesson or module may only move within its own course.
+ */
+export type CourseErrorCode = 'not-found' | 'slug-taken' | 'no-lessons' | 'invalid-target';
+
+/** An expected refusal; screens show their own translated text for `code`. */
+export class CourseError extends Error {
+  readonly code: CourseErrorCode;
+
+  constructor(code: CourseErrorCode) {
+    super(`Course error: ${code}`);
+    this.name = 'CourseError';
+    this.code = code;
+  }
+}
+
+const UUID = z.uuid();
+
+/** An id from a URL or a form: anything but a UUID cannot name a row, so it is simply not found. */
+export function assertId(id: string): void {
+  if (!UUID.safeParse(id).success) throw new CourseError('not-found');
+}

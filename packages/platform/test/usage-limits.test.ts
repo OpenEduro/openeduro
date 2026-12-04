@@ -12,6 +12,7 @@ import {
   type UsageGate,
   type UsageLimits,
 } from '../src/index';
+import { refusingUsageGate } from '../src/testing';
 import { Note, countNotes, notesModule } from './fixtures';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
@@ -65,6 +66,10 @@ describe('usage limits without a provider (the open-source app)', () => {
       usage.assertCanCreate(untouchable, 'file', Number.MAX_SAFE_INTEGER),
     ).resolves.toBeUndefined();
     await expect(usage.assertCanCreate(untouchable, 'file', 0)).resolves.toBeUndefined();
+  });
+
+  it('answers a list that it can create, without touching the database', async () => {
+    await expect(usage.canCreate(untouchable, 'course')).resolves.toEqual({ allowed: true });
   });
 
   it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -141,6 +146,18 @@ describe('usage limits with a hosted edition provider', () => {
     expect(await notesOf(tenantId)).toBe(2);
   });
 
+  it('tells a list before the creator tries whether one more can be created, creating nothing', async () => {
+    const tenantId = randomUUID();
+    const canCreate = () =>
+      withTenant(db.orm, tenantId, (em) => usage.canCreate({ em, tenantId }, 'course'));
+    await create(tenantId, 'first');
+
+    expect(await canCreate()).toEqual({ allowed: true });
+    await create(tenantId, 'second');
+    expect(await canCreate()).toEqual({ allowed: false, used: 2, limit: 2 });
+    expect(await notesOf(tenantId)).toBe(2);
+  });
+
   it("asks with the creating tenant's context, so one tenant's usage never counts for another", async () => {
     const full = randomUUID();
     const empty = randomUUID();
@@ -189,5 +206,23 @@ describe('usage limits with a hosted edition provider', () => {
     expect(limits.mock.calls.map(([, request]) => request)).toEqual([
       { kind: 'file', amount: 5_000_000 },
     ]);
+  });
+});
+
+describe('refusing usage gate (for module tests: the open-source app never refuses)', () => {
+  it('refuses every creation with UsageLimitReached and tells lists so, touching nothing', async () => {
+    const gate = refusingUsageGate({ used: 25, limit: 25 });
+
+    const refused = await gate
+      .assertCanCreate(untouchable, 'course')
+      .catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(UsageLimitReached);
+    expect(refused).toMatchObject({ kind: 'course', amount: 1, used: 25, limit: 25 });
+    await expect(gate.canCreate(untouchable, 'course')).resolves.toEqual({
+      allowed: false,
+      used: 25,
+      limit: 25,
+    });
   });
 });

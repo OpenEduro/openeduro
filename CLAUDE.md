@@ -54,7 +54,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 5. **Licensing.**
    - Core is AGPL-3.0. Dependencies must be permissively licensed (MIT, Apache-2.0, BSD, ISC and similar); no third-party GPL/AGPL dependencies. Flag any new license type before adding it.
    - External contributions are not accepted until the CLA is in place (see `CONTRIBUTING.md`).
-6. **Migrations.** MikroORM handles module schemas and the Better Auth CLI handles the `auth` schema. Never edit a migration that has already been committed; add a new one.
+6. **Migrations.** MikroORM handles module schemas and the Better Auth CLI handles the `auth` schema. Generate a module's migration with `pnpm db:migration` and review it; a test fails when migrations and entities disagree (ADR 0023). Never edit a migration that has already been committed; add a new one.
 7. **i18n.**
    - No hardcoded user-facing strings: UI text, emails and errors all go through i18n keys.
    - Default messages live in each module's JSON files (`messages` in `defineModule`, namespace = module id) and in `apps/web/messages` (namespace `web`), with PL and EN from day one. Use `getTranslations()` / `useTranslations()`; the lint rule `openeduro/no-literal-ui-text` blocks literal text in JSX (ADR 0011).
@@ -133,6 +133,7 @@ pnpm typecheck
 pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
 pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migrations, Better Auth tables, job queues; then app role login
+pnpm db:migration <module> <Name>   # a module's next migration, generated from its entities on a throwaway test database (ADR 0023)
 pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!) + demo data of installed modules, local only
 ```
 

@@ -1,3 +1,4 @@
+import { hasCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { setupTasks, type SetupTaskId } from '@openeduro/organization';
 import { Button, cn, Link, Progress } from '@openeduro/ui';
@@ -5,10 +6,14 @@ import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../lib/db';
 import { hideSetup } from './actions';
 
+/** The organization module's tasks and those of other modules, composed here so no module reads another's data. */
+type TaskId = SetupTaskId | 'firstCourse';
+
 /** Where each task is done: its onboarding step on its own, until settings screens exist (ADR 0014). */
-const TASK_LINKS: Record<SetupTaskId, string> = {
+const TASK_LINKS: Record<TaskId, string> = {
   brand: '/admin/onboarding?step=brand',
   invoiceData: '/admin/onboarding?step=invoice',
+  firstCourse: '/admin/courses/new',
 };
 
 const focusRing =
@@ -16,12 +21,19 @@ const focusRing =
 
 /**
  * Mockup `Main`: "Dokończ konfigurację", the optional setup still to do. Hidden when everything is done or the
- * creator pressed "Ukryj". Other modules add their tasks (payments, the first course) when they arrive.
+ * creator pressed "Ukryj". Other modules add their tasks when they arrive: the courses module's "Utwórz pierwszy
+ * kurs" is done once the platform has a course (PLAN 2.1); payments come in Phase 3.
  */
 export async function SetupList({ tenantId }: { tenantId: string }) {
-  const { hidden, tasks } = await withTenant(await getOrm(), tenantId, (em) =>
-    setupTasks({ em, tenantId }),
-  );
+  const { hidden, tasks } = await withTenant(await getOrm(), tenantId, async (em) => {
+    const context = { em, tenantId };
+    const organization = await setupTasks(context);
+    const course: { id: TaskId; done: boolean } = {
+      id: 'firstCourse',
+      done: await hasCourses(context),
+    };
+    return { hidden: organization.hidden, tasks: [...organization.tasks, course] };
+  });
   const done = tasks.filter((task) => task.done).length;
   if (hidden || done === tasks.length) return null;
   const t = await getTranslations('web.setup');

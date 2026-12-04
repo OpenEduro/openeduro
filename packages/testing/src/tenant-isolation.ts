@@ -45,15 +45,20 @@ export async function expectTenantIsolation<T extends TenantRow>({
   orm,
   entity,
   makeData,
+  owner = randomUUID(),
 }: {
   orm: MikroORM;
   entity: EntitySchema<T>;
   /** Data for a valid row, without `id` and `tenantId`. */
   makeData: () => Omit<RequiredEntityData<T>, 'id' | 'tenantId'>;
+  /**
+   * The tenant that owns the row, when the test prepared rows of its own for it: a child entity's parent must
+   * belong to the same tenant, as MikroORM applies the tenant filter to the parent it joins. Random by default.
+   */
+  owner?: string;
 }): Promise<void> {
   const name = entity.meta.className;
   const table = entity.meta.tableName;
-  const owner = randomUUID();
   const intruder = randomUUID();
   const id = randomUUID();
   // The generic entity type cannot prove that spreading `makeData()` with `id` and `tenantId` is complete.

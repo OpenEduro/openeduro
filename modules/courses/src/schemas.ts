@@ -1,0 +1,97 @@
+import { z } from 'zod';
+import {
+  COURSE_LANGUAGES,
+  COURSE_SLUG,
+  COURSE_SLUG_MAX_LENGTH,
+  COURSE_TITLE_MAX_LENGTH,
+  COURSE_TITLE_MIN_LENGTH,
+  COURSE_VISIBILITIES,
+  LESSON_COMPLETIONS,
+  LESSON_KINDS,
+  LESSON_TITLE_MAX_LENGTH,
+  LESSON_TITLE_MIN_LENGTH,
+  MODULE_DESCRIPTION_MAX_LENGTH,
+  MODULE_TITLE_MAX_LENGTH,
+  MODULE_TITLE_MIN_LENGTH,
+  RELEASE_DAYS_MAX,
+  RELEASE_DAYS_MIN,
+  completionsFor,
+  isCalendarDate,
+} from './rules';
+
+// What the module saves, checked whatever the screen checked (CLAUDE.md invariant 11). The web forms show the same
+// rules inline through `@openeduro/courses/rules`.
+
+const courseTitle = z.string().trim().min(COURSE_TITLE_MIN_LENGTH).max(COURSE_TITLE_MAX_LENGTH);
+const slug = z.string().max(COURSE_SLUG_MAX_LENGTH).regex(COURSE_SLUG);
+const language = z.enum(COURSE_LANGUAGES);
+const releaseDays = z.number().int().min(RELEASE_DAYS_MIN).max(RELEASE_DAYS_MAX);
+
+export const NEW_COURSE_SCHEMA = z.discriminatedUnion('start', [
+  z.object({ start: z.literal('empty'), title: courseTitle, slug, language }),
+  z.object({ start: z.literal('copy'), title: courseTitle, slug, language, sourceId: z.uuid() }),
+]);
+export type NewCourseInput = z.input<typeof NEW_COURSE_SCHEMA>;
+
+export const COURSE_SETTINGS_SCHEMA = z.object({
+  slug,
+  visibility: z.enum(COURSE_VISIBILITIES),
+});
+export type CourseSettingsInput = z.input<typeof COURSE_SETTINGS_SCHEMA>;
+
+const moduleFields = {
+  title: z.string().trim().min(MODULE_TITLE_MIN_LENGTH).max(MODULE_TITLE_MAX_LENGTH),
+  description: z.string().trim().max(MODULE_DESCRIPTION_MAX_LENGTH).optional(),
+};
+
+export const MODULE_SCHEMA = z.discriminatedUnion('release', [
+  z.object({ ...moduleFields, release: z.literal('immediately') }),
+  z.object({ ...moduleFields, release: z.literal('days'), days: releaseDays }),
+]);
+export type ModuleInput = z.input<typeof MODULE_SCHEMA>;
+
+/** Deleting a module with lessons: move them to the end of another module of the course, or delete them too. */
+export const DELETE_MODULE_SCHEMA = z.discriminatedUnion('lessons', [
+  z.object({ lessons: z.literal('move'), targetModuleId: z.uuid() }),
+  z.object({ lessons: z.literal('delete') }),
+]);
+export type DeleteModuleInput = z.input<typeof DELETE_MODULE_SCHEMA>;
+
+const lessonTitle = z.string().trim().min(LESSON_TITLE_MIN_LENGTH).max(LESSON_TITLE_MAX_LENGTH);
+const kind = z.enum(LESSON_KINDS);
+
+/** A new lesson: the rest starts at its defaults (opens at once, the kind's first completion, no preview). */
+export const NEW_LESSON_SCHEMA = z.object({ title: lessonTitle, kind });
+export type NewLessonInput = z.input<typeof NEW_LESSON_SCHEMA>;
+
+const lessonFields = {
+  title: lessonTitle,
+  kind,
+  completion: z.enum(LESSON_COMPLETIONS),
+  freePreview: z.boolean(),
+};
+
+export const LESSON_SCHEMA = z
+  .discriminatedUnion('release', [
+    z.object({ ...lessonFields, release: z.literal('immediately') }),
+    z.object({ ...lessonFields, release: z.literal('days'), days: releaseDays }),
+    z.object({
+      ...lessonFields,
+      release: z.literal('date'),
+      date: z.string().refine(isCalendarDate, 'Not a calendar date'),
+    }),
+  ])
+  .superRefine((lesson, ctx) => {
+    if (!completionsFor(lesson.kind).includes(lesson.completion)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['completion'],
+        message: 'Not a way to complete this kind of lesson',
+      });
+    }
+  });
+export type LessonInput = z.input<typeof LESSON_SCHEMA>;
+
+/** Where a lesson goes: a module of the same course, at a position (clamped to the module's ends). */
+export const LESSON_PLACE_SCHEMA = z.object({ moduleId: z.uuid(), index: z.number().int() });
+export type LessonPlace = z.input<typeof LESSON_PLACE_SCHEMA>;
