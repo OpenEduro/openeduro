@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@openeduro/email": "workspace:*",
     "better-auth": "^1.7.29",
-    "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "use-intl": "^4.15.1"
   },
@@ -23,7 +23,6 @@
     "@openeduro/db": "workspace:*",
     "@openeduro/testing": "workspace:*",
     "@types/node": "^24.19.4",
-    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
