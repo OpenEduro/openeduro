@@ -72,7 +72,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 11. **Security.**
     - Validate all input at the edge with shared schemas.
     - Verify signatures on every webhook (Stripe, Bunny).
-    - Use signed, short-lived URLs for video and files.
+    - Use signed, short-lived URLs for video and files. Exception: page images (files of purpose `image`) are public under `/media`, because published pages show them to anyone (ADR 0027).
     - Never log secrets or personal data.
 12. **Accessibility.** WCAG 2.2 AA:
     - text contrast ≥ 4.5:1;
