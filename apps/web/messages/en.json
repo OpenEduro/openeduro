@@ -522,16 +522,10 @@
       "mobile": "Phone"
     },
     "editing": "Editing: {device}",
-    "inherited": "Inherited from: {device}",
+    "inherited": "From: {device}",
     "restore": "Inherit again",
     "numberRange": "Enter a number from {min} to {max}.",
     "columnsCount": "{count, plural, one {# column} other {# columns}}",
-    "alignments": {
-      "left": "Left",
-      "center": "Centre",
-      "right": "Right",
-      "justify": "Justify"
-    },
     "sides": {
       "top": "Top",
       "right": "Right",
@@ -667,8 +661,8 @@
       "active": "Active"
     },
     "stateLabel": "Element state",
-    "ownValue": "Set for this view and state.",
-    "notSet": "Not set: the default look.",
+    "ownValue": "Own value",
+    "notSet": "Default",
     "default": "Default",
     "unit": "Unit",
     "properties": {
@@ -685,15 +679,60 @@
       "alignItems": "Alignment across",
       "gap": "Gap between items",
       "columnWidths": "Column widths",
-      "rowHeights": "Row heights"
-    },
-    "displays": {
-      "none": "Hidden",
-      "block": "Block",
-      "flex": "Flex",
-      "grid": "Grid",
-      "inline": "Inline",
-      "inlineBlock": "Inline block"
+      "rowHeights": "Row heights",
+      "alignContent": "Distribution of lines",
+      "gridRows": "Grid rows",
+      "flexGrow": "Grow",
+      "flexShrink": "Shrink",
+      "flexBasis": "Basis",
+      "alignSelf": "Alignment across the container",
+      "justifySelf": "Alignment in the grid cell",
+      "order": "Order",
+      "gridColumnSpan": "Column span",
+      "gridRowSpan": "Row span",
+      "margin": "Margin",
+      "borderWidth": "Border width",
+      "width": "Width",
+      "height": "Height",
+      "minWidth": "Minimum width",
+      "maxWidth": "Maximum width",
+      "minHeight": "Minimum height",
+      "maxHeight": "Maximum height",
+      "aspectRatio": "Aspect ratio",
+      "overflowX": "Horizontal overflow",
+      "overflowY": "Vertical overflow",
+      "position": "Positioning",
+      "inset": "Offsets",
+      "zIndex": "Layer (z-index)",
+      "fontFamily": "Font",
+      "fontWeight": "Font weight",
+      "fontStyle": "Font style",
+      "lineHeight": "Line height",
+      "letterSpacing": "Letter spacing",
+      "textTransform": "Letter case",
+      "textDecorationLine": "Text decoration",
+      "textDecorationStyle": "Decoration style",
+      "textDecorationColor": "Decoration colour",
+      "whiteSpace": "White space",
+      "overflowWrap": "Breaking long words",
+      "backgroundGradient": "Background gradient",
+      "borderStyle": "Border style",
+      "borderColor": "Border colour",
+      "borderRadius": "Corner radius",
+      "outlineWidth": "Outline width",
+      "outlineStyle": "Outline style",
+      "outlineColor": "Outline colour",
+      "outlineOffset": "Outline offset",
+      "opacity": "Opacity",
+      "boxShadow": "Shadows",
+      "textShadow": "Text shadows",
+      "filter": "Filters",
+      "backdropFilter": "Backdrop filters",
+      "mixBlendMode": "Blend mode",
+      "cursor": "Cursor",
+      "transform": "Transform",
+      "transformOrigin": "Transform origin",
+      "transition": "Transitions"
     },
     "colors": {
       "primary": "Primary",
@@ -710,12 +749,10 @@
       "border": "Border"
     },
     "colorCustom": "Custom colour",
-    "colorInput": "Colour (HEX, rgb or hsl)",
     "colorPicker": "Pick a colour",
-    "colorInvalid": "Enter the colour as HEX, rgb() or hsl().",
     "lowContrast": "The contrast of text and background, {ratio}:1, is too low (at least 4.5:1).",
     "hiddenWarning": "Hidden on this device. Hide only decoration: search engines read the page as it is on a phone.",
-    "baseValue": "The block's default look.",
+    "baseValue": "Block default",
     "categories": {
       "structure": "Structure",
       "text": "Text",
@@ -788,32 +825,6 @@
       "manyH1": "More than one h1 heading ({count}).",
       "skippedLevel": "A jump from h{from} to h{to}: “{text}”."
     },
-    "flexDirections": {
-      "row": "In a row",
-      "rowReverse": "In a row, reversed",
-      "column": "In a column",
-      "columnReverse": "In a column, reversed"
-    },
-    "flexWraps": {
-      "nowrap": "No wrapping",
-      "wrap": "Wrap",
-      "wrapReverse": "Wrap, reversed"
-    },
-    "justifyContents": {
-      "start": "To the start",
-      "center": "To the centre",
-      "end": "To the end",
-      "between": "Spread, no space at the edges",
-      "around": "Spread, half space at the edges",
-      "evenly": "Spread evenly"
-    },
-    "alignItems": {
-      "stretch": "Stretch",
-      "start": "To the start",
-      "center": "To the centre",
-      "end": "To the end",
-      "baseline": "To the text baseline"
-    },
     "yes": "Yes",
     "no": "No",
     "ariaLabelHint": "Screen readers announce it when entering the area. A navigation must have one.",
@@ -825,14 +836,7 @@
       "autoLabel": "{name}: automatic size"
     },
     "tableTools": {
-      "toolbar": "Table editing",
-      "current": "Cell: row {row}, column {column}",
-      "none": "Click a cell to choose its row and column.",
-      "rowAbove": "Row above",
-      "rowBelow": "Row below",
       "removeRow": "Remove row {row}",
-      "columnBefore": "Column before",
-      "columnAfter": "Column after",
       "removeColumn": "Remove column {column}",
       "columnWidth": "Width of column {column}",
       "rowHeight": "Height of row {row}",
@@ -840,7 +844,361 @@
       "rowAdded": "Row {row} added.",
       "rowRemoved": "Row {row} removed.",
       "columnAdded": "Column {column} added.",
-      "columnRemoved": "Column {column} removed."
+      "columnRemoved": "Column {column} removed.",
+      "insertColumn": "{position, select, start {Insert a column at the start} end {Insert a column at the end} other {Insert a column between {before} and {after}}}",
+      "insertRow": "{position, select, start {Insert a row at the start} end {Insert a row at the end} other {Insert a row between {before} and {after}}}"
+    },
+    "groups": {
+      "layout": "Layout",
+      "child": "In a container",
+      "spacing": "Spacing",
+      "size": "Size",
+      "position": "Position",
+      "typography": "Typography",
+      "background": "Background",
+      "border": "Border",
+      "effects": "Effects",
+      "transforms": "Transforms",
+      "transitions": "Transitions",
+      "table": "Table"
+    },
+    "options": {
+      "display": {
+        "none": "Hidden",
+        "block": "Block",
+        "flex": "Flex",
+        "grid": "Grid",
+        "inline": "Inline",
+        "inlineBlock": "Inline block",
+        "inlineFlex": "Inline flex",
+        "inlineGrid": "Inline grid"
+      },
+      "flexDirection": {
+        "row": "In a row",
+        "rowReverse": "In a row, reversed",
+        "column": "In a column",
+        "columnReverse": "In a column, reversed"
+      },
+      "flexWrap": {
+        "nowrap": "No wrapping",
+        "wrap": "Wrap",
+        "wrapReverse": "Wrap, reversed"
+      },
+      "justifyContent": {
+        "flexStart": "To the start",
+        "center": "To the centre",
+        "flexEnd": "To the end",
+        "spaceBetween": "Spread, no space at the edges",
+        "spaceAround": "Spread, half space at the edges",
+        "spaceEvenly": "Spread evenly"
+      },
+      "alignItems": {
+        "stretch": "Stretch",
+        "flexStart": "To the start",
+        "center": "To the centre",
+        "flexEnd": "To the end",
+        "baseline": "To the text baseline"
+      },
+      "alignContent": {
+        "stretch": "Stretch",
+        "flexStart": "To the start",
+        "center": "To the centre",
+        "flexEnd": "To the end",
+        "spaceBetween": "Spread, no space at the edges",
+        "spaceAround": "Spread, half space at the edges",
+        "spaceEvenly": "Spread evenly"
+      },
+      "alignSelf": {
+        "auto": "As the container says",
+        "stretch": "Stretch",
+        "flexStart": "To the start",
+        "center": "To the centre",
+        "flexEnd": "To the end",
+        "baseline": "To the text baseline"
+      },
+      "justifySelf": {
+        "auto": "As the container says",
+        "stretch": "Stretch",
+        "start": "To the start",
+        "center": "To the centre",
+        "end": "To the end"
+      },
+      "overflowX": {
+        "visible": "Visible",
+        "hidden": "Hidden",
+        "clip": "Clipped",
+        "scroll": "Always scrolls",
+        "auto": "Scrolls when needed"
+      },
+      "overflowY": {
+        "visible": "Visible",
+        "hidden": "Hidden",
+        "clip": "Clipped",
+        "scroll": "Always scrolls",
+        "auto": "Scrolls when needed"
+      },
+      "position": {
+        "static": "Normal",
+        "relative": "Relative",
+        "absolute": "Absolute",
+        "sticky": "Sticky",
+        "fixed": "Fixed to the window"
+      },
+      "fontFamily": {
+        "sans": "The theme's sans-serif",
+        "mono": "The theme's monospace",
+        "system": "System",
+        "serif": "Serif"
+      },
+      "fontStyle": {
+        "normal": "Normal",
+        "italic": "Italic"
+      },
+      "textAlign": {
+        "left": "Left",
+        "center": "Centre",
+        "right": "Right",
+        "justify": "Justify"
+      },
+      "textTransform": {
+        "none": "As typed",
+        "uppercase": "UPPERCASE",
+        "lowercase": "lowercase",
+        "capitalize": "Capitalised Words"
+      },
+      "textDecorationLine": {
+        "none": "None",
+        "underline": "Underline",
+        "lineThrough": "Strikethrough",
+        "overline": "Overline"
+      },
+      "textDecorationStyle": {
+        "solid": "Solid",
+        "double": "Double",
+        "dotted": "Dotted",
+        "dashed": "Dashed",
+        "wavy": "Wavy"
+      },
+      "whiteSpace": {
+        "normal": "Normal",
+        "nowrap": "No wrapping",
+        "pre": "As typed",
+        "preWrap": "As typed, wrapped",
+        "preLine": "Line breaks as typed"
+      },
+      "overflowWrap": {
+        "normal": "Normal",
+        "breakWord": "Break long words",
+        "anywhere": "Break anywhere"
+      },
+      "borderStyle": {
+        "none": "None",
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted",
+        "double": "Double"
+      },
+      "outlineStyle": {
+        "none": "None",
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted",
+        "double": "Double"
+      },
+      "mixBlendMode": {
+        "normal": "Normal",
+        "multiply": "Multiply",
+        "screen": "Screen",
+        "overlay": "Overlay",
+        "darken": "Darken",
+        "lighten": "Lighten",
+        "colorDodge": "Colour dodge",
+        "colorBurn": "Colour burn",
+        "hardLight": "Hard light",
+        "softLight": "Soft light",
+        "difference": "Difference",
+        "exclusion": "Exclusion",
+        "hue": "Hue",
+        "saturation": "Saturation",
+        "color": "Colour",
+        "luminosity": "Luminosity"
+      },
+      "cursor": {
+        "auto": "Automatic",
+        "default": "Arrow",
+        "pointer": "Hand",
+        "text": "Text",
+        "move": "Move",
+        "notAllowed": "Not allowed",
+        "help": "Help",
+        "grab": "Grab",
+        "crosshair": "Crosshair",
+        "zoomIn": "Zoom in"
+      },
+      "transformOrigin": {
+        "leftTop": "Top left corner",
+        "centerTop": "Top edge, centre",
+        "rightTop": "Top right corner",
+        "leftCenter": "Left edge, centre",
+        "center": "Centre",
+        "rightCenter": "Right edge, centre",
+        "leftBottom": "Bottom left corner",
+        "centerBottom": "Bottom edge, centre",
+        "rightBottom": "Bottom right corner"
+      }
+    },
+    "tabs": {
+      "label": "Element settings",
+      "content": "Content",
+      "style": "Style",
+      "advanced": "Advanced",
+      "noContent": "This element has no content to edit. Set its look on the Style tab."
+    },
+    "groupSummary": "{count, plural, =0 {nothing set} other {# set}}",
+    "keywords": {
+      "auto": "auto",
+      "none": "none",
+      "unitless": "× multiplier"
+    },
+    "boxModel": {
+      "label": "Box model",
+      "hint": "Type a value or change it with the arrow keys (Shift: by 10). Grey numbers come from the preview.",
+      "content": "Content",
+      "size": "{width} × {height}",
+      "unknownSize": "size unknown",
+      "side": "{layer}: {side}",
+      "invalid": "This value cannot be used. Type for example 12, 12px, 1.5rem or 10%{auto, select, yes {, or auto} other {}}, within the allowed range.",
+      "borderNeedsStyle": "The border shows once you choose its style (Border group).",
+      "layers": {
+        "margin": "margin",
+        "border": "border",
+        "padding": "padding"
+      }
+    },
+    "gap": {
+      "linked": "The same gap for rows and columns",
+      "row": "Row gap",
+      "column": "Column gap"
+    },
+    "aspectRatio": {
+      "auto": "Automatic",
+      "custom": "Custom",
+      "width": "Ratio width",
+      "height": "Ratio height"
+    },
+    "corners": {
+      "topLeft": "Top left",
+      "topRight": "Top right",
+      "bottomRight": "Bottom right",
+      "bottomLeft": "Bottom left"
+    },
+    "shadows": {
+      "add": "Add a shadow",
+      "item": "Shadow {number}",
+      "remove": "Remove shadow {number}",
+      "x": "Horizontal offset (px)",
+      "y": "Vertical offset (px)",
+      "blur": "Blur (px)",
+      "spread": "Spread (px)",
+      "color": "Colour",
+      "inset": "Inside the element",
+      "none": "No shadows."
+    },
+    "filters": {
+      "blur": "Blur (px)",
+      "brightness": "Brightness (%)",
+      "contrast": "Contrast (%)",
+      "grayscale": "Greyscale (%)",
+      "hueRotate": "Hue rotation (°)",
+      "invert": "Invert (%)",
+      "saturate": "Saturation (%)",
+      "sepia": "Sepia (%)",
+      "hint": "An empty field: no such filter."
+    },
+    "transforms": {
+      "translateX": "Horizontal shift",
+      "translateY": "Vertical shift",
+      "rotate": "Rotation (°)",
+      "scaleX": "Horizontal scale (×)",
+      "scaleY": "Vertical scale (×)",
+      "skewX": "Horizontal skew (°)",
+      "skewY": "Vertical skew (°)",
+      "hint": "An empty field: no such transform."
+    },
+    "transitions": {
+      "add": "Add a transition",
+      "item": "Transition {number}",
+      "remove": "Remove transition {number}",
+      "property": "What changes",
+      "duration": "Duration (ms)",
+      "easing": "Easing",
+      "delay": "Delay (ms)",
+      "none": "No transitions.",
+      "reducedMotion": "Visitors who reduced motion in their system will not see transitions.",
+      "properties": {
+        "all": "Everything",
+        "opacity": "Opacity",
+        "transform": "Transform",
+        "color": "Text colour",
+        "backgroundColor": "Background colour",
+        "borderColor": "Border colour",
+        "boxShadow": "Shadows",
+        "filter": "Filters"
+      },
+      "easings": {
+        "ease": "Smooth",
+        "linear": "Linear",
+        "easeIn": "Speeding up",
+        "easeOut": "Slowing down",
+        "easeInOut": "Speeding up and slowing down"
+      }
+    },
+    "gradient": {
+      "add": "Add a gradient",
+      "remove": "Remove the gradient",
+      "kind": "Gradient type",
+      "kinds": {
+        "linear": "Linear",
+        "radial": "Radial"
+      },
+      "angle": "Angle (°)",
+      "stop": "Colour {number}",
+      "position": "Position of colour {number} (%)",
+      "addStop": "Add a colour",
+      "removeStop": "Remove colour {number}"
+    },
+    "focusHidden": "The keyboard focus is invisible: keep the outline, or show the focus another way, such as a background or a shadow.",
+    "clipboard": {
+      "title": "Element styles",
+      "hint": "Pasting replaces this element's styles on every device and in every state.",
+      "copy": "Copy styles",
+      "paste": "Paste styles",
+      "copied": "Styles copied: {block}.",
+      "pasted": "Styles pasted.",
+      "skipped": "Styles pasted. Left out the properties this element does not have: {properties}.",
+      "empty": "Copy another element's styles first."
+    },
+    "advanced": {
+      "html": "HTML",
+      "none": "This element has no HTML settings."
+    },
+    "insert": {
+      "action": "Insert: {block}",
+      "inside": "Inserted {block} into: {anchor}.",
+      "after": "Inserted {block} after: {anchor}.",
+      "end": "Inserted {block} at the end of the page.",
+      "hint": "Enter inserts the element without dragging: into the selected container, after the selected element, or at the end of the page."
+    },
+    "move": {
+      "up": "Move up",
+      "down": "Move down",
+      "out": "Move out of the container",
+      "into": "Move into the container above",
+      "moved": "Moved {block}: place {position} of {count}."
+    },
+    "a11y": {
+      "previewTitle": "Page preview",
+      "zoom": "Preview zoom"
     }
   }
 }

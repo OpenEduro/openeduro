@@ -191,6 +191,79 @@ describe('compilePageCss', () => {
     for (const forbidden of ['<', '@import', 'url(', 'body']) expect(css).not.toContain(forbidden);
   });
 
+  it('writes transitions only for visitors who have not asked for reduced motion (B3)', () => {
+    const fade = [{ property: 'opacity', duration: 200, easing: 'ease', delay: 0 }];
+    const css = compilePageCss({
+      content: [
+        block('Button-1', {
+          desktop: { normal: { opacity: 0.9, transition: fade }, hover: { opacity: 1 } },
+          mobile: { normal: { transition: [] } },
+        }),
+      ],
+    });
+
+    expect(css).toBe(
+      '[data-oe-id="Button-1"]{opacity:0.9}' +
+        '@media (prefers-reduced-motion:no-preference){[data-oe-id="Button-1"]{transition:opacity 200ms ease 0ms}}' +
+        '@media (max-width:767.98px){@media (prefers-reduced-motion:no-preference){[data-oe-id="Button-1"]{transition:none}}}' +
+        '[data-oe-id="Button-1"]:hover{opacity:1}',
+    );
+  });
+
+  it('writes at most 50,000 declarations for the whole page (B3)', () => {
+    const look = {
+      opacity: 0.5,
+      zIndex: 1,
+      order: 1,
+      flexGrow: 1,
+      flexShrink: 1,
+      fontWeight: 600,
+      fontStyle: 'italic',
+      cursor: 'pointer',
+      position: 'relative',
+      overflowX: 'auto',
+    };
+    const blocks = Array.from({ length: 2000 }, (_, index) =>
+      block(`Heading-${index}`, {
+        desktop: { normal: look, hover: look },
+        tablet: { normal: look },
+      }),
+    );
+
+    const css = compilePageCss({ content: blocks });
+    // Every declaration follows `{` or `;`; a selector's `:hover` follows a `]`.
+    const declarations = (css.match(/[{;][a-z-]+:/g) ?? []).length;
+    expect(declarations).toBe(50_000);
+  });
+
+  it('never lets stored text into the stylesheet through the properties of B3', () => {
+    const css = compilePageCss({
+      content: [
+        block('Heading-ok', {
+          desktop: {
+            normal: {
+              fontFamily: 'x;}body{display:none',
+              transform: { rotate: '1deg;}body{x' },
+              boxShadow: [
+                { x: px(0), y: px(0), blur: px(0), spread: px(0), color: 'url(x)', inset: false },
+              ],
+              transition: [{ property: 'all;}body{', duration: 1, easing: 'ease', delay: 0 }],
+              backgroundGradient: {
+                kind: 'linear',
+                angle: 0,
+                stops: [{ color: '#fff', position: 0 }],
+              },
+              cursor: 'url(https://evil.example), auto',
+              margin: { top: 'auto;}', right: 'auto', bottom: 'auto', left: 'auto' },
+            },
+          },
+        }),
+      ],
+    });
+
+    expect(css).toBe('');
+  });
+
   it('writes a block id once, even if the page repeats it', () => {
     const twice = [
       block('Heading-1', { desktop: { normal: { display: 'none' } } }),

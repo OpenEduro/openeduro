@@ -14,6 +14,13 @@ import {
  * crafted page could otherwise grow the stylesheet by hundreds of megabytes. Real pages stay far below.
  */
 const MAX_PART_RULES = 10_000;
+/**
+ * Declarations on the whole page (ADR 0024): with B3's properties a block can carry about 80 per device and state,
+ * so 2000 blocks could write millions. A real page writes a few thousand.
+ */
+const MAX_DECLARATIONS = 50_000;
+/** Motion is kept from visitors who asked their system for less of it (WCAG 2.3.3). */
+const MOTION_MEDIA = '(prefers-reduced-motion:no-preference)';
 
 /** Block ids go into a selector, so only these characters are used; a block with another id gets no styles. */
 const BLOCK_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -44,21 +51,44 @@ function styleRulesOf(declarations: Declarations): StyleRule[] {
   });
 }
 
-/** How many part rules the page may still write. */
+/** How many part rules and declarations the page may still write. */
 interface Budget {
   parts: number;
+  declarations: number;
 }
 
-/** The block's own rule, then one rule per part (a table's column or row) while the page's budget lasts. */
+/** The rules the page's budget still allows, taken from it. */
+function spend(rules: StyleRule[], budget: Budget): StyleRule[] {
+  const allowed = rules.slice(0, Math.max(0, budget.declarations));
+  budget.declarations -= allowed.length;
+  return allowed;
+}
+
+const ruleOf = (selector: string, rules: StyleRule[]) =>
+  rules.length > 0 ? `${selector}{${rules.map(({ declaration }) => declaration).join(';')}}` : '';
+
+/**
+ * The block's own rule, its motion (only without reduced motion), then one rule per part (a table's column or row),
+ * while the page's budget lasts.
+ */
 function blockRules(selector: string, declarations: Declarations, budget: Budget): string {
   const rules = styleRulesOf(declarations);
-  const own = rules.filter(({ part }) => part === '').map(({ declaration }) => declaration);
-  const parts = rules
-    .filter(({ part }) => part !== '')
-    .slice(0, budget.parts)
-    .map(({ part, declaration }) => `${selector} ${part}{${declaration}}`);
+  const own = spend(
+    rules.filter(({ part, motion }) => part === '' && !motion),
+    budget,
+  );
+  const motion = spend(
+    rules.filter(({ part, motion }) => part === '' && motion),
+    budget,
+  );
+  const parts = spend(rules.filter(({ part }) => part !== '').slice(0, budget.parts), budget);
   budget.parts -= parts.length;
-  return [...(own.length > 0 ? [`${selector}{${own.join(';')}}`] : []), ...parts].join('');
+  const moving = ruleOf(selector, motion);
+  return [
+    ruleOf(selector, own),
+    moving ? `@media ${MOTION_MEDIA}{${moving}}` : '',
+    ...parts.map(({ part, declaration }) => `${selector} ${part}{${declaration}}`),
+  ].join('');
 }
 
 function rulesFor(blocks: StyledBlock[], device: Device, state: State, budget: Budget): string {
@@ -80,7 +110,7 @@ function rulesFor(blocks: StyledBlock[], device: Device, state: State, budget: B
  */
 export function compilePageCss(data: unknown): string {
   const blocks = styledBlocks(data);
-  const budget: Budget = { parts: MAX_PART_RULES };
+  const budget: Budget = { parts: MAX_PART_RULES, declarations: MAX_DECLARATIONS };
   // State by state: a later state wins at equal specificity whatever device its rule comes from (a press also
   // matches :hover); within a state, the devices in their cascade order.
   return STATES.flatMap((state) =>
