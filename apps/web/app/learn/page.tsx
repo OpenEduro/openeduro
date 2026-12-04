@@ -16,7 +16,8 @@ import { StudentShell } from './student-shell';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.learn.home');
-  return { title: t('title') };
+  // The layout's title template applies to the pages below it, not to this one in its own segment.
+  return { title: { absolute: `${t('title')} · ${(await studentPlatform()).platform.name}` } };
 }
 
 /** The courses a student sees: published ones whose access has not ended, newest enrolment first. */

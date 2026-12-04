@@ -18,4 +18,4 @@ export function csvRow(cells: readonly string[]): string {
 }
 
 /** The byte order mark, so spreadsheets read the file as UTF-8 (Polish letters). */
-export const CSV_BOM = '﻿';
+export const CSV_BOM = '\uFEFF';
