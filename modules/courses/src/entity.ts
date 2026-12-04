@@ -34,6 +34,12 @@ export const Course = defineEntity({
     prerequisiteCourseId: p.uuid().nullable(),
     /** Most students at once; null is no limit. */
     capacity: p.integer().nullable(),
+    /** The price in minor units, with its currency (invariant 8); null when the course is not sold. */
+    priceAmount: p.integer().nullable(),
+    priceCurrency: p.string().length(3).nullable(),
+    compareAtAmount: p.integer().nullable(),
+    /** Monthly installments the price may be paid in; null for none. */
+    installments: p.integer().nullable(),
     createdAt: p
       .datetime()
       .defaultRaw('current_timestamp')

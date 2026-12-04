@@ -5,6 +5,7 @@ import { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
 import { lockMedia } from './media';
 import {
+  COURSE_CURRENCIES,
   COURSE_LANGUAGES,
   COURSE_STATUSES,
   COURSE_VISIBILITIES,
@@ -13,6 +14,7 @@ import {
   VIDEO_TEMPLATE,
   completionsFor,
   searchKey,
+  type CourseCurrency,
   type CourseLanguage,
   type CourseStatus,
   type CourseVisibility,
@@ -20,8 +22,10 @@ import {
   type LessonKind,
 } from './rules';
 import {
+  COURSE_PRICE_SCHEMA,
   COURSE_SETTINGS_SCHEMA,
   NEW_COURSE_SCHEMA,
+  type CoursePriceInput,
   type CourseSettingsInput,
   type NewCourseInput,
 } from './schemas';
@@ -221,6 +225,10 @@ export async function createCourse(
     accessDays: source?.accessDays ?? null,
     prerequisiteCourseId: source?.prerequisiteCourseId ?? null,
     capacity: source?.capacity ?? null,
+    priceAmount: source?.priceAmount ?? null,
+    priceCurrency: source?.priceCurrency ?? null,
+    compareAtAmount: source?.compareAtAmount ?? null,
+    installments: source?.installments ?? null,
   });
   if (source) await copyProgram(context, source.id, course);
   if (data.start === 'video') videoTemplate(context, course);
@@ -473,4 +481,64 @@ export async function exportCourses(context: TenantContext): Promise<ExportedCou
     });
   }
   return exported;
+}
+
+export interface CoursePrice {
+  amount: number;
+  currency: CourseCurrency;
+  compareAt: number | null;
+  installments: number | null;
+}
+
+/** What payments read of a course to sell it (PLAN 3): its name, address, status, access days and price. */
+export interface CourseSale {
+  courseId: string;
+  title: string;
+  slug: string;
+  status: CourseStatus;
+  accessDays: number | null;
+  /** Null when the course is not sold. */
+  price: CoursePrice | null;
+}
+
+/** Sets whether and at what price the course is sold. */
+export async function setCoursePrice(
+  context: TenantContext,
+  id: string,
+  input: CoursePriceInput,
+): Promise<void> {
+  const data = COURSE_PRICE_SCHEMA.parse(input);
+  const course = await requireCourse(context, id);
+  const on = data.sale === 'on';
+  course.priceAmount = on ? data.amount : null;
+  course.priceCurrency = on ? data.currency : null;
+  course.compareAtAmount = on ? (data.compareAt ?? null) : null;
+  course.installments = on ? (data.installments ?? null) : null;
+  await context.em.flush();
+}
+
+/** The course as payments sell it, or null when the platform has no such course. */
+export async function coursePrice(context: TenantContext, id: string): Promise<CourseSale | null> {
+  const course = await requireCourse(context, id).catch((error: unknown) => {
+    if (error instanceof CourseError) return null;
+    throw error;
+  });
+  if (!course) return null;
+  const currency = COURSE_CURRENCIES.find((code) => code === course.priceCurrency);
+  return {
+    courseId: course.id,
+    title: course.title,
+    slug: course.slug,
+    status: oneOf(COURSE_STATUSES, course.status),
+    accessDays: course.accessDays ?? null,
+    price:
+      course.priceAmount != null && currency
+        ? {
+            amount: course.priceAmount,
+            currency,
+            compareAt: course.compareAtAmount ?? null,
+            installments: course.installments ?? null,
+          }
+        : null,
+  };
 }
