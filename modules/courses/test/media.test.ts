@@ -20,6 +20,7 @@ import {
   exportCourses,
   getCourse,
   getLesson,
+  lockMedia,
   removeLessonFile,
   setLessonAudio,
   setLessonVideo,
@@ -277,6 +278,37 @@ describe("a lesson's media (mockup LessonEditor, ADR 0024)", () => {
       owner: tenantId,
       makeData: () => ({ lesson: lessonId, fileId: randomUUID(), position: 0 }),
     });
+  });
+});
+
+describe('media changes run one after another per platform', () => {
+  it("holds the platform's media lock until the transaction ends, and not for other platforms", async () => {
+    const anna = randomUUID();
+    const order: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+
+    const first = inTenant(anna, async (ctx) => {
+      await lockMedia(ctx);
+      locked();
+      await held;
+      order.push('first done');
+    });
+    await isLocked;
+    const second = inTenant(anna, async (ctx) => {
+      await lockMedia(ctx);
+      order.push('second locked');
+    });
+    await inTenant(randomUUID(), async (ctx) => {
+      await lockMedia(ctx);
+      order.push('other platform locked');
+    });
+    release();
+    await Promise.all([first, second]);
+
+    expect(order).toEqual(['other platform locked', 'first done', 'second locked']);
   });
 });
 

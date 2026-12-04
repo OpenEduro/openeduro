@@ -12,6 +12,8 @@ import {
   LOGO_MIN_PIXELS,
   cleanFileName,
   fileTypeFor,
+  multipartPartBytes,
+  multipartPartCount,
   type FilePurpose,
   type FileStatus,
 } from './rules';
@@ -58,7 +60,8 @@ const PART_SCHEMA = z.object({
 const PARTS_SCHEMA = z
   .array(z.object({ partNumber: z.number().int().min(1).max(10_000), etag: z.string().min(1) }))
   .min(1)
-  .max(10_000);
+  .max(10_000)
+  .refine((parts) => new Set(parts.map((part) => part.partNumber)).size === parts.length);
 
 /** Where a file lives in storage. Only ids: a creator's file name never becomes part of a key. */
 export function fileKey(tenantId: string, purpose: string, id: string): string {
@@ -93,6 +96,11 @@ async function requirePending(context: TenantContext, id: string): Promise<FileR
 }
 
 const keyOf = (file: FileRow) => fileKey(file.tenantId, file.purpose, file.id);
+/**
+ * Where a single upload lands. The checked file is copied to its own key, so the upload's link, still valid for a
+ * while, can never change a file that was already checked (e.g. a logo).
+ */
+const uploadKeyOf = (file: FileRow) => `${keyOf(file)}.upload`;
 
 /**
  * Starts an upload: checks the name, type and size against the purpose (ADR 0024), asks the usage gate for the
@@ -115,6 +123,7 @@ export async function startUpload(
   const id = randomUUID();
   const key = fileKey(context.tenantId, purpose, id);
   const uploadId = rule.multipart ? await storage.startMultipart(key, type.contentType) : null;
+  const uploadKey = `${key}.upload`;
   context.em.create(StoredFile, {
     id,
     tenantId: context.tenantId,
@@ -132,7 +141,7 @@ export async function startUpload(
   return {
     fileId: id,
     method: 'single',
-    target: await storage.presignPut(key, { size, contentType: type.contentType }),
+    target: await storage.presignPut(uploadKey, { size, contentType: type.contentType }),
   };
 }
 
@@ -142,7 +151,7 @@ async function requireMultipart(context: TenantContext, id: string) {
   return { file, uploadId: file.uploadId };
 }
 
-/** Signs one part of a multipart upload, for its exact size. */
+/** Signs one part of a multipart upload, for its fixed size (`multipartPartSize`, the last part the rest). */
 export async function signUploadPart(
   context: TenantContext,
   storage: FileStorage,
@@ -151,7 +160,7 @@ export async function signUploadPart(
 ): Promise<UploadTarget> {
   const { partNumber, size } = PART_SCHEMA.parse(part);
   const { file, uploadId } = await requireMultipart(context, fileId);
-  if (size > file.size) throw new FileError('too-large');
+  if (multipartPartBytes(file.size, partNumber) !== size) throw new FileError('invalid-part');
   return storage.presignPart(keyOf(file), uploadId, partNumber, size);
 }
 
@@ -167,6 +176,7 @@ export async function listUploadParts(
 
 async function refuse(context: TenantContext, storage: FileStorage, file: FileRow) {
   await storage.remove(keyOf(file));
+  await storage.remove(uploadKeyOf(file));
   context.em.remove(file);
   await context.em.flush();
   return { ok: false, code: 'invalid-file' } as const;
@@ -185,29 +195,62 @@ export async function completeUpload(
   const file = await requirePending(context, fileId);
   const key = keyOf(file);
   if (file.uploadId) {
-    const checked = PARTS_SCHEMA.safeParse(parts);
-    if (!checked.success) throw new FileError('not-uploaded');
-    try {
-      await storage.completeMultipart(key, file.uploadId, checked.data);
-    } catch {
+    if (parts !== undefined && !PARTS_SCHEMA.safeParse(parts).success) {
+      throw new FileError('not-uploaded');
+    }
+    if (!(await joinParts(storage, key, file.uploadId, file.size))) {
       throw new FileError('not-uploaded');
     }
     file.uploadId = null;
   }
-  const stored = await storage.stat(key);
+  // A single upload is checked where it landed, and copied to the file's key only once it passed.
+  const multipart = FILE_RULES[file.purpose as FilePurpose].multipart;
+  const checkedKey = multipart ? key : uploadKeyOf(file);
+  const stored = await storage.stat(checkedKey);
   if (!stored) throw new FileError('not-uploaded');
   if (stored.size !== file.size) return refuse(context, storage, file);
   if (file.purpose === 'logo') {
-    const image = inspectImage(file.contentType, await storage.readStart(key, file.size));
+    const image = inspectImage(file.contentType, await storage.readStart(checkedKey, file.size));
     if (!image || Math.min(image.width, image.height) < LOGO_MIN_PIXELS) {
       return refuse(context, storage, file);
     }
     file.width = image.width;
     file.height = image.height;
   }
+  if (checkedKey !== key) {
+    await storage.copy(checkedKey, key);
+    await storage.remove(checkedKey);
+  }
   file.status = 'ready';
   await context.em.flush();
   return { ok: true, file: summary(file) };
+}
+
+/**
+ * Joins the parts of a multipart upload once storage has each part at its fixed size, using storage's own list of
+ * parts. An upload that an earlier attempt already joined (its transaction then failed) counts as joined when the
+ * object has the announced size.
+ */
+async function joinParts(
+  storage: FileStorage,
+  key: string,
+  uploadId: string,
+  size: number,
+): Promise<boolean> {
+  const listed = await storage.listParts(key, uploadId).catch(() => null);
+  if (listed) {
+    const whole =
+      listed.length === multipartPartCount(size) &&
+      listed.every((part) => multipartPartBytes(size, part.partNumber) === part.size);
+    if (!whole) return false;
+    try {
+      await storage.completeMultipart(key, uploadId, listed);
+      return true;
+    } catch {
+      // Possibly joined meanwhile: storage decides below.
+    }
+  }
+  return (await storage.stat(key))?.size === size;
 }
 
 /** Deletes a file from storage and the database at once (an abandoned upload, or a discarded file's job). */
@@ -215,6 +258,7 @@ async function purge(context: TenantContext, storage: FileStorage, file: FileRow
   const key = keyOf(file);
   if (file.uploadId) await storage.abortMultipart(key, file.uploadId);
   await storage.remove(key);
+  await storage.remove(uploadKeyOf(file));
   context.em.remove(file);
   await context.em.flush();
 }

@@ -3,6 +3,7 @@ import type { SearchHit, SearchOptions, TenantContext, UsageGate } from '@opened
 import { z } from 'zod';
 import { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
+import { lockMedia } from './media';
 import {
   COURSE_LANGUAGES,
   COURSE_STATUSES,
@@ -251,6 +252,8 @@ async function copyProgram(
   course: CourseRow,
 ): Promise<void> {
   const { em, tenantId } = context;
+  // The copy shares the source's media: no media change may discard them meanwhile.
+  await lockMedia(context);
   const { modules, lessons } = await outlineOf(context, sourceId);
   const sourceLessons = [...lessons.values()].flat();
   const files = await em.find(
@@ -258,6 +261,7 @@ async function copyProgram(
     { lesson: { $in: sourceLessons.map((lesson) => lesson.id) } },
     { orderBy: { position: 'asc', id: 'asc' } },
   );
+  const filesByLesson = Map.groupBy(files, (file) => file.lesson.id);
   for (const module of modules) {
     const copy = em.create(CourseModule, {
       tenantId,
@@ -282,7 +286,7 @@ async function copyProgram(
         videoId: lesson.videoId ?? null,
         audioFileId: lesson.audioFileId ?? null,
       });
-      for (const file of files.filter((each) => each.lesson.id === lesson.id)) {
+      for (const file of filesByLesson.get(lesson.id) ?? []) {
         em.create(CourseLessonFile, {
           tenantId,
           lesson: copied,

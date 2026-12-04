@@ -29,6 +29,9 @@ export {
   LOGO_MIN_PIXELS,
   cleanFileName,
   fileTypeFor,
+  multipartPartBytes,
+  multipartPartCount,
+  multipartPartSize,
   type FilePurpose,
   type FileStatus,
 } from './rules';

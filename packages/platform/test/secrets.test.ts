@@ -38,6 +38,10 @@ describe('secret box (ADR 0024: provider keys encrypted at rest)', () => {
     expect(() => createSecretBox(key()).open(sealed, 'c')).toThrow();
     expect(() => box.open('plain text', 'c')).toThrow();
     expect(() => box.open('v2.a.b.c', 'c')).toThrow();
+    const shortTag = Buffer.from(parts[2] ?? '', 'base64url')
+      .subarray(0, 4)
+      .toString('base64url');
+    expect(() => box.open([parts[0], parts[1], shortTag, parts[3]].join('.'), 'c')).toThrow();
   });
 
   it('needs a 32-byte key', () => {

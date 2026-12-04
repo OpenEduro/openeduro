@@ -1,6 +1,7 @@
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
+  CopyObjectCommand,
   CreateBucketCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
@@ -63,6 +64,8 @@ export interface FileStorage {
   /** The first `bytes` bytes of an object. */
   readStart(key: string, bytes: number): Promise<Uint8Array>;
   presignGet(key: string, options: DownloadOptions): Promise<string>;
+  /** Copies an object within the bucket, with its type. */
+  copy(from: string, to: string): Promise<void>;
   remove(key: string): Promise<void>;
   removePrefix(prefix: string): Promise<void>;
   /** Creates the bucket if needed and lets browsers on `origins` upload and download (CORS): `pnpm storage:setup`. */
@@ -80,8 +83,8 @@ export interface StorageConfig {
 
 type Env = Record<string, string | undefined>;
 
-/** An upload or part URL lives an hour; a download link a quarter of an hour unless asked otherwise. */
-const UPLOAD_URL_SECONDS = 60 * 60;
+/** Upload, part and download links live a quarter of an hour unless asked otherwise. */
+const UPLOAD_URL_SECONDS = 15 * 60;
 const DOWNLOAD_URL_SECONDS = 15 * 60;
 const DELETE_BATCH = 1000;
 
@@ -246,6 +249,11 @@ export function createS3Storage(config: StorageConfig): FileStorage {
           ResponseContentType: contentType,
         }),
         { expiresIn: expiresInSeconds },
+      );
+    },
+    async copy(from, to) {
+      await client.send(
+        new CopyObjectCommand({ Bucket, Key: to, CopySource: `${Bucket}/${from}` }),
       );
     },
     async remove(key) {

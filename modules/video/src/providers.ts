@@ -1,5 +1,6 @@
 import type { InferEntity } from '@mikro-orm/core';
 import {
+  FileError,
   cleanFileName,
   completeUpload,
   deleteFile,
@@ -94,6 +95,24 @@ export interface VideoAdapter {
   state(video: VideoRow): Promise<ProviderState | null>;
   playback(video: VideoRow): Promise<VideoPlayback>;
   remove(video: VideoRow): Promise<void>;
+  /** Undoes `create` at the provider when the video could not be recorded (best effort). */
+  abandon(created: { externalId: string | null }): Promise<void>;
+}
+
+/** The files module's refusals, as the video module's: callers handle one kind of error. */
+async function asVideo<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof FileError)) throw error;
+    const code = error.code;
+    if (code === 'invalid-type' || code === 'too-large' || code === 'not-found') {
+      throw new VideoError(code);
+    }
+    if (code === 'not-uploaded' || code === 'invalid-part') throw new VideoError('not-uploaded');
+    if (code === 'not-pending') throw new VideoError('not-uploading');
+    throw error;
+  }
 }
 
 function storageAdapter(context: TenantContext, { storage }: VideoDeps): VideoAdapter {
@@ -103,12 +122,14 @@ function storageAdapter(context: TenantContext, { storage }: VideoDeps): VideoAd
   };
   return {
     async create({ name, size }, usage) {
-      const plan = await startUpload(context, storage, usage, { purpose: 'video', name, size });
+      const plan = await asVideo(() =>
+        startUpload(context, storage, usage, { purpose: 'video', name, size }),
+      );
       return { externalId: null, fileId: plan.fileId };
     },
     upload: (video) => Promise.resolve({ kind: 'storage', fileId: fileOf(video) }),
     async complete(video, { parts, durationSeconds }) {
-      const result = await completeUpload(context, storage, fileOf(video), parts);
+      const result = await asVideo(() => completeUpload(context, storage, fileOf(video), parts));
       if (!result.ok) {
         return { status: 'failed', durationSeconds: null, resolutions: [], failure: result.code };
       }
@@ -120,7 +141,13 @@ function storageAdapter(context: TenantContext, { storage }: VideoDeps): VideoAd
       };
     },
     // Storage does not process videos: the state is what completing the upload left.
-    state: () => Promise.resolve(null),
+    state: (video) =>
+      Promise.resolve({
+        status: video.status === 'discarded' ? 'failed' : video.status,
+        durationSeconds: video.durationSeconds ?? null,
+        resolutions: [],
+        failure: video.failure ?? null,
+      } as ProviderState),
     async playback(video) {
       const url = await fileUrl(context, storage, fileOf(video), {
         expiresInSeconds: PLAYBACK_SECONDS,
@@ -130,6 +157,8 @@ function storageAdapter(context: TenantContext, { storage }: VideoDeps): VideoAd
     async remove(video) {
       if (video.fileId) await deleteFile(context, storage, video.fileId);
     },
+    // The pending file goes with the transaction; a part upload left open is an accepted leftover (ADR 0024).
+    abandon: () => Promise.resolve(),
   };
 }
 
@@ -185,6 +214,9 @@ function bunnyAdapter(access: BunnyAccess, { bunny }: VideoDeps): VideoAdapter {
     },
     async remove(video) {
       if (video.externalId) await bunny.deleteVideo(library, video.externalId);
+    },
+    async abandon({ externalId }) {
+      if (externalId) await bunny.deleteVideo(library, externalId).catch(() => undefined);
     },
   };
 }

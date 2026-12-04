@@ -19,6 +19,17 @@ interface Released {
   fileIds: readonly string[];
 }
 
+/**
+ * Media changes of one platform run one after another until their transactions end. A copy of a course shares its
+ * media across courses, so counting a video's lessons before discarding it, and attaching it to a lesson, must never
+ * interleave: either could otherwise discard a video a lesson still uses, or keep one nothing uses.
+ */
+export async function lockMedia({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `courses-media:${tenantId}`,
+  ]);
+}
+
 async function requireLessonRow({ em }: TenantContext, id: string): Promise<LessonRow> {
   assertId(id);
   const lesson = await em.findOne(CourseLesson, { id });
@@ -82,6 +93,8 @@ export async function releaseMedia(
   events: EventBus,
   { videoIds, fileIds }: Released,
 ): Promise<void> {
+  if (videoIds.length === 0 && fileIds.length === 0) return;
+  await lockMedia(context);
   const { em } = context;
   for (const videoId of new Set(videoIds)) {
     if ((await em.count(CourseLesson, { videoId })) > 0) continue;
@@ -111,6 +124,7 @@ export async function setLessonVideo(
   lessonId: string,
   videoId: string | null,
 ): Promise<void> {
+  await lockMedia(context);
   const lesson = await requireLessonRow(context, lessonId);
   if (videoId) await asLessonMedia(() => requireVideo(context, videoId));
   const previous = lesson.videoId ?? null;
@@ -127,6 +141,7 @@ export async function setLessonAudio(
   lessonId: string,
   fileId: string | null,
 ): Promise<void> {
+  await lockMedia(context);
   const lesson = await requireLessonRow(context, lessonId);
   if (fileId) await asLessonMedia(() => requireReadyFile(context, fileId, 'audio'));
   const previous = lesson.audioFileId ?? null;
@@ -142,6 +157,7 @@ export async function addLessonFile(
   lessonId: string,
   fileId: string,
 ): Promise<void> {
+  await lockMedia(context);
   const lesson = await requireLessonRow(context, lessonId);
   await asLessonMedia(() => requireReadyFile(context, fileId, 'attachment'));
   const files = await filesOf(context, [lesson.id]);
@@ -163,6 +179,7 @@ export async function removeLessonFile(
   lessonId: string,
   fileId: string,
 ): Promise<void> {
+  await lockMedia(context);
   const lesson = await requireLessonRow(context, lessonId);
   const files = await filesOf(context, [lesson.id]);
   const removed = files.find((file) => file.fileId === fileId);

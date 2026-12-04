@@ -28,6 +28,7 @@ import {
   requireReadyFile,
   signUploadPart,
   startUpload,
+  multipartPartSize,
   type FileStorage,
   type UploadTarget,
 } from '../src/index';
@@ -179,7 +180,7 @@ describe('files (ADR 0024)', () => {
   it('uploads a large video in parts that can be listed to resume, then completes it', async () => {
     const anna = newTenant();
     await inTenant(anna, async (ctx) => {
-      const first = new Uint8Array(5 * 1024 * 1024).fill(7);
+      const first = new Uint8Array(multipartPartSize(1)).fill(7);
       const last = new TextEncoder().encode('tail');
       const plan = await startUpload(ctx, storage, usage, {
         purpose: 'video',
@@ -214,6 +215,106 @@ describe('files (ADR 0024)', () => {
         signUploadPart(ctx, storage, plan.fileId, { partNumber: 3, size: 1 }),
       ).rejects.toMatchObject({ code: 'not-pending' });
     });
+  });
+
+  it('fixes the size of each part, so parts never add up to more than announced', async () => {
+    const anna = newTenant();
+    const partSize = multipartPartSize(1);
+    await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'video',
+        name: 'lekcja.mp4',
+        size: partSize + 10,
+      });
+      const sign = (partNumber: number, size: number) =>
+        signUploadPart(ctx, storage, plan.fileId, { partNumber, size });
+
+      await expect(sign(1, partSize)).resolves.toMatchObject({ method: 'PUT' });
+      await expect(sign(2, 10)).resolves.toMatchObject({ method: 'PUT' });
+      for (const [partNumber, size] of [
+        [1, partSize - 1],
+        [1, 10],
+        [2, partSize],
+        [3, 10],
+      ] as const) {
+        await expect(sign(partNumber, size)).rejects.toMatchObject({ code: 'invalid-part' });
+      }
+    });
+  });
+
+  it('refuses to join parts that do not add up to the announced size, or repeat a part', async () => {
+    const anna = newTenant();
+    const partSize = multipartPartSize(1);
+    await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'video',
+        name: 'lekcja.mp4',
+        size: partSize + 4,
+      });
+      const one = await send(
+        await signUploadPart(ctx, storage, plan.fileId, { partNumber: 1, size: partSize }),
+        new Uint8Array(partSize),
+      );
+      const etag = one.headers.get('etag') ?? '';
+
+      await expect(
+        completeUpload(ctx, storage, plan.fileId, [{ partNumber: 1, etag }]),
+      ).rejects.toMatchObject({ code: 'not-uploaded' });
+      await expect(
+        completeUpload(ctx, storage, plan.fileId, [
+          { partNumber: 1, etag },
+          { partNumber: 1, etag },
+        ]),
+      ).rejects.toMatchObject({ code: 'not-uploaded' });
+      expect((await getFile(ctx, plan.fileId))?.status).toBe('pending');
+    });
+  });
+
+  it('completes a multipart upload that storage already joined on an earlier attempt', async () => {
+    const anna = newTenant();
+    const partSize = multipartPartSize(1);
+    const fileId = await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'video',
+        name: 'lekcja.mp4',
+        size: partSize,
+      });
+      return plan.fileId;
+    });
+    const part = await inTenant(anna, async (ctx) => {
+      const one = await send(
+        await signUploadPart(ctx, storage, fileId, { partNumber: 1, size: partSize }),
+        new Uint8Array(partSize),
+      );
+      return { partNumber: 1, etag: one.headers.get('etag') ?? '' };
+    });
+    // The first attempt joined the parts in storage, then its transaction failed.
+    const row = await inTenant(anna, (ctx) => ctx.em.findOneOrFail(StoredFile, { id: fileId }));
+    await storage.completeMultipart(fileKey(anna, 'video', fileId), row.uploadId ?? '', [part]);
+
+    const completed = await inTenant(anna, (ctx) => completeUpload(ctx, storage, fileId, [part]));
+
+    expect(completed.ok && completed.file.status).toBe('ready');
+  });
+
+  it("does not let a single upload's link change the file once it is complete", async () => {
+    const anna = newTenant();
+    const file = await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'attachment',
+        name: 'karta.pdf',
+        size: 5,
+      });
+      if (plan.method !== 'single') throw new Error('expected a single upload');
+      await send(plan.target, 'first');
+      const completed = await completeUpload(ctx, storage, plan.fileId);
+      // The same link, used again after the file was checked.
+      expect((await send(plan.target, 'later')).status).toBe(200);
+      return completed.ok ? completed.file : null;
+    });
+
+    const url = await inTenant(anna, (ctx) => fileUrl(ctx, storage, file?.id ?? ''));
+    expect(await (await fetch(url)).text()).toBe('first');
   });
 
   it('refuses part numbers and sizes outside what storage accepts', async () => {

@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 const VERSION = 'v1';
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
+const TAG_BYTES = 16;
 const PLACEHOLDER = /dev-only|change-?me|example|e2e-only/i;
 
 type Env = Record<string, string | undefined>;
@@ -33,9 +34,15 @@ export function createSecretBox(key: Uint8Array): SecretBox {
       if (version !== VERSION || !iv || !tag || body === undefined || rest.length > 0) {
         throw new Error('Not a sealed value');
       }
-      const decipher = createDecipheriv('aes-256-gcm', secret, Buffer.from(iv, 'base64url'))
+      const nonce = Buffer.from(iv, 'base64url');
+      const authTag = Buffer.from(tag, 'base64url');
+      // A shortened tag would be easier to forge: only full-length nonces and tags are accepted.
+      if (nonce.length !== IV_BYTES || authTag.length !== TAG_BYTES) {
+        throw new Error('Not a sealed value');
+      }
+      const decipher = createDecipheriv('aes-256-gcm', secret, nonce, { authTagLength: TAG_BYTES })
         .setAAD(Buffer.from(context))
-        .setAuthTag(Buffer.from(tag, 'base64url'));
+        .setAuthTag(authTag);
       return Buffer.concat([
         decipher.update(Buffer.from(body, 'base64url')),
         decipher.final(),

@@ -42,6 +42,10 @@ describe('inspectImage (logo: SVG or PNG, at least 256×256 px)', () => {
       '<svg viewBox="0 0 300 300"><image href="https://tracker.example/x.png"/></svg>',
       '<svg viewBox="0 0 300 300"><use xlink:href="http://example.com/a.svg#b"/></svg>',
       '<svg viewBox="0 0 300 300"><style>@import url(https://example.com/a.css)</style></svg>',
+      '<svg viewBox="0 0 300 300" xmlns:x="http://www.w3.org/2000/svg"><x:script>alert(1)</x:script></svg>',
+      '<svg viewBox="0 0 300 300"><a><animate attributeName="href" values="&#106;avascript:alert(1)"/></a></svg>',
+      '<svg viewBox="0 0 300 300"><set attributeName="href" to="#x"/></svg>',
+      '<svg viewBox="0 0 300 300"><x:foreignObject xmlns:x="http://www.w3.org/2000/svg"/></svg>',
     ];
     for (const body of unsafe) expect(inspectImage('image/svg+xml', svg(body)), body).toBeNull();
   });

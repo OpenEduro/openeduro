@@ -30,6 +30,7 @@ export {
 } from './outline';
 export {
   addLessonFile,
+  lockMedia,
   removeLessonFile,
   setLessonAudio,
   setLessonVideo,

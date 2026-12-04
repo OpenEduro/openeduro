@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILE_RULES, cleanFileName, fileTypeFor } from '../src/rules';
+import { FILE_RULES, cleanFileName, fileTypeFor, multipartPartSize } from '../src/rules';
 
 const MB = 1024 * 1024;
 
@@ -44,5 +44,22 @@ describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0024)', (
     expect(long).toHaveLength(200);
     expect(long.endsWith('.pdf')).toBe(true);
     expect(cleanFileName('   ')).toBe('');
+  });
+
+  it('drops direction overrides and never cuts a character in half', () => {
+    expect(cleanFileName('faktura\u202Efdp.exe')).toBe('fakturafdp.exe');
+    expect(cleanFileName('a\u200Fb\u2066c.pdf')).toBe('abc.pdf');
+    const emoji = cleanFileName(`${'😀'.repeat(150)}.pdf`);
+    expect(emoji.endsWith('.pdf')).toBe(true);
+    expect(emoji).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+  });
+
+  it('gives every multipart upload a fixed part size: at least 8 MiB, at most 10 000 parts', () => {
+    const MiB = 1024 * 1024;
+    expect(multipartPartSize(1)).toBe(8 * MiB);
+    expect(multipartPartSize(80 * MiB)).toBe(8 * MiB);
+    const large = 200 * 1024 * MiB;
+    expect(multipartPartSize(large) % MiB).toBe(0);
+    expect(Math.ceil(large / multipartPartSize(large))).toBeLessThanOrEqual(10_000);
   });
 });

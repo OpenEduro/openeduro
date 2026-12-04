@@ -191,6 +191,24 @@ describe('video settings (mockup SettingsVideo, ADR 0024)', () => {
     });
   });
 
+  it('refuses another library while videos of the saved one are in use, so they keep playing', async () => {
+    const { tenantId, deps, bunny } = setup();
+    await withBunny(tenantId, deps);
+    await bunnyVideo(tenantId, deps);
+    bunny.videos.clear();
+
+    await expect(
+      inTenant(tenantId, (ctx) =>
+        saveVideoSettings(ctx, deps, bunnySettings({ libraryId: '654321' })),
+      ),
+    ).rejects.toMatchObject({ code: 'library-in-use' });
+    await expect(
+      inTenant(tenantId, (ctx) =>
+        saveVideoSettings(ctx, deps, bunnySettings({ cdnHost: 'vz-new.b-cdn.net' })),
+      ),
+    ).resolves.toBeUndefined();
+  });
+
   it("checks the fields with the mockup's rules", async () => {
     const { tenantId, deps } = setup();
     const mistakes: Record<string, string>[] = [
@@ -282,6 +300,7 @@ describe('uploading to storage (ADR 0007: MP4 from storage, without adaptive bit
       return completeVideoUpload(ctx, deps, videoId, { parts: [{ partNumber: 1, etag: '"x"' }] });
     }).catch((error: unknown) => error);
 
+    expect(video).toBeInstanceOf(VideoError);
     expect(video).toMatchObject({ code: 'not-uploaded' });
   });
 });
@@ -377,6 +396,32 @@ describe("Bunny's webhooks (invariant 11: signatures verified)", () => {
       status: 'ready',
       durationSeconds: 30,
     });
+  });
+
+  it('never moves a video back: a late webhook of an earlier step leaves a ready video ready', async () => {
+    const { tenantId, deps, bunny } = setup();
+    await withBunny(tenantId, deps);
+    const { videoId, guid } = await bunnyVideo(tenantId, deps);
+    bunny.finish(guid);
+    await inTenant(tenantId, (ctx) => refreshVideo(ctx, deps, videoId));
+    const video = bunny.videos.get(guid);
+    if (video) video.status = 0;
+    const body = JSON.stringify({ VideoLibraryId: 123456, VideoGuid: guid, Status: 0 });
+
+    await inTenant(tenantId, (ctx) => handleBunnyWebhook(ctx, deps, body, signed(body)));
+
+    expect((await inTenant(tenantId, (ctx) => getVideo(ctx, videoId)))?.status).toBe('ready');
+  });
+
+  it('fails a video that Bunny no longer has, whether a webhook or the editor finds out', async () => {
+    const { tenantId, deps, bunny } = setup();
+    await withBunny(tenantId, deps);
+    const { videoId, guid } = await bunnyVideo(tenantId, deps);
+
+    bunny.videos.delete(guid);
+    const refreshed = await inTenant(tenantId, (ctx) => refreshVideo(ctx, deps, videoId));
+
+    expect(refreshed).toMatchObject({ status: 'failed', failure: 'VideoDeleted' });
   });
 
   it('refuses a wrong signature and ignores other libraries and unknown videos', async () => {

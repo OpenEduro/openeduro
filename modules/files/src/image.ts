@@ -26,8 +26,11 @@ function positive(width: number, height: number): ImageSize | null {
  */
 const UNSAFE_SVG = [
   /<!DOCTYPE|<!ENTITY/i,
-  /<script/i,
-  /<foreignObject/i,
+  /<([\w.-]+:)?script/i,
+  /<([\w.-]+:)?foreignObject/i,
+  // Animations can set an attribute such as href, and character references can hide what they set.
+  /<([\w.-]+:)?(animate|set)\b/i,
+  /&#/,
   /\son[a-z]+\s*=/i,
   /javascript:/i,
   /@import/i,

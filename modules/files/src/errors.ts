@@ -6,10 +6,17 @@ import { z } from 'zod';
  * - `too-large`: empty, or above the purpose's limit;
  * - `invalid-file`: the uploaded bytes are not what the purpose needs (e.g. a logo that is not a safe image);
  * - `not-uploaded`: completing a file that storage does not have (yet), or of another size than announced;
- * - `not-pending`: the upload is already complete or discarded.
+ * - `not-pending`: the upload is already complete or discarded;
+ * - `invalid-part`: a multipart upload has no such part, or the part is not of its fixed size.
  */
 export type FileErrorCode =
-  'not-found' | 'invalid-type' | 'too-large' | 'invalid-file' | 'not-uploaded' | 'not-pending';
+  | 'not-found'
+  | 'invalid-type'
+  | 'too-large'
+  | 'invalid-file'
+  | 'not-uploaded'
+  | 'not-pending'
+  | 'invalid-part';
 
 /** An expected refusal; screens show their own translated text for `code`. */
 export class FileError extends Error {

@@ -65,7 +65,25 @@ function summary(video: VideoRow): VideoSummary {
   };
 }
 
+/** How far a video has come: a late message of an earlier step never moves it back. */
+const PROGRESS: Record<ProviderState['status'], number> = {
+  uploading: 0,
+  processing: 1,
+  ready: 2,
+  failed: 2,
+};
+
+/** What the provider reports when it no longer has the video. */
+const GONE: ProviderState = {
+  status: 'failed',
+  durationSeconds: null,
+  resolutions: [],
+  failure: 'VideoDeleted',
+};
+
 function apply(video: VideoRow, state: ProviderState): void {
+  const current = video.status as VideoStatus;
+  if (current !== 'discarded' && PROGRESS[state.status] < PROGRESS[current]) return;
   video.status = state.status;
   video.durationSeconds = state.durationSeconds;
   video.resolutions = state.resolutions.length > 0 ? state.resolutions.join(',') : null;
@@ -102,6 +120,14 @@ async function saveBunnyAccount(
   data: Extract<z.output<typeof VIDEO_SETTINGS_SCHEMA>, { provider: 'bunny' }>,
 ): Promise<void> {
   const saved = await bunnyAccess(context, deps);
+  if (saved && saved.libraryId !== data.libraryId) {
+    const inUse = await context.em.count(Video, {
+      provider: 'bunny',
+      status: { $ne: 'discarded' },
+    });
+    // Earlier videos are played and deleted through the saved library (ADR 0024).
+    if (inUse > 0) throw new VideoError('library-in-use');
+  }
   const keys = Object.fromEntries(
     BUNNY_KEYS.map((key) => [key, data[key] || saved?.[key] || '']),
   ) as Record<BunnyKey, string>;
@@ -158,20 +184,26 @@ export async function startVideoUpload(
 
   const adapter = await adapterFor(context, deps, provider);
   const { externalId, fileId } = await adapter.create({ name, size, contentType }, usage);
-  const video = context.em.create(Video, {
-    tenantId: context.tenantId,
-    provider,
-    externalId,
-    fileId,
-    name,
-    size,
-    status: 'uploading',
-    durationSeconds: null,
-    resolutions: null,
-    failure: null,
-  });
-  await context.em.flush();
-  return { videoId: video.id, upload: await adapter.upload(video) };
+  try {
+    const video = context.em.create(Video, {
+      tenantId: context.tenantId,
+      provider,
+      externalId,
+      fileId,
+      name,
+      size,
+      status: 'uploading',
+      durationSeconds: null,
+      resolutions: null,
+      failure: null,
+    });
+    await context.em.flush();
+    return { videoId: video.id, upload: await adapter.upload(video) };
+  } catch (error) {
+    // The provider already has the video; without its row nothing would ever delete it.
+    await adapter.abandon({ externalId });
+    throw error;
+  }
 }
 
 async function requireUploading(context: TenantContext, id: string): Promise<VideoRow> {
@@ -214,8 +246,7 @@ export async function refreshVideo(
   const video = await requireRow(context, id);
   if (video.status === 'uploading' || video.status === 'processing') {
     const adapter = await adapterFor(context, deps, video.provider as VideoProvider);
-    const state = await adapter.state(video);
-    if (state) apply(video, state);
+    apply(video, (await adapter.state(video)) ?? GONE);
     await context.em.flush();
   }
   return summary(video);
@@ -318,10 +349,7 @@ export async function handleBunnyWebhook(
     { libraryId: access.libraryId, apiKey: access.apiKey },
     message.VideoGuid,
   );
-  apply(
-    video,
-    state ?? { status: 'failed', durationSeconds: null, resolutions: [], failure: 'VideoDeleted' },
-  );
+  apply(video, state ?? GONE);
   await context.em.flush();
   return 'updated';
 }
