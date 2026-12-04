@@ -9,6 +9,7 @@ export {
   type CourseStudent,
   type EnrolmentSummary,
   type ExportedEnrolment,
+  type ExportedLessonProgress,
   type StudentCourse,
 } from './enrolments';
 export { Enrolment, LessonProgress, StudentActivity } from './entity';
