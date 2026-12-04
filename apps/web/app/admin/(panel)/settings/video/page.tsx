@@ -15,7 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Mockup `SettingsVideo` (PLAN 2.2, ADR 0025): where new videos go, the platform's own Bunny library with the webhook
- * address to paste into Bunny, and the library's watch hours this month. Saving is for owners and admins.
+ * address to paste into Bunny, and this month's watch hours (Bunny's and, since PLAN 2.3b, the storage's). Saving is
+ * for owners and admins.
  */
 export default async function VideoSettingsPage() {
   const { tenantId } = await requirePlatform();
@@ -24,10 +25,9 @@ export default async function VideoSettingsPage() {
   const { settings, hours } = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const saved = await getVideoSettings(context);
-    // Without an answer from Bunny the line is left out; the settings still open.
-    const watched = saved.bunny
-      ? await watchHours(context, getVideoDeps(), period).catch(() => null)
-      : null;
+    // Bunny's statistics and the time played from storage (PLAN 2.3b); none of either leaves the line out, and so
+    // does no answer from Bunny: the settings still open.
+    const watched = await watchHours(context, getVideoDeps(), period).catch(() => null);
     return { settings: saved, hours: watched };
   });
   return (

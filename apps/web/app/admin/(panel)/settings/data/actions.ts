@@ -1,6 +1,7 @@
 'use server';
 
 import type { Auth } from '@openeduro/auth';
+import { exportComments, type ExportedComment } from '@openeduro/comments';
 import { exportCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { exportEnrolments, type ExportedEnrolment } from '@openeduro/enrolments';
@@ -89,13 +90,13 @@ export async function cancelPlatformDeletion(): Promise<DeletionResult> {
 /** `studentsOf` answers at most this many people at a time. */
 const PEOPLE_PER_READ = 500;
 
-/** Every enrolment with its student's name and email, which live with the accounts (ADR 0028). */
-async function withStudents(
+/** The names and emails of the platform's people with these ids, which live with the accounts (ADR 0028). */
+async function peopleOf(
   auth: Auth,
   tenantId: string,
-  enrolments: ExportedEnrolment[],
-): Promise<(ExportedEnrolment & { name: string | null; email: string | null })[]> {
-  const userIds = [...new Set(enrolments.map((enrolment) => enrolment.userId))];
+  ids: readonly string[],
+): Promise<Map<string, { name: string; email: string }>> {
+  const userIds = [...new Set(ids)];
   const people = new Map<string, { name: string; email: string }>();
   for (let start = 0; start < userIds.length; start += PEOPLE_PER_READ) {
     const found = await auth.studentsOf(tenantId, {
@@ -103,10 +104,41 @@ async function withStudents(
     });
     for (const person of found) people.set(person.userId, person);
   }
+  return people;
+}
+
+/** Every enrolment with its student's name and email (ADR 0028). */
+async function withStudents(
+  auth: Auth,
+  tenantId: string,
+  enrolments: ExportedEnrolment[],
+): Promise<(ExportedEnrolment & { name: string | null; email: string | null })[]> {
+  const people = await peopleOf(
+    auth,
+    tenantId,
+    enrolments.map((enrolment) => enrolment.userId),
+  );
   return enrolments.map((enrolment) => ({
     ...enrolment,
     name: people.get(enrolment.userId)?.name ?? null,
     email: people.get(enrolment.userId)?.email ?? null,
+  }));
+}
+
+/** Every comment under the platform's lessons with its author's name (ADR 0029). */
+async function withAuthors(
+  auth: Auth,
+  tenantId: string,
+  comments: ExportedComment[],
+): Promise<(ExportedComment & { authorName: string | null })[]> {
+  const people = await peopleOf(
+    auth,
+    tenantId,
+    comments.map((comment) => comment.userId),
+  );
+  return comments.map((comment) => ({
+    ...comment,
+    authorName: people.get(comment.userId)?.name ?? null,
   }));
 }
 
@@ -117,10 +149,11 @@ export type ExportResult = { ok: true; filename: string; json: string } | { ok: 
 
 /**
  * "Pobierz dane (JSON)" (PLAN 1.7): the account, the platform, its organization data and its courses with their
- * programs (PLAN 2.1), its files and videos (PLAN 2.2) and its enrolments with the students' names (PLAN 2.3a) as one
- * file, for owners and admins, also while a deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7
- * (ADR 0015). A server action, not a route handler: route handlers are bundled apart from the pages, and the
- * shared ORM would not know their copies of the entity classes.
+ * programs (PLAN 2.1), its files and videos (PLAN 2.2), its enrolments with the students' names (PLAN 2.3a) and the
+ * comments under its lessons with their authors' names (PLAN 2.3b) as one file, for owners and admins, also while a
+ * deletion is scheduled. The ZIP with courses, students and files replaces it in Phase 7 (ADR 0015). A server action,
+ * not a route handler: route handlers are bundled apart from the pages, and the shared ORM would not know their
+ * copies of the entity classes.
  */
 export async function exportData(): Promise<ExportResult> {
   const { session, tenantId } = await requirePlatform({ whileDeleting: true });
@@ -141,9 +174,11 @@ export async function exportData(): Promise<ExportResult> {
       files: await exportFiles(context),
       videos: await exportVideos(context),
       enrolments: await exportEnrolments(context),
+      comments: await exportComments(context),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);
+  const comments = await withAuthors(auth, tenantId, data.comments);
   const exportedAt = new Date();
   const user = session.user as typeof session.user & { locale?: string | null };
   const body = {
@@ -166,6 +201,8 @@ export async function exportData(): Promise<ExportResult> {
       ...data,
       // Each student's name and email with their enrolments (PLAN 2.3a).
       enrolments,
+      // The comments under lessons with their authors' names (PLAN 2.3b).
+      comments,
     },
   };
   // Platform addresses are [a-z0-9-] already (ADR 0014); filtering again keeps the file name safe whatever is stored.

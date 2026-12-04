@@ -242,12 +242,12 @@ export function VideoSettingsForm({
                   </span>
                 )}
               </FormField>
-              {watch ? (
-                <p className="text-sm font-medium">
-                  {t('watchHours', { hours: watch.hours, month: String(watch.month) })}
-                </p>
-              ) : null}
             </>
+          ) : null}
+          {watch ? (
+            <p className="text-sm font-medium">
+              {t('watchHours', { hours: watch.hours, month: String(watch.month) })}
+            </p>
           ) : null}
           <p className="text-sm text-text-secondary">{t('switching')}</p>
         </CardContent>
