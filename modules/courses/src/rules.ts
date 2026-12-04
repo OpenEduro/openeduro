@@ -19,8 +19,11 @@ export type CourseStatus = (typeof COURSE_STATUSES)[number];
 export const COURSE_VISIBILITIES = ['public', 'hidden', 'private'] as const;
 export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 
-/** How a new course starts. Templates with video and certificates come with their modules (ADR 0023). */
-export const COURSE_STARTS = ['empty', 'copy'] as const;
+/**
+ * How a new course starts: empty, from the video template (ADR 0024) or as a copy. The certificate template comes
+ * with certificates (ADR 0023).
+ */
+export const COURSE_STARTS = ['empty', 'video', 'copy'] as const;
 export type CourseStart = (typeof COURSE_STARTS)[number];
 
 export const MODULE_TITLE_MIN_LENGTH = 2;
@@ -78,3 +81,25 @@ export function searchKey(text: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 }
+
+/** Most files to download from one lesson. */
+export const LESSON_FILES_MAX = 20;
+
+/**
+ * The "Kurs wideo" template (mockup NewCourse: three modules of video lessons; its quiz comes with quizzes). Titles
+ * are the creator's starting content in the course's language, which the creator then edits, not interface text.
+ */
+export const VIDEO_TEMPLATE: Readonly<
+  Record<CourseLanguage, readonly { module: string; lessons: readonly string[] }[]>
+> = {
+  pl: [
+    { module: 'Wprowadzenie', lessons: ['Powitanie', 'Jak korzystać z kursu'] },
+    { module: 'Główna część', lessons: ['Lekcja 1', 'Lekcja 2', 'Lekcja 3'] },
+    { module: 'Podsumowanie', lessons: ['Podsumowanie i dalsze kroki'] },
+  ],
+  en: [
+    { module: 'Introduction', lessons: ['Welcome', 'How to use this course'] },
+    { module: 'Main part', lessons: ['Lesson 1', 'Lesson 2', 'Lesson 3'] },
+    { module: 'Wrap-up', lessons: ['Summary and next steps'] },
+  ],
+};

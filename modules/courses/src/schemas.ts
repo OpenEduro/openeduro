@@ -29,6 +29,7 @@ const releaseDays = z.number().int().min(RELEASE_DAYS_MIN).max(RELEASE_DAYS_MAX)
 
 export const NEW_COURSE_SCHEMA = z.discriminatedUnion('start', [
   z.object({ start: z.literal('empty'), title: courseTitle, slug, language }),
+  z.object({ start: z.literal('video'), title: courseTitle, slug, language }),
   z.object({ start: z.literal('copy'), title: courseTitle, slug, language, sourceId: z.uuid() }),
 ]);
 export type NewCourseInput = z.input<typeof NEW_COURSE_SCHEMA>;

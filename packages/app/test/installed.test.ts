@@ -60,8 +60,9 @@ describe('installed open-source modules', () => {
   });
 });
 
-/** A sample value for a required scalar column: text fits its length, numbers and flags are plain. */
+/** A sample value for a required scalar column: ids are UUIDs, text fits its length, numbers and flags are plain. */
 function sampleScalar(name: string, property: EntityProperty): unknown {
+  if (property.columnTypes.includes('uuid')) return randomUUID();
   switch (property.runtimeType) {
     case 'number':
       return 1;

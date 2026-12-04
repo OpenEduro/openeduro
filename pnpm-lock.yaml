@@ -214,6 +214,9 @@ importers:
       '@openeduro/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@openeduro/files':
+        specifier: workspace:*
+        version: link:../../modules/files
       '@openeduro/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -226,6 +229,9 @@ importers:
       '@openeduro/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@openeduro/video':
+        specifier: workspace:*
+        version: link:../../modules/video
       '@puckeditor/core':
         specifier: 0.24.2
         version: 0.24.2(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -330,9 +336,15 @@ importers:
       '@openeduro/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@openeduro/files':
+        specifier: workspace:*
+        version: link:../files
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@openeduro/video':
+        specifier: workspace:*
+        version: link:../video
       zod:
         specifier: ^4.6.7
         version: 4.6.7

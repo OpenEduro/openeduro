@@ -1,5 +1,5 @@
 import { LockMode } from '@mikro-orm/core';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import {
   lessonSummary,
@@ -10,6 +10,7 @@ import {
 } from './courses';
 import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
+import { lessonMedia, mediaOf, releaseMedia, type LessonMedia } from './media';
 import { completionsFor } from './rules';
 import {
   DELETE_MODULE_SCHEMA,
@@ -29,6 +30,7 @@ export interface LessonDetail extends LessonSummary {
   moduleTitle: string;
   courseId: string;
   courseTitle: string;
+  media: LessonMedia;
 }
 
 async function requireModule({ em }: TenantContext, id: string): Promise<ModuleRow> {
@@ -132,10 +134,11 @@ export async function moveModule(
 
 /**
  * Deletes a module. Its lessons move to the end of another module of the same course, or are deleted with it
- * (with the students' progress in them, once it exists).
+ * (with the students' progress in them, once it exists, and their media once no lesson uses them).
  */
 export async function deleteModule(
   context: TenantContext,
+  events: EventBus,
   moduleId: string,
   input: DeleteModuleInput,
 ): Promise<void> {
@@ -144,6 +147,7 @@ export async function deleteModule(
   const module = await requireModule(context, moduleId);
   await lockProgram(context, module.course.id);
   const lessons = await lessonsOf(context, module.id);
+  const released = choice.lessons === 'delete' ? await mediaOf(context, lessons) : null;
   if (choice.lessons === 'move') {
     const target = await requireModule(context, choice.targetModuleId);
     if (target.id === module.id || target.course.id !== module.course.id) {
@@ -159,6 +163,7 @@ export async function deleteModule(
   await em.flush();
   renumber(await modulesOf(context, module.course.id));
   await em.flush();
+  if (released) await releaseMedia(context, events, released);
 }
 
 /** Adds a lesson at the end of a module: it opens at once, completes the kind's default way, without preview. */
@@ -181,6 +186,8 @@ export async function addLesson(
     releaseOn: null,
     completion: completionsFor(data.kind)[0] ?? 'button',
     freePreview: false,
+    videoId: null,
+    audioFileId: null,
   });
   await context.em.flush();
   return lesson.id;
@@ -201,6 +208,7 @@ export async function getLesson(context: TenantContext, id: string): Promise<Les
     moduleTitle: module.title,
     courseId: course.id,
     courseTitle: course.title,
+    media: await lessonMedia(context, lesson),
   };
 }
 
@@ -222,15 +230,21 @@ export async function updateLesson(
   await context.em.flush();
 }
 
-/** Deletes a lesson; the lessons after it move up. */
-export async function deleteLesson(context: TenantContext, id: string): Promise<void> {
+/** Deletes a lesson; the lessons after it move up, and its media go once no lesson uses them. */
+export async function deleteLesson(
+  context: TenantContext,
+  events: EventBus,
+  id: string,
+): Promise<void> {
   const lesson = await requireLesson(context, id);
   const moduleId = lesson.module.id;
   await lockProgram(context, (await requireModule(context, moduleId)).course.id);
+  const released = await mediaOf(context, [lesson]);
   context.em.remove(lesson);
   await context.em.flush();
   renumber(await lessonsOf(context, moduleId));
   await context.em.flush();
+  await releaseMedia(context, events, released);
 }
 
 /** Moves a lesson to `index` (clamped) of a module of the same course, its own included. */

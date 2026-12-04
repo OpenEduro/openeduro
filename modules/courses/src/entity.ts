@@ -60,7 +60,11 @@ export const CourseModule = defineEntity({
   },
 });
 
-/** A lesson of a module, in its module's order. Its content arrives with video, files and the page builder. */
+/**
+ * A lesson of a module, in its module's order. Its video (video module) and audio (files module) are referenced by
+ * id: a module never reads another module's tables, and a copy of the course shares them (ADR 0024). Its text content
+ * arrives with the page builder.
+ */
 export const CourseLesson = defineEntity({
   name: 'CourseLesson',
   tableName: 'course_lesson',
@@ -82,5 +86,25 @@ export const CourseLesson = defineEntity({
     completion: p.string().length(16),
     /** Shown on the sales page before purchase. */
     freePreview: p.boolean().default(false),
+    videoId: p.uuid().nullable(),
+    audioFileId: p.uuid().nullable(),
+  },
+});
+
+/** A file to download from a lesson ("Materiały do pobrania"), in the lesson's order. */
+export const CourseLessonFile = defineEntity({
+  name: 'CourseLessonFile',
+  tableName: 'course_lesson_file',
+  ...tenantScoped,
+  uniques: [{ properties: ['lesson', 'fileId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    lesson: () => p.manyToOne(CourseLesson).deleteRule('cascade').index(),
+    fileId: p.uuid(),
+    position: p.integer(),
   },
 });

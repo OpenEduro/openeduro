@@ -14,6 +14,7 @@ import {
   Course,
   CourseError,
   CourseLesson,
+  CourseLessonFile,
   CourseModule,
   addLesson,
   addModule,
@@ -33,7 +34,9 @@ let db: TestDatabase;
 const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
-  db = await createTestDatabase({ entities: [Course, CourseModule, CourseLesson] });
+  db = await createTestDatabase({
+    entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
+  });
 });
 
 afterAll(async () => {

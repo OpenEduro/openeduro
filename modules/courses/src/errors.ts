@@ -4,9 +4,12 @@ import { z } from 'zod';
  * - `not-found`: no such course, module or lesson on this platform (RLS hides other platforms' rows);
  * - `slug-taken`: another course of the platform has the address;
  * - `no-lessons`: a course without lessons cannot be published;
- * - `invalid-target`: a lesson or module may only move within its own course.
+ * - `invalid-target`: a lesson or module may only move within its own course;
+ * - `invalid-media`: no such ready video or file of the right kind on this platform;
+ * - `too-many-files`: the lesson already has the most files to download.
  */
-export type CourseErrorCode = 'not-found' | 'slug-taken' | 'no-lessons' | 'invalid-target';
+export type CourseErrorCode =
+  'not-found' | 'slug-taken' | 'no-lessons' | 'invalid-target' | 'invalid-media' | 'too-many-files';
 
 /** An expected refusal; screens show their own translated text for `code`. */
 export class CourseError extends Error {

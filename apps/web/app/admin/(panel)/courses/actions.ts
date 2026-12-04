@@ -29,6 +29,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
+import { getBus } from '../../../../lib/bus';
 import {
   courseFailure,
   courseSettingsErrors,
@@ -216,6 +217,7 @@ export async function deleteModuleAction(
   const input = DELETION_INPUT.safeParse(values);
   if (!tenantId || !course.success || !module.success || !input.success) return UNEXPECTED;
   const deletion = input.data;
+  const events = await getBus();
   const result = await inCourses(tenantId, async (context) => {
     const found = (await getCourse(context, course.data))?.modules.find(
       (item) => item.id === module.data,
@@ -224,7 +226,7 @@ export async function deleteModuleAction(
     const fields = moduleDeletionErrors(deletion, found.title, found.lessons.length);
     if (Object.keys(fields).length > 0) return fields;
     const payload = moduleDeletionPayload(deletion);
-    if (payload) await deleteModule(context, found.id, payload);
+    if (payload) await deleteModule(context, events, found.id, payload);
     return {};
   });
   if (!result.ok) return result;
@@ -299,8 +301,9 @@ export async function deleteLessonAction(lessonId: unknown): Promise<CourseActio
   const tenantId = await managedTenant();
   const lesson = ID.safeParse(lessonId);
   if (!tenantId || !lesson.success) return UNEXPECTED;
+  const events = await getBus();
   return inCourses(tenantId, async (context) => {
-    await deleteLesson(context, lesson.data);
+    await deleteLesson(context, events, lesson.data);
     return null;
   });
 }

@@ -1,7 +1,7 @@
 import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
 import type { SearchHit, SearchOptions, TenantContext, UsageGate } from '@openeduro/platform';
 import { z } from 'zod';
-import { Course, CourseLesson, CourseModule } from './entity';
+import { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
 import {
   COURSE_LANGUAGES,
@@ -9,6 +9,8 @@ import {
   COURSE_VISIBILITIES,
   LESSON_COMPLETIONS,
   LESSON_KINDS,
+  VIDEO_TEMPLATE,
+  completionsFor,
   searchKey,
   type CourseLanguage,
   type CourseStatus,
@@ -35,6 +37,9 @@ export interface LessonSummary {
   releaseOn: string | null;
   completion: LessonCompletion;
   freePreview: boolean;
+  /** The lesson's video (video module) and audio (files module), by id. */
+  videoId: string | null;
+  audioFileId: string | null;
 }
 
 export interface ModuleDetail {
@@ -98,6 +103,8 @@ export function lessonSummary(lesson: LessonRow): LessonSummary {
     releaseOn: lesson.releaseOn ?? null,
     completion: oneOf(LESSON_COMPLETIONS, lesson.completion),
     freePreview: lesson.freePreview,
+    videoId: lesson.videoId ?? null,
+    audioFileId: lesson.audioFileId ?? null,
   };
 }
 
@@ -179,8 +186,9 @@ async function flushCourse({ em }: TenantContext): Promise<void> {
 }
 
 /**
- * Creates a draft course, empty or as a copy of another course's program and settings (not its students or
- * sales). The usage gate is asked first, in the same transaction (ADR 0018).
+ * Creates a draft course: empty, from the video template, or as a copy of another course's program and settings
+ * (not its students or sales; its media are shared). The usage gate is asked first, in the same transaction
+ * (ADR 0018).
  */
 export async function createCourse(
   context: TenantContext,
@@ -202,8 +210,39 @@ export async function createCourse(
     visibility: source?.visibility ?? 'public',
   });
   if (source) await copyProgram(context, source.id, course);
+  if (data.start === 'video') videoTemplate(context, course);
   await flushCourse(context);
   return course.id;
+}
+
+/** The "Kurs wideo" template: its modules and video lessons, titled in the course's language. */
+function videoTemplate({ em, tenantId }: TenantContext, course: CourseRow): void {
+  const language = oneOf(COURSE_LANGUAGES, course.language);
+  VIDEO_TEMPLATE[language].forEach((part, position) => {
+    const module = em.create(CourseModule, {
+      tenantId,
+      course,
+      title: part.module,
+      description: null,
+      position,
+      releaseAfterDays: null,
+    });
+    part.lessons.forEach((title, index) => {
+      em.create(CourseLesson, {
+        tenantId,
+        module,
+        title,
+        kind: 'video',
+        position: index,
+        releaseAfterDays: null,
+        releaseOn: null,
+        completion: completionsFor('video')[0] ?? 'watch',
+        freePreview: false,
+        videoId: null,
+        audioFileId: null,
+      });
+    });
+  });
 }
 
 async function copyProgram(
@@ -213,6 +252,12 @@ async function copyProgram(
 ): Promise<void> {
   const { em, tenantId } = context;
   const { modules, lessons } = await outlineOf(context, sourceId);
+  const sourceLessons = [...lessons.values()].flat();
+  const files = await em.find(
+    CourseLessonFile,
+    { lesson: { $in: sourceLessons.map((lesson) => lesson.id) } },
+    { orderBy: { position: 'asc', id: 'asc' } },
+  );
   for (const module of modules) {
     const copy = em.create(CourseModule, {
       tenantId,
@@ -223,7 +268,7 @@ async function copyProgram(
       releaseAfterDays: module.releaseAfterDays ?? null,
     });
     for (const lesson of lessons.get(module.id) ?? []) {
-      em.create(CourseLesson, {
+      const copied = em.create(CourseLesson, {
         tenantId,
         module: copy,
         title: lesson.title,
@@ -233,7 +278,18 @@ async function copyProgram(
         releaseOn: lesson.releaseOn ?? null,
         completion: lesson.completion,
         freePreview: lesson.freePreview,
+        // Shared with the source: a video or file is discarded with the last lesson that uses it.
+        videoId: lesson.videoId ?? null,
+        audioFileId: lesson.audioFileId ?? null,
       });
+      for (const file of files.filter((each) => each.lesson.id === lesson.id)) {
+        em.create(CourseLessonFile, {
+          tenantId,
+          lesson: copied,
+          fileId: file.fileId,
+          position: file.position,
+        });
+      }
     }
   }
 }
@@ -328,10 +384,37 @@ export async function searchCourses(
   return rows.map((row) => ({ kind: 'course', id: row.id, title: row.title }));
 }
 
-/** Every course with its program, for the platform's data export (ADR 0015). */
-export async function exportCourses(context: TenantContext): Promise<CourseDetail[]> {
+export interface ExportedCourse extends Omit<CourseDetail, 'modules'> {
+  modules: (Omit<ModuleDetail, 'lessons'> & {
+    lessons: (LessonSummary & { fileIds: string[] })[];
+  })[];
+}
+
+/** Every course with its program and each lesson's media ids, for the platform's data export (ADR 0015). */
+export async function exportCourses(context: TenantContext): Promise<ExportedCourse[]> {
   const courses = await context.em.find(Course, {}, { orderBy: { searchKey: 'asc', id: 'asc' } });
-  const details: CourseDetail[] = [];
-  for (const course of courses) details.push(await detailOf(context, course));
-  return details;
+  const exported: ExportedCourse[] = [];
+  for (const course of courses) {
+    const detail = await detailOf(context, course);
+    const lessonIds = detail.modules.flatMap((module) => module.lessons.map((lesson) => lesson.id));
+    const files =
+      lessonIds.length === 0
+        ? []
+        : await context.em.find(
+            CourseLessonFile,
+            { lesson: { $in: lessonIds } },
+            { orderBy: { position: 'asc', id: 'asc' } },
+          );
+    exported.push({
+      ...detail,
+      modules: detail.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => ({
+          ...lesson,
+          fileIds: files.filter((file) => file.lesson.id === lesson.id).map((file) => file.fileId),
+        })),
+      })),
+    });
+  }
+  return exported;
 }

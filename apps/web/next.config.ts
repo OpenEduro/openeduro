@@ -39,10 +39,12 @@ const nextConfig: NextConfig = {
     '@openeduro/auth',
     '@openeduro/design-tokens',
     '@openeduro/db',
+    '@openeduro/files',
     '@openeduro/i18n',
     '@openeduro/organization',
     '@openeduro/platform',
     '@openeduro/ui',
+    '@openeduro/video',
   ],
   // Database drivers and the ORM load optional modules at runtime; keep them out of the bundle.
   serverExternalPackages: [
