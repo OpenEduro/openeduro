@@ -206,14 +206,50 @@ export async function getOrder(context: TenantContext, id: string): Promise<Orde
   };
 }
 
-/** What a paid order opens, for enrolments (ADR 0030): its courses for its buyer. */
-export async function orderAccessGrants(
+/** A course an order bought, for enrolments (ADR 0030). */
+export interface PurchasedCourse {
+  courseId: string;
+  userId: string;
+  /**
+   * When the latest of the buyer's orders that still pay for the course was paid (paid, or refunded in part); null
+   * when none does any more (refunded whole, or an installment plan given up): the course closes for the buyer.
+   */
+  paidAt: Date | null;
+}
+
+/** Orders that pay for what they bought. */
+const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
+
+/**
+ * The courses of an order with what pays for them now, read again on each of the order's events: whatever order
+ * the jobs run in, enrolments follow the orders as they are.
+ */
+export async function purchasedCourses(
   context: TenantContext,
   orderId: string,
-): Promise<{ courseId: string; userId: string }[]> {
+): Promise<PurchasedCourse[]> {
   const order = await requireOrder(context, orderId);
-  const items = await context.em.find(PaymentOrderItem, { order: order.id, kind: 'course' });
-  return items.map((item) => ({ courseId: item.refId, userId: order.buyerUserId }));
+  const { em } = context;
+  const items = await em.find(PaymentOrderItem, { order: order.id, kind: 'course' });
+  const userId = order.buyerUserId;
+  const courses: PurchasedCourse[] = [];
+  // One query after another: they share the transaction's connection.
+  for (const { refId: courseId } of items) {
+    const paying = await em.find(
+      PaymentOrderItem,
+      { kind: 'course', refId: courseId, order: { buyerUserId: userId, status: { $in: PAYING } } },
+      { populate: ['order'] },
+    );
+    const times = paying.flatMap((item) =>
+      item.order.paidAt ? [item.order.paidAt.getTime()] : [],
+    );
+    courses.push({
+      courseId,
+      userId,
+      paidAt: times.length > 0 ? new Date(Math.max(...times)) : null,
+    });
+  }
+  return courses;
 }
 
 /**

@@ -30,12 +30,13 @@ export {
 export {
   cancelPlatformSubscriptions,
   getOrder,
-  orderAccessGrants,
+  purchasedCourses,
   refundOrder,
   startCourseCheckout,
   type Buyer,
   type CheckoutInput,
   type OrderDetail,
+  type PurchasedCourse,
   type StartedCheckout,
 } from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';

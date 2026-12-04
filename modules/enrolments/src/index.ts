@@ -15,6 +15,7 @@ export { Enrolment, StudentActivity } from './entity';
 export { EnrolmentError, type EnrolmentErrorCode } from './errors';
 export { studentEnrolled } from './events';
 export { enrolmentsModule } from './module';
+export { followPurchase, type PurchasedAccess } from './purchases';
 export {
   COURSE_STUDENTS_SCHEMA,
   ENROL_SCHEMA,

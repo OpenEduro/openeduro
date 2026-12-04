@@ -30,10 +30,10 @@ import {
   connectStripe,
   getOrder,
   handleStripeEvent,
-  orderAccessGrants,
   orderCanceled,
   orderPaid,
   orderRefunded,
+  purchasedCourses,
   receiveStripeEvent,
   refreshPaymentAccount,
   refundOrder,
@@ -136,6 +136,20 @@ async function deliver(tenant: string, type: string, objectId: string) {
 
 const emittedNames = () => bus.emitted.map(({ name }) => name);
 
+const purchased = (tenant: string, orderId: string) =>
+  inTenant(tenant, (ctx) => purchasedCourses(ctx, orderId));
+
+/** A checkout of the course, paid and confirmed by Stripe's event; the charge's payment intent. */
+async function paidOrder(tenant: string, courseId: string, installments = 1) {
+  const started = await checkout(tenant, courseId, installments);
+  const [checkoutId = ''] = [...stripe.checkouts.entries()]
+    .filter(([, session]) => session.request.orderId === started.orderId)
+    .map(([id]) => id);
+  const paid = stripe.pay(checkoutId);
+  await deliver(tenant, 'checkout.session.completed', checkoutId);
+  return { ...started, paid };
+}
+
 describe('orders and checkout (PLAN 3, ADR 0030)', () => {
   it('starts a checkout for a course on the platform’s own account, with the methods it takes', async () => {
     const { tenant, courseId, account } = await sellingPlatform();
@@ -200,8 +214,8 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     await deliver(tenant, 'checkout.session.async_payment_succeeded', checkoutId ?? '');
     expect(emittedNames().filter((name) => name === orderPaid.name)).toHaveLength(1);
     expect(emittedNames().filter((name) => name === stripeEventReceived.name)).toHaveLength(2);
-    expect(await inTenant(tenant, (ctx) => orderAccessGrants(ctx, started.orderId))).toEqual([
-      { courseId, userId: BUYER.userId },
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
   });
 
@@ -248,6 +262,9 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       name: orderCanceled.name,
       payload: { orderId: started.orderId },
     });
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { courseId, userId: BUYER.userId, paidAt: null },
+    ]);
   });
 
   it('refunds an order through Stripe; a refund from the dashboard counts too', async () => {
@@ -272,6 +289,25 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     await expect(
       inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
     ).rejects.toMatchObject({ code: 'not-refundable' });
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { courseId, userId: BUYER.userId, paidAt: null },
+    ]);
+  });
+
+  it('keeps a course paid while another of the buyer’s orders pays for it', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    const second = await paidOrder(tenant, courseId);
+
+    await inTenant(tenant, (ctx) => refundOrder(ctx, deps, first.orderId));
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === first.paid.paymentIntentId,
+    );
+    await deliver(tenant, 'charge.refunded', charge?.id ?? '');
+    const order = await inTenant(tenant, (ctx) => getOrder(ctx, second.orderId));
+    expect(await purchased(tenant, first.orderId)).toEqual([
+      { courseId, userId: BUYER.userId, paidAt: order?.paidAt },
+    ]);
   });
 
   it('counts a refund of one installment as partial, leaving access', async () => {
@@ -288,6 +324,9 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       refunded: 16_568,
     });
     expect(emittedNames()).not.toContain(orderRefunded.name);
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
+    ]);
   });
 
   it('cancels the platform’s installment plans when its deletion is scheduled', async () => {

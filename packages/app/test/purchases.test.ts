@@ -1,0 +1,172 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  addLesson,
+  addModule,
+  coursesModule,
+  createCourse,
+  publishCourse,
+  setCoursePrice,
+} from '@openeduro/courses';
+import { withTenant } from '@openeduro/db';
+import { Enrolment, enrolmentsModule, studentEnrolled } from '@openeduro/enrolments';
+import { filesModule } from '@openeduro/files';
+import { testStorage } from '@openeduro/files/testing';
+import { organizationModule } from '@openeduro/organization';
+import {
+  connectStripe,
+  handleStripeEvent,
+  orderCanceled,
+  orderPaid,
+  orderRefunded,
+  paymentsModule,
+  receiveStripeEvent,
+  refreshPaymentAccount,
+  refundOrder,
+  startCourseCheckout,
+  type PaymentDeps,
+} from '@openeduro/payments';
+import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
+import {
+  createRegistry,
+  createSecretBox,
+  usageGate,
+  type EventBus,
+  type TenantContext,
+} from '@openeduro/platform';
+import { videoModule, type VideoDeps } from '@openeduro/video';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { purchaseAccessModule } from '../src/purchases';
+import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+
+// PLAN 3 (ADR 0030): a paid order opens its course to the buyer; a refunded one closes it again.
+
+let db: PlatformTestDatabase;
+let stripe: FakeStripe;
+let deps: PaymentDeps;
+let bus: EventBus & { emitted: { name: string; payload: unknown }[] };
+const box = createSecretBox(randomBytes(32));
+const usage = usageGate(createRegistry([]));
+const RETURN = 'https://anna.test/checkout/done';
+
+beforeAll(async () => {
+  db = await createPlatformTestDatabase([
+    filesModule({ storage: testStorage }),
+    // Courses depend on video; nothing here plays one.
+    videoModule({ deps: () => ({}) as VideoDeps }),
+    organizationModule,
+    coursesModule,
+    enrolmentsModule,
+    paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
+    purchaseAccessModule({ events: () => Promise.resolve(bus) }),
+  ]);
+});
+
+beforeEach(() => {
+  stripe = fakeStripe();
+  deps = { gateway: stripe, box, connect: true };
+  const emitted: { name: string; payload: unknown }[] = [];
+  bus = {
+    emitted,
+    emit: (_context, event, payload) => {
+      emitted.push({ name: event.name, payload });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  };
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+
+/** A platform that takes payments, selling a published course for life. */
+async function sellingPlatform(): Promise<{ tenantId: string; courseId: string }> {
+  const tenantId = randomUUID();
+  const courseId = await inTenant(tenantId, async (ctx) => {
+    const id = await createCourse(ctx, usage, {
+      title: 'Pewność siebie',
+      slug: 'pewnosc',
+      language: 'pl',
+      start: 'empty',
+    });
+    const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+    await addLesson(ctx, moduleId, { title: 'Powitanie', kind: 'video' });
+    await publishCourse(ctx, id);
+    await setCoursePrice(ctx, id, { sale: 'on', amount: 49_700, currency: 'PLN' });
+    await connectStripe(ctx, deps, { email: null, returnUrl: RETURN, refreshUrl: RETURN });
+    return id;
+  });
+  const [account = ''] = [...stripe.accounts.keys()];
+  stripe.setAccount(account);
+  await inTenant(tenantId, (ctx) => refreshPaymentAccount(ctx, deps));
+  return { tenantId, courseId };
+}
+
+/** Stripe delivers an event; the payments job handles it. */
+async function deliver(tenantId: string, type: string, objectId: string): Promise<void> {
+  const event = stripe.event(type, objectId);
+  const received = await inTenant(tenantId, (ctx) =>
+    receiveStripeEvent(ctx, bus, { stripeEventId: event.id, type }),
+  );
+  if (received) await inTenant(tenantId, (ctx) => handleStripeEvent(ctx, deps, bus, received));
+}
+
+/** Runs the purchase-access job of an order event, as the worker does. */
+async function follow(tenantId: string, eventName: string, orderId: string): Promise<void> {
+  const job = db.registry
+    .listenersOf(eventName)
+    .find((entry) => entry.moduleId === 'purchase-access');
+  if (!job) throw new Error(`No purchase-access job for ${eventName}`);
+  expect(job.listener.delivery).toBe('job');
+  await inTenant(tenantId, (ctx) => job.listener.handle({ orderId }, ctx));
+}
+
+const enrolmentsOf = (tenantId: string, userId: string) =>
+  inTenant(tenantId, ({ em }) => em.find(Enrolment, { userId }));
+
+describe('access from orders (PLAN 3, ADR 0030)', () => {
+  it('opens the course to its buyer when the order is paid, and closes it when refunded', async () => {
+    const { tenantId, courseId } = await sellingPlatform();
+    const buyer = { userId: randomUUID(), email: 'marta@example.com', name: 'Marta Nowak' };
+    const started = await inTenant(tenantId, (ctx) =>
+      startCourseCheckout(ctx, deps, { courseId, buyer, installments: 1, returnUrl: RETURN }),
+    );
+    const [checkoutId = ''] = [...stripe.checkouts.keys()];
+    stripe.pay(checkoutId);
+    await deliver(tenantId, 'checkout.session.completed', checkoutId);
+    expect(bus.emitted).toContainEqual({
+      name: orderPaid.name,
+      payload: { orderId: started.orderId },
+    });
+
+    await follow(tenantId, orderPaid.name, started.orderId);
+    await follow(tenantId, orderPaid.name, started.orderId);
+    const [enrolment] = await enrolmentsOf(tenantId, buyer.userId);
+    expect(enrolment).toMatchObject({ courseId, source: 'purchase', accessUntil: null });
+    expect(bus.emitted.filter(({ name }) => name === studentEnrolled.name)).toEqual([
+      { name: studentEnrolled.name, payload: { enrolmentId: enrolment?.id, welcome: true } },
+    ]);
+
+    await inTenant(tenantId, (ctx) => refundOrder(ctx, deps, started.orderId));
+    const [charge] = [...stripe.charges.values()];
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    expect(bus.emitted).toContainEqual({
+      name: orderRefunded.name,
+      payload: { orderId: started.orderId },
+    });
+    await follow(tenantId, orderRefunded.name, started.orderId);
+    const [closed] = await enrolmentsOf(tenantId, buyer.userId);
+    expect(closed?.accessUntil?.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('follows every order event, and an order the platform does not have opens nothing', async () => {
+    const { tenantId } = await sellingPlatform();
+    for (const event of [orderPaid, orderRefunded, orderCanceled]) {
+      await follow(tenantId, event.name, randomUUID());
+    }
+    expect(bus.emitted).toEqual([]);
+  });
+});

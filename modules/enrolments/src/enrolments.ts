@@ -119,7 +119,7 @@ function withStatus(status: StudentStatus, now: Date): Where {
  * Additions to one course run one after another until their transactions end: two of them could otherwise both
  * see the last free seat.
  */
-async function lockCourse({ em, tenantId }: TenantContext, courseId: string): Promise<void> {
+export async function lockCourse({ em, tenantId }: TenantContext, courseId: string): Promise<void> {
   await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
     `enrolments-course:${tenantId}:${courseId}`,
   ]);
