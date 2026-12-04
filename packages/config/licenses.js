@@ -12,6 +12,9 @@ export const ALLOWED_LICENSES = [
   'BSD-2-Clause',
   'BSD-3-Clause',
   'CC-BY-4.0',
+  // Approved by the maintainer on 2026-12-04 (mdn-data, css-tree's CSS syntax data, PLAN 1.10 B4); a public domain
+  // dedication, more permissive than MIT.
+  'CC0-1.0',
   'ISC',
   'MIT',
   // Approved by the maintainer on 2026-12-02 (nodemailer); more permissive than MIT.

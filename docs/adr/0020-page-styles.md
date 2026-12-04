@@ -1,6 +1,6 @@
 # 0020 — Page styles: five devices, states and a compiled stylesheet
 
-- **Status:** Accepted. Supersedes two decisions of [ADR 0019](0019-page-builder-puck-prototype.md): rendering through inline custom properties, and offering no way to hide content per device.
+- **Status:** Accepted. Supersedes two decisions of [ADR 0019](0019-page-builder-puck-prototype.md): rendering through inline custom properties, and offering no way to hide content per device. Its custom CSS condition "Contained" (`contain: paint`, capped `z-index`) is superseded by [ADR 0026](0026-builder-classes-and-custom-css.md) (`isolation: isolate`).
 - **Date:** 2026-12-03
 
 ## Context

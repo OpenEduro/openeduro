@@ -12,13 +12,20 @@ import {
   type ContainerTag,
   type HeadingLevel,
 } from '../../../lib/page-content';
+import { withClasses, type StyleClass } from '../../../lib/page-styles/classes';
+import type { Device } from '../../../lib/page-styles/devices';
 import type { Declarations, Styles } from '../../../lib/page-styles/model';
 import { mapBlocks } from '../../../lib/page-walk';
 import { inlineTextNode, richTextNode, sanitizeRichTextHtml } from '../../../lib/rich-text';
 
-/** Every block carries its styles per device and state (ADR 0020); the page's stylesheet is compiled from them. */
+/**
+ * Every block carries its styles per device and state (ADR 0020); the page's stylesheet is compiled from them. Since
+ * B4 (ADR 0026) it may also use the page's classes and carry its own CSS per device.
+ */
 interface Styled {
   styles: Styles;
+  classes?: string[];
+  css?: Partial<Record<Device, string>>;
 }
 /**
  * Props are stored as typed here. Text edited in place (rich text, a heading, a label) is the exception at render
@@ -73,6 +80,10 @@ export interface ButtonProps extends Styled {
 export interface RootProps {
   title: string;
   description: string;
+  /** The page's reusable classes (B4). */
+  classes?: StyleClass[];
+  /** The page's own CSS (B4). */
+  css?: string;
 }
 
 interface Components {
@@ -185,6 +196,7 @@ export function TableBlock({
   headerRow,
   headerColumn,
   rows,
+  classes,
   overlay,
 }: TableProps & {
   id: string;
@@ -215,7 +227,7 @@ export function TableBlock({
       tabIndex={0}
       {...(hasCaption ? { role: 'region', 'aria-labelledby': captionId } : {})}
     >
-      <table className="oe-table" data-oe-id={id}>
+      <table className={withClasses('oe-table', classes)} data-oe-id={id}>
         {hasCaption ? <caption id={captionId}>{editable(caption, table.caption)}</caption> : null}
         {table.headerRow && head ? (
           <thead>
@@ -251,35 +263,35 @@ export function renderConfig(): BuilderConfig {
     components: {
       Container: {
         fields: slotsOnly<ContainerProps>({ items: { type: 'slot' } }),
-        render: ({ id, tag, label, items: Items }) => (
+        render: ({ id, tag, label, classes, items: Items }) => (
           <Items
             as={containerTag(tag)}
-            className="oe-container"
+            className={withClasses('oe-container', classes)}
             data-oe-id={id}
             aria-label={containerLabel(tag, label)}
           />
         ),
       },
       Heading: {
-        render: ({ id, text, level }) => {
+        render: ({ id, text, level, classes }) => {
           const Tag = headingLevel(level);
           return (
-            <Tag className="oe-heading" data-oe-id={id}>
+            <Tag className={withClasses('oe-heading', classes)} data-oe-id={id}>
               {inlineTextNode(text)}
             </Tag>
           );
         },
       },
       Text: {
-        render: ({ id, text }) => (
-          <div className="oe-text" data-oe-id={id}>
+        render: ({ id, text, classes }) => (
+          <div className={withClasses('oe-text', classes)} data-oe-id={id}>
             {richTextNode(text)}
           </div>
         ),
       },
       Quote: {
-        render: ({ id, quote, source }) => (
-          <figure className="oe-quote" data-oe-id={id}>
+        render: ({ id, quote, source, classes }) => (
+          <figure className={withClasses('oe-quote', classes)} data-oe-id={id}>
             <blockquote>{richTextNode(quote)}</blockquote>
             {/* In the editor the source is always there to type into; on the page, only when given. */}
             {isValidElement(source) || plainText(source).trim() ? (
@@ -289,8 +301,8 @@ export function renderConfig(): BuilderConfig {
         ),
       },
       DefinitionList: {
-        render: ({ id, items }) => (
-          <dl className="oe-definitions" data-oe-id={id}>
+        render: ({ id, items, classes }) => (
+          <dl className={withClasses('oe-definitions', classes)} data-oe-id={id}>
             {definitionItems(items).map(({ term, description }, index) => (
               <Fragment key={index}>
                 <dt>{editable(itemOf(items, index)?.term, term)}</dt>
@@ -300,20 +312,28 @@ export function renderConfig(): BuilderConfig {
           </dl>
         ),
       },
-      Divider: { render: ({ id }) => <hr className="oe-divider" data-oe-id={id} /> },
+      Divider: {
+        render: ({ id, classes }) => (
+          <hr className={withClasses('oe-divider', classes)} data-oe-id={id} />
+        ),
+      },
       Table: { render: (props) => <TableBlock {...props} /> },
       Details: {
         fields: slotsOnly<DetailsProps>({ items: { type: 'slot' } }),
-        render: ({ id, summary, open, items: Items, puck }) => (
+        render: ({ id, summary, open, classes, items: Items, puck }) => (
           // Always open in the editor, so its content can be edited.
-          <details className="oe-details" data-oe-id={id} open={open === true || puck.isEditing}>
+          <details
+            className={withClasses('oe-details', classes)}
+            data-oe-id={id}
+            open={open === true || puck.isEditing}
+          >
             <summary>{inlineTextNode(summary)}</summary>
             <Items className="oe-details-body" />
           </details>
         ),
       },
       Icon: {
-        render: ({ id, icon, label, puck }) => {
+        render: ({ id, icon, label, classes, puck }) => {
           const name = iconName(icon);
           if (!name) {
             return puck.isEditing ? (
@@ -325,7 +345,7 @@ export function renderConfig(): BuilderConfig {
           const Icon = ICONS[name];
           const accessibleName = ariaLabel(label);
           return (
-            <span className="oe-icon" data-oe-id={id}>
+            <span className={withClasses('oe-icon', classes)} data-oe-id={id}>
               <Icon
                 size="1em"
                 focusable="false"
@@ -338,7 +358,7 @@ export function renderConfig(): BuilderConfig {
         },
       },
       Button: {
-        render: ({ id, label, href, newTab, rel, puck }) => {
+        render: ({ id, label, href, newTab, rel, classes, puck }) => {
           const link = linkAttributes({ href, newTab, rel });
           // Without a valid address there is no link: the public page shows nothing rather than a dead button,
           // and the editor shows the label so the block can still be found and fixed.
@@ -347,11 +367,14 @@ export function renderConfig(): BuilderConfig {
             <p className="oe-button-row">
               {link.href ? (
                 // The link itself is styled, so its hover and keyboard focus states apply to it.
-                <a className="oe-button" data-oe-id={id} {...link}>
+                <a className={withClasses('oe-button', classes)} data-oe-id={id} {...link}>
                   {inlineTextNode(label)}
                 </a>
               ) : (
-                <span className="oe-button oe-button-unlinked" data-oe-id={id}>
+                <span
+                  className={withClasses('oe-button oe-button-unlinked', classes)}
+                  data-oe-id={id}
+                >
                   {inlineTextNode(label)}
                 </span>
               )}

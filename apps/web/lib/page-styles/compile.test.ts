@@ -264,6 +264,103 @@ describe('compilePageCss', () => {
     expect(css).toBe('');
   });
 
+  it('writes the page’s CSS first, then classes before blocks, then the blocks’ own CSS (B4)', () => {
+    const css = compilePageCss({
+      root: {
+        props: {
+          css: 'body { color: #333 }',
+          classes: [
+            { id: 'brand', name: 'Marka', styles: { desktop: { normal: { fontSize: px(20) } } } },
+          ],
+        },
+      },
+      content: [
+        block(
+          'Heading-1',
+          { desktop: { normal: { textAlign: 'center' } } },
+          { classes: ['brand'], css: { desktop: 'color: red', mobile: 'color: blue' } },
+        ),
+      ],
+    });
+
+    expect(css).toBe(
+      '.oe-page{color:#333}' +
+        '.oe-class-brand{font-size:20px}[data-oe-id="Heading-1"]{text-align:center}' +
+        '[data-oe-id="Heading-1"]{color:red}' +
+        '@media (max-width:767.98px){[data-oe-id="Heading-1"]{color:blue}}',
+    );
+  });
+
+  it('writes a class’s devices and states like a block’s (B4)', () => {
+    const css = compilePageCss({
+      root: {
+        props: {
+          classes: [
+            {
+              id: 'cta',
+              name: 'CTA',
+              styles: {
+                desktop: { normal: { color: '#fff' }, hover: { color: '#000' } },
+                mobile: { normal: { fontSize: px(14) } },
+              },
+            },
+          ],
+        },
+      },
+      content: [],
+    });
+
+    expect(css).toBe(
+      '.oe-class-cta{color:#fff}' +
+        '@media (max-width:767.98px){.oe-class-cta{font-size:14px}}' +
+        '.oe-class-cta:hover{color:#000}',
+    );
+  });
+
+  it('never lets custom CSS or a class carry stored text into the stylesheet (B4)', () => {
+    const css = compilePageCss({
+      root: {
+        props: {
+          css: '@import url(https://evil.example/x.css); body { background: url(x) }',
+          classes: [
+            { id: 'x"]{}body{', name: 'x', styles: { desktop: { normal: { color: '#000' } } } },
+          ],
+        },
+      },
+      content: [
+        block(
+          'Heading-1',
+          {},
+          { css: { desktop: '& { behavior: url(x) } </style>', bogus: 'color:red' } },
+        ),
+      ],
+    });
+
+    expect(css).toBe('');
+  });
+
+  it('reads no more than 100,000 characters of the blocks’ own CSS on a page (B4)', () => {
+    const text = Array.from({ length: 600 }, (_, index) => `--v${index}: 1px`).join(';');
+    const blocks = Array.from({ length: 20 }, (_, index) =>
+      block(`Heading-${index}`, {}, { css: { desktop: text } }),
+    );
+
+    const css = compilePageCss({ content: blocks });
+    expect(css).toContain('[data-oe-id="Heading-0"]');
+    expect(css).not.toContain('[data-oe-id="Heading-19"]');
+  });
+
+  it('counts custom CSS towards the page’s 50,000 declarations (B4)', () => {
+    const declarations = Array.from({ length: 300 }, (_, index) => `--v${index}: 1px`).join(';');
+    const blocks = Array.from({ length: 200 }, (_, index) =>
+      block(`Heading-${index}`, {}, { css: { desktop: declarations } }),
+    );
+
+    const css = compilePageCss({ content: blocks });
+    expect((css.match(/--v\d+:/g) ?? []).length).toBeLessThanOrEqual(50_000);
+    expect(css).toContain('[data-oe-id="Heading-0"]');
+  });
+
   it('writes a block id once, even if the page repeats it', () => {
     const twice = [
       block('Heading-1', { desktop: { normal: { display: 'none' } } }),

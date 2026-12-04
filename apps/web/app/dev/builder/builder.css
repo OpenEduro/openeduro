@@ -8,6 +8,14 @@
  *
  * Colours are the panel's tokens as a stand-in; public pages get the creator's theme (Theme SDK, Phase 4).
  */
+/*
+ * The page is a stacking context of its own (ADR 0026): a creator's z-index, fixed block or custom CSS stays inside it,
+ * so the platform's own interface outside the page (consent, legal links, sign-in) is never covered by it.
+ */
+.oe-page {
+  isolation: isolate;
+}
+
 :where(.oe-page) {
   color: var(--text-primary);
 }

@@ -7,7 +7,6 @@ import { Laptop, Monitor, MonitorUp, Smartphone, Tablet } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { mapBlocks } from '../../../lib/page-walk';
 import { compilePageCss } from '../../../lib/page-styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '../../../lib/page-styles/devices';
 import type { BuilderData } from './blocks';
@@ -15,7 +14,7 @@ import { editorConfig } from './editor-config';
 import { BlockActionBar, InsertableDrawerItem } from './block-actions';
 import { EditorAccessibility } from './editor-a11y';
 import { PanelFields } from './panel-tabs';
-import { useLiveStyles } from './styles/live-styles';
+import { useLivePatch } from './styles/live-styles';
 import { PanelStateProvider } from './styles/panel-state';
 
 const usePuck = createUsePuck();
@@ -57,19 +56,9 @@ function PublishAction() {
 /** The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. */
 function PreviewStyles() {
   const data = usePuck((state) => state.appState.data);
-  const live = useLiveStyles();
-  // A value still moving (a colour being picked) is shown here only; the page changes once it is chosen.
-  const css = useMemo(
-    () =>
-      compilePageCss(
-        live
-          ? mapBlocks(data, ({ props }) =>
-              props.id === live.id ? { ...props, styles: live.styles } : props,
-            )
-          : data,
-      ),
-    [data, live],
-  );
+  const live = useLivePatch();
+  // A change still in progress (a colour being picked, CSS being typed) is shown here only; the page changes once.
+  const css = useMemo(() => compilePageCss(live ? live(data) : data), [data, live]);
   return <style data-oe-page-styles="">{css}</style>;
 }
 
