@@ -1,6 +1,6 @@
 'use client';
 
-import { COURSE_VISIBILITIES, type CourseVisibility } from '@openeduro/courses/rules';
+import { COURSE_ACCESSES, COURSE_VISIBILITIES } from '@openeduro/courses/rules';
 import {
   Alert,
   Button,
@@ -12,6 +12,7 @@ import {
   Input,
   RadioCards,
   SaveBar,
+  Select,
   useFocusFirstInvalid,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
@@ -20,25 +21,32 @@ import {
   courseAddressPreview,
   courseSettingsErrors,
   type CourseNotice,
+  type CourseSettingsValues,
   type FieldErrors,
 } from '../../../../../../lib/course-forms';
 import { RequiredLabel } from '../../../../../(auth)/form-kit';
 import { saveCourseSettingsAction } from '../../actions';
 import { useCourseErrorText, withoutField } from '../../form-errors';
 
-interface Settings {
-  slug: string;
-  visibility: CourseVisibility;
-}
+type Settings = CourseSettingsValues;
 
-/** The form of mockup `CourseSettings` in PLAN 2.1: the address and the visibility, saved from the sticky bar. */
+/** Fields whose server refusal goes once the creator changes them. */
+const SERVER_FIELDS = ['slug', 'prerequisiteCourseId'] as const;
+
+/**
+ * The form of mockup `CourseSettings`: the address and the visibility (PLAN 2.1) and the access (PLAN 2.3a), saved
+ * from the sticky bar.
+ */
 export function CourseSettingsForm({
   courseId,
   initial,
+  otherCourses,
   platformHost,
 }: {
   courseId: string;
   initial: Settings;
+  /** The platform's other courses, which this one may require first. */
+  otherCourses: readonly { id: string; title: string }[];
   platformHost: string;
 }) {
   const t = useTranslations('web.courses.settings');
@@ -59,11 +67,15 @@ export function CourseSettingsForm({
     ...serverErrors,
   };
   const slugError = errorText(errors.slug);
+  const daysError = errorText(errors.days);
+  const capacityError = errorText(errors.capacity);
 
   function change(next: Partial<Settings>) {
     setValues((current) => ({ ...current, ...next }));
     setSaved(false);
-    if ('slug' in next) setServerErrors((current) => withoutField(current, 'slug'));
+    for (const field of SERVER_FIELDS) {
+      if (field in next) setServerErrors((current) => withoutField(current, field));
+    }
   }
 
   function cancel() {
@@ -90,7 +102,12 @@ export function CourseSettingsForm({
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
-      const next = { ...values, slug: values.slug.trim() };
+      const next = {
+        ...values,
+        slug: values.slug.trim(),
+        days: values.access === 'days' ? values.days.trim() : '',
+        capacity: values.capacity.trim(),
+      };
       setBaseline(next);
       setValues(next);
       setSaved(true);
@@ -159,6 +176,93 @@ export function CourseSettingsForm({
               className="sm:grid-cols-3"
             />
           </fieldset>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('access.section')}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <fieldset>
+            <legend id={`${ids}-access`} className="mb-2 text-sm font-medium text-text-primary">
+              <RequiredLabel>{t('access.length')}</RequiredLabel>
+            </legend>
+            <RadioCards
+              aria-labelledby={`${ids}-access`}
+              value={values.access}
+              onValueChange={(access) => {
+                const chosen = COURSE_ACCESSES.find((item) => item === access);
+                if (chosen) change({ access: chosen });
+              }}
+              options={COURSE_ACCESSES.map((access) => ({
+                value: access,
+                title: t(`access.lengths.${access}.title`),
+                description: t(`access.lengths.${access}.description`),
+              }))}
+              className="sm:grid-cols-2"
+            />
+          </fieldset>
+          {values.access === 'days' ? (
+            <FormField
+              id="access-days"
+              label={<RequiredLabel>{t('access.days')}</RequiredLabel>}
+              hint={daysError ? undefined : t('access.daysHint')}
+              error={daysError}
+            >
+              {(field) => (
+                <div className="flex items-center gap-2">
+                  <Input
+                    {...field}
+                    required
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={values.days}
+                    onChange={(event) => change({ days: event.target.value })}
+                    className="w-32"
+                  />
+                  <span className="text-sm text-text-secondary">{t('access.daysUnit')}</span>
+                </div>
+              )}
+            </FormField>
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="prerequisite"
+              label={t('access.prerequisite')}
+              error={errorText(errors.prerequisiteCourseId)}
+            >
+              {(field) => (
+                <Select
+                  {...field}
+                  value={values.prerequisiteCourseId}
+                  onChange={(event) => change({ prerequisiteCourseId: event.target.value })}
+                >
+                  <option value="">{t('access.noPrerequisite')}</option>
+                  {otherCourses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+            <FormField
+              id="capacity"
+              label={t('access.capacity')}
+              hint={capacityError ? undefined : t('access.capacityHint')}
+              error={capacityError}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={values.capacity}
+                  onChange={(event) => change({ capacity: event.target.value })}
+                />
+              )}
+            </FormField>
+          </div>
         </CardContent>
       </Card>
       <SaveBar

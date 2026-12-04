@@ -51,6 +51,9 @@ APP_PASSWORD="${DATABASE_APP_PASSWORD_TEST:-openeduro_app}"
 export DATABASE_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e"
 export DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@localhost:5432/openeduro_e2e"
 export BETTER_AUTH_URL="http://localhost:${E2E_PORT:-3100}"
+# Student areas at <address>.localhost:<port> (ADR 0028), e.g. akademia-anny.localhost:3100; Chromium resolves
+# *.localhost to this machine itself. The fresh installation gets its own port in apps/web/playwright.config.ts.
+export PLATFORM_DOMAIN="localhost:${E2E_PORT:-3100}"
 # `next start` runs in production mode, so e2e must pass the production checks of ADR 0009.
 export BETTER_AUTH_SECRET="$(node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64'))")"
 export EMAIL_FROM="OpenEduro E2E <e2e@localhost>"

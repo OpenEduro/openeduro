@@ -1,4 +1,5 @@
 import {
+  COURSE_SETTINGS_SCHEMA,
   CourseError,
   LESSON_SCHEMA,
   MODULE_SCHEMA,
@@ -14,6 +15,8 @@ import {
   courseBadge,
   courseFailure,
   courseSettingsErrors,
+  courseSettingsPayload,
+  courseSettingsValues,
   lessonErrors,
   lessonPayload,
   lessonStep,
@@ -36,6 +39,7 @@ import {
   releaseMarker,
   searchTerm,
   withKind,
+  type CourseSettingsValues,
   type LessonValues,
 } from './course-forms';
 
@@ -152,17 +156,93 @@ describe('newCoursePayload', () => {
 });
 
 describe('courseSettingsErrors (mockup CourseSettings)', () => {
+  const settings: CourseSettingsValues = {
+    slug: 'pewnosc-siebie',
+    visibility: 'hidden',
+    access: 'lifetime',
+    days: '',
+    prerequisiteCourseId: '',
+    capacity: '',
+  };
+
   it('accepts an address', () => {
-    expect(courseSettingsErrors({ slug: 'pewnosc-siebie', visibility: 'hidden' })).toEqual({});
+    expect(courseSettingsErrors(settings)).toEqual({});
   });
 
   it('shows the pattern message with an example', () => {
-    expect(courseSettingsErrors({ slug: 'Pewność', visibility: 'public' })).toEqual({
+    expect(courseSettingsErrors({ ...settings, slug: 'Pewność', visibility: 'public' })).toEqual({
       slug: { key: 'slugFormatExample' },
     });
-    expect(courseSettingsErrors({ slug: '', visibility: 'public' })).toEqual({
+    expect(courseSettingsErrors({ ...settings, slug: '' })).toEqual({
       slug: { key: 'required' },
     });
+  });
+
+  it('needs 1–3650 whole days for access for a number of days', () => {
+    const days = { ...settings, access: 'days' as const };
+    expect(courseSettingsErrors(days)).toEqual({ days: { key: 'required' } });
+    expect(courseSettingsErrors({ ...days, days: 'rok' })).toEqual({ days: { key: 'number' } });
+    expect(courseSettingsErrors({ ...days, days: '1,5' })).toEqual({ days: { key: 'integer' } });
+    expect(courseSettingsErrors({ ...days, days: '0' })).toEqual({
+      days: { key: 'daysMin', values: { min: 1 } },
+    });
+    expect(courseSettingsErrors({ ...days, days: '3651' })).toEqual({
+      days: { key: 'daysMax', values: { max: 3650 } },
+    });
+    expect(courseSettingsErrors({ ...days, days: ' 365 ' })).toEqual({});
+    // Days typed earlier do not count once access has no limit.
+    expect(courseSettingsErrors({ ...settings, days: '0' })).toEqual({});
+  });
+
+  it('takes an empty capacity as no limit, else 1–100000 seats', () => {
+    expect(courseSettingsErrors({ ...settings, capacity: '0' })).toEqual({
+      capacity: { key: 'valueMin', values: { min: 1 } },
+    });
+    expect(courseSettingsErrors({ ...settings, capacity: '100001' })).toEqual({
+      capacity: { key: 'valueMax', values: { max: 100000 } },
+    });
+    expect(courseSettingsErrors({ ...settings, capacity: '2.5' })).toEqual({
+      capacity: { key: 'integer' },
+    });
+    expect(courseSettingsErrors({ ...settings, capacity: '30' })).toEqual({});
+  });
+
+  it('builds what the module saves, and shows saved settings again', () => {
+    const prerequisite = '0b7f4a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+    const values: CourseSettingsValues = {
+      ...settings,
+      slug: ' kurs ',
+      access: 'days',
+      days: '30',
+      prerequisiteCourseId: prerequisite,
+      capacity: '25',
+    };
+    const payload = courseSettingsPayload(values);
+    expect(payload).toEqual({
+      slug: 'kurs',
+      visibility: 'hidden',
+      access: 'days',
+      days: 30,
+      prerequisiteCourseId: prerequisite,
+      capacity: 25,
+    });
+    expect(COURSE_SETTINGS_SCHEMA.safeParse(payload).success).toBe(true);
+    expect(courseSettingsPayload(settings)).toEqual({
+      slug: 'pewnosc-siebie',
+      visibility: 'hidden',
+      access: 'lifetime',
+      prerequisiteCourseId: null,
+      capacity: null,
+    });
+    expect(
+      courseSettingsValues({
+        slug: 'kurs',
+        visibility: 'hidden',
+        accessDays: 30,
+        prerequisiteCourseId: prerequisite,
+        capacity: 25,
+      }),
+    ).toEqual({ ...values, slug: 'kurs' });
   });
 });
 
@@ -404,6 +484,13 @@ describe('courseFailure (refusals of the courses module)', () => {
     expect(courseFailure(new CourseError('slug-taken'))).toEqual({
       kind: 'fields',
       fields: { slug: { key: 'slugTaken' } },
+    });
+  });
+
+  it('puts a prerequisite that would close a cycle under its select', () => {
+    expect(courseFailure(new CourseError('invalid-prerequisite'))).toEqual({
+      kind: 'fields',
+      fields: { prerequisiteCourseId: { key: 'prerequisiteCycle' } },
     });
   });
 

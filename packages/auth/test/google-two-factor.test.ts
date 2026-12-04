@@ -253,9 +253,12 @@ describe('Google sign-in with two-step verification (ADR 0016)', () => {
 
   it('has no other plugin that creates sessions past the second step', () => {
     // ADR 0016: the hook covers the credential sign-in (the plugin) and the OAuth callback. A plugin such as one-tap,
-    // magic link, generic OAuth or email OTP signs in another way and needs the same check before it is added here.
+    // generic OAuth or email OTP signs in another way and needs the same check before it is added here. The magic
+    // link has it: a link is only sent to, and only signs in, a student without two-step verification (ADR 0028,
+    // students.test.ts).
     expect(auth.options.plugins?.map((plugin) => plugin.id)).toEqual([
       'organization',
+      'magic-link',
       'two-factor',
     ]);
   });

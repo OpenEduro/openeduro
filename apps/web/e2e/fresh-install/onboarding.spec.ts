@@ -542,6 +542,13 @@ test('the owner schedules the deletion, which closes the panel until it is cance
     new RegExp(`^Zlecono usunięcie platformy ${PLATFORM.name}$`),
   );
 
+  // The platform's student area is closed too (ADR 0015, 0028): its own address, `<address>.localhost:<port>`.
+  const studentArea = `http://${PLATFORM.address}.${new URL(baseURL ?? '').host}`;
+  await page.goto(`${studentArea}/learn/login`);
+  await expect(heading(page)).toHaveText('Platforma jest niedostępna');
+  await expect(page.getByRole('button', { name: 'Wyślij link do logowania' })).toHaveCount(0);
+  await expectAccessible(page, 'closed student area');
+
   // Until then the panel only offers the export, the cancellation and the account.
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/settings\/data$/);
@@ -569,4 +576,6 @@ test('the owner schedules the deletion, which closes the panel until it is cance
     owner.email,
     new RegExp(`^Anulowano usunięcie platformy ${PLATFORM.name}$`),
   );
+  await page.goto(`${studentArea}/learn/login`);
+  await expect(heading(page)).toHaveText('Zaloguj się');
 });

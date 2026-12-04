@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  ACCESS_DAYS_MAX,
+  ACCESS_DAYS_MIN,
+  CAPACITY_MAX,
+  CAPACITY_MIN,
   COURSE_LANGUAGES,
   COURSE_SLUG,
   COURSE_SLUG_MAX_LENGTH,
@@ -34,10 +38,23 @@ export const NEW_COURSE_SCHEMA = z.discriminatedUnion('start', [
 ]);
 export type NewCourseInput = z.input<typeof NEW_COURSE_SCHEMA>;
 
-export const COURSE_SETTINGS_SCHEMA = z.object({
+const settingsFields = {
   slug,
   visibility: z.enum(COURSE_VISIBILITIES),
-});
+  /** Another course of the platform the student must have completed first; checked by the module. */
+  prerequisiteCourseId: z.uuid().nullable(),
+  capacity: z.number().int().min(CAPACITY_MIN).max(CAPACITY_MAX).nullable(),
+};
+
+/** The address, the visibility and the access rules ("Dostęp") of a course. */
+export const COURSE_SETTINGS_SCHEMA = z.discriminatedUnion('access', [
+  z.object({ ...settingsFields, access: z.literal('lifetime') }),
+  z.object({
+    ...settingsFields,
+    access: z.literal('days'),
+    days: z.number().int().min(ACCESS_DAYS_MIN).max(ACCESS_DAYS_MAX),
+  }),
+]);
 export type CourseSettingsInput = z.input<typeof COURSE_SETTINGS_SCHEMA>;
 
 const moduleFields = {

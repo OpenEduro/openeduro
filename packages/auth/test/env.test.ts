@@ -28,6 +28,23 @@ describe('authConfigFromEnv', () => {
     },
   );
 
+  it('serves student areas on platform subdomains only when PLATFORM_DOMAIN is set (ADR 0028)', () => {
+    expect(authConfigFromEnv(BASE_ENV).platformDomain).toBeUndefined();
+    expect(
+      authConfigFromEnv({ ...BASE_ENV, PLATFORM_DOMAIN: 'Kursy.Example.com' }).platformDomain,
+    ).toBe('kursy.example.com');
+    for (const wrong of [
+      'https://kursy.example.com',
+      'kursy.example.com/x',
+      '*.example.com',
+      '.example.com',
+    ]) {
+      expect(() => authConfigFromEnv({ ...BASE_ENV, PLATFORM_DOMAIN: wrong }), wrong).toThrow(
+        /PLATFORM_DOMAIN/,
+      );
+    }
+  });
+
   it('refuses a secret shorter than 32 characters', () => {
     expect(() => authConfigFromEnv({ ...BASE_ENV, BETTER_AUTH_SECRET: 'short' })).toThrow(/32/);
   });

@@ -30,7 +30,9 @@ export type NoticeKey =
   | 'verified'
   | 'verifyLinkInvalid'
   | 'googleAccountExists'
-  | 'signInFailed';
+  | 'signInFailed'
+  | 'linkExpired'
+  | 'useSignInLink';
 
 export interface Notice {
   tone: 'error' | 'success';
@@ -124,6 +126,23 @@ export function loginNotice(query: { verified?: string; error?: string }): Notic
       : { tone: 'error', key: 'signInFailed' };
   }
   return query.verified === '1' ? { tone: 'success', key: 'verified' } : undefined;
+}
+
+/**
+ * A student's password sign-in on the platform's login page (mockup StudentLogin). An address that is not confirmed
+ * yet belongs to a student added by the creator: the emailed link confirms it, so they are pointed to it.
+ */
+export function studentSignInNotice(failure: AuthFailure): Notice {
+  if (failure.code === 'EMAIL_NOT_VERIFIED') return { tone: 'error', key: 'useSignInLink' };
+  return failureNotice(failure);
+}
+
+/** The notice for `/learn/login` when a sign-in link sends the student back with `?error=…` (used or expired). */
+export function studentLinkNotice(error: string | undefined): Notice | undefined {
+  if (!error) return undefined;
+  return error === 'INVALID_TOKEN'
+    ? { tone: 'error', key: 'linkExpired' }
+    : { tone: 'error', key: 'signInFailed' };
 }
 
 export function isExpiredResetLink(failure: AuthFailure): boolean {

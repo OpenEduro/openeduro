@@ -7,6 +7,8 @@ export const DEMO = {
   // The mockup's "Demo1234!" has 9 characters; the password rules need at least 10.
   password: 'Demo12345!',
   organization: { name: 'Akademia Anny', slug: 'akademia-anny' },
+  /** A student of Akademia Anny (PLAN 2.3a): signs in on its student area with this password or an emailed link. */
+  student: { name: 'Tomasz Kowalczyk', email: 'tomasz@example.com', password: 'Demo12345!' },
 } as const;
 
 /**

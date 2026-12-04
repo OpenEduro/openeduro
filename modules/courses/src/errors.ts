@@ -6,10 +6,17 @@ import { z } from 'zod';
  * - `no-lessons`: a course without lessons cannot be published;
  * - `invalid-target`: a lesson or module may only move within its own course;
  * - `invalid-media`: no such ready video or file of the right kind on this platform;
- * - `too-many-files`: the lesson already has the most files to download.
+ * - `too-many-files`: the lesson already has the most files to download;
+ * - `invalid-prerequisite`: the prerequisite is not another course of this platform, or it would close a cycle.
  */
 export type CourseErrorCode =
-  'not-found' | 'slug-taken' | 'no-lessons' | 'invalid-target' | 'invalid-media' | 'too-many-files';
+  | 'not-found'
+  | 'slug-taken'
+  | 'no-lessons'
+  | 'invalid-target'
+  | 'invalid-media'
+  | 'too-many-files'
+  | 'invalid-prerequisite';
 
 /** An expected refusal; screens show their own translated text for `code`. */
 export class CourseError extends Error {
