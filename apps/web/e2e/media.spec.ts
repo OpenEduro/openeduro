@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { multipartPartCount } from '@openeduro/files/rules';
 import { expect, test, type Page } from '@playwright/test';
 import { BUNNY_LIBRARY } from './stubs/bunny-library';
 import { alertBox, chooseFiles, expectAccessible, hydrated, signInAsAnna } from './support';
@@ -141,6 +142,87 @@ test('a lesson video from storage: refused type, upload, player, replacing and r
   await expect(video).toContainText('lekcja-druga.mp4');
   await expect(video).toContainText('Czas trwania: 0:02');
   await expect(video.getByLabel('Podgląd wideo lekcja-druga.mp4')).toHaveAttribute('src', /^http/);
+});
+
+test('a stored video: picked by keyboard, resumed after a failed part, and cancelled', async ({
+  page,
+}) => {
+  await useStorage(page);
+  await videoCourse(page, `Wznowienie ${run}`, `wznowienie-${run}`);
+  await openLesson(page, 'Wprowadzenie', 'Powitanie');
+  const editor = page.getByRole('dialog');
+  const video = editor.getByRole('region', { name: 'Wideo' });
+  const pick = video.getByRole('button', { name: 'wybierz z dysku' });
+  // Two parts: storage takes the first, then refuses the second until it is let through.
+  const size = 8 * 1024 * 1024 + 64 * 1024;
+  expect(multipartPartCount(size)).toBe(2);
+  const file = { name: 'dluga-lekcja.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(size, 7) };
+  const sent = new Map<string, number>();
+  page.on('request', (request) => {
+    const part = new URL(request.url()).searchParams.get('partNumber');
+    if (request.method() === 'PUT' && part) sent.set(part, (sent.get(part) ?? 0) + 1);
+  });
+  const secondPart = (url: URL) => url.searchParams.get('partNumber') === '2';
+  await page.route(secondPart, (route) => route.fulfill({ status: 500 }));
+
+  // Keyboard only: Tab reaches "wybierz z dysku", Enter opens the file chooser.
+  await editor.getByRole('textbox', { name: 'Tytuł lekcji' }).focus();
+  for (let step = 0; step < 10; step += 1) {
+    if (await pick.evaluate((element) => element === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(pick).toBeFocused();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(file);
+
+  // A part that keeps failing stops the upload with a notice; the video waits to be resumed.
+  await expect(video.getByRole('alert')).toHaveText(
+    'Wysyłka została przerwana. Sprawdź połączenie i spróbuj ponownie.',
+    { timeout: 20_000 },
+  );
+  await expect(video.getByRole('progressbar')).toHaveCount(0);
+  await expect(video).toContainText('Wysyłka pliku dluga-lekcja.mp4 nie została dokończona.');
+  expect(sent.get('1')).toBe(1);
+  expect(sent.get('2')).toBe(3);
+  await page.unroute(secondPart);
+
+  // The same file picked again after a reload resumes: the first part is not sent again.
+  await page.reload();
+  await chooseFiles(page, pick, file);
+  await expect(video).toContainText('✓ Gotowe');
+  expect(sent.get('1')).toBe(1);
+  expect(sent.get('2')).toBe(4);
+
+  // "Anuluj wysyłanie" stops a new upload (storage never answers it) and removes its video.
+  const firstPart = (url: URL) => url.searchParams.get('partNumber') === '1';
+  await page.route(firstPart, () => undefined);
+  await video.getByRole('button', { name: 'Zamień plik' }).click();
+  await chooseFiles(
+    page,
+    page.getByRole('dialog', { name: 'Zamienić plik wideo?' }).getByRole('button', {
+      name: 'Wybierz nowy plik',
+    }),
+    { ...file, name: 'anulowana.mp4' },
+  );
+  const cancel = video.getByRole('button', { name: 'Anuluj wysyłanie' });
+  await expect(cancel).toBeVisible();
+  // While a file is on its way the lesson keeps its kind, so its section stays open.
+  await expect(editor.getByRole('radio', { name: /^Tekst/ })).toBeDisabled();
+  await expect(
+    video.getByRole('status').filter({ hasText: 'Wysyłanie pliku anulowana.mp4…' }),
+  ).toHaveCount(1);
+  await cancel.click();
+  await expect(
+    video.getByRole('status').filter({ hasText: 'Anulowano wysyłanie pliku anulowana.mp4.' }),
+  ).toHaveCount(1);
+  await expect(video).toContainText('Przeciągnij plik wideo lub wybierz z dysku');
+  await expect(video).not.toContainText('nie została dokończona');
+  await expect(video.getByRole('alert')).toHaveCount(0);
+  await expect(video.getByRole('heading', { name: 'Wideo' })).toBeFocused();
+  await expect(editor.getByRole('radio', { name: /^Tekst/ })).toBeEnabled();
+  await expectAccessible(page, 'lesson video after a cancelled upload');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('files to download and the audio of a lesson', async ({ page }) => {
