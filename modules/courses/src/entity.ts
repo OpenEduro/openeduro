@@ -28,6 +28,12 @@ export const Course = defineEntity({
     language: p.string().length(2),
     status: p.string().length(16),
     visibility: p.string().length(16),
+    /** Days of access from the purchase; null is access without a time limit. */
+    accessDays: p.integer().nullable(),
+    /** Another course of the platform to complete first; null is none. */
+    prerequisiteCourseId: p.uuid().nullable(),
+    /** Most students at once; null is no limit. */
+    capacity: p.integer().nullable(),
     createdAt: p
       .datetime()
       .defaultRaw('current_timestamp')

@@ -1,5 +1,6 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { coursesModule } from '@openeduro/courses';
+import { enrolmentsModule } from '@openeduro/enrolments';
 import {
   createS3Storage,
   filesModule,
@@ -38,6 +39,7 @@ export const installedModules: ModuleDefinition[] = [
   filesModule({ storage: fileStorage }),
   videoModule({ deps: videoDeps }),
   coursesModule,
+  enrolmentsModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: () => (auth ??= createAuth(authConfigFromEnv())),
