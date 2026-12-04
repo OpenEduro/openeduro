@@ -1950,7 +1950,8 @@
         "commentRequired": "Write a comment.",
         "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
         "maxLength": "At most {max} characters (now {count}).",
-        "unavailable": "The comment could not be published. Refresh the page and try again."
+        "unavailable": "The comment could not be published. Refresh the page and try again.",
+        "tooMany": "Too many comments at once. Try again in a moment."
       },
       "byManager": "{name} · author",
       "deletedAuthor": "Deleted account",
@@ -1968,7 +1969,8 @@
       "deleted": "Comment deleted.",
       "deleteFailed": "The comment could not be deleted. Please try again.",
       "older": "Show older",
-      "olderFailed": "Older comments could not be loaded. Please try again."
+      "olderFailed": "Older comments could not be loaded. Please try again.",
+      "loaded": "{count, plural, one {Loaded # comment} other {Loaded # comments}}"
     }
   },
   "pages": {

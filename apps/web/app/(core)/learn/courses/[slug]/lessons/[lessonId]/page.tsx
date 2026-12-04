@@ -400,6 +400,7 @@ async function LessonNoAccess({
 /** "Program modułu" (mockup Lesson): the module's lessons with ✓, ▶ for this one, ○, and "Cały program →". */
 async function ModuleProgram({ data }: { data: CourseLesson }) {
   const t = await getTranslations('web.learn');
+  const format = await getFormatter();
   const { course, place, byLesson } = data;
   const module = course.modules.find((each) => each.id === place.moduleId);
   if (!module) return null;
@@ -429,10 +430,30 @@ async function ModuleProgram({ data }: { data: CourseLesson }) {
             !current && mark === 'completed' && 'text-success-foreground',
             !current && mark !== 'completed' && 'text-text-secondary',
           );
+          // The current lesson shows ▶, named by where the student is in it.
+          const state = current ? (progress?.completed ? 'completed' : 'in-progress') : mark;
+          const availability = progress?.availability;
           const content = (
             <>
-              <LessonMarkIcon mark={mark} className="size-6 border-0" />
-              <span className="min-w-0 flex-1 text-pretty">{lesson.title}</span>
+              <LessonMarkIcon
+                mark={mark}
+                label={t(`course.marks.${state}`)}
+                className="size-6 border-0"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-pretty">{lesson.title}</span>
+                {availability?.state === 'locked' ? (
+                  <span className="text-xs">
+                    {t('course.availableFrom', {
+                      date: format.dateTime(calendarDate(availability.opensOn), {
+                        day: '2-digit',
+                        month: '2-digit',
+                        timeZone: 'UTC',
+                      }),
+                    })}
+                  </span>
+                ) : null}
+              </span>
             </>
           );
           return (

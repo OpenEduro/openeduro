@@ -254,6 +254,19 @@ describe('WatchTracker (the player counts what was played)', () => {
     expect(tracker.take()).toBeNull();
   });
 
+  it('gives a report that never arrived back to the next one', () => {
+    const tracker = new WatchTracker();
+    for (const seconds of [0, 0.5, 1, 1.5, 2]) tracker.update(seconds);
+    const lost = tracker.take();
+    expect(lost).toEqual({ deltaSeconds: 2, positionSeconds: 2 });
+    tracker.restore(lost ?? { deltaSeconds: 0, positionSeconds: 0 });
+    expect(tracker.take()).toEqual({ deltaSeconds: 2, positionSeconds: 2 });
+    for (const seconds of [2.5, 3]) tracker.update(seconds);
+    tracker.restore({ deltaSeconds: 0, positionSeconds: 2 });
+    expect(tracker.take()).toEqual({ deltaSeconds: 1, positionSeconds: 3 });
+    expect(tracker.take()).toBeNull();
+  });
+
   it('ignores times a player cannot tell', () => {
     const tracker = new WatchTracker();
     tracker.update(Number.NaN);

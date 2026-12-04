@@ -3,7 +3,7 @@
 import { COMMENT_MAX, COMMENT_MIN } from '@openeduro/comments/rules';
 import { Alert, Button, Dialog, FormField, Textarea } from '@openeduro/ui';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CommentView } from '../../../../../../../lib/learning';
 import {
   commentAge,
@@ -47,7 +47,11 @@ function CommentItem({
   const name = comment.author ?? t('deletedAuthor');
   const author = comment.byManager ? t('byManager', { name }) : name;
   return (
-    <li className="flex gap-3 border-t border-border pt-3">
+    <li
+      data-comment-id={comment.id}
+      tabIndex={-1}
+      className="flex gap-3 border-t border-border pt-3 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
       <span
         aria-hidden="true"
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-semibold"
@@ -103,7 +107,13 @@ export function LessonComments({
   const [total, setTotal] = useState(initialTotal);
   const [body, setBody] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [serverError, setServerError] = useState<{ key: CommentErrorKey; count: number }>();
+  const [serverError, setServerError] = useState<{
+    key: CommentErrorKey | 'tooMany';
+    count: number;
+  }>();
+  // "Pokaż starsze": how many came, and the first of them, which takes the focus.
+  const [loaded, setLoaded] = useState<{ count: number; firstId: string | null }>();
+  const listRef = useRef<HTMLUListElement>(null);
   const [notice, setNotice] = useState<Notice>();
   const [pending, setPending] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -154,11 +164,7 @@ export function LessonComments({
     if (!deleting || pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
-    const result = await deleteCommentAction({
-      courseId,
-      lessonId,
-      commentId: deleting.comment.id,
-    }).catch(() => null);
+    const result = await deleteCommentAction({ commentId: deleting.comment.id }).catch(() => null);
     pendingRef.current = false;
     setPending(false);
     const removed = deleting.comment.id;
@@ -186,12 +192,19 @@ export function LessonComments({
       setNotice('olderFailed');
       return;
     }
-    setComments((current) => {
-      const shown = new Set(current.map((comment) => comment.id));
-      return [...current, ...page.items.filter((comment) => !shown.has(comment.id))];
-    });
+    const shown = new Set(comments.map((comment) => comment.id));
+    const fresh = page.items.filter((comment) => !shown.has(comment.id));
+    setComments((current) => [...current, ...fresh]);
     setTotal(page.total);
+    setLoaded({ count: fresh.length, firstId: fresh[0]?.id ?? null });
   }
+
+  useEffect(() => {
+    if (!loaded?.firstId) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(loaded.firstId)}"]`)
+      ?.focus();
+  }, [loaded]);
 
   const headingId = `${ids}-heading`;
   return (
@@ -249,7 +262,7 @@ export function LessonComments({
       {comments.length === 0 ? (
         <p className="text-sm text-text-secondary">{t('empty')}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul ref={listRef} className="flex flex-col gap-3">
           {comments.map((comment) => (
             <CommentItem
               key={comment.id}
@@ -265,6 +278,9 @@ export function LessonComments({
           ))}
         </ul>
       )}
+      <p role="status" className="sr-only">
+        {loaded ? t('loaded', { count: loaded.count }) : null}
+      </p>
       {notice === 'olderFailed' ? <Alert tone="error">{t('olderFailed')}</Alert> : null}
       {comments.length < total ? (
         <Button

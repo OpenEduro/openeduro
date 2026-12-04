@@ -224,6 +224,8 @@ export class WatchTracker {
   private played = 0;
   private position = 0;
   private reportedPosition = 0;
+  /** A report that did not reach the server leaves its position to send again. */
+  private positionUnsent = false;
 
   constructor(startAt = 0) {
     this.position = startAt;
@@ -249,11 +251,18 @@ export class WatchTracker {
   /** The report to send now, or null when nothing changed; taking it starts the next period. */
   take(): WatchReport | null {
     const deltaSeconds = Math.round(this.played);
-    const moved = Math.abs(this.position - this.reportedPosition) >= 1;
+    const moved = this.positionUnsent || Math.abs(this.position - this.reportedPosition) >= 1;
     if (deltaSeconds === 0 && !moved) return null;
     this.played -= deltaSeconds;
     this.reportedPosition = this.position;
+    this.positionUnsent = false;
     return { deltaSeconds, positionSeconds: Math.round(this.position) };
+  }
+
+  /** A report that never reached the server: its seconds go to the next one, with the position then. */
+  restore(report: WatchReport): void {
+    this.played += report.deltaSeconds;
+    this.positionUnsent = true;
   }
 }
 

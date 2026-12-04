@@ -2,16 +2,9 @@
 
 import { CommentError, addComment, deleteComment, listComments } from '@openeduro/comments';
 import { COMMENT_MAX } from '@openeduro/comments/rules';
-import { getLesson } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import {
-  EnrolmentError,
-  completeLesson,
-  recordWatch,
-  uncompleteLesson,
-} from '@openeduro/enrolments';
+import { EnrolmentError, completeLesson, uncompleteLesson } from '@openeduro/enrolments';
 import type { TenantContext } from '@openeduro/platform';
-import { getVideo, recordStoragePlayback } from '@openeduro/video';
 import { z } from 'zod';
 import { getOrm } from '../../../../../../../lib/db';
 import {
@@ -23,6 +16,11 @@ import {
   type Learner,
 } from '../../../../../../../lib/learning';
 import { commentError, type CommentErrorKey } from '../../../../../../../lib/learning-view';
+import {
+  reportWatch,
+  type WatchReportInput,
+  type WatchView,
+} from '../../../../../../../lib/watch-report';
 
 // The lesson's actions in the student area (PLAN 2.3b, ADR 0029). Each one asks who calls it first and checks the
 // lesson may be opened by them; the user, the platform, its time zone, the video's length and the right to moderate
@@ -41,54 +39,9 @@ async function inPlatform<T>(
   return withTenant(await getOrm(), tenantId, (em) => work({ em, tenantId }));
 }
 
-const WATCH_SCHEMA = z.object({
-  ...LESSON,
-  positionSeconds: z.number().finite().min(0),
-  deltaSeconds: z.number().finite().min(0),
-});
-
-export interface WatchView {
-  watchedPercent: number;
-  completed: boolean;
-}
-
-/**
- * The player's report: the seconds played since the last one and where it is. The enrolments module counts them
- * within real time; the seconds it counted are the storage's watch time (Bunny counts its own). A preview records
- * nothing; null when nothing was recorded.
- */
-export async function reportWatchAction(
-  input: z.input<typeof WATCH_SCHEMA>,
-): Promise<WatchView | null> {
-  const parsed = WATCH_SCHEMA.safeParse(input);
-  if (!parsed.success) return null;
-  const { courseId, lessonId, positionSeconds, deltaSeconds } = parsed.data;
-  const learner = await currentLearner();
-  if (!learner || learner.preview) return null;
-  try {
-    return await inPlatform(learner, async (context) => {
-      const lesson = await getLesson(context, lessonId);
-      if (!lesson || lesson.courseId !== courseId || !lesson.videoId) return null;
-      const video = await getVideo(context, lesson.videoId);
-      if (!video?.durationSeconds) return null;
-      const result = await recordWatch(context, {
-        userId: learner.user.id,
-        courseId,
-        lessonId,
-        timeZone: learner.area.timeZone,
-        positionSeconds,
-        deltaSeconds,
-        durationSeconds: video.durationSeconds,
-      });
-      if (video.provider === 'storage' && result.countedSeconds > 0) {
-        await recordStoragePlayback(context, { videoId: video.id, seconds: result.countedSeconds });
-      }
-      return { watchedPercent: result.watchedPercent, completed: result.completed };
-    });
-  } catch (error) {
-    if (error instanceof EnrolmentError) return null;
-    throw error;
-  }
+/** The player's report while the lesson is open (`reportWatch`; the beacon's route takes the last one). */
+export async function reportWatchAction(input: WatchReportInput): Promise<WatchView | null> {
+  return reportWatch(input);
 }
 
 const COMPLETION_SCHEMA = z.object({ ...LESSON, completed: z.boolean() });
@@ -125,7 +78,7 @@ const NEW_COMMENT_SCHEMA = z.object({ ...LESSON, body: z.string().max(COMMENT_MA
 
 export type PostCommentResult =
   | { ok: true; comment: CommentView }
-  | { ok: false; error: CommentErrorKey; count: number }
+  | { ok: false; error: CommentErrorKey | 'tooMany'; count: number }
   | { ok: false; notice: 'unavailable' };
 
 /** "Opublikuj": a comment of someone who may open the lesson (a manager writes as the course's author). */
@@ -150,31 +103,35 @@ export async function postCommentAction(
     ]);
     return comment ? { ok: true, comment } : { ok: false, notice: 'unavailable' };
   } catch (error) {
+    if (error instanceof CommentError && error.code === 'too-many') {
+      return { ok: false, error: 'tooMany', count: 0 };
+    }
     if (error instanceof CommentError) return { ok: false, notice: 'unavailable' };
     throw error;
   }
 }
 
-const DELETE_SCHEMA = z.object({ ...LESSON, commentId: id });
+const DELETE_SCHEMA = z.object({ commentId: id });
 
-/** "Usuń": the author deletes their comment; the platform's owners and admins delete anyone's. */
+/**
+ * "Usuń": the author deletes their comment, also once their access ended; the platform's owners and admins delete
+ * anyone's. The comments module checks who may.
+ */
 export async function deleteCommentAction(
   input: z.input<typeof DELETE_SCHEMA>,
 ): Promise<{ ok: boolean }> {
   const parsed = DELETE_SCHEMA.safeParse(input);
   const learner = await currentLearner();
   if (!learner || !parsed.success) return { ok: false };
-  const { courseId, lessonId, commentId } = parsed.data;
   try {
-    return await inPlatform(learner, async (context) => {
-      if (!(await mayOpenLesson(context, learner, courseId, lessonId))) return { ok: false };
-      await deleteComment(context, {
-        commentId,
+    await inPlatform(learner, (context) =>
+      deleteComment(context, {
+        commentId: parsed.data.commentId,
         userId: learner.user.id,
         moderator: learner.preview,
-      });
-      return { ok: true };
-    });
+      }),
+    );
+    return { ok: true };
   } catch (error) {
     if (error instanceof CommentError) return { ok: false };
     throw error;

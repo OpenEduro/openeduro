@@ -8,7 +8,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { resumeAt, WATCH_REPORT_MS, WatchTracker } from '../../../../../../../lib/learning-view';
 import { playerMessage, playerReport, PLAYER_EVENTS } from '../../../../../../../lib/player-js';
 import { useFreshSource } from '../../../../../admin/media-ui';
-import { reportWatchAction, setLessonCompletedAction, type WatchView } from './actions';
+import type { WatchView } from '../../../../../../../lib/watch-report';
+import { reportWatchAction, setLessonCompletedAction } from './actions';
+
+/** Where the last report goes when the page is left (`app/(core)/learn/api/watch/route.ts`). */
+const WATCH_BEACON_PATH = '/learn/api/watch';
+
+/** The server saves a lesson's reports at least 5 s apart (enrolments' HEARTBEAT_MIN_SECONDS); a little margin. */
+const WATCH_REPORT_GAP_MS = 5_500;
 
 /** What the lesson plays (signed, short-lived links; invariant 11). */
 export type StageMedia =
@@ -23,7 +30,20 @@ export interface StageProgress {
   positionSeconds: number;
 }
 
-/** Reports what the player played: every ~15 seconds, when it pauses or ends, and when the page is left. */
+/**
+ * Sends a report that must outlive the page: the browser delivers a beacon after the page is gone, where a server
+ * action's request would be cancelled. Falls back to a request kept alive the same way.
+ */
+function sendBeacon(body: string): void {
+  if (navigator.sendBeacon?.(WATCH_BEACON_PATH, body)) return;
+  void fetch(WATCH_BEACON_PATH, { method: 'POST', body, keepalive: true }).catch(() => undefined);
+}
+
+/**
+ * Reports what the player played: every ~15 seconds and when it pauses or ends (a server action, whose answer updates
+ * the lesson), and once more as a beacon when the student leaves the page or the lesson. A report that never reached
+ * the server gives its seconds back to the next one.
+ */
 function useWatchReports({
   courseId,
   lessonId,
@@ -40,37 +60,83 @@ function useWatchReports({
   const [tracker] = useState(() => new WatchTracker(startAt));
   // One report at a time, in order: the server counts each against the time since the previous one.
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const mounted = useRef(true);
+  /** When the last report went out (`performance.now()`), to keep the server's 5 s between saved reports. */
+  const lastSent = useRef<number | null>(null);
+  const later = useRef<number | undefined>(undefined);
   const onResultRef = useRef(onResult);
   useEffect(() => {
     onResultRef.current = onResult;
   });
 
+  /** How long until a report may be saved again. */
+  const wait = useCallback(
+    () =>
+      lastSent.current === null
+        ? 0
+        : Math.max(0, lastSent.current + WATCH_REPORT_GAP_MS - performance.now()),
+    [],
+  );
+
   const flush = useCallback(() => {
     if (!enabled) return;
+    const delay = wait();
+    if (delay > 0) {
+      // A pause or the end right after a report: it goes out once the server saves again.
+      window.clearTimeout(later.current);
+      later.current = window.setTimeout(flush, delay);
+      return;
+    }
     const report = tracker.take();
     if (!report) return;
+    lastSent.current = performance.now();
     queue.current = queue.current.then(async () => {
-      const result = await reportWatchAction({ courseId, lessonId, ...report }).catch(() => null);
-      if (result) onResultRef.current(result);
+      try {
+        const result = await reportWatchAction({ courseId, lessonId, ...report });
+        if (result?.skipped) {
+          // Too soon after the last saved one (e.g. after a reload): its seconds go out with the next.
+          tracker.restore(report);
+          window.clearTimeout(later.current);
+          later.current = window.setTimeout(flush, WATCH_REPORT_GAP_MS);
+        }
+        if (result && mounted.current) onResultRef.current(result);
+      } catch {
+        tracker.restore(report);
+      }
     });
-  }, [enabled, tracker, courseId, lessonId]);
+  }, [enabled, tracker, courseId, lessonId, wait]);
+
+  const flushOnLeave = useCallback(() => {
+    if (!enabled) return;
+    const send = () => {
+      const report = tracker.take();
+      if (report) sendBeacon(JSON.stringify({ courseId, lessonId, ...report }));
+    };
+    // Right after a report the server would not save it: wait while the page (or the app) is still there.
+    const delay = wait();
+    if (delay > 0) window.setTimeout(send, delay);
+    else send();
+  }, [enabled, tracker, courseId, lessonId, wait]);
 
   useEffect(() => {
+    mounted.current = true;
     if (!enabled) return undefined;
     const timer = window.setInterval(flush, WATCH_REPORT_MS);
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') flushOnLeave();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', flushOnLeave);
     return () => {
+      mounted.current = false;
       window.clearInterval(timer);
+      window.clearTimeout(later.current);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', flushOnLeave);
       // Leaving the lesson within the app.
-      flush();
+      flushOnLeave();
     };
-  }, [enabled, flush]);
+  }, [enabled, flush, flushOnLeave]);
 
   return { tracker, flush };
 }
@@ -137,6 +203,7 @@ function EmbedPlayer({ url, label, tracker, flush, resume, durationSeconds }: Pl
   const [src] = useState(url);
   const frame = useRef<HTMLIFrameElement>(null);
   const resumed = useRef(false);
+  const reported = useRef(false);
 
   useEffect(() => {
     const origin = new URL(src).origin;
@@ -148,14 +215,17 @@ function EmbedPlayer({ url, label, tracker, flush, resume, durationSeconds }: Pl
       resumed.current = true;
       const at = resumeAt(resume, durationSeconds);
       if (at > 0) post('setCurrentTime', at);
-      tracker.seek(at);
     };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
       const report = playerReport(event.data);
       if (report?.event === 'ready') subscribe();
-      else if (report?.event === 'timeupdate') tracker.update(report.seconds);
-      else if (report?.event === 'pause' || report?.event === 'ended') flush();
+      else if (report?.event === 'timeupdate') {
+        // Counting starts where the player says it is, whether or not it took the saved position.
+        if (reported.current) tracker.update(report.seconds);
+        else tracker.seek(report.seconds);
+        reported.current = true;
+      } else if (report?.event === 'pause' || report?.event === 'ended') flush();
     };
     window.addEventListener('message', onMessage);
     // The player may have been ready before this listener: ask for its events now too.
@@ -254,7 +324,8 @@ export function LessonStage({
     startAt: resume,
     onResult: (result) => {
       setWatched(result.watchedPercent);
-      if (result.completed && !completedRef.current) {
+      // While the button saves, its answer decides; a report sent before it may tell the old state.
+      if (result.completed && !completedRef.current && !savingRef.current) {
         completedRef.current = true;
         setCompleted(true);
         // The program beside the lesson and the course's progress follow.
@@ -310,7 +381,6 @@ export function LessonStage({
           <StepLink href={previousHref}>{t('previous')}</StepLink>
           {completion === 'button' ? (
             <Button
-              aria-pressed={completed}
               aria-disabled={preview || saving || undefined}
               aria-busy={saving || undefined}
               onClick={toggle}
@@ -323,7 +393,10 @@ export function LessonStage({
               {completed ? t('completed') : t('markCompleted')}
             </Button>
           ) : completed || isVideo || watched > 0 ? (
-            <p className="order-first col-span-2 flex h-10 items-center justify-center gap-2 text-sm font-medium sm:order-none sm:px-2">
+            <p
+              role="status"
+              className="order-first col-span-2 flex h-10 items-center justify-center gap-2 text-sm font-medium sm:order-none sm:px-2"
+            >
               {completed ? <span className="text-success-foreground">{t('completed')}</span> : null}
               {isVideo || watched > 0 ? (
                 <span className="text-text-secondary">{t('watched', { percent: watched })}</span>

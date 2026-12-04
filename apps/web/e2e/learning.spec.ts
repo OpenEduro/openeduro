@@ -108,12 +108,11 @@ test('lessons completed with the button: done and undone, progress follows, also
     'page',
   );
   const markDone = learner.getByRole('button', { name: 'Oznacz jako ukończoną' });
-  await expect(markDone).toHaveAttribute('aria-pressed', 'false');
   await expectAccessible(learner, 'lesson');
   await hydrated(markDone);
   await markDone.click();
   const done = learner.getByRole('button', { name: '✓ Ukończona' });
-  await expect(done).toHaveAttribute('aria-pressed', 'true');
+  await expect(done).toBeVisible();
 
   await sidebar.getByRole('link', { name: 'Cały program →' }).click();
   await expect(learner.getByText('50% ukończone · 1 z 2 lekcji')).toBeVisible();
@@ -135,7 +134,7 @@ test('lessons completed with the button: done and undone, progress follows, also
   await learner.goto(firstLesson);
   await hydrated(done);
   await done.click();
-  await expect(markDone).toHaveAttribute('aria-pressed', 'false');
+  await expect(markDone).toBeVisible();
   await learner.getByRole('link', { name: 'Następna ›' }).click();
   await expect(heading(learner)).toHaveText('Druga lekcja');
   await expect(learner.getByText('Następna ›')).toHaveAttribute('aria-disabled', 'true');
@@ -158,10 +157,7 @@ test('lessons completed with the button: done and undone, progress follows, also
   await expectAccessible(phone, 'lesson on a phone');
   await hydrated(phoneDone);
   await phoneDone.click();
-  await expect(phone.getByRole('button', { name: '✓ Ukończona' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(phone.getByRole('button', { name: '✓ Ukończona' })).toBeVisible();
   const account = menu.getByRole('button', { name: 'Konto' });
   await hydrated(account);
   await account.click();
@@ -212,6 +208,17 @@ test('a lesson released a week after enrolment, and courses that are not the stu
   await expect(locked).toContainText(`Dostępna od ${opensOn}`);
   await expect(locked.getByRole('img', { name: 'zablokowana' })).toBeVisible();
   await expectAccessible(learner, 'student course with a locked lesson');
+
+  // Beside an open lesson, the module's program names each lesson's state, and when the locked one opens.
+  await program.getByRole('link', { name: /Na start/ }).click();
+  const sidebar = learner.getByRole('complementary', { name: 'Program modułu' });
+  await expect(sidebar.getByRole('link', { name: /Na start/ })).toHaveAccessibleName(
+    'w trakcie Na start',
+  );
+  const lockedInProgram = sidebar.locator('[aria-disabled="true"]');
+  await expect(lockedInProgram.getByRole('img', { name: 'zablokowana' })).toBeVisible();
+  await expect(lockedInProgram).toContainText('Po tygodniu');
+  await expect(lockedInProgram).toContainText(`Dostępna od ${opensOn}`);
 
   // Opened directly, the lesson says when it opens.
   await learner.goto(`${area}/learn/courses/${slug}/lessons/${lockedId}`);
@@ -357,7 +364,9 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   // Published with its line breaks, under the student's name.
   await field.fill('Czy ćwiczenie można zrobić na piśmie?\nI wysłać później?');
   await publish.click();
-  await expect(comments.getByRole('status')).toHaveText('✓ Komentarz opublikowany');
+  await expect(
+    comments.getByRole('status').filter({ hasText: '✓ Komentarz opublikowany' }),
+  ).toBeVisible();
   await expect(field).toHaveValue('');
   await expect(comments.getByRole('heading')).toHaveText('Pytania i komentarze (1)');
   const question = comments.getByRole('listitem').filter({ hasText: 'Czy ćwiczenie' });
@@ -378,8 +387,8 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   await expect(confirm).toContainText('Komentarz zniknie dla wszystkich kursantów tego kursu.');
   await confirm.getByRole('button', { name: 'Usuń komentarz' }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(comments.getByRole('status')).toHaveText('Usunięto komentarz.');
-  await expect(comments.getByRole('status')).toBeFocused();
+  const deleted = comments.getByRole('status').filter({ hasText: 'Usunięto komentarz.' });
+  await expect(deleted).toBeFocused();
   await expect(mistake).toHaveCount(0);
   await expect(comments.getByRole('heading')).toHaveText('Pytania i komentarze (1)');
   // Cancelled, the confirmation gives the focus back to the comment's button.
@@ -388,23 +397,40 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   await confirm.getByRole('button', { name: 'Anuluj' }).click();
   await expect(confirm).toHaveCount(0);
   await expect(keep).toBeFocused();
-  await expect(comments.getByRole('status')).toHaveText('');
+  await expect(deleted).toHaveCount(0);
 
-  // Twenty per page: older ones on request.
-  for (let number = 1; number <= 20; number += 1) {
-    await field.fill(`Komentarz numer ${number}`);
+  // Five comments a minute: the sixth waits (the deleted one no longer counts).
+  for (let number = 1; number <= 4; number += 1) {
+    await field.fill(`Komentarz ${student.name} ${number}`);
     await publish.click();
     await expect(comments.getByRole('heading')).toHaveText(`Pytania i komentarze (${number + 1})`);
   }
-  await learner.reload();
-  await expect(comments.getByRole('listitem')).toHaveCount(20);
-  await expect(comments.getByRole('listitem').first()).toContainText('Komentarz numer 20');
-  const older = comments.getByRole('button', { name: 'Pokaż starsze' });
-  await hydrated(older);
-  await older.click();
-  await expect(comments.getByRole('listitem')).toHaveCount(21);
-  await expect(comments.getByRole('listitem').last()).toContainText('Czy ćwiczenie');
-  await expect(older).toHaveCount(0);
+  await field.fill('Jeszcze jeden');
+  await publish.click();
+  await expect(field).toHaveAccessibleDescription('Za dużo komentarzy naraz. Spróbuj za chwilę.');
+  await expect(comments.getByRole('heading')).toHaveText('Pytania i komentarze (5)');
+
+  // Other students fill more than a page (twenty).
+  for (const name of ['druga', 'trzecia', 'czwarta']) {
+    const other = newStudent(run, name);
+    await addStudent(page, courseId, other.email);
+    const otherPage = await newBrowser(browser, baseURL);
+    await signInWithLink(otherPage, request, area, other.email);
+    await otherPage.goto(lessonUrl);
+    const otherComments = otherPage.getByRole('region', { name: /^Pytania i komentarze/ });
+    const otherPublish = otherComments.getByRole('button', { name: 'Opublikuj' });
+    await hydrated(otherPublish);
+    for (let number = 1; number <= 5; number += 1) {
+      await otherComments
+        .getByRole('textbox', { name: 'Twój komentarz' })
+        .fill(`${name} ${number}`);
+      await otherPublish.click();
+      await expect(
+        otherComments.getByRole('listitem').filter({ hasText: `${name} ${number}` }),
+      ).toBeVisible();
+    }
+    await otherPage.context().close();
+  }
 
   // The creator opens "Podgląd" from the lesson editor, signs in on the platform's address and lands on the lesson.
   await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}`);
@@ -431,32 +457,47 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   );
   await expectAccessible(creator, 'lesson preview');
 
-  // The creator answers as the author and deletes the student's comment.
+  // The creator answers as the author: twenty-one comments now.
   const creatorComments = creator.getByRole('region', { name: /^Pytania i komentarze/ });
-  const answerField = creatorComments.getByRole('textbox', { name: 'Twój komentarz' });
   await hydrated(creatorComments.getByRole('button', { name: 'Opublikuj' }));
-  await answerField.fill('Tak, ważne, żeby potem powiedzieć to na głos.');
+  await creatorComments
+    .getByRole('textbox', { name: 'Twój komentarz' })
+    .fill('Tak, ważne, żeby potem powiedzieć to na głos.');
   await creatorComments.getByRole('button', { name: 'Opublikuj' }).click();
   const answer = creatorComments.getByRole('listitem').filter({ hasText: 'Tak, ważne' });
   await expect(answer).toContainText('Anna Kowalska · autorka');
+  await expect(creatorComments.getByRole('heading')).toHaveText('Pytania i komentarze (21)');
+
+  // Twenty per page: the older one on request, focused and announced.
+  await learner.reload();
+  await expect(comments.getByRole('listitem')).toHaveCount(20);
+  await expect(comments.getByRole('listitem').first()).toContainText('Anna Kowalska · autorka');
+  await expect(comments.getByRole('listitem').first().getByRole('button')).toHaveCount(0);
+  const older = comments.getByRole('button', { name: 'Pokaż starsze' });
+  await hydrated(older);
+  await older.click();
+  await expect(comments.getByRole('listitem')).toHaveCount(21);
+  await expect(comments.getByRole('listitem').last()).toContainText('Czy ćwiczenie');
+  await expect(comments.getByRole('listitem').last()).toBeFocused();
+  await expect(comments.getByRole('status').filter({ hasText: 'Załadowano' })).toHaveText(
+    'Załadowano 1 komentarz',
+  );
+  await expect(older).toHaveCount(0);
+
+  // The creator deletes a student's comment.
   await creatorComments
     .getByRole('listitem')
-    .filter({ hasText: 'Komentarz numer 20' })
+    .filter({ hasText: 'czwarta 5' })
     .getByRole('button', { name: /^Usuń komentarz/ })
     .click();
   await creator
     .getByRole('dialog', { name: 'Usunąć komentarz?' })
     .getByRole('button', { name: 'Usuń komentarz' })
     .click();
-  await expect(creatorComments.getByRole('heading')).toHaveText('Pytania i komentarze (21)');
+  await expect(creatorComments.getByRole('heading')).toHaveText('Pytania i komentarze (20)');
   await creator.context().close();
-
-  // The student sees the answer, and may not delete it.
   await learner.reload();
-  const seen = comments.getByRole('listitem').filter({ hasText: 'Tak, ważne' });
-  await expect(seen).toContainText('Anna Kowalska · autorka');
-  await expect(seen.getByRole('button')).toHaveCount(0);
-  await expect(comments.getByText('Komentarz numer 20')).toHaveCount(0);
+  await expect(comments.getByText('czwarta 5')).toHaveCount(0);
   await learner.context().close();
 
   // The platform's data export carries the comments with their authors' names.

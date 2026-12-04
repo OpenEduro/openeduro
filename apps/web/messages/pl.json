@@ -1950,7 +1950,8 @@
         "commentRequired": "Napisz komentarz.",
         "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
         "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
-        "unavailable": "Nie udało się opublikować komentarza. Odśwież stronę i spróbuj ponownie."
+        "unavailable": "Nie udało się opublikować komentarza. Odśwież stronę i spróbuj ponownie.",
+        "tooMany": "Za dużo komentarzy naraz. Spróbuj za chwilę."
       },
       "byManager": "{name} · autorka",
       "deletedAuthor": "Konto usunięte",
@@ -1968,7 +1969,8 @@
       "deleted": "Usunięto komentarz.",
       "deleteFailed": "Nie udało się usunąć komentarza. Spróbuj ponownie.",
       "older": "Pokaż starsze",
-      "olderFailed": "Nie udało się wczytać starszych komentarzy. Spróbuj ponownie."
+      "olderFailed": "Nie udało się wczytać starszych komentarzy. Spróbuj ponownie.",
+      "loaded": "{count, plural, one {Załadowano # komentarz} few {Załadowano # komentarze} many {Załadowano # komentarzy} other {Załadowano # komentarza}}"
     }
   },
   "pages": {
