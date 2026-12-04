@@ -452,6 +452,7 @@ export function createAuth(config: AuthConfig) {
         } catch (error) {
           // Only the error code: SMTP errors often quote the recipient, and failed jobs are stored (CLAUDE.md 11).
           const code = (error as { code?: unknown } | null)?.code;
+          // eslint-disable-next-line preserve-caught-error -- the cause would carry the recipient into the stored job
           throw new Error(
             `Sending a welcome email failed (${typeof code === 'string' ? code : 'no code'})`,
           );
