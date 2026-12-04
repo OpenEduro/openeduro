@@ -390,6 +390,8 @@ describe('files (ADR 0025)', () => {
     for (const [name, body] of [
       ['fake.jpg', png(10, 10)],
       ['huge.png', png(20_001, 10)],
+      // Within the side limit, but too many pixels for a visitor's browser to decode.
+      ['bomb.png', png(10_000, 10_000)],
       ['short.webp', 'RIFF'],
     ] as const) {
       await expect(uploaded(anna, 'image', name, body)).rejects.toMatchObject({

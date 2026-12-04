@@ -9,6 +9,7 @@ import { inspectImage } from './image';
 import {
   FILE_PURPOSES,
   FILE_RULES,
+  IMAGE_MAX_AREA,
   IMAGE_MAX_PIXELS,
   LOGO_MIN_PIXELS,
   cleanFileName,
@@ -186,11 +187,11 @@ async function refuse(context: TenantContext, storage: FileStorage, file: FileRo
 /** An image's size is in its first bytes; a JPEG's frame can follow large EXIF and colour profile segments. */
 const IMAGE_HEADER_BYTES = 1024 * 1024;
 
-/** A logo is at least 256 px a side; a page's image at most 20,000 px. */
+/** A logo is at least 256 px a side; a page's image at most 20,000 px a side and 50 million pixels. */
 const fitsPurpose = (purpose: string, { width, height }: { width: number; height: number }) =>
   purpose === 'logo'
     ? Math.min(width, height) >= LOGO_MIN_PIXELS
-    : Math.max(width, height) <= IMAGE_MAX_PIXELS;
+    : Math.max(width, height) <= IMAGE_MAX_PIXELS && width * height <= IMAGE_MAX_AREA;
 
 /**
  * Completes an upload: joins the parts of a multipart upload, checks that storage has the announced size and, for a

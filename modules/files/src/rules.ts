@@ -76,6 +76,8 @@ export function multipartPartBytes(totalBytes: number, partNumber: number): numb
 export const LOGO_MIN_PIXELS = 256;
 /** A page image's largest side in pixels. */
 export const IMAGE_MAX_PIXELS = 20_000;
+/** A page image's most pixels: visitors' browsers decode it whole, whatever its compressed size. */
+export const IMAGE_MAX_AREA = 50_000_000;
 export const FILE_NAME_MAX_LENGTH = 200;
 
 /** The type of `name` for `purpose`, from its extension; null when the purpose does not allow it. */

@@ -33,12 +33,21 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
 
 export type PagePathProblem = 'invalid' | 'reserved';
 
-/** An address as typed, with one leading slash and none at the end; empty when nothing was typed. */
+/** Only the start of what was typed is read: a longer address is never valid anyway. */
+export const PAGE_PATH_INPUT_MAX_LENGTH = 1000;
+
+/**
+ * An address as typed, with one leading slash and none at the end; empty when nothing was typed. Linear in its input
+ * (a regular expression for the trailing slashes would be quadratic on a long run of them).
+ */
 export function normalizePagePath(input: string): string {
-  const trimmed = input.trim();
+  const trimmed = input.slice(0, PAGE_PATH_INPUT_MAX_LENGTH).trim();
   if (trimmed === '') return '';
-  const inner = trimmed.replace(/^\/+/, '').replace(/\/+$/, '');
-  return `/${inner}`;
+  let start = 0;
+  let end = trimmed.length;
+  while (start < end && trimmed[start] === '/') start += 1;
+  while (end > start && trimmed[end - 1] === '/') end -= 1;
+  return `/${trimmed.slice(start, end)}`;
 }
 
 /** What is wrong with a normalized address, or null when a page may have it. */

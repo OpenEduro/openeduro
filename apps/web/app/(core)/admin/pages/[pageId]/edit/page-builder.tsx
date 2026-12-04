@@ -6,7 +6,8 @@ import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { savedAgo } from '../../../../../../lib/page-forms';
+import { validateDocument } from '@openeduro/page-document/document';
+import { sameJson, savedAgo } from '../../../../../../lib/page-forms';
 import { sendFile } from '../../../../../../lib/upload';
 import type { BuilderData } from '../../../../../../page-builder/blocks';
 import { BuilderEditor } from '../../../../../../page-builder/editor';
@@ -15,6 +16,7 @@ import { usePanelState } from '../../../../../../page-builder/styles/panel-state
 import {
   abortPageImageAction,
   completePageImageAction,
+  pageDraftAction,
   pageVersionsAction,
   restorePageVersionAction,
   savePageDraftAction,
@@ -35,14 +37,20 @@ interface Autosave {
   savedAt: Date;
   /** The draft's revision the server has; the next save sends it. */
   revision: () => number;
+  /** A change not saved yet, or a save on its way. */
+  pending: () => boolean;
   change: (data: BuilderData) => void;
   /** Saves at once what is not saved yet; true when nothing is left unsaved. */
   flush: () => Promise<boolean>;
+  /** The page is left on purpose (loaded again): the browser does not ask first. */
+  leave: () => void;
 }
 
 /**
  * The draft's autosave: a change is saved after a short pause, one request at a time, with the revision the server
- * gave last. A refusal because the page changed elsewhere (`conflict`) stops saving until the page is loaded again.
+ * gave last. A refusal because the page changed elsewhere (`conflict`) stops saving until the page is loaded again;
+ * but when the answer to an earlier save was lost, the server's draft is compared first, as that save may be the
+ * change it reports.
  */
 function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Date): Autosave {
   const [state, setState] = useState<SaveState>('saved');
@@ -52,6 +60,48 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
   const running = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stopped = useRef(false);
+  const leaving = useRef(false);
+  // A save that was sent but whose answer never came: it may or may not have arrived.
+  const uncertain = useRef<BuilderData | null>(null);
+
+  /** Whether the save whose answer was lost arrived: then the server's revision is ours. */
+  const arrived = useCallback(
+    async (sent: BuilderData): Promise<boolean> => {
+      const server = await pageDraftAction(pageId).catch(() => null);
+      if (!server?.ok) return false;
+      const check = validateDocument(sent);
+      if (!check.ok || !sameJson(check.document, server.value.draft)) return false;
+      revision.current = server.value.revision;
+      return true;
+    },
+    [pageId],
+  );
+
+  const send = useCallback(
+    async (data: BuilderData): Promise<boolean> => {
+      const result = await savePageDraftAction(pageId, revision.current, data).catch(() => null);
+      if (result?.ok) {
+        revision.current = result.value.revision;
+        uncertain.current = null;
+        setSavedAt(new Date(result.value.savedAt));
+        return true;
+      }
+      if (result?.failure.kind === 'notice' && result.failure.notice === 'conflict') {
+        const lost = uncertain.current;
+        uncertain.current = null;
+        if (lost && (await arrived(lost))) return send(data);
+        stopped.current = true;
+        setState('conflict');
+        return false;
+      }
+      if (result === null) uncertain.current = data;
+      // Kept to be sent again with the next change or "Spróbuj ponownie".
+      latest.current ??= data;
+      setState('failed');
+      return false;
+    },
+    [pageId, arrived],
+  );
 
   const save = useCallback(async (): Promise<boolean> => {
     if (stopped.current) return false;
@@ -63,30 +113,18 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
     if (!data) return true;
     latest.current = null;
     setState('saving');
-    const request = savePageDraftAction(pageId, revision.current, data)
-      .catch(() => null)
-      .then((result) => {
-        if (result?.ok) {
-          revision.current = result.value.revision;
-          setSavedAt(new Date(result.value.savedAt));
-          setState(latest.current ? 'unsaved' : 'saved');
-          return true;
-        }
-        if (result?.failure.kind === 'notice' && result.failure.notice === 'conflict') {
-          stopped.current = true;
-          setState('conflict');
-          return false;
-        }
-        // Kept to be sent again with the next change or "Spróbuj ponownie".
-        latest.current ??= data;
-        setState('failed');
-        return false;
+    const request = send(data)
+      .then((saved) => {
+        if (saved) setState(latest.current ? 'unsaved' : 'saved');
+        return saved;
+      })
+      .finally(() => {
+        running.current = null;
       });
     running.current = request;
     const saved = await request;
-    running.current = null;
     return saved && latest.current === null;
-  }, [pageId]);
+  }, [send]);
 
   const change = useCallback(
     (data: BuilderData) => {
@@ -107,14 +145,24 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
   // Leaving with changes not saved yet: the browser asks first.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (latest.current || running.current) event.preventDefault();
+      if (!leaving.current && (latest.current || running.current)) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { state, savedAt, revision: () => revision.current, change, flush };
+  return {
+    state,
+    savedAt,
+    revision: () => revision.current,
+    pending: () => latest.current !== null || running.current !== null,
+    change,
+    flush,
+    leave: () => {
+      leaving.current = true;
+    },
+  };
 }
 
 /** "Zapisano 12 s temu", kept up to date. */
@@ -165,23 +213,30 @@ function TopBar({
       announce(t('publishFailed'));
       return;
     }
-    onStatus(published ? 'published' : 'draft');
+    // A change made while publishing is not in the published version.
+    onStatus(published ? (autosave.pending() ? 'changed' : 'published') : 'draft');
     announce(t(published ? 'publishedNow' : 'unpublishedNow'));
   }
 
   async function preview() {
     // Opened at once (a browser lets only a click open a tab), and pointed at the draft once it is saved.
     const tab = window.open('', '_blank');
-    await autosave.flush();
-    if (tab) {
-      tab.opener = null;
-      tab.location.href = `/admin/pages/${pageId}/preview`;
+    const saved = await autosave.flush();
+    if (!tab) return;
+    if (!saved) {
+      // The preview would show an older draft.
+      tab.close();
+      announce(t('previewFailed'));
+      return;
     }
+    tab.opener = null;
+    tab.location.href = `/admin/pages/${pageId}/preview`;
   }
 
   async function close() {
-    await autosave.flush();
-    router.push(PAGES_PATH);
+    // Unsaved changes keep the editor open: leaving would lose them.
+    if (await autosave.flush()) router.push(PAGES_PATH);
+    else announce(t('closeFailed'));
   }
 
   const troubled = autosave.state === 'failed' || autosave.state === 'conflict';
@@ -235,7 +290,14 @@ function TopBar({
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-secondary">{t('conflict.description')}</p>
           <div className="flex justify-end">
-            <Button onClick={() => window.location.reload()}>{t('conflict.reload')}</Button>
+            <Button
+              onClick={() => {
+                autosave.leave();
+                window.location.reload();
+              }}
+            >
+              {t('conflict.reload')}
+            </Button>
           </div>
         </div>
       </Dialog>
@@ -280,6 +342,7 @@ function Versions({ pageId, autosave }: { pageId: string; autosave: Autosave }) 
       : null;
     if (result?.ok) {
       // The editor starts again from the restored draft.
+      autosave.leave();
       window.location.reload();
       return;
     }

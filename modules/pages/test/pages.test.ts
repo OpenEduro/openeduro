@@ -247,12 +247,27 @@ describe('pages (PLAN 4, ADR 0027)', () => {
     const tenant = randomUUID();
     const id = await pageIn(tenant, '/a');
     for (let index = 0; index < PAGE_VERSIONS_KEPT + 2; index += 1) {
-      await inTenant(tenant, (ctx) => publishPage(ctx, id));
+      await inTenant(tenant, async (ctx) => {
+        await savePageDraft(ctx, id, {
+          revision: index,
+          document: documentWith(heading('H-1', `${index}`)),
+        });
+        await publishPage(ctx, id);
+      });
     }
     const versions = await inTenant(tenant, (ctx) => listPageVersions(ctx, id));
     expect(versions).toHaveLength(PAGE_VERSIONS_KEPT);
     expect(versions[0]?.number).toBe(PAGE_VERSIONS_KEPT + 2);
     expect(versions.at(-1)?.number).toBe(3);
+  });
+
+  it('publishes an unchanged draft only once', async () => {
+    const tenant = randomUUID();
+    const id = await pageIn(tenant, '/a');
+    const first = await inTenant(tenant, (ctx) => publishPage(ctx, id));
+    const again = await inTenant(tenant, (ctx) => publishPage(ctx, id));
+    expect(again).toEqual(first);
+    expect(await inTenant(tenant, (ctx) => listPageVersions(ctx, id))).toHaveLength(1);
   });
 
   it('unpublishes a page: its address serves nothing and the sitemap leaves it out', async () => {

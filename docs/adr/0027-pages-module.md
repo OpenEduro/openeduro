@@ -64,8 +64,9 @@ Serving pages on the platform's address needs the student area's host resolution
 
 - **Autosave.** The builder saves the draft 1.5 seconds after a change, one request at a time, with the revision it loaded.
   - A save from a stale editor (another tab) is refused (`conflict`, under a row lock). The editor stops saving and asks to load the page again, so it never overwrites the other save.
-  - A failed save keeps the change and offers "Spróbuj ponownie".
-- **Publishing** checks the draft again, compiles its stylesheet and makes a version.
+  - When the answer to a save was lost (the network failed after the server committed), a later `conflict` is first checked against the server's draft; if that is the lost save, the editor takes its revision and saves again.
+  - A failed save keeps the change and offers "Spróbuj ponownie". X and the preview wait for the save: the editor stays open, and the preview is not opened, while changes are not saved.
+- **Publishing** checks the draft again, compiles its stylesheet and makes a version. A draft already published as it is (another tab, a repeated request) makes no new version.
 - **Unpublishing** takes the page off its address and keeps its versions.
 - **A version is restored** into the draft, as a new save; the live page changes only when it is published.
 
@@ -86,7 +87,7 @@ Serving pages on the platform's address needs the student area's host resolution
 **Images.**
 
 - **Upload.** A new purpose of the files module, `image`:
-  - JPEG, PNG or WebP, at most 10 MB and 20,000 px a side;
+  - JPEG, PNG or WebP, at most 10 MB, 20,000 px a side and 50 million pixels (visitors' browsers decode it whole);
   - its size is read from its header (JPEG frames after EXIF, the three WebP forms);
   - never SVG on a public page.
 - **Ownership.** An uploaded image becomes one of its page's images (`page_image`), and a page may show only its own images.
@@ -150,6 +151,10 @@ Serving pages on the platform's address needs the student area's host resolution
     - a root layout with the platform's `lang`.
   - `lib/page-seo.ts` already gives them their content.
   - The ADR 0026 condition holds there: anything of the platform outside `.oe-page` is positioned with a `z-index` of 1 or more.
+- **Accepted after the security review:**
+  - **A page image stays in caches for a year.** This holds after its page is unpublished or deleted, and for an image uploaded but never shown. Its address is an unguessable id, and the creator chose to upload it.
+  - **The media route has no rate limit of its own.** It is one tenant query and one storage read per request; a CDN or proxy in front limits it.
+  - **Members who are not owners or admins can open the builder and the preview** (they save nothing), as with the lesson editor's media in 2.1 and 2.2.
 - **Theme SDK (PLAN 4):** the blocks and the editor move from `apps/web/page-builder` into it; the colours of `builder.css` become the creator's theme.
 - **Lessons (2.3)** store their content as documents of `@openeduro/page-document`, checked with `validateDocument`.
 - **Orphaned uploads.** An image uploaded but never saved into a page is kept until its page is deleted (it is the page's from its upload). Unfinished uploads stay until a clean-up job exists (ADR 0025).

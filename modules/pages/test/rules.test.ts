@@ -49,3 +49,12 @@ describe('page rules (mockups PagesList, Builder; ADR 0027)', () => {
     expect(searchKey('Łódź — Strona Główna')).toBe('lodz — strona glowna');
   });
 });
+
+describe('normalizePagePath on long input', () => {
+  it('reads a long run of slashes in linear time, and only the start of a very long address', () => {
+    const started = performance.now();
+    expect(normalizePagePath(`a${'/'.repeat(200_000)}x`)).toBe('/a');
+    expect(normalizePagePath(`/${'/'.repeat(200_000)}`)).toBe('/');
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+});

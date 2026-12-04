@@ -52,6 +52,14 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 
   The unit and module tests were written first and seen failing; the e2e spec after the screens.
   - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 08.
+- **Review** (`security-reviewer`, `typescript-reviewer`); no critical or high security findings.
+  - **Fixed:**
+    - security, medium: a page's address was normalized with a regular expression that is quadratic on a long run of slashes, on server action input bounded only by the request size (about 4 s for 100,000 slashes). Normalizing is now linear, reads at most 1000 characters, and the actions refuse longer names and addresses;
+    - images of more than 50 million pixels (within the side limit) are refused; the image action completes only an image's upload;
+    - closing the builder or opening its preview no longer goes ahead with changes that failed to save;
+    - a save whose answer was lost no longer ends in a false conflict: the server's draft is compared first;
+    - a change made while publishing shows as "changes not published"; reloading on purpose (a conflict, a restored version) no longer asks to leave; publishing an unchanged draft again makes no new version.
+  - **Accepted (ADR 0027):** page images stay cached for a year, even after their page is deleted; the media route has no rate limit of its own; members who are not owners or admins can open the builder and the preview.
 - **Deviations:**
   - From the mockups:
     - no "Motyw" or "Wejścia (30 dni)" columns (Theme SDK, analytics in 4b);

@@ -1,11 +1,19 @@
 'use server';
 
 import { withTenant } from '@openeduro/db';
-import { abortUpload, completeUpload, startUpload, type UploadTarget } from '@openeduro/files';
 import {
+  abortUpload,
+  completeUpload,
+  getFile,
+  startUpload,
+  type UploadTarget,
+} from '@openeduro/files';
+import {
+  PageError,
   attachPageImage,
   createPage,
   deletePage,
+  getPage,
   listPageVersions,
   publishPage,
   restorePageVersion,
@@ -13,6 +21,7 @@ import {
   unpublishPage,
   updatePageSettings,
 } from '@openeduro/pages';
+import { PAGE_PATH_INPUT_MAX_LENGTH } from '@openeduro/pages/rules';
 import type { TenantContext } from '@openeduro/platform';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -41,8 +50,11 @@ export type PageActionResult<T = null> =
 // Server actions are public endpoints: anything of another shape gets the generic failure.
 const ID = z.string();
 const REVISION = z.number().int().nonnegative();
-const NEW_PAGE_INPUT = z.object({ name: z.string(), path: z.string(), template: z.string() });
-const SETTINGS_INPUT = z.object({ name: z.string(), path: z.string() });
+// Longer text is never a valid name or address: refused before any rule reads it.
+const NAME = z.string().max(500);
+const PATH = z.string().max(PAGE_PATH_INPUT_MAX_LENGTH);
+const NEW_PAGE_INPUT = z.object({ name: NAME, path: PATH, template: z.string().max(20) });
+const SETTINGS_INPUT = z.object({ name: NAME, path: PATH });
 const PICKED = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
 
 const UNEXPECTED: PageActionResult<never> = {
@@ -139,6 +151,27 @@ export async function savePageDraftAction(
     async (context) => {
       const saved = await savePageDraft(context, id.data, { revision: loaded.data, document });
       return { revision: saved.revision, savedAt: saved.savedAt.toISOString() };
+    },
+    { refresh: false },
+  );
+}
+
+/**
+ * The draft and its revision as the server has them: the builder asks after a save whose answer was lost, to tell
+ * whether that save arrived.
+ */
+export async function pageDraftAction(
+  pageId: unknown,
+): Promise<PageActionResult<{ revision: number; draft: unknown }>> {
+  const tenantId = await managedPlatform();
+  const id = ID.safeParse(pageId);
+  if (!tenantId || !id.success) return UNEXPECTED;
+  return inPages(
+    tenantId,
+    async (context) => {
+      const page = await getPage(context, id.data);
+      if (!page) throw new PageError('not-found');
+      return { revision: page.revision, draft: page.draft };
     },
     { refresh: false },
   );
@@ -244,6 +277,8 @@ export async function completePageImageAction(
   const file = ID.safeParse(fileId);
   if (!tenantId || !id.success || !file.success) return MEDIA_UNEXPECTED;
   const completed = await inImages(tenantId, async (context) => {
+    // Only an image's upload is completed here, never another file of the platform.
+    if ((await getFile(context, file.data))?.purpose !== 'image') return MEDIA_UNEXPECTED;
     const result = await completeUpload(context, getStorage(), file.data);
     // The refused file is already deleted: answer, so that the transaction commits.
     return result.ok ? { ok: true, value: null } : { ok: false, notice: 'invalidFile' };

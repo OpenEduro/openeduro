@@ -5,6 +5,7 @@ import {
   pageFailure,
   pageSettingsErrors,
   pageUrl,
+  sameJson,
   savedAgo,
 } from './page-forms';
 
@@ -73,5 +74,16 @@ describe('page forms (mockups PagesList, Builder; PLAN 4)', () => {
     expect(savedAgo(new Date('2026-12-04T11:57:00Z'), now)).toEqual({ value: -3, unit: 'minute' });
     expect(savedAgo(new Date('2026-12-04T09:00:00Z'), now)).toEqual({ value: -3, unit: 'hour' });
     expect(savedAgo(new Date('2026-12-01T12:00:00Z'), now)).toEqual({ value: -3, unit: 'day' });
+  });
+});
+
+describe('sameJson', () => {
+  it('compares JSON values whatever the order of their keys, as the database keeps them', () => {
+    expect(
+      sameJson({ a: 1, b: [1, { c: 'x', d: null }] }, { b: [1, { d: null, c: 'x' }], a: 1 }),
+    ).toBe(true);
+    expect(sameJson({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(sameJson({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameJson({ a: '1' }, { a: 1 })).toBe(false);
   });
 });

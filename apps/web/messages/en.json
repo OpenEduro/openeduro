@@ -1798,7 +1798,9 @@
         "live": "live",
         "restore": "Restore version {number} into the draft",
         "restoreShort": "Restore"
-      }
+      },
+      "closeFailed": "Your changes are not saved, so the editor stays open. Try saving again.",
+      "previewFailed": "Your changes are not saved, so the preview would show an older version. Try again."
     }
   }
 }

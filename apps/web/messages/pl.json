@@ -1798,7 +1798,9 @@
         "live": "na żywo",
         "restore": "Przywróć wersję {number} do szkicu",
         "restoreShort": "Przywróć"
-      }
+      },
+      "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
+      "previewFailed": "Zmiany nie są zapisane, więc podgląd pokazałby starszą wersję. Spróbuj ponownie."
     }
   }
 }
