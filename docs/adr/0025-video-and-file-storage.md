@@ -1,4 +1,4 @@
-# 0024 — Video and file storage
+# 0025 — Video and file storage
 
 - **Status:** Accepted
 - **Date:** 2026-12-04

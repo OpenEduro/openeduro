@@ -103,7 +103,7 @@ const keyOf = (file: FileRow) => fileKey(file.tenantId, file.purpose, file.id);
 const uploadKeyOf = (file: FileRow) => `${keyOf(file)}.upload`;
 
 /**
- * Starts an upload: checks the name, type and size against the purpose (ADR 0024), asks the usage gate for the
+ * Starts an upload: checks the name, type and size against the purpose (ADR 0025), asks the usage gate for the
  * bytes (ADR 0018), and records the file as pending. The browser then sends it straight to storage.
  */
 export async function startUpload(
@@ -342,7 +342,7 @@ export async function purgeDiscardedFile(
   await purge(context, storage, file);
 }
 
-/** Every file of a platform, deleted from storage when the platform is deleted (ADR 0015, 0024). */
+/** Every file of a platform, deleted from storage when the platform is deleted (ADR 0015, 0025). */
 export async function deleteTenantFiles(storage: FileStorage, tenantId: string): Promise<void> {
   if (!z.uuid().safeParse(tenantId).success) throw new Error('A tenant id is a UUID');
   await storage.removePrefix(`tenants/${tenantId}/`);

@@ -40,7 +40,7 @@ export interface DownloadOptions {
 }
 
 /**
- * S3-compatible object storage (ADR 0003, 0024). Browsers upload and download with signed, short-lived URLs; the
+ * S3-compatible object storage (ADR 0003, 0025). Browsers upload and download with signed, short-lived URLs; the
  * credentials never leave the server.
  */
 export interface FileStorage {

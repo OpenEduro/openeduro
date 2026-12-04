@@ -1,4 +1,4 @@
-// Bunny Stream's library API for e2e (ADR 0024): the video module's in-memory fake behind a small HTTP server, which
+// Bunny Stream's library API for e2e (ADR 0025): the video module's in-memory fake behind a small HTTP server, which
 // the app reaches through BUNNY_STREAM_API_URL. Playwright starts it (playwright.config.ts) and waits for /health.
 import { createServer, type IncomingMessage } from 'node:http';
 import { createFakeBunny } from '@openeduro/video/testing';

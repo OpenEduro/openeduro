@@ -30,7 +30,7 @@ async function cappedText(request: Request): Promise<string | null> {
 }
 
 /**
- * Status webhooks of a platform's Bunny library (ADR 0024). The platform is in the address the creator pasted into
+ * Status webhooks of a platform's Bunny library (ADR 0025). The platform is in the address the creator pasted into
  * Bunny; the video module checks the signature with that platform's read-only key and reads the video's state from
  * Bunny's API (invariant 11). Any 2xx stops Bunny's retries, so only a refused signature (or a platform without a library) answers otherwise.
  */

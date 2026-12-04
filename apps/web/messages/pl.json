@@ -900,16 +900,10 @@
       "mobile": "Telefon"
     },
     "editing": "Edytujesz: {device}",
-    "inherited": "Dziedziczone z: {device}",
+    "inherited": "Z: {device}",
     "restore": "Przywróć dziedziczenie",
     "numberRange": "Wpisz liczbę od {min} do {max}.",
     "columnsCount": "{count, plural, one {# kolumna} few {# kolumny} many {# kolumn} other {# kolumny}}",
-    "alignments": {
-      "left": "Do lewej",
-      "center": "Do środka",
-      "right": "Do prawej",
-      "justify": "Wyjustuj"
-    },
     "sides": {
       "top": "Góra",
       "right": "Prawo",
@@ -1045,8 +1039,8 @@
       "active": "Aktywny"
     },
     "stateLabel": "Stan elementu",
-    "ownValue": "Ustawione dla tego widoku i stanu.",
-    "notSet": "Nie ustawiono: wygląd domyślny.",
+    "ownValue": "Własna wartość",
+    "notSet": "Domyślnie",
     "default": "Domyślnie",
     "unit": "Jednostka",
     "properties": {
@@ -1063,15 +1057,60 @@
       "alignItems": "Wyrównanie w osi poprzecznej",
       "gap": "Odstęp między elementami",
       "columnWidths": "Szerokości kolumn",
-      "rowHeights": "Wysokości wierszy"
-    },
-    "displays": {
-      "none": "Ukryty",
-      "block": "Blok",
-      "flex": "Flex",
-      "grid": "Siatka",
-      "inline": "W linii",
-      "inlineBlock": "W linii (blok)"
+      "rowHeights": "Wysokości wierszy",
+      "alignContent": "Rozkład wierszy",
+      "gridRows": "Wiersze siatki",
+      "flexGrow": "Rozciąganie",
+      "flexShrink": "Kurczenie",
+      "flexBasis": "Rozmiar bazowy",
+      "alignSelf": "Wyrównanie w osi poprzecznej kontenera",
+      "justifySelf": "Wyrównanie w komórce siatki",
+      "order": "Kolejność",
+      "gridColumnSpan": "Rozpiętość kolumn",
+      "gridRowSpan": "Rozpiętość wierszy",
+      "margin": "Margines",
+      "borderWidth": "Grubość obramowania",
+      "width": "Szerokość",
+      "height": "Wysokość",
+      "minWidth": "Minimalna szerokość",
+      "maxWidth": "Maksymalna szerokość",
+      "minHeight": "Minimalna wysokość",
+      "maxHeight": "Maksymalna wysokość",
+      "aspectRatio": "Proporcje",
+      "overflowX": "Przepełnienie w poziomie",
+      "overflowY": "Przepełnienie w pionie",
+      "position": "Pozycjonowanie",
+      "inset": "Odległości od krawędzi",
+      "zIndex": "Warstwa (z-index)",
+      "fontFamily": "Krój pisma",
+      "fontWeight": "Grubość pisma",
+      "fontStyle": "Styl pisma",
+      "lineHeight": "Interlinia",
+      "letterSpacing": "Odstęp między literami",
+      "textTransform": "Wielkość liter",
+      "textDecorationLine": "Dekoracja tekstu",
+      "textDecorationStyle": "Styl dekoracji",
+      "textDecorationColor": "Kolor dekoracji",
+      "whiteSpace": "Białe znaki",
+      "overflowWrap": "Łamanie długich słów",
+      "backgroundGradient": "Gradient tła",
+      "borderStyle": "Styl obramowania",
+      "borderColor": "Kolor obramowania",
+      "borderRadius": "Zaokrąglenie rogów",
+      "outlineWidth": "Grubość obrysu",
+      "outlineStyle": "Styl obrysu",
+      "outlineColor": "Kolor obrysu",
+      "outlineOffset": "Odsunięcie obrysu",
+      "opacity": "Krycie",
+      "boxShadow": "Cienie",
+      "textShadow": "Cienie tekstu",
+      "filter": "Filtry",
+      "backdropFilter": "Filtry tła pod elementem",
+      "mixBlendMode": "Tryb mieszania",
+      "cursor": "Kursor",
+      "transform": "Transformacja",
+      "transformOrigin": "Punkt transformacji",
+      "transition": "Przejścia"
     },
     "colors": {
       "primary": "Główny",
@@ -1088,12 +1127,10 @@
       "border": "Obramowanie"
     },
     "colorCustom": "Własny kolor",
-    "colorInput": "Kolor (HEX, rgb lub hsl)",
     "colorPicker": "Wybierz kolor",
-    "colorInvalid": "Wpisz kolor jako HEX, rgb() lub hsl().",
     "lowContrast": "Kontrast tekstu i tła {ratio}:1 jest za niski (minimum 4,5:1).",
     "hiddenWarning": "Ukryte na tym urządzeniu. Ukrywaj tylko dekoracje: wyszukiwarki czytają stronę w wersji na telefon.",
-    "baseValue": "Wygląd domyślny bloku.",
+    "baseValue": "Domyślnie dla bloku",
     "categories": {
       "structure": "Struktura",
       "text": "Tekst",
@@ -1166,32 +1203,6 @@
       "manyH1": "Więcej niż jeden nagłówek h1 ({count}).",
       "skippedLevel": "Przeskok z h{from} do h{to}: „{text}”."
     },
-    "flexDirections": {
-      "row": "W wierszu",
-      "rowReverse": "W wierszu, odwrotnie",
-      "column": "W kolumnie",
-      "columnReverse": "W kolumnie, odwrotnie"
-    },
-    "flexWraps": {
-      "nowrap": "Bez zawijania",
-      "wrap": "Zawijaj",
-      "wrapReverse": "Zawijaj, odwrotnie"
-    },
-    "justifyContents": {
-      "start": "Do początku",
-      "center": "Do środka",
-      "end": "Do końca",
-      "between": "Rozłóż, bez odstępu na brzegach",
-      "around": "Rozłóż, z połową odstępu na brzegach",
-      "evenly": "Rozłóż równo"
-    },
-    "alignItems": {
-      "stretch": "Rozciągnij",
-      "start": "Do początku",
-      "center": "Do środka",
-      "end": "Do końca",
-      "baseline": "Do linii tekstu"
-    },
     "yes": "Tak",
     "no": "Nie",
     "ariaLabelHint": "Czytniki ekranu ogłaszają ją przy wejściu w obszar. Nawigacja musi ją mieć.",
@@ -1203,14 +1214,7 @@
       "autoLabel": "{name}: rozmiar automatyczny"
     },
     "tableTools": {
-      "toolbar": "Edycja tabeli",
-      "current": "Komórka: wiersz {row}, kolumna {column}",
-      "none": "Kliknij komórkę, aby wybrać jej wiersz i kolumnę.",
-      "rowAbove": "Wiersz powyżej",
-      "rowBelow": "Wiersz poniżej",
       "removeRow": "Usuń wiersz {row}",
-      "columnBefore": "Kolumna przed",
-      "columnAfter": "Kolumna po",
       "removeColumn": "Usuń kolumnę {column}",
       "columnWidth": "Szerokość kolumny {column}",
       "rowHeight": "Wysokość wiersza {row}",
@@ -1218,7 +1222,362 @@
       "rowAdded": "Dodano wiersz {row}.",
       "rowRemoved": "Usunięto wiersz {row}.",
       "columnAdded": "Dodano kolumnę {column}.",
-      "columnRemoved": "Usunięto kolumnę {column}."
+      "columnRemoved": "Usunięto kolumnę {column}.",
+      "insertColumn": "{position, select, start {Wstaw kolumnę na początku} end {Wstaw kolumnę na końcu} other {Wstaw kolumnę między {before} a {after}}}",
+      "insertRow": "{position, select, start {Wstaw wiersz na początku} end {Wstaw wiersz na końcu} other {Wstaw wiersz między {before} a {after}}}",
+      "toolbar": "Wiersze i kolumny tabeli"
+    },
+    "groups": {
+      "layout": "Układ",
+      "child": "W kontenerze",
+      "spacing": "Odstępy",
+      "size": "Rozmiar",
+      "position": "Pozycja",
+      "typography": "Typografia",
+      "background": "Tło",
+      "border": "Obramowanie",
+      "effects": "Efekty",
+      "transforms": "Transformacje",
+      "transitions": "Przejścia",
+      "table": "Tabela"
+    },
+    "options": {
+      "display": {
+        "none": "Ukryty",
+        "block": "Blok",
+        "flex": "Flex",
+        "grid": "Siatka",
+        "inline": "W linii",
+        "inlineBlock": "W linii (blok)",
+        "inlineFlex": "W linii (flex)",
+        "inlineGrid": "W linii (siatka)"
+      },
+      "flexDirection": {
+        "row": "W wierszu",
+        "rowReverse": "W wierszu, odwrotnie",
+        "column": "W kolumnie",
+        "columnReverse": "W kolumnie, odwrotnie"
+      },
+      "flexWrap": {
+        "nowrap": "Bez zawijania",
+        "wrap": "Zawijaj",
+        "wrapReverse": "Zawijaj, odwrotnie"
+      },
+      "justifyContent": {
+        "flexStart": "Do początku",
+        "center": "Do środka",
+        "flexEnd": "Do końca",
+        "spaceBetween": "Rozłóż, bez odstępu na brzegach",
+        "spaceAround": "Rozłóż, z połową odstępu na brzegach",
+        "spaceEvenly": "Rozłóż równo"
+      },
+      "alignItems": {
+        "stretch": "Rozciągnij",
+        "flexStart": "Do początku",
+        "center": "Do środka",
+        "flexEnd": "Do końca",
+        "baseline": "Do linii tekstu"
+      },
+      "alignContent": {
+        "stretch": "Rozciągnij",
+        "flexStart": "Do początku",
+        "center": "Do środka",
+        "flexEnd": "Do końca",
+        "spaceBetween": "Rozłóż, bez odstępu na brzegach",
+        "spaceAround": "Rozłóż, z połową odstępu na brzegach",
+        "spaceEvenly": "Rozłóż równo"
+      },
+      "alignSelf": {
+        "auto": "Jak w kontenerze",
+        "stretch": "Rozciągnij",
+        "flexStart": "Do początku",
+        "center": "Do środka",
+        "flexEnd": "Do końca",
+        "baseline": "Do linii tekstu"
+      },
+      "justifySelf": {
+        "auto": "Jak w kontenerze",
+        "stretch": "Rozciągnij",
+        "start": "Do początku",
+        "center": "Do środka",
+        "end": "Do końca"
+      },
+      "overflowX": {
+        "visible": "Widoczne",
+        "hidden": "Ukryte",
+        "clip": "Przycięte",
+        "scroll": "Zawsze przewijane",
+        "auto": "Przewijane w razie potrzeby"
+      },
+      "overflowY": {
+        "visible": "Widoczne",
+        "hidden": "Ukryte",
+        "clip": "Przycięte",
+        "scroll": "Zawsze przewijane",
+        "auto": "Przewijane w razie potrzeby"
+      },
+      "position": {
+        "static": "Normalne",
+        "relative": "Względne",
+        "absolute": "Bezwzględne",
+        "sticky": "Przyklejone przy przewijaniu",
+        "fixed": "Stałe względem okna"
+      },
+      "fontFamily": {
+        "sans": "Bezszeryfowy motywu",
+        "mono": "Monospace motywu",
+        "system": "Systemowy",
+        "serif": "Szeryfowy"
+      },
+      "fontStyle": {
+        "normal": "Normalny",
+        "italic": "Kursywa"
+      },
+      "textAlign": {
+        "left": "Do lewej",
+        "center": "Do środka",
+        "right": "Do prawej",
+        "justify": "Wyjustuj"
+      },
+      "textTransform": {
+        "none": "Bez zmian",
+        "uppercase": "WIELKIE LITERY",
+        "lowercase": "małe litery",
+        "capitalize": "Pierwsza Litera Wielka"
+      },
+      "textDecorationLine": {
+        "none": "Brak",
+        "underline": "Podkreślenie",
+        "lineThrough": "Przekreślenie",
+        "overline": "Nadkreślenie"
+      },
+      "textDecorationStyle": {
+        "solid": "Ciągła",
+        "double": "Podwójna",
+        "dotted": "Kropkowana",
+        "dashed": "Kreskowana",
+        "wavy": "Falista"
+      },
+      "whiteSpace": {
+        "normal": "Normalnie",
+        "nowrap": "Bez zawijania",
+        "pre": "Jak wpisano",
+        "preWrap": "Jak wpisano, z zawijaniem",
+        "preLine": "Nowe linie jak wpisano"
+      },
+      "overflowWrap": {
+        "normal": "Normalnie",
+        "breakWord": "Łam długie słowa",
+        "anywhere": "Łam w dowolnym miejscu"
+      },
+      "borderStyle": {
+        "none": "Brak",
+        "solid": "Ciągła",
+        "dashed": "Kreskowana",
+        "dotted": "Kropkowana",
+        "double": "Podwójna"
+      },
+      "outlineStyle": {
+        "none": "Brak",
+        "solid": "Ciągła",
+        "dashed": "Kreskowana",
+        "dotted": "Kropkowana",
+        "double": "Podwójna"
+      },
+      "mixBlendMode": {
+        "normal": "Normalny",
+        "multiply": "Mnożenie",
+        "screen": "Ekran",
+        "overlay": "Nakładka",
+        "darken": "Ciemniejsze",
+        "lighten": "Jaśniejsze",
+        "colorDodge": "Rozjaśnianie koloru",
+        "colorBurn": "Ściemnianie koloru",
+        "hardLight": "Ostre światło",
+        "softLight": "Łagodne światło",
+        "difference": "Różnica",
+        "exclusion": "Wykluczenie",
+        "hue": "Barwa",
+        "saturation": "Nasycenie",
+        "color": "Kolor",
+        "luminosity": "Jasność"
+      },
+      "cursor": {
+        "auto": "Automatyczny",
+        "default": "Strzałka",
+        "pointer": "Dłoń",
+        "text": "Tekst",
+        "move": "Przesuwanie",
+        "notAllowed": "Niedozwolone",
+        "help": "Pomoc",
+        "grab": "Chwytanie",
+        "crosshair": "Celownik",
+        "zoomIn": "Powiększanie"
+      },
+      "transformOrigin": {
+        "leftTop": "Lewy górny róg",
+        "centerTop": "Środek górnej krawędzi",
+        "rightTop": "Prawy górny róg",
+        "leftCenter": "Środek lewej krawędzi",
+        "center": "Środek",
+        "rightCenter": "Środek prawej krawędzi",
+        "leftBottom": "Lewy dolny róg",
+        "centerBottom": "Środek dolnej krawędzi",
+        "rightBottom": "Prawy dolny róg"
+      }
+    },
+    "tabs": {
+      "label": "Ustawienia elementu",
+      "content": "Treść",
+      "style": "Styl",
+      "advanced": "Zaawansowane",
+      "noContent": "Ten element nie ma treści do edycji. Jego wygląd ustawisz w zakładce Styl."
+    },
+    "groupSummary": "{count, plural, =0 {nic nie ustawiono} other {ustawiono: #}}",
+    "keywords": {
+      "auto": "auto",
+      "none": "brak",
+      "unitless": "× mnożnik"
+    },
+    "boxModel": {
+      "label": "Model pudełkowy",
+      "hint": "Wpisz wartość lub zmieniaj ją strzałkami (z Shift o 10). Szare liczby pochodzą z podglądu.",
+      "content": "Zawartość",
+      "size": "{width} × {height}",
+      "unknownSize": "rozmiar nieznany",
+      "side": "{layer}: {side}",
+      "invalid": "Tej wartości nie można użyć. Wpisz np. 12, 12px, 1.5rem albo 10%{auto, select, yes {, albo auto} other {}}, w dozwolonym zakresie.",
+      "borderNeedsStyle": "Obramowanie będzie widoczne, gdy wybierzesz jego styl (grupa Obramowanie).",
+      "layers": {
+        "margin": "margines",
+        "border": "obramowanie",
+        "padding": "wypełnienie"
+      }
+    },
+    "gap": {
+      "linked": "Ten sam odstęp wierszy i kolumn",
+      "row": "Odstęp wierszy",
+      "column": "Odstęp kolumn"
+    },
+    "aspectRatio": {
+      "auto": "Automatyczne",
+      "custom": "Własne",
+      "width": "Szerokość proporcji",
+      "height": "Wysokość proporcji"
+    },
+    "corners": {
+      "topLeft": "Lewy górny",
+      "topRight": "Prawy górny",
+      "bottomRight": "Prawy dolny",
+      "bottomLeft": "Lewy dolny"
+    },
+    "shadows": {
+      "add": "Dodaj cień",
+      "item": "Cień {number}",
+      "remove": "Usuń cień {number}",
+      "x": "Przesunięcie w poziomie (px)",
+      "y": "Przesunięcie w pionie (px)",
+      "blur": "Rozmycie (px)",
+      "spread": "Rozciągnięcie (px)",
+      "color": "Kolor",
+      "inset": "Wewnątrz elementu",
+      "none": "Brak cieni."
+    },
+    "filters": {
+      "blur": "Rozmycie (px)",
+      "brightness": "Jasność (%)",
+      "contrast": "Kontrast (%)",
+      "grayscale": "Skala szarości (%)",
+      "hueRotate": "Obrót barwy (°)",
+      "invert": "Odwrócenie (%)",
+      "saturate": "Nasycenie (%)",
+      "sepia": "Sepia (%)",
+      "hint": "Puste pole: bez tego filtra."
+    },
+    "transforms": {
+      "translateX": "Przesunięcie w poziomie",
+      "translateY": "Przesunięcie w pionie",
+      "rotate": "Obrót (°)",
+      "scaleX": "Skala w poziomie (×)",
+      "scaleY": "Skala w pionie (×)",
+      "skewX": "Pochylenie w poziomie (°)",
+      "skewY": "Pochylenie w pionie (°)",
+      "hint": "Puste pole: bez tej transformacji."
+    },
+    "transitions": {
+      "add": "Dodaj przejście",
+      "item": "Przejście {number}",
+      "remove": "Usuń przejście {number}",
+      "property": "Co się zmienia",
+      "duration": "Czas (ms)",
+      "easing": "Przebieg",
+      "delay": "Opóźnienie (ms)",
+      "none": "Brak przejść.",
+      "reducedMotion": "Odwiedzający, którzy ograniczyli animacje w systemie, nie zobaczą przejść.",
+      "properties": {
+        "all": "Wszystko",
+        "opacity": "Krycie",
+        "transform": "Transformacja",
+        "color": "Kolor tekstu",
+        "backgroundColor": "Kolor tła",
+        "borderColor": "Kolor obramowania",
+        "boxShadow": "Cienie",
+        "filter": "Filtry"
+      },
+      "easings": {
+        "ease": "Płynnie",
+        "linear": "Równo",
+        "easeIn": "Przyspieszając",
+        "easeOut": "Zwalniając",
+        "easeInOut": "Przyspieszając i zwalniając"
+      }
+    },
+    "gradient": {
+      "add": "Dodaj gradient",
+      "remove": "Usuń gradient",
+      "kind": "Rodzaj gradientu",
+      "kinds": {
+        "linear": "Liniowy",
+        "radial": "Kołowy"
+      },
+      "angle": "Kąt (°)",
+      "stop": "Kolor {number}",
+      "position": "Pozycja koloru {number} (%)",
+      "addStop": "Dodaj kolor",
+      "removeStop": "Usuń kolor {number}"
+    },
+    "focusHidden": "Fokus z klawiatury jest niewidoczny: zostaw obrys albo pokaż fokus inaczej, np. tłem lub cieniem.",
+    "clipboard": {
+      "title": "Style elementu",
+      "hint": "Wklejenie zastępuje style tego elementu na wszystkich urządzeniach i we wszystkich stanach.",
+      "copy": "Kopiuj style",
+      "paste": "Wklej style",
+      "copied": "Skopiowano style: {block}.",
+      "pasted": "Wklejono style.",
+      "skipped": "Wklejono style. Pominięto właściwości, których ten element nie ma: {properties}.",
+      "empty": "Najpierw skopiuj style innego elementu."
+    },
+    "advanced": {
+      "html": "HTML",
+      "none": "Ten element nie ma ustawień HTML."
+    },
+    "insert": {
+      "action": "Wstaw: {block}",
+      "inside": "Wstawiono {block} do: {anchor}.",
+      "after": "Wstawiono {block} za: {anchor}.",
+      "end": "Wstawiono {block} na końcu strony.",
+      "hint": "Enter wstawia element bez przeciągania: do zaznaczonego kontenera, za zaznaczonym elementem albo na koniec strony."
+    },
+    "move": {
+      "up": "Przesuń w górę",
+      "down": "Przesuń w dół",
+      "out": "Wynieś z kontenera",
+      "into": "Przenieś do kontenera powyżej",
+      "moved": "Przeniesiono {block}: miejsce {position} z {count}."
+    },
+    "a11y": {
+      "previewTitle": "Podgląd strony",
+      "zoom": "Powiększenie podglądu"
     }
   },
   "media": {

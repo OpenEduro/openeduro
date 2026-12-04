@@ -139,3 +139,57 @@ export function contrastOf(
   });
   return ratios.length === THEMES.length ? Math.min(...ratios) : undefined;
 }
+
+/**
+ * Styles copied from one block, pasted onto another (B3): every device and state of the properties the other block
+ * offers, checked again; the properties it does not offer are named, so the editor can say they were left out.
+ */
+export function pasteStyles(
+  copied: Styles,
+  allowed: readonly PropertyName[],
+): { styles: Styles; skipped: PropertyName[] } {
+  const clean = sanitizeStyles(copied);
+  const offered = new Set(allowed);
+  const skipped = new Set<string>();
+  const styles: Styles = {};
+  for (const device of DEVICES) {
+    for (const state of STATES) {
+      const declarations = clean[device]?.[state];
+      if (!declarations) continue;
+      const kept = Object.entries(declarations).filter(([name]) => {
+        if (offered.has(name as PropertyName)) return true;
+        skipped.add(name);
+        return false;
+      });
+      if (kept.length > 0) {
+        // Every kept value was accepted by its property's schema in `sanitizeStyles`.
+        styles[device] = { ...styles[device], [state]: Object.fromEntries(kept) as Declarations };
+      }
+    }
+  }
+  return { styles, skipped: PROPERTY_NAMES.filter((name) => skipped.has(name)) };
+}
+
+const OUTLINE_PROPERTIES: ReadonlySet<string> = new Set([
+  'outlineStyle',
+  'outlineWidth',
+  'outlineColor',
+  'outlineOffset',
+]);
+
+/**
+ * Whether the keyboard focus look a device shows hides the outline with nothing else to show the focus (WCAG 2.4.7):
+ * the outline is removed and the focus look sets nothing besides it (an empty list of shadows shows nothing).
+ */
+export function hidesFocus(styles: Styles, device: Device): boolean {
+  const outline = resolveStyle(styles, device, 'focus', 'outlineStyle')?.value;
+  const width = resolveStyle(styles, device, 'focus', 'outlineWidth')?.value;
+  if (outline !== 'none' && width?.value !== 0) return false;
+  const shown = inheritanceChain(device)
+    .flatMap((inherited) => Object.entries(styles[inherited]?.focus ?? {}))
+    .some(
+      ([name, value]) =>
+        !OUTLINE_PROPERTIES.has(name) && !(Array.isArray(value) && value.length === 0),
+    );
+  return !shown;
+}

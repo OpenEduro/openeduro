@@ -115,7 +115,7 @@ async function lesson(tenantId: string) {
   });
 }
 
-describe("a lesson's media (mockup LessonEditor, ADR 0024)", () => {
+describe("a lesson's media (mockup LessonEditor, ADR 0025)", () => {
   it('attaches a video, replaces it and discards the replaced one when no lesson uses it any more', async () => {
     const tenantId = randomUUID();
     const ids = await media(tenantId);

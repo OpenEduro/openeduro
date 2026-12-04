@@ -1,4 +1,4 @@
-// Browser only: sends files straight to storage or to Bunny with what a server action signed (ADR 0024). The
+// Browser only: sends files straight to storage or to Bunny with what a server action signed (ADR 0025). The
 // credentials never reach the browser; storage refuses a body of another size or type than the one signed.
 import type { UploadTarget } from '@openeduro/files';
 import type { VideoUpload } from '@openeduro/video';

@@ -149,7 +149,7 @@ Grown in the `/dev` prototype without saving; the pages module and the Theme SDK
 
 - [x] **B1. Style foundation.** Five devices (desktop base, inheriting down to tablet and phone and up to wide and ultra-wide), states, one stylesheet compiled per page from checked values, colours with a contrast warning, hiding with a search engine warning (ADR 0020, superseding ADR 0019's rendering).
 - [x] **B2. Elements.** A container with a choice of tag (`section`, `article`, `nav`, `header`, `footer`, `aside`, `div`) and flex or grid layout, headings `h1`–`h6`, rich text with a safe renderer (Puck's own rendering sets stored HTML unsanitised), a quote, a definition list, a divider, a table, an expandable section (`details`), icons, button links with a new tab and `rel`; text edited in place in the preview; a table edited on the page (cells in place, rows and columns added and removed, column widths and row heights per device by dragging, by keyboard or in the panel); a colour picker; heading structure warnings (ADR 0022).
-- [ ] **B3. Style panel.** The Treść · Styl · Zaawansowane tabs of the mockup and every CSS group (layout, spacing, size, position, typography, background, border, effects, transitions and transforms), so that almost every CSS property can be set per device (the developer's request during B2), copying styles; ADR 0019's editor conditions (inserting and moving blocks without dragging, the axe findings).
+- [x] **B3. Style panel.** The Treść · Styl · Zaawansowane tabs of the mockup and every CSS group (layout, spacing, size, position, typography, background, border, effects, transitions and transforms), so that almost every CSS property can be set per device (the developer's request during B2), copying styles; ADR 0019's editor conditions (inserting and moving blocks without dragging, the axe findings). The developer's requests during B3: the box model drawn as in the developer tools, a colour chosen in one row without a HEX field, and the table edited with a "−" in a column's or row's corner and a "+" in the middle of an edge (ADR 0024).
 - [ ] **B4. Classes and custom CSS.** Reusable classes; a block's own CSS (scoped to the block) and the page's global CSS (scoped to the page), parsed against an allowlist (ADR 0020).
 - Moved to their modules: images and video (file storage and the video module, Phase 2), embeds (allowlisted `iframe`, with the video module), forms (funnels and mailing, Phase 4b).
 
@@ -169,7 +169,7 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 
 ### 2.2 Video and files
 
-- [x] **Video module.** Adapter interface with two providers (ADR 0024): the installation's storage (MP4/WebM without adaptive bitrate, the default) and Bunny Stream: resumable direct upload (TUS), status webhooks with signature verification, signed playback, watch hours from the library's statistics. One Bunny library per platform, the creator's own (developer's decision); its keys are sealed with `ENCRYPTION_KEY`.
+- [x] **Video module.** Adapter interface with two providers (ADR 0025): the installation's storage (MP4/WebM without adaptive bitrate, the default) and Bunny Stream: resumable direct upload (TUS), status webhooks with signature verification, signed playback, watch hours from the library's statistics. One Bunny library per platform, the creator's own (developer's decision); its keys are sealed with `ENCRYPTION_KEY`.
 - [x] **File storage** (S3-compatible, SeaweedFS locally): lesson audio and files to download, the logo in the Brand step (ADR 0014), stored videos; signed uploads and downloads, background deletion.
 - [x] **Screens.** `LessonEditor` upload states, `SettingsVideo`; the "Kurs wideo" template in `NewCourse`.
 - Moved (developer's decisions): the creator's own Cloudflare Stream account, captions and moving videos to another provider come with "Video extras" (Phase 7); the hosted edition's "OpenEduro" option and spending cap live in its own repository.
@@ -259,14 +259,14 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 - [ ] **Team.** Basic roles (`SettingsTeam`). Advanced roles and audit are commercial features outside this repository; leave extension points for them. Invitations ask the usage limits extension point for a `seat`, and Better Auth's default caps (100 members, 100 pending invitations per organization) are set for the open-source app (ADR 0018).
 - [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
 - [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required. Ship third-party licence notices, including the LGPL-3.0 notice for libvips (used by sharp).
-- [ ] **Video extras** (from 2.2, ADR 0024): the Cloudflare Stream adapter (the creator's own account), captions, moving existing videos when the provider changes, and a clean-up of uploads that were never finished.
+- [ ] **Video extras** (from 2.2, ADR 0025): the Cloudflare Stream adapter (the creator's own account), captions, moving existing videos when the provider changes, and a clean-up of uploads that were never finished.
 - [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
 
 ---
 
 ## Open items (resolve before the phase that needs them)
 
-- Bunny library per tenant vs shared. Settled in 2.2: one library per platform (ADR 0024).
+- Bunny library per tenant vs shared. Settled in 2.2: one library per platform (ADR 0025).
 - Puck per-device controls feasibility. Settled in 1.9.
 - **Legal:**
   - CLA text (blocks the first external contribution);

@@ -24,7 +24,7 @@ const DELETION_RETRIES = { retryLimit: 24, retryDelaySeconds: 60 * 60, retryBack
 const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
 
 /**
- * Deletes a platform when its scheduled deletion is due (ADR 0015): its files in storage (ADR 0024), the tenant's
+ * Deletes a platform when its scheduled deletion is due (ADR 0015): its files in storage (ADR 0025), the tenant's
  * rows in every installed module, then the organization and the people who belong to no other one. A cancelled or rescheduled deletion leaves the
  * job with nothing to do. The accounts go last, so a failure there rolls the module data back for the retry.
  * The owners are emailed when the deletion is requested and when it is cancelled (ADR 0017).

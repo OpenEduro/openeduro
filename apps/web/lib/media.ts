@@ -9,7 +9,7 @@ const store = globalThis as typeof globalThis & {
   openeduroVideo?: VideoDeps;
 };
 
-/** The installation's file storage (S3_*, ADR 0024), created on first use. */
+/** The installation's file storage (S3_*, ADR 0025), created on first use. */
 export function getStorage(): FileStorage {
   store.openeduroStorage ??= createS3Storage(storageConfigFromEnv());
   return store.openeduroStorage;

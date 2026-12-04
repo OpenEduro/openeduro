@@ -126,7 +126,7 @@ async function saveBunnyAccount(
       provider: 'bunny',
       status: { $ne: 'discarded' },
     });
-    // Earlier videos are played and deleted through the saved library (ADR 0024).
+    // Earlier videos are played and deleted through the saved library (ADR 0025).
     if (inUse > 0) throw new VideoError('library-in-use');
   }
   const keys = Object.fromEntries(
@@ -151,7 +151,7 @@ async function saveBunnyAccount(
 
 /**
  * Saves where new videos go. A Bunny library is checked with its API key and its keys are sealed; keys left empty
- * keep the saved ones. Earlier videos stay at their provider and keep playing (developer's decision, ADR 0024).
+ * keep the saved ones. Earlier videos stay at their provider and keep playing (developer's decision, ADR 0025).
  */
 export async function saveVideoSettings(
   context: TenantContext,

@@ -4,7 +4,7 @@ import { createSecretBox, secretBoxFromEnv } from '../src/index';
 
 const key = () => randomBytes(32);
 
-describe('secret box (ADR 0024: provider keys encrypted at rest)', () => {
+describe('secret box (ADR 0025: provider keys encrypted at rest)', () => {
   it('opens what it sealed for the same context, and never repeats a ciphertext', () => {
     const box = createSecretBox(key());
 

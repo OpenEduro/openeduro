@@ -6,7 +6,7 @@ import type { VideoDeps } from './providers';
 import { purgeDiscardedVideo } from './video';
 
 /**
- * Lesson videos (PLAN 2.2, ADR 0007, 0024): played from the installation's storage, or from the platform's own Bunny
+ * Lesson videos (PLAN 2.2, ADR 0007, 0025): played from the installation's storage, or from the platform's own Bunny
  * Stream library. `deps` are created on first use, so processes that only read the module list need none of them.
  */
 export function videoModule({ deps }: { deps: () => VideoDeps }): ModuleDefinition {

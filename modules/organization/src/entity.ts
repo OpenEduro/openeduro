@@ -25,7 +25,7 @@ export const OrganizationProfile = defineEntity({
     currency: p.string().length(3).nullable(),
     timeZone: p.string().length(64).nullable(),
     brandColor: p.string().length(7).nullable(),
-    /** The logo in the files module (ADR 0024). */
+    /** The logo in the files module (ADR 0025). */
     logoFileId: p.uuid().nullable(),
     setupListHiddenAt: p.datetime().nullable(),
     /** When the scheduled deletion of the platform runs (ADR 0015); null when none is scheduled. */

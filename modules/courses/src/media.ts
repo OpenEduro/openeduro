@@ -6,7 +6,7 @@ import { CourseLesson, CourseLessonFile } from './entity';
 import { CourseError, assertId } from './errors';
 import { LESSON_FILES_MAX } from './rules';
 
-/** A lesson's video, audio and files to download, by their modules' ids (ADR 0024). */
+/** A lesson's video, audio and files to download, by their modules' ids (ADR 0025). */
 export interface LessonMedia {
   videoId: string | null;
   audioFileId: string | null;

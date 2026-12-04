@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Mockup `SettingsVideo` (PLAN 2.2, ADR 0024): where new videos go, the platform's own Bunny library with the webhook
+ * Mockup `SettingsVideo` (PLAN 2.2, ADR 0025): where new videos go, the platform's own Bunny library with the webhook
  * address to paste into Bunny, and the library's watch hours this month. Saving is for owners and admins.
  */
 export default async function VideoSettingsPage() {

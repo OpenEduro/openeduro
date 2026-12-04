@@ -95,7 +95,7 @@ async function uploaded(
   return result.file;
 }
 
-describe('files (ADR 0024)', () => {
+describe('files (ADR 0025)', () => {
   it('uploads an attachment straight to storage and hands out a short-lived download link', async () => {
     const anna = newTenant();
 

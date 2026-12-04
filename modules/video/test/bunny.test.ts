@@ -14,7 +14,7 @@ import { createFakeBunny } from '../src/testing';
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const library = { libraryId: '123456', apiKey: 'a'.repeat(36) };
 
-describe('Bunny Stream signatures (docs.bunny.net, ADR 0007, 0024)', () => {
+describe('Bunny Stream signatures (docs.bunny.net, ADR 0007, 0025)', () => {
   it('signs a TUS upload as sha256(library id + API key + expiry + video id)', () => {
     expect(tusSignature({ ...library, expires: 1_800_000_000, videoId: 'guid-1' })).toBe(
       sha256(`123456${'a'.repeat(36)}1800000000guid-1`),

@@ -62,7 +62,7 @@ export const CourseModule = defineEntity({
 
 /**
  * A lesson of a module, in its module's order. Its video (video module) and audio (files module) are referenced by
- * id: a module never reads another module's tables, and a copy of the course shares them (ADR 0024). Its text content
+ * id: a module never reads another module's tables, and a copy of the course shares them (ADR 0025). Its text content
  * arrives with the page builder.
  */
 export const CourseLesson = defineEntity({

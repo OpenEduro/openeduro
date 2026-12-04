@@ -71,7 +71,7 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
 
 /**
  * The size of an uploaded image, read from its bytes; null when they are not a valid PNG, or not a safe SVG with a
- * size (ADR 0024: a logo is SVG or PNG).
+ * size (ADR 0025: a logo is SVG or PNG).
  */
 export function inspectImage(contentType: string, bytes: Uint8Array): ImageSize | null {
   if (contentType === 'image/png') return pngSize(bytes);

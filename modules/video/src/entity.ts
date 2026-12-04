@@ -24,7 +24,7 @@ export const VideoSettings = defineEntity({
 });
 
 /**
- * The platform's own account at a provider (ADR 0024: one Bunny library per platform). Its keys are sealed with
+ * The platform's own account at a provider (ADR 0025: one Bunny library per platform). Its keys are sealed with
  * ENCRYPTION_KEY; it stays when the platform switches provider, so earlier videos keep playing.
  */
 export const VideoAccount = defineEntity({

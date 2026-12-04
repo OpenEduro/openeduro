@@ -1,5 +1,5 @@
 // `pnpm storage:setup`: creates the S3_BUCKET if it is missing and lets browsers on the app's address upload to it
-// and download from it (bucket CORS, ADR 0024). Run it once per bucket, and again when BETTER_AUTH_URL changes.
+// and download from it (bucket CORS, ADR 0025). Run it once per bucket, and again when BETTER_AUTH_URL changes.
 // S3_CORS_ORIGINS adds more addresses (comma-separated), e.g. a second e2e server.
 import { createS3Storage, storageConfigFromEnv } from '@openeduro/files';
 import { loadRootEnv } from './load-env';

@@ -3,7 +3,7 @@ import { FILE_RULES, cleanFileName, fileTypeFor, multipartPartSize } from '../sr
 
 const MB = 1024 * 1024;
 
-describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0024)', () => {
+describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0025)', () => {
   it("knows each purpose's formats and limits from the mockups", () => {
     expect(Object.keys(FILE_RULES.attachment.types)).toEqual([
       'pdf',

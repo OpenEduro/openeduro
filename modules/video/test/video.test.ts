@@ -117,7 +117,7 @@ function signed(body: string, key = KEYS.readOnlyKey): Headers {
   });
 }
 
-describe('video settings (mockup SettingsVideo, ADR 0024)', () => {
+describe('video settings (mockup SettingsVideo, ADR 0025)', () => {
   it("plays from the installation's storage until a Bunny library is set", async () => {
     const { tenantId } = setup();
 

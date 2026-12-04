@@ -1,5 +1,5 @@
 /**
- * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0024). Browser-safe:
+ * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0025). Browser-safe:
  * the screens check a file before sending it, and the module checks it again.
  */
 export const FILE_PURPOSES = ['attachment', 'audio', 'logo', 'video'] as const;

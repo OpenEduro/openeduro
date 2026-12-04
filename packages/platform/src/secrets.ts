@@ -9,7 +9,7 @@ const PLACEHOLDER = /dev-only|change-?me|example|e2e-only/i;
 type Env = Record<string, string | undefined>;
 
 /**
- * Seals secrets kept in the database (e.g. a creator's video provider keys, ADR 0024) with AES-256-GCM. A value is
+ * Seals secrets kept in the database (e.g. a creator's video provider keys, ADR 0025) with AES-256-GCM. A value is
  * bound to its `context` (e.g. `video-account:<tenant>:apiKey`): one copied to another row, field or platform does
  * not open.
  */

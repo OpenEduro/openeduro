@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { VideoStatus } from './rules';
 
-/** Bunny Stream (docs.bunny.net, checked 2026-12-04; ADR 0007, 0024). */
+/** Bunny Stream (docs.bunny.net, checked 2026-12-04; ADR 0007, 0025). */
 export const BUNNY_API_URL = 'https://video.bunnycdn.com';
 export const BUNNY_TUS_URL = 'https://video.bunnycdn.com/tusupload';
 export const BUNNY_EMBED_URL = 'https://player.mediadelivery.net/embed';

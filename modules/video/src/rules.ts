@@ -1,5 +1,5 @@
 /**
- * Video rules shared by the module and the screens (mockups SettingsVideo and LessonEditor, ADR 0024). Browser-safe.
+ * Video rules shared by the module and the screens (mockups SettingsVideo and LessonEditor, ADR 0025). Browser-safe.
  */
 
 /**

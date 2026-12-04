@@ -20,7 +20,7 @@ export const COURSE_VISIBILITIES = ['public', 'hidden', 'private'] as const;
 export type CourseVisibility = (typeof COURSE_VISIBILITIES)[number];
 
 /**
- * How a new course starts: empty, from the video template (ADR 0024) or as a copy. The certificate template comes
+ * How a new course starts: empty, from the video template (ADR 0025) or as a copy. The certificate template comes
  * with certificates (ADR 0023).
  */
 export const COURSE_STARTS = ['empty', 'video', 'copy'] as const;

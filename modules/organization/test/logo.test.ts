@@ -50,7 +50,7 @@ async function file(tenantId: string, purpose: string, status = 'ready'): Promis
   });
 }
 
-describe('the platform logo (onboarding brand step, ADR 0014, 0024)', () => {
+describe('the platform logo (onboarding brand step, ADR 0014, 0025)', () => {
   it('sets an uploaded logo, replaces it and removes it, discarding the one it no longer uses', async () => {
     const tenantId = randomUUID();
     const first = await file(tenantId, 'logo');

@@ -27,7 +27,8 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0021](0021-job-queue-maintenance.md)                    | Job queue maintenance by the application role                         | Accepted                                              |
 | [0022](0022-builder-elements-and-rich-text.md)           | Builder elements, safe rich text and editing in place                 | Accepted                                              |
 | [0023](0023-courses-search-and-generated-migrations.md)  | Courses, module search and generated migrations                       | Accepted                                              |
-| [0024](0024-video-and-file-storage.md)                   | Video and file storage                                                | Accepted                                              |
+| [0024](0024-builder-style-panel.md)                      | Builder style panel and an accessible editor                          | Accepted                                              |
+| [0025](0025-video-and-file-storage.md)                   | Video and file storage                                                | Accepted                                              |
 
 ## Writing a new ADR
 

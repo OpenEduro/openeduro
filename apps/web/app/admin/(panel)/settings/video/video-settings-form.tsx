@@ -35,7 +35,7 @@ function without(errors: VideoSettingsErrors, field: VideoSettingsField): VideoS
 }
 
 /**
- * The form of mockup `SettingsVideo` with the developer's changes (ADR 0024): the installation's storage or the
+ * The form of mockup `SettingsVideo` with the developer's changes (ADR 0025): the installation's storage or the
  * creator's own Bunny library with its five values; no hosted option, spending cap or Cloudflare. Saved keys are never
  * shown: their fields start empty and keep the saved key when left so.
  */

@@ -65,7 +65,7 @@ export const keyContext = (tenantId: string, key: BunnyKey) =>
 
 /**
  * The platform's Bunny library with its keys opened, or null when it has none, or when its keys no longer open (e.g.
- * after ENCRYPTION_KEY changed): then the creator enters them again (ADR 0024).
+ * after ENCRYPTION_KEY changed): then the creator enters them again (ADR 0025).
  */
 export async function bunnyAccess(
   context: TenantContext,
@@ -162,7 +162,7 @@ function storageAdapter(context: TenantContext, { storage }: VideoDeps): VideoAd
     async remove(video) {
       if (video.fileId) await deleteFile(context, storage, video.fileId);
     },
-    // The pending file goes with the transaction; a part upload left open is an accepted leftover (ADR 0024).
+    // The pending file goes with the transaction; a part upload left open is an accepted leftover (ADR 0025).
     abandon: () => Promise.resolve(),
   };
 }

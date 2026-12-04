@@ -4,7 +4,7 @@ import { tenantProperties, tenantScoped } from '@openeduro/db';
 import { FILE_NAME_MAX_LENGTH } from './rules';
 
 /**
- * A file in storage (ADR 0024), at `tenants/<tenant>/<purpose>/<id>`. It is `pending` until its upload is complete,
+ * A file in storage (ADR 0025), at `tenants/<tenant>/<purpose>/<id>`. It is `pending` until its upload is complete,
  * `ready` once checked, and `discarded` until a background job deletes it from storage.
  */
 export const StoredFile = defineEntity({
