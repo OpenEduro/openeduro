@@ -195,3 +195,27 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - Manual: TC-2.2-09 in `docs/test-cases/2.2-video-files.md`.
 - **Deviations:** none.
 - **Follow-ups:** in development each hot reload of a module's entities opens one more connection pool, as a reload of the first module already did; a restart closes them.
+
+## 2026-12-04 — 2.3b Learning
+
+- **Item:** 2.3b (ADR 0029). Developer's decisions while planning: comments in a module of their own; a lesson with the "90%" rule completes by watching only (no button), a lesson with the "Ukończ" rule by its button; a course is completed when every lesson of its current program is; the email when a lesson opens is left for later; the phase's end-to-end test plays a WebM from storage.
+- **Change:** PR (this branch, `feat/2.3b-student-learning`).
+- **Built:**
+  - `@openeduro/enrolments`: table `lesson_progress` (migration `Migration20261204141826LessonProgress`); release dates in the platform's time zone (`lessonOpensOn`), `lessonAvailability`, `courseProgress`, `recordWatch` (at most 30 seconds per report, within the real time since the previous one at up to 2×, the length from the video module), `completeLesson`/`uncompleteLesson`; completion from the current program; real progress in the creator's student list and the export.
+  - `@openeduro/video`: table `video_watch` (migration `Migration20261204142145VideoWatch`), `recordStoragePlayback`; `watchHours` adds videos played from storage.
+  - `@openeduro/comments` (new): table `lesson_comment` (migration `Migration20261204142338CommentsInit`), adding, listing with a `(createdAt, id)` cursor, deleting (author or the platform's owners and admins), export.
+  - `apps/web`: `StudentHome` with "Kontynuuj" and progress, `StudentCourse` (`/learn/courses/<address>`), `Lesson` (`/learn/courses/<address>/lessons/<id>`) with the player (storage `<video>` or Bunny's embedded player through our own player.js messages), resume, reports, files, audio, the completion button, the module's program, release, no-access and prerequisite states, comments; the creator's preview from the lesson editor ("Podgląd"); the mobile layout with "Kursy" and "Konto"; watch hours for storage-only platforms; `comments` in the data export. The student area's paths stay reserved for the pages module's routing (ADR 0027).
+  - ADR 0029; PLAN 2.3b ticked.
+- **Tests:**
+  - `modules/enrolments/test` (release dates, availability, progress, watching within real time and at 2×, bursts, completion and its change when lessons are added, the row lock), `modules/video/test` (storage watch time), `modules/comments/test` (rules, permissions, paging ties, isolation); `apps/web/lib` (`player-js`, `site-routing`, learning helpers).
+  - E2E: `e2e/learning.spec.ts` (the course page, the button lesson, drip, prerequisite, comments and the creator's preview, resume, mobile) and the phase's journey in `e2e/media.spec.ts` (a course with a video lesson, a student added by hand, the video watched to the end, progress at 100% on the lesson, the course, the home and the creator's student list).
+  - Manual: `docs/test-cases/2.3b-learning.md` TC-2.3b-01 … 08.
+- **Review** (`typescript-reviewer` on the backend; `security-reviewer` and `react-reviewer` on the screens): watch reports could complete a lesson without watching (bounded by real time now); storage watch time counted unchecked seconds; comment paging skipped ties; a course stayed completed after a new lesson. Fixes of the screens' review: see the commits after it.
+- **Deviations:**
+  - No creator name on the cards and the hero; the "Kontynuuj" card appears after the first activity, with a box in the brand colour instead of a thumbnail; the mobile header keeps the platform's name.
+  - "‹ Poprzednia" / "Następna ›" go to neighbouring lessons even when locked (the lesson explains why); a "90%" lesson shows "Obejrzano X%" and "✓ Ukończona" instead of the button; the comment field is a text area; new copy for the preview banner, an empty comment list and a course without access.
+  - player.js is a few messages of our own: the npm package is unmaintained and its licence is not one the licence check knows.
+- **Follow-ups:**
+  - 2.3c: lesson content in the builder, rendered under "O lekcji"; the "Pierwszy kurs" onboarding step.
+  - A lookup of a course by its address in the courses module (the student pages page through the list); `lastActivityAt` in `studentCourses`; progress and comments of deleted lessons are left behind; the creator's student list refreshes a student's completion at their next step.
+  - After merging: run `pnpm db:migrate` (new tables).
