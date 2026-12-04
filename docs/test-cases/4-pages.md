@@ -1,8 +1,8 @@
 # Test cases — 4 Pages module
 
-Manual checks for PLAN item 4 "Pages module" (ADR 0027): the list of pages, a page created from a template, the builder's autosave, publishing and versions, images, the preview of the draft and the search engine fields. Serving pages on the platform's address (with the sitemap and robots rules) comes with the student area's host resolution (PLAN 2.3) and is not covered yet.
+Manual checks for PLAN item 4 "Pages module" (ADR 0027): the list of pages, a page created from a template, the builder's autosave, publishing and versions, images, the preview of the draft, the search engine fields and the published pages on the platform's address.
 
-**Preconditions:** `pnpm db:migrate`, `pnpm storage:setup`, then `pnpm dev`; signed in as `anna@example.com` / `Demo12345!` (the platform owner). Cases marked "EN" are repeated with the panel language set to English ("Moje konto" → "Język panelu").
+**Preconditions:** `pnpm db:migrate`, `pnpm storage:setup`, then `pnpm dev` with `PLATFORM_DOMAIN=localhost:3000` (the platform's address is then `http://<address>.localhost:3000`); signed in as `anna@example.com` / `Demo12345!` (the platform owner). Cases marked "EN" are repeated with the panel language set to English ("Moje konto" → "Język panelu").
 
 ## TC-4-PAGES-01 — The list of pages and its states
 
@@ -137,5 +137,25 @@ Manual checks for PLAN item 4 "Pages module" (ADR 0027): the list of pages, a pa
 
 **Expected result:**
 
-- (1) The preview's title is the SEO title. Once public serving exists (PLAN 2.3): the description, the canonical address, Open Graph, `noindex` and the sitemap without this page.
-- (2) Once public serving exists: JSON-LD `FAQPage` with the question and its answer (check with Google's Rich Results Test).
+- (1) The preview's title is the SEO title. After publishing, the public page has the description, the canonical address and Open Graph, `<meta name="robots" content="noindex, follow">`, and `/sitemap.xml` leaves it out.
+- (2) After publishing, the public page's JSON-LD has `FAQPage` with the question and its answer (check with Google's Rich Results Test).
+
+## TC-4-PAGES-09 — The published page on the platform's address
+
+**Mockup:** `Builder` (what visitors see)
+
+**Steps:**
+
+1. Publish a page at `/oferta`; open `http://<address>.localhost:3000/oferta` in a private window.
+2. Look at the page with the developer tools, a screen reader and Lighthouse (mobile).
+3. Open `/sitemap.xml`, `/robots.txt` and `/_site/oferta` on the same address.
+4. Unpublish the page and reload; then open `/` with no page at `/`; then publish a page at `/` and open `/`.
+5. Schedule the platform's deletion (Ustawienia → Dane) and open the page again; cancel the deletion.
+
+**Expected result:**
+
+- (1) The published version, not the draft; nothing of the panel; works without JavaScript.
+- (2) `<html lang>` is the platform's language, one `main`, no editor code. Lighthouse: Accessibility and SEO 100.
+- (3) The sitemap lists the published, indexable pages; robots allows all but `/admin` and `/api` and points at the sitemap; `/_site/…` is not found.
+- (4) "Nie ma takiej strony" with a link to the home page (status 404). `/` opens the student area until a page has `/`, then shows that page.
+- (5) Not found while the deletion is scheduled; back after cancelling.

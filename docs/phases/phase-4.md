@@ -2,7 +2,7 @@
 
 What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item, newest last.
 
-## 2026-12-04 — Pages module (in progress: public serving waits for 2.3)
+## 2026-12-04 — Pages module
 
 - **Item:** Phase 4, "Pages module", with its screens `PagesList` and `Builder`. Developer's decisions while planning (ADR 0027):
   - the document code in a package;
@@ -12,7 +12,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - addresses of up to three segments, some reserved;
   - `/dev/builder` kept as a sandbox.
 
-  Later the developer decided that public serving waits for 2.3's host resolution.
+  Later the developer decided that public serving waits for 2.3's host resolution; it was added once 2.3a (#33) was merged.
 
 - **Change:** PR (this branch, `feat/4-pages-module`).
 - **Built:**
@@ -37,22 +37,25 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
     - the preview at `/admin/pages/<id>/preview`; page images at `/media/<tenant>/<file>`;
     - `lib/page-seo.ts`: metadata, JSON-LD (with `FAQPage`), sitemap and robots;
     - server actions up to 2 MB; messages in PL and EN.
+    - public pages on the platform's address: `proxy.ts` rewrites `<address>.<PLATFORM_DOMAIN>/<path>` (outside the app's own paths) to `app/(site)/%5Fsite`, which renders the published version with its metadata and JSON-LD, `sitemap.xml`, `robots.txt` and a 404 in the platform's document (`lib/site-routing.ts`, `lib/site.ts`);
+    - 2.3a's routes (`app/learn`, the course students) moved into `(core)` with the merge of main.
   - ADR 0027; CLAUDE.md lists the package.
 - **Tests:**
   - `packages/page-document`: `document.test.ts`, `rich-text.test.ts` (`richTextPlain`).
   - `modules/pages/test`: rules, templates, the module's functions (drafts, conflicts, images, publishing, versions, deletion, list, search, export, isolation of all three tables).
   - `modules/files/test`: JPEG and WebP sizes, the image purpose, `openImage`, `readyImages`.
-  - `apps/web/lib`: `page-forms.test.ts`, `page-seo.test.ts`; `page-builder/sample-page.test.ts` (the sandbox's page passes the save check).
+  - `apps/web/lib`: `page-forms.test.ts`, `page-seo.test.ts`, `site-routing.test.ts`; `page-builder/sample-page.test.ts` (the sandbox's page passes the save check).
   - E2E: `apps/web/e2e/pages.spec.ts`:
     - the list with its dialogs and field errors, search;
     - autosave, publishing, versions, unpublishing;
     - two tabs in conflict;
     - an image uploaded, the preview (`lang`, `noindex`, the image's size and alt) and the image's response headers;
-    - axe on the list, the dialog and the preview.
+    - axe on the list, the dialog and the preview;
+    - the public page on the platform's address: title, description, canonical, Open Graph, `lang`, JSON-LD with the FAQ, no editor code, axe; the sitemap and robots rules; the internal segment refused; 404 once unpublished.
   - The existing builder specs still pass on `/dev/builder`.
 
   The unit and module tests were written first and seen failing; the e2e spec after the screens.
-  - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 08.
+  - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 09.
 
 - **Review** (`security-reviewer`, `typescript-reviewer`); no critical or high security findings.
   - **Fixed:**
@@ -78,10 +81,6 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
     - "Historia wersji" and "Wycofaj publikację" added.
   - The `alt` text is a plain field; editing text in the builder's e2e uses the panel's field (editing in place is covered by the sandbox's spec).
 - **Follow-ups:**
-  - **Pending in this PR, once 2.3a's host resolution is merged:**
-    - the rewrite of the platform's address to `/_site/…`;
-    - the public page route, `sitemap.xml` and `robots.txt`, with their e2e;
-    - then PLAN's "Pages module" is ticked.
   - Theme SDK: the blocks and the editor move from `apps/web/page-builder`.
   - Images: `srcset`; a clean-up of uploads never saved; a Content Security Policy for public pages.
   - `SalesPage`: JSON-LD `Course`.

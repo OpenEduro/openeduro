@@ -216,7 +216,7 @@ Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are
 
 ## Phase 4 — Builder and Theme SDK (weeks 23–38)
 
-- [ ] **Pages module.**
+- [x] **Pages module** (ADR 0027).
   - Puck editor with sections, containers and columns, plus per-device controls (based on the 1.9 result, ADR 0019).
   - From the prototype (ADR 0019):
     - move its code into the module and the Theme SDK, and validate the JSON on save;
@@ -224,11 +224,12 @@ Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are
     - give public pages their own minimal root layout, with the page's `lang`.
   - Search engines (developer's decision in 1.9): canonical URL, Open Graph, structured data (JSON-LD `Course`), a sitemap, images with `alt` and dimensions.
   - Templates, publishing and versioning.
+  - Developer's decisions (ADR 0027): the document's code went to the `@openeduro/page-document` package; the blocks and the editor stay in `apps/web/page-builder` until the Theme SDK; JSON-LD `Course` moved to `SalesPage`, where a page is tied to a course; the image block came with this item; public pages are served on the platform's address through the student area's host resolution (2.3a).
 - [ ] **Theme SDK.**
   - Tokens map to CSS variables.
   - Theme components are registered as Puck blocks, carry version metadata and are isolated from Core UI.
   - In Cloud, only official or verified code themes are allowed.
-- [ ] **Screens.** `PagesList`, `Builder`, `SalesPage`, `LeadMagnet`, `SettingsBrand` (domain, theme, contrast check).
+- [ ] **Screens.** `PagesList`, `Builder`, `SalesPage`, `LeadMagnet`, `SettingsBrand` (domain, theme, contrast check). (`PagesList` and `Builder` shipped with the pages module.)
 
 ## Phase 4b — Funnels (weeks 39–50)
 

@@ -22,7 +22,7 @@ The developer decided six points while planning:
 5. Pages have addresses of up to three segments, some of which are reserved.
 6. `/dev/builder` stays as a sandbox.
 
-Serving pages on the platform's address needs the student area's host resolution (PLAN 2.3, being built in parallel); the developer decided that the public route waits for it.
+Serving pages on the platform's address needs the student area's host resolution (PLAN 2.3, built in parallel); the developer decided that the public route waits for it, and it was added once 2.3a was merged.
 
 ## Decision
 
@@ -145,13 +145,12 @@ Serving pages on the platform's address needs the student area's host resolution
 
 ## Consequences
 
-- **Public serving waits for 2.3's host resolution** (the student area's helper that turns the request's host into its platform, closed while its deletion is scheduled).
-  - On top of it, this module adds a rewrite of the platform's address. Any path outside the reserved first segments goes to an internal `/_site/…` segment, with:
-    - the page route (`/` and the pages' addresses);
-    - `sitemap.xml` and `robots.txt`;
-    - a root layout with the platform's `lang`.
-  - `lib/page-seo.ts` already gives them their content.
-  - The ADR 0026 condition holds there: anything of the platform outside `.oe-page` is positioned with a `z-index` of 1 or more.
+- **Public serving** (added once 2.3a's host resolution was merged):
+  - The proxy rewrites a platform's address (`<address>.<PLATFORM_DOMAIN>/<path>`) to the internal `_site` segment. The app's own first segments (the reserved ones, `_next`) and files other than `robots.txt` and `sitemap.xml` are left alone. The app's own host is not rewritten.
+  - The segment itself is never served: asked for directly, it is not found.
+  - The site finds its platform the way the student area does (`auth.platformOfHost`). A platform waiting for its deletion serves no pages (ADR 0015).
+  - Without a page at `/`, the address opens the student area (`/learn`).
+  - The ADR 0026 condition holds there: the site's document has nothing of the platform outside `.oe-page`.
 - **Accepted after the security review:**
   - **A page image stays in caches for a year.** This holds after its page is unpublished or deleted, and for an image uploaded but never shown. Its address is an unguessable id, and the creator chose to upload it.
   - **The media route has no rate limit of its own.** It is one tenant query and one storage read per request; a CDN or proxy in front limits it.
