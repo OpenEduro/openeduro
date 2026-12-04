@@ -47,6 +47,9 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // A page's draft travels in a server action: up to 1,000,000 bytes of JSON in UTF-8 (ADR 0027), more than the 1 MB
+  // default once encoded.
+  experimental: { serverActions: { bodySizeLimit: '2mb' } },
   transpilePackages: [
     '@openeduro/app',
     '@openeduro/auth',
@@ -56,6 +59,8 @@ const nextConfig: NextConfig = {
     '@openeduro/files',
     '@openeduro/i18n',
     '@openeduro/organization',
+    '@openeduro/page-document',
+    '@openeduro/pages',
     '@openeduro/platform',
     '@openeduro/ui',
     '@openeduro/video',

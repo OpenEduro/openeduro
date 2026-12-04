@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { searchHitHref } from './search-links';
 
 describe('searchHitHref (links of the panel search, ADR 0023)', () => {
+  it('opens a page in the builder', () => {
+    expect(searchHitHref('pages', { kind: 'page', id: 'abc' })).toBe('/admin/pages/abc/edit');
+  });
+
   it('opens a course in its editor', () => {
     expect(searchHitHref('courses', { kind: 'course', id: 'abc' })).toBe('/admin/courses/abc');
   });

@@ -29,7 +29,7 @@ apps/web        Next.js: UI + thin route handlers / server actions. No business 
 apps/worker     pg-boss workers. Imports the same modules as web.
 modules/*       Business modules (courses, products, payments, booking, community, pages, funnels, video, …).
                 Framework-agnostic TypeScript; must not import Next.js.
-packages/*      Shared: db, auth, i18n, ui, design-tokens, theme-sdk, config, testing.
+packages/*      Shared: db, auth, i18n, ui, design-tokens, page-document, theme-sdk, config, testing.
 docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases/
 ```
 
@@ -72,7 +72,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 11. **Security.**
     - Validate all input at the edge with shared schemas.
     - Verify signatures on every webhook (Stripe, Bunny).
-    - Use signed, short-lived URLs for video and files.
+    - Use signed, short-lived URLs for video and files. Exception: page images (files of purpose `image`) are public under `/media`, because published pages show them to anyone (ADR 0027).
     - Never log secrets or personal data.
 12. **Accessibility.** WCAG 2.2 AA:
     - text contrast ≥ 4.5:1;
