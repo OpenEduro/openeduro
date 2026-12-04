@@ -19,6 +19,7 @@
   "dependencies": {
     "@openeduro/auth": "workspace:*",
     "@openeduro/courses": "workspace:*",
+    "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",

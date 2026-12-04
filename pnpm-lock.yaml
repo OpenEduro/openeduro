@@ -551,6 +551,9 @@ importers:
       '@openeduro/courses':
         specifier: workspace:*
         version: link:../../modules/courses
+      '@openeduro/enrolments':
+        specifier: workspace:*
+        version: link:../../modules/enrolments
       '@openeduro/files':
         specifier: workspace:*
         version: link:../../modules/files

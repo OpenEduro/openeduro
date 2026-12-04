@@ -1,0 +1,20 @@
+/**
+ * - `not-found`: no such course (or enrolment) on this platform (RLS hides other platforms' rows);
+ * - `already-enrolled`: the person already has the course, also with expired access ("Ta osoba ma już dostęp do
+ *   kursu.");
+ * - `course-full`: every seat of the course's capacity is taken by a student whose access did not expire;
+ * - `invalid-access`: the end of access is not in the future.
+ */
+export type EnrolmentErrorCode =
+  'not-found' | 'already-enrolled' | 'course-full' | 'invalid-access';
+
+/** An expected refusal; screens show their own translated text for `code`. */
+export class EnrolmentError extends Error {
+  readonly code: EnrolmentErrorCode;
+
+  constructor(code: EnrolmentErrorCode) {
+    super(`Enrolment error: ${code}`);
+    this.name = 'EnrolmentError';
+    this.code = code;
+  }
+}
