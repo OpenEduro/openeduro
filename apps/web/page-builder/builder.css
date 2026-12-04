@@ -1,0 +1,393 @@
+/*
+ * The base look of the page builder's blocks (PLAN 1.10, ADR 0020). Every selector is wrapped in `:where()`, so it has
+ * no specificity: a page's compiled styles (@openeduro/page-document/styles/compile) always win over it, and neither depends on
+ * the order of the stylesheets in the document. Not in a cascade layer, so a layered reset (Tailwind's preflight in
+ * the panel) never overrides it.
+ *
+ * `BASE_LOOK` in blocks.tsx repeats these values for the editor: keep the two in step.
+ *
+ * Colours are the panel's tokens as a stand-in; public pages get the creator's theme (Theme SDK, Phase 4).
+ */
+/*
+ * The page is a stacking context of its own (ADR 0026): a creator's z-index, fixed block or custom CSS stays inside it,
+ * so the platform's own interface outside the page (consent, legal links, sign-in) is never covered by it.
+ */
+.oe-page {
+  isolation: isolate;
+}
+
+:where(.oe-page) {
+  color: var(--text-primary);
+}
+
+:where(.oe-container) {
+  display: block;
+}
+
+:where(.oe-heading) {
+  margin: 0 0 16px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+:where(.oe-text) {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Rich text: paragraphs, lists, quotes and code (@openeduro/page-document/rich-text). */
+:where(.oe-text, .oe-quote blockquote) :where(p, ul, ol, blockquote, pre) {
+  margin: 0 0 0.75em;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ul, ol) {
+  padding-left: 1.5em;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ul) {
+  list-style: disc;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ol) {
+  list-style: decimal;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(blockquote) {
+  padding-left: 1em;
+  border-left: 3px solid var(--border-strong);
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(code, pre) {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(pre) {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-muted);
+}
+
+:where(.oe-text, .oe-quote) :where(a) {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+:where(.oe-quote) {
+  margin: 0 0 16px;
+  padding: 0 0 0 20px;
+  border-left: 4px solid var(--primary);
+  font-size: 20px;
+}
+
+:where(.oe-quote blockquote) {
+  margin: 0;
+  font-style: italic;
+}
+
+:where(.oe-quote figcaption) {
+  margin-top: 8px;
+  font-size: 0.8em;
+  color: var(--text-secondary);
+}
+
+:where(.oe-definitions) {
+  margin: 0 0 16px;
+}
+
+:where(.oe-definitions dt) {
+  font-weight: 600;
+}
+
+/* A description keeps the line breaks typed into it. */
+:where(.oe-definitions dd) {
+  margin: 0 0 8px;
+  white-space: pre-line;
+}
+
+:where(.oe-divider) {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid currentcolor;
+  color: var(--border);
+}
+
+/* A wide table scrolls sideways in its own box rather than widening the page. */
+:where(.oe-table-scroll) {
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+
+:where(.oe-table-scroll:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+:where(.oe-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+/* Cells follow the table's alignment (a style of the block), not the browser's centred headers. */
+:where(.oe-table caption) {
+  margin-bottom: 8px;
+  font-weight: 600;
+  text-align: inherit;
+}
+
+:where(.oe-table) :where(th, td) {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: inherit;
+  vertical-align: top;
+}
+
+:where(.oe-table th) {
+  font-weight: 600;
+  background-color: var(--surface-muted);
+}
+
+:where(.oe-details) {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+:where(.oe-details summary) {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+:where(.oe-details-body) {
+  margin-top: 8px;
+}
+
+:where(.oe-icon) {
+  display: inline-block;
+  font-size: 24px;
+  line-height: 0;
+}
+
+/* A page's image: never wider than its place, keeping its proportions (its size is in the HTML, so nothing shifts). */
+:where(.oe-image) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 16px;
+}
+
+/* An image block without its image yet, shown only in the editor. */
+:where(.oe-image-missing) {
+  width: 100%;
+  min-height: 120px;
+  outline: 2px dashed var(--border-strong);
+}
+
+/* An icon the stored page names wrongly, shown only in the editor. */
+:where(.oe-icon-missing) {
+  width: 1em;
+  height: 1em;
+  outline: 2px dashed var(--border-strong);
+}
+
+:where(.oe-button-row) {
+  margin: 0;
+}
+
+:where(.oe-button) {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 20px;
+  font-size: 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(.oe-button:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* A button without a valid address, shown only in the editor. */
+:where(.oe-button-unlinked) {
+  outline: 2px dashed var(--border-strong);
+  outline-offset: 2px;
+}
+
+/*
+ * The table's own controls in the editor only (table-editor.tsx): buttons to add and remove columns and rows, and
+ * handles over the columns' and rows' edges, all laid over the table and placed by script, so selecting the table
+ * moves nothing.
+ */
+.oe-table-editor,
+.oe-table-editor .oe-table-scroll {
+  position: relative;
+}
+
+/* A "−" in a column's or row's corner and a "+" on an edge: shown where the pointer is, or when focused. */
+.oe-table-control {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+.oe-table-control-remove {
+  border-color: var(--border-strong);
+  background-color: var(--surface);
+  color: var(--danger-foreground);
+}
+
+.oe-table-control[data-oe-shown],
+.oe-table-control:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.oe-table-control[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.oe-table-control[aria-disabled='true'][data-oe-shown] {
+  opacity: 0.5;
+}
+
+.oe-table-control:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oe-table-control {
+    transition: none;
+  }
+}
+
+/* The cell's in-place field (Puck's) takes the cell's whole width, so an empty cell can be clicked too. */
+.oe-table-editor :where(th, td) > [data-puck-overlay-portal] {
+  display: block;
+  min-height: 1.5em;
+}
+
+.oe-table-handle {
+  position: absolute;
+  z-index: 1;
+  background-color: transparent;
+}
+
+.oe-table-handle-column {
+  cursor: col-resize;
+}
+
+.oe-table-handle-row {
+  cursor: row-resize;
+}
+
+.oe-table-handle:hover,
+.oe-table-handle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  background-color: var(--primary);
+}
+
+/* The editor's own chrome (PLAN 1.10 B3). The wrapper only carries settings for Puck's layout. */
+.oe-builder {
+  display: contents;
+}
+
+/* A wider panel for the style groups on a large screen; Puck's own widths apply below. */
+@media (min-width: 1198px) {
+  .oe-builder {
+    --puck-user-sidebar-right-width: 21rem;
+  }
+}
+
+/* Inserting a block from the list without dragging (ADR 0019). */
+.oe-insert-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.oe-insert-action:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.oe-insert-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Puck draws a list item twice (a copy stays behind while it is dragged): the copy gets no second button. */
+[class*='Drawer-draggableBg'] .oe-insert-action {
+  visibility: hidden;
+}
+
+/* Moving a block, in its action bar: like Puck's own actions, with a 24 px target at least (WCAG 2.5.8). */
+.oe-block-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--puck-color-text-inverse);
+  cursor: pointer;
+}
+
+.oe-block-action:hover:not([aria-disabled='true']) {
+  color: var(--puck-color-interactive-inverse-hover);
+}
+
+.oe-block-action[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.54;
+}
+
+.oe-block-action:focus-visible {
+  outline: 2px solid var(--puck-color-focus-ring);
+  outline-offset: -2px;
+}
+
+/*
+ * Puck draws an action bar for a block under the pointer too, only see-through: it would still be read and reached
+ * with Tab. Only the selected block's bar is kept (ADR 0024).
+ */
+[data-puck-overlay]:not([class*='isSelected']) [class*='DraggableComponent-actionsOverlay'] {
+  visibility: hidden;
+}
+
+/* Puck's category titles in the list of blocks, with the contrast text needs (WCAG 1.4.3). */
+button[aria-controls^='puck-drawer-category-'] > div:first-child {
+  color: var(--text-secondary);
+}

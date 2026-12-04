@@ -10,6 +10,7 @@ import {
 } from '@openeduro/files';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
+import { pagesModule } from '@openeduro/pages';
 import {
   createRegistry,
   secretBoxFromEnv,
@@ -45,6 +46,7 @@ export const installedModules: ModuleDefinition[] = [
   enrolmentsModule,
   commentsModule,
   studentWelcomeModule({ auth: authInstance }),
+  pagesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

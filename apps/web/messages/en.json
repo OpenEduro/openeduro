@@ -495,7 +495,8 @@
     "empty": "No results",
     "emptyDescription": "The search covers courses. Students, orders and community posts join once they arrive in the panel.",
     "modules": {
-      "courses": "Courses"
+      "courses": "Courses",
+      "pages": "Pages"
     }
   },
   "settings": {
@@ -1060,7 +1061,13 @@
       "icon": "Icon",
       "iconLabel": "Description for screen readers (empty when the icon is decoration)",
       "newTab": "Open in a new tab",
-      "rel": "Kind of link (SEO)"
+      "rel": "Kind of link (SEO)",
+      "image": "Image",
+      "alt": "Alternative text",
+      "altHint": "Describe what the image shows.",
+      "ogImage": "Sharing image",
+      "ogImageHint": "Shown when someone shares the page, e.g. on Facebook. Ideally 1200 × 630 px.",
+      "noindex": "Hide from search engines"
     },
     "levels": {
       "h1": "Heading 1 (H1)",
@@ -1080,7 +1087,8 @@
       "Table": "Table",
       "Details": "Expandable section",
       "Icon": "Icon",
-      "Button": "Button"
+      "Button": "Button",
+      "Image": "Image"
     },
     "puck": {
       "header-publish": "Publish",
@@ -1259,7 +1267,8 @@
     "categories": {
       "structure": "Structure",
       "text": "Text",
-      "actions": "Actions"
+      "actions": "Actions",
+      "media": "Media"
     },
     "tags": {
       "section": "Section (section)",
@@ -1752,6 +1761,21 @@
         "count": "Line {line}: too many rules (at most {subject}).",
         "complexity": "Line {line}: too complex ({subject})."
       }
+    },
+    "image": {
+      "unavailable": "Images can be uploaded in the page editor.",
+      "size": "{width} × {height} px",
+      "choose": "Choose: {label}",
+      "replace": "Change: {label}",
+      "remove": "Remove: {label}",
+      "uploading": "Uploading… {percent}%",
+      "types": "{types} · max {max}",
+      "uploaded": "Image uploaded.",
+      "decorative": "Decorative image",
+      "decorativeHint": "Only for ornaments with no content: screen readers skip it. Any other image needs alternative text.",
+      "chooseShort": "Choose",
+      "replaceShort": "Change",
+      "removeShort": "Remove"
     }
   },
   "media": {
@@ -1946,5 +1970,137 @@
       "older": "Show older",
       "olderFailed": "Older comments could not be loaded. Please try again."
     }
+  },
+  "pages": {
+    "title": "Pages",
+    "newPage": "+ New page",
+    "close": "Close",
+    "cancel": "Cancel",
+    "counter": "{count}/{max}",
+    "fields": {
+      "name": "Page name",
+      "path": "Address",
+      "pathHint": "E.g. /about or /courses-offer/confidence. A slash / is the home page.",
+      "template": "Template"
+    },
+    "templates": {
+      "blank": {
+        "title": "Blank page",
+        "description": "Start from scratch."
+      },
+      "sales": {
+        "title": "Sales page",
+        "description": "A header with a button, benefits and frequently asked questions."
+      },
+      "about": {
+        "title": "About me",
+        "description": "Who you are and who you work with."
+      }
+    },
+    "create": {
+      "title": "New page",
+      "submit": "Create page",
+      "created": "Page created."
+    },
+    "settings": {
+      "open": "Settings of page {name}",
+      "title": "Settings of page {name}",
+      "save": "Save",
+      "saved": "Page settings saved."
+    },
+    "delete": {
+      "open": "Delete page {name}",
+      "title": "Delete page {name}?",
+      "description": "The page and its versions will be gone for good.",
+      "publishedDescription": "The page is published at {path}: the address will stop working, and the page and its versions will be gone for good.",
+      "confirm": "Delete page",
+      "deleted": "Page {name} deleted."
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "changed": "Published · draft changed"
+    },
+    "notices": {
+      "conflict": "The page changed elsewhere. Load it again.",
+      "notFound": "This page no longer exists.",
+      "invalidDocument": "The page's structure is invalid, so it was not saved.",
+      "invalidImage": "This image does not belong to this page.",
+      "unexpected": "Something went wrong. Try again.",
+      "limit": "Your plan's page limit is reached."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+      "maxLength": "At most {max} characters (now {count}).",
+      "pathFormat": "Up to 3 parts separated by slashes, each only lowercase letters, digits and single hyphens.",
+      "pathReserved": "The platform itself uses this address. Choose another.",
+      "pathTaken": "Another page already has this address.",
+      "invalid": "Invalid value."
+    },
+    "list": {
+      "search": "Search pages…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search by address.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "Create your first page",
+      "emptyDescription": "Start from a sales page template or an “About me” page.",
+      "create": "Create page",
+      "error": "We could not load the data.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}",
+      "limit": "Plan limit reached.",
+      "limitDescription": "Your plan allows {limit, plural, one {# page} other {# pages}} (you have {used}/{limit}). Everything you already have keeps working."
+    },
+    "builder": {
+      "saved": "Saved {when}",
+      "saving": "Saving…",
+      "saveFailed": "Your changes could not be saved.",
+      "retry": "Try again",
+      "preview": "Preview",
+      "publish": "Publish",
+      "publishChanges": "Publish changes",
+      "publishedState": "Published",
+      "unpublish": "Unpublish",
+      "publishFailed": "Publishing could not be changed. Try again.",
+      "publishedNow": "Page published.",
+      "unpublishedNow": "Page unpublished.",
+      "close": "Close the editor",
+      "conflict": {
+        "title": "The page changed elsewhere",
+        "short": "Changed elsewhere",
+        "description": "Someone (or you in another tab) saved this page after it was opened here. Load it again so as not to overwrite those changes.",
+        "reload": "Load again"
+      },
+      "versions": {
+        "open": "Version history",
+        "title": "Version history",
+        "close": "Close",
+        "loading": "Loading versions…",
+        "empty": "The page has not been published yet.",
+        "failed": "The versions could not be loaded. Try again.",
+        "hint": "A restored version goes into the draft; the live page changes only when you publish.",
+        "version": "Version {number}",
+        "live": "live",
+        "restore": "Restore version {number} into the draft",
+        "restoreShort": "Restore"
+      },
+      "closeFailed": "Your changes are not saved, so the editor stays open. Try saving again.",
+      "previewFailed": "Your changes are not saved, so the preview would show an older version. Try again.",
+      "refused": {
+        "invalidDocument": "This change cannot be saved: the page's structure is invalid (e.g. a text too long). Undo or correct it.",
+        "invalidImage": "This change cannot be saved: the image does not belong to this page. Choose it again."
+      }
+    }
+  },
+  "site": {
+    "notFound": "There is no such page",
+    "notFoundHint": "The address may have changed, or the page is no longer published.",
+    "home": "Home page"
   }
 }

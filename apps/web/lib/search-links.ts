@@ -5,6 +5,7 @@ type HitLink = (id: string) => string;
 
 const LINKS = new Map<string, ReadonlyMap<string, HitLink>>([
   ['courses', new Map([['course', (id: string) => `/admin/courses/${encodeURIComponent(id)}`]])],
+  ['pages', new Map([['page', (id: string) => `/admin/pages/${encodeURIComponent(id)}/edit`]])],
 ]);
 
 export function searchHitHref(moduleId: string, hit: { kind: string; id: string }): string | null {

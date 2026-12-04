@@ -1,0 +1,92 @@
+# Phase 4 — Builder and Theme SDK: development log
+
+What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item, newest last.
+
+## 2026-12-04 — Pages module
+
+- **Item:** Phase 4, "Pages module", with its screens `PagesList` and `Builder`. Developer's decisions while planning (ADR 0027):
+  - the document code in a package;
+  - autosave plus publishing with versions;
+  - the image block now;
+  - `Course` structured data with `SalesPage`;
+  - addresses of up to three segments, some reserved;
+  - `/dev/builder` kept as a sandbox.
+
+  Later the developer decided that public serving waits for 2.3's host resolution; it was added once 2.3a (#33) was merged.
+
+- **Change:** PR (this branch, `feat/4-pages-module`).
+- **Built:**
+  - `@openeduro/page-document` (`packages/page-document`):
+    - the builder's document code moved from `apps/web/lib`: styles, custom CSS, classes, rich text, content checks, walk, outline, table edits;
+    - `validateDocument` and `documentImages`/`withImageSizes`;
+    - `richTextPlain`.
+  - `@openeduro/pages` (`modules/pages`):
+    - tables `page`, `page_version` and `page_image`, with RLS (generated migration `PageInit`);
+    - pages from three templates in the platform's language, behind the usage gate;
+    - the draft saved with its revision and checked;
+    - publishing with a compiled stylesheet, keeping 20 versions; restoring a version into the draft; unpublishing;
+    - addresses with reserved segments; deletion releasing the page's images;
+    - search, the data export and the list of published pages.
+  - `@openeduro/files`: the purpose `image` (JPEG, PNG, WebP, sizes from their headers), `readyImages`, `openImage`, `FileStorage.read`.
+  - `apps/web`:
+    - two root layouts: `(core)` for the app (with a catch-all 404) and `(site)` for built pages;
+    - `PagesList` at `/admin/pages`: search, pages, new page / settings / deletion dialogs (a new page's address follows its name until one is typed), the empty, loading, error and limit states;
+    - `Builder` at `/admin/pages/<id>/edit`: autosave, conflict between tabs, publish, unpublish, version history, preview, X;
+    - the Image block and the sharing image (uploaded per page);
+    - the root's SEO title, description, sharing image and noindex;
+    - the preview at `/admin/pages/<id>/preview`; page images at `/media/<tenant>/<file>`;
+    - `lib/page-seo.ts`: metadata, JSON-LD (with `FAQPage`), sitemap and robots;
+    - server actions up to 2 MB; messages in PL and EN.
+    - public pages on the platform's address: `proxy.ts` rewrites `<address>.<PLATFORM_DOMAIN>/<path>` (outside the app's own paths) to `app/(site)/%5Fsite`, which renders the published version with its metadata and JSON-LD, `sitemap.xml`, `robots.txt` and a 404 in the platform's document (`lib/site-routing.ts`, `lib/site.ts`);
+    - 2.3a's routes (`app/learn`, the course students) moved into `(core)` with the merge of main.
+    - asked by the developer after the first build: the new page's address follows its name until the creator types another (`pagePathFromName` in the module's rules, `newPageName`), as a new course's does; a page's settings keep its address when its name changes, so its links keep working.
+  - ADR 0027; CLAUDE.md lists the package.
+- **Tests:**
+  - `packages/page-document`: `document.test.ts`, `rich-text.test.ts` (`richTextPlain`).
+  - `modules/pages/test`: rules, templates, the module's functions (drafts, conflicts, images, publishing, versions, deletion, list, search, export, isolation of all three tables).
+  - `modules/files/test`: JPEG and WebP sizes, the image purpose, `openImage`, `readyImages`.
+  - `apps/web/lib`: `page-forms.test.ts`, `page-seo.test.ts`, `site-routing.test.ts`; `page-builder/sample-page.test.ts` (the sandbox's page passes the save check).
+  - E2E: `apps/web/e2e/pages.spec.ts`:
+    - the list with its dialogs and field errors, the address built from the name, search;
+    - autosave, publishing, versions, unpublishing;
+    - two tabs in conflict;
+    - an image uploaded, the preview (`lang`, `noindex`, the image's size and alt) and the image's response headers;
+    - axe on the list, the dialog and the preview;
+    - the public page on the platform's address: title, description, canonical, Open Graph, `lang`, JSON-LD with the FAQ, no editor code, axe; the sitemap and robots rules; the internal segment refused; 404 once unpublished.
+  - The existing builder specs still pass on `/dev/builder`.
+
+  The unit and module tests were written first and seen failing; the e2e spec after the screens.
+  - Manual: `docs/test-cases/4-pages.md` TC-4-PAGES-01 … 09.
+
+- **Review** (`security-reviewer`, `typescript-reviewer`); no critical or high security findings.
+  - **Fixed:**
+    - security, medium: a page's address was normalized with a regular expression that is quadratic on a long run of slashes, on server action input bounded only by the request size (about 4 s for 100,000 slashes). Normalizing is now linear, reads at most 1000 characters, and the actions refuse longer names and addresses;
+    - images of more than 50 million pixels (within the side limit) are refused; the image action completes only an image's upload;
+    - closing the builder or opening its preview no longer goes ahead with changes that failed to save;
+    - a save whose answer was lost no longer ends in a false conflict: the server's draft is compared first;
+    - a change made while publishing shows as "changes not published"; reloading on purpose (a conflict, a restored version) no longer asks to leave; publishing an unchanged draft again makes no new version.
+  - `/code-review`:
+    - a logo SVG was scanned only in its first megabyte after the image change: a logo is read whole again (security, high: a script past 1 MB passed);
+    - pages were missing from the panel search;
+    - a phone photo's sides ignored its EXIF orientation;
+    - a refused draft (`invalid-document`) left the builder retrying forever: it now says why and lets X leave;
+    - status after publishing is decided by the published revision;
+    - a name of letters that decompose (Hangul) overflowed the search column;
+    - an image completed but not attached was left ready and unowned: both happen in one transaction;
+    - the document's limit is counted in UTF-8 bytes.
+  - The public route (`security-reviewer`):
+    - the internal segment was reachable as `/%5Fsite/…`: it is decoded before the check, on every host;
+    - without `PLATFORM_DOMAIN` (one domain), no host served pages: the app's own host serves them then;
+    - the sitemap and robots routes were rendered when the app was built (and failed without production settings): they are dynamic, and the request is read first.
+  - **Accepted (ADR 0027):** page images stay cached for a year, even after their page is deleted; the media route has no rate limit of its own; members who are not owners or admins can open the builder and the preview; public pages have no cache of their own yet.
+- **Deviations:**
+  - From the mockups:
+    - no "Motyw" or "Wejścia (30 dni)" columns (Theme SDK, analytics in 4b);
+    - Puck's own top bar keeps the page's name and address, with the mockup's actions in it and X at its end;
+    - "Historia wersji" and "Wycofaj publikację" added.
+  - The `alt` text is a plain field; editing text in the builder's e2e uses the panel's field (editing in place is covered by the sandbox's spec).
+- **Follow-ups:**
+  - Theme SDK: the blocks and the editor move from `apps/web/page-builder`.
+  - Images: `srcset`; a clean-up of uploads never saved; a Content Security Policy for public pages.
+  - `SalesPage`: JSON-LD `Course`.
+  - After merging: run `pnpm db:migrate` (new tables), then restart `pnpm dev`.

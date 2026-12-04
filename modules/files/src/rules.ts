@@ -2,7 +2,7 @@
  * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0025). Browser-safe:
  * the screens check a file before sending it, and the module checks it again.
  */
-export const FILE_PURPOSES = ['attachment', 'audio', 'logo', 'video'] as const;
+export const FILE_PURPOSES = ['attachment', 'audio', 'image', 'logo', 'video'] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 export const FILE_STATUSES = ['pending', 'ready', 'discarded'] as const;
@@ -32,6 +32,13 @@ export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
     multipart: false,
   },
   audio: { types: { mp3: 'audio/mpeg' }, maxBytes: 500 * MB, multipart: false },
+  // A page's image (PLAN 4, ADR 0027): shown on public pages, so only formats every browser shows and none that can
+  // hold a script (no SVG).
+  image: {
+    types: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' },
+    maxBytes: 10 * MB,
+    multipart: false,
+  },
   logo: { types: { png: 'image/png', svg: 'image/svg+xml' }, maxBytes: 2 * MB, multipart: false },
   // Played from storage without adaptive bitrate (ADR 0007): only formats browsers play.
   video: {
@@ -67,6 +74,10 @@ export function multipartPartBytes(totalBytes: number, partNumber: number): numb
 
 /** A logo's smallest side in pixels. */
 export const LOGO_MIN_PIXELS = 256;
+/** A page image's largest side in pixels. */
+export const IMAGE_MAX_PIXELS = 20_000;
+/** A page image's most pixels: visitors' browsers decode it whole, whatever its compressed size. */
+export const IMAGE_MAX_AREA = 50_000_000;
 export const FILE_NAME_MAX_LENGTH = 200;
 
 /** The type of `name` for `purpose`, from its extension; null when the purpose does not allow it. */

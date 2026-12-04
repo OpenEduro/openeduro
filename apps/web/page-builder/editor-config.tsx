@@ -1,0 +1,453 @@
+import type { CustomField, RichtextField } from '@puckeditor/core';
+import { ICON_NAMES, type IconName } from './icons';
+import {
+  CONTAINER_TAGS,
+  HEADING_LEVELS,
+  LABELLED_CONTAINER_TAGS,
+  LINK_RELS,
+  MAX_DEFINITIONS,
+  TABLE_LIMITS,
+  type ContainerTag,
+  type HeadingLevel,
+  plainText,
+} from '@openeduro/page-document/content';
+import type { Device } from '@openeduro/page-document/styles/devices';
+import type { Styles } from '@openeduro/page-document/styles/model';
+import {
+  GROUP_PROPERTIES,
+  type PropertyName,
+  type StyleGroup,
+} from '@openeduro/page-document/styles/properties';
+import type { Sides } from '@openeduro/page-document/styles/values';
+import { BASE_LOOK, renderConfig, type BlockType, type BuilderConfig } from './blocks';
+import { AreaLabelField } from './editor-fields';
+import { ClassPicker, ClassesManager } from './classes-fields';
+import { BlockCssField, PageCssField } from './custom-css-field';
+import { StylesField } from './styles/style-panel';
+import { DecorativeField, ImageField } from './image-field';
+import { EditableTable } from './table-editor';
+
+type FieldLabel =
+  | 'text'
+  | 'level'
+  | 'label'
+  | 'href'
+  | 'title'
+  | 'description'
+  | 'tag'
+  | 'quote'
+  | 'source'
+  | 'items'
+  | 'term'
+  | 'definition'
+  | 'caption'
+  | 'headerRow'
+  | 'headerColumn'
+  | 'rows'
+  | 'cells'
+  | 'cell'
+  | 'summary'
+  | 'open'
+  | 'icon'
+  | 'iconLabel'
+  | 'newTab'
+  | 'rel'
+  | 'image'
+  | 'alt'
+  | 'altHint'
+  | 'ogImage'
+  | 'ogImageHint'
+  | 'noindex';
+
+/** Labels of the editor, from `web.builder`. */
+export type BuilderLabel =
+  | `blocks.${BlockType}`
+  | `categories.${'structure' | 'text' | 'media' | 'actions'}`
+  | `fields.${FieldLabel}`
+  | `levels.${HeadingLevel}`
+  | `tags.${ContainerTag}`
+  | `rels.${(typeof LINK_RELS)[number]}`
+  | `icons.${IconName}`
+  | 'yes'
+  | 'no';
+export type Translate = (key: BuilderLabel) => string;
+
+/** The style properties of some groups (ADR 0024). */
+const groups = (...names: StyleGroup[]): PropertyName[] =>
+  names.flatMap((group) => GROUP_PROPERTIES[group]);
+
+/** What every block offers: hiding, its place in a container, its box, background, border, effects and motion. */
+const COMMON_STYLES: readonly PropertyName[] = [
+  'display',
+  ...groups(
+    'child',
+    'spacing',
+    'size',
+    'position',
+    'background',
+    'border',
+    'effects',
+    'transforms',
+    'transitions',
+  ),
+];
+const TEXT_STYLES = [...COMMON_STYLES, ...groups('typography')];
+
+/**
+ * The style properties each kind of block offers (PLAN 1.10 B3): a container lays out its children, text blocks
+ * have typography, a table sizes its columns and rows; an icon and a divider only take a size or a colour.
+ */
+export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
+  Container: [...TEXT_STYLES, ...groups('layout')],
+  Heading: TEXT_STYLES,
+  Text: TEXT_STYLES,
+  Quote: TEXT_STYLES,
+  DefinitionList: TEXT_STYLES,
+  Divider: [...COMMON_STYLES, 'color'],
+  Table: [...TEXT_STYLES, ...groups('table')],
+  Details: TEXT_STYLES,
+  Icon: [...COMMON_STYLES, 'fontSize', 'color'],
+  Button: TEXT_STYLES,
+  Image: COMMON_STYLES,
+};
+
+/** The slot a container keeps its children in (`block-moves.ts`). */
+export const slotOf = (type: string): string | undefined =>
+  type === 'Container' || type === 'Details' ? 'items' : undefined;
+
+const stylesField = (block: BlockType): CustomField<Styles> => ({
+  type: 'custom',
+  render: ({ value, onChange }) => (
+    <StylesField
+      properties={STYLE_PROPERTIES[block]}
+      base={BASE_LOOK[block]}
+      value={value}
+      onChange={onChange}
+    />
+  ),
+});
+
+/** A block's classes and its own CSS per device (B4, ADR 0026): every block has them, on "Zaawansowane". */
+const classesField: CustomField<string[] | undefined> = {
+  type: 'custom',
+  render: ({ value, onChange }) => <ClassPicker value={value} onChange={onChange} />,
+};
+const cssField: CustomField<Partial<Record<Device, string>> | undefined> = {
+  type: 'custom',
+  render: ({ value, onChange }) => <BlockCssField value={value} onChange={onChange} />,
+};
+
+const areaLabelField: CustomField<string> = {
+  type: 'custom',
+  render: ({ value, onChange }) => <AreaLabelField value={value} onChange={onChange} />,
+};
+
+/**
+ * Rich text without headings, alignment or rules: those are blocks and styles of their own (ADR 0022). A link opens
+ * in the same tab and carries no `rel` unless the stored text says so; the allowlist adds `noopener noreferrer` to
+ * a new tab (tiptap's default is a new tab with `nofollow`).
+ */
+const richTextField = (label: string): RichtextField => ({
+  type: 'richtext',
+  label,
+  contentEditable: true,
+  options: {
+    heading: false,
+    textAlign: false,
+    horizontalRule: false,
+    link: { HTMLAttributes: { target: null, rel: null } },
+  },
+});
+
+const px = (value: number) => ({ value, unit: 'px' as const });
+const padding = (all: number): Sides => ({
+  top: px(all),
+  right: px(all),
+  bottom: px(all),
+  left: px(all),
+});
+
+/**
+ * The editor's configuration (PLAN 1.9 and 1.10, ADR 0019, 0020 and 0022): the blocks' rendering plus their fields,
+ * labels, defaults and the categories of the block list. Text shown on the page is edited in place in the preview
+ * (`contentEditable`); styles are edited in the panel. Only the editor imports it, so the fields and Puck's editor
+ * stay out of the public page.
+ */
+export function editorConfig(t: Translate): BuilderConfig {
+  const { root, components } = renderConfig();
+  const yesNo = (label: string) => ({
+    type: 'radio' as const,
+    label,
+    options: [
+      { label: t('no'), value: false },
+      { label: t('yes'), value: true },
+    ],
+  });
+  return {
+    root: {
+      ...root,
+      fields: {
+        title: { type: 'text', label: t('fields.title') },
+        description: { type: 'textarea', label: t('fields.description') },
+        // The page's classes and its own CSS (B4).
+        classes: {
+          type: 'custom',
+          render: ({ value, onChange }) => <ClassesManager value={value} onChange={onChange} />,
+        },
+        css: {
+          type: 'custom',
+          render: ({ value, onChange }) => <PageCssField value={value} onChange={onChange} />,
+        },
+        // Search engines and sharing (PLAN 4).
+        ogImage: {
+          type: 'custom',
+          render: ({ value, onChange }) => (
+            <ImageField
+              label={t('fields.ogImage')}
+              hint={t('fields.ogImageHint')}
+              value={value}
+              onChange={onChange}
+            />
+          ),
+        },
+        noindex: yesNo(t('fields.noindex')),
+      },
+    },
+    categories: {
+      structure: {
+        title: t('categories.structure'),
+        components: ['Container', 'Details', 'Divider'],
+      },
+      text: {
+        title: t('categories.text'),
+        components: ['Heading', 'Text', 'Quote', 'DefinitionList', 'Table'],
+      },
+      media: { title: t('categories.media'), components: ['Image'] },
+      actions: { title: t('categories.actions'), components: ['Button', 'Icon'] },
+    },
+    components: {
+      Container: {
+        ...components.Container,
+        label: t('blocks.Container'),
+        fields: {
+          tag: {
+            type: 'select',
+            label: t('fields.tag'),
+            options: CONTAINER_TAGS.map((tag) => ({ label: t(`tags.${tag}`), value: tag })),
+          },
+          label: areaLabelField,
+          styles: stylesField('Container'),
+          classes: classesField,
+          css: cssField,
+          items: { type: 'slot' },
+        },
+        // Only a landmark is named (`containerLabel`); the field is offered only there.
+        resolveFields: ({ props }, { fields }) => {
+          if (LABELLED_CONTAINER_TAGS.some((tag) => tag === props.tag)) return fields;
+          return Object.fromEntries(
+            Object.entries(fields).filter(([name]) => name !== 'label'),
+          ) as typeof fields;
+        },
+        defaultProps: {
+          tag: 'section',
+          label: '',
+          styles: { desktop: { normal: { padding: padding(40) } } },
+          items: [],
+        },
+      },
+      Heading: {
+        ...components.Heading,
+        label: t('blocks.Heading'),
+        fields: {
+          text: { type: 'text', label: t('fields.text'), contentEditable: true },
+          level: {
+            type: 'select',
+            label: t('fields.level'),
+            options: HEADING_LEVELS.map((level) => ({ label: t(`levels.${level}`), value: level })),
+          },
+          styles: stylesField('Heading'),
+          classes: classesField,
+          css: cssField,
+        },
+        // A new heading is smaller on the phone, as in 1.9.
+        defaultProps: {
+          text: '',
+          level: 'h2',
+          styles: { mobile: { normal: { fontSize: px(26) } } },
+        },
+      },
+      Text: {
+        ...components.Text,
+        label: t('blocks.Text'),
+        fields: {
+          text: richTextField(t('fields.text')),
+          styles: stylesField('Text'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { text: '', styles: {} },
+      },
+      Quote: {
+        ...components.Quote,
+        label: t('blocks.Quote'),
+        fields: {
+          quote: richTextField(t('fields.quote')),
+          source: { type: 'text', label: t('fields.source'), contentEditable: true },
+          styles: stylesField('Quote'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { quote: '', source: '', styles: {} },
+      },
+      DefinitionList: {
+        ...components.DefinitionList,
+        label: t('blocks.DefinitionList'),
+        fields: {
+          items: {
+            type: 'array',
+            label: t('fields.items'),
+            max: MAX_DEFINITIONS,
+            arrayFields: {
+              term: { type: 'text', label: t('fields.term'), contentEditable: true },
+              description: {
+                type: 'textarea',
+                label: t('fields.definition'),
+                contentEditable: true,
+              },
+            },
+            defaultItemProps: { term: '', description: '' },
+            getItemSummary: (item) => plainText(item?.term) || t('fields.term'),
+          },
+          styles: stylesField('DefinitionList'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { items: [], styles: {} },
+      },
+      Divider: {
+        ...components.Divider,
+        label: t('blocks.Divider'),
+        fields: { styles: stylesField('Divider'), classes: classesField, css: cssField },
+        defaultProps: { styles: {} },
+      },
+      Table: {
+        ...components.Table,
+        // Cells and caption edited in place, rows and columns added and sized on the page (table-editor.tsx).
+        render: (props) => <EditableTable {...props} />,
+        label: t('blocks.Table'),
+        fields: {
+          caption: {
+            type: 'text',
+            label: t('fields.caption'),
+            contentEditable: true,
+            placeholder: t('fields.caption'),
+          },
+          headerRow: yesNo(t('fields.headerRow')),
+          headerColumn: yesNo(t('fields.headerColumn')),
+          rows: {
+            type: 'array',
+            label: t('fields.rows'),
+            max: TABLE_LIMITS.rows,
+            arrayFields: {
+              cells: {
+                type: 'array',
+                label: t('fields.cells'),
+                max: TABLE_LIMITS.columns,
+                arrayFields: {
+                  text: { type: 'text', label: t('fields.cell'), contentEditable: true },
+                },
+                defaultItemProps: { text: '' },
+                getItemSummary: (cell) => plainText(cell?.text) || t('fields.cell'),
+              },
+            },
+            defaultItemProps: { cells: [{ text: '' }, { text: '' }] },
+            // A stored page is untrusted: a row may lack its cells.
+            getItemSummary: (row) =>
+              (Array.isArray(row?.cells) ? row.cells : [])
+                .map((cell) => plainText(cell?.text))
+                .filter(Boolean)
+                .join(' · ') || t('fields.rows'),
+          },
+          styles: stylesField('Table'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: {
+          caption: '',
+          headerRow: true,
+          headerColumn: false,
+          rows: [{ cells: [{ text: '' }, { text: '' }] }, { cells: [{ text: '' }, { text: '' }] }],
+          styles: {},
+        },
+      },
+      Details: {
+        ...components.Details,
+        label: t('blocks.Details'),
+        fields: {
+          summary: { type: 'text', label: t('fields.summary'), contentEditable: true },
+          open: yesNo(t('fields.open')),
+          styles: stylesField('Details'),
+          classes: classesField,
+          css: cssField,
+          items: { type: 'slot' },
+        },
+        defaultProps: { summary: '', open: false, styles: {}, items: [] },
+      },
+      Icon: {
+        ...components.Icon,
+        label: t('blocks.Icon'),
+        fields: {
+          icon: {
+            type: 'select',
+            label: t('fields.icon'),
+            options: ICON_NAMES.map((name) => ({ label: t(`icons.${name}`), value: name })),
+          },
+          label: { type: 'text', label: t('fields.iconLabel') },
+          styles: stylesField('Icon'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { icon: 'star', label: '', styles: {} },
+      },
+      Button: {
+        ...components.Button,
+        label: t('blocks.Button'),
+        fields: {
+          label: { type: 'text', label: t('fields.label'), contentEditable: true },
+          href: { type: 'text', label: t('fields.href') },
+          newTab: yesNo(t('fields.newTab')),
+          rel: {
+            type: 'checkbox',
+            label: t('fields.rel'),
+            options: LINK_RELS.map((rel) => ({ label: t(`rels.${rel}`), value: rel })),
+          },
+          styles: stylesField('Button'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { label: '', href: '', newTab: false, rel: [], styles: {} },
+      },
+      Image: {
+        ...components.Image,
+        label: t('blocks.Image'),
+        fields: {
+          image: {
+            type: 'custom',
+            render: ({ value, onChange }) => (
+              <ImageField label={t('fields.image')} value={value} onChange={onChange} />
+            ),
+          },
+          alt: { type: 'textarea', label: t('fields.alt'), placeholder: t('fields.altHint') },
+          decorative: {
+            type: 'custom',
+            render: ({ value, onChange }) => <DecorativeField value={value} onChange={onChange} />,
+          },
+          styles: stylesField('Image'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { image: null, alt: '', decorative: false, styles: {} },
+      },
+    },
+  };
+}

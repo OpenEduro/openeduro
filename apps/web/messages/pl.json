@@ -495,7 +495,8 @@
     "empty": "Brak wyników",
     "emptyDescription": "Wyszukiwanie obejmuje kursy. Kursanci, zamówienia i posty społeczności dojdą, gdy pojawią się w panelu.",
     "modules": {
-      "courses": "Kursy"
+      "courses": "Kursy",
+      "pages": "Strony"
     }
   },
   "settings": {
@@ -1060,7 +1061,13 @@
       "icon": "Ikona",
       "iconLabel": "Opis dla czytników (puste, gdy ikona jest ozdobą)",
       "newTab": "Otwórz w nowej karcie",
-      "rel": "Rodzaj linku (SEO)"
+      "rel": "Rodzaj linku (SEO)",
+      "image": "Obraz",
+      "alt": "Tekst alternatywny",
+      "altHint": "Opisz, co widać na obrazie.",
+      "ogImage": "Obraz do udostępniania",
+      "ogImageHint": "Widać go, gdy ktoś udostępni stronę, np. na Facebooku. Najlepiej 1200 × 630 px.",
+      "noindex": "Ukryj przed wyszukiwarkami"
     },
     "levels": {
       "h1": "Nagłówek 1 (H1)",
@@ -1080,7 +1087,8 @@
       "Table": "Tabela",
       "Details": "Rozwijana sekcja",
       "Icon": "Ikona",
-      "Button": "Przycisk"
+      "Button": "Przycisk",
+      "Image": "Obraz"
     },
     "puck": {
       "header-publish": "Opublikuj",
@@ -1259,7 +1267,8 @@
     "categories": {
       "structure": "Struktura",
       "text": "Tekst",
-      "actions": "Akcje"
+      "actions": "Akcje",
+      "media": "Media"
     },
     "tags": {
       "section": "Sekcja (section)",
@@ -1752,6 +1761,21 @@
         "count": "Linia {line}: za dużo reguł (najwięcej {subject}).",
         "complexity": "Linia {line}: zbyt złożone ({subject})."
       }
+    },
+    "image": {
+      "unavailable": "Obrazy można wgrywać w edytorze stron.",
+      "size": "{width} × {height} px",
+      "choose": "Wybierz: {label}",
+      "replace": "Zmień: {label}",
+      "remove": "Usuń: {label}",
+      "uploading": "Wysyłanie… {percent}%",
+      "types": "{types} · maks. {max}",
+      "uploaded": "Wgrano obraz.",
+      "decorative": "Obraz dekoracyjny",
+      "decorativeHint": "Tylko dla ozdób bez treści: czytnik ekranu go pominie. Inny obraz potrzebuje tekstu alternatywnego.",
+      "chooseShort": "Wybierz",
+      "replaceShort": "Zmień",
+      "removeShort": "Usuń"
     }
   },
   "media": {
@@ -1946,5 +1970,137 @@
       "older": "Pokaż starsze",
       "olderFailed": "Nie udało się wczytać starszych komentarzy. Spróbuj ponownie."
     }
+  },
+  "pages": {
+    "title": "Strony",
+    "newPage": "+ Nowa strona",
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "counter": "{count}/{max}",
+    "fields": {
+      "name": "Nazwa strony",
+      "path": "Adres",
+      "pathHint": "Np. /o-mnie albo /kursy/pewnosc-siebie. Ukośnik / to strona główna.",
+      "template": "Szablon"
+    },
+    "templates": {
+      "blank": {
+        "title": "Pusta strona",
+        "description": "Zaczynasz od zera."
+      },
+      "sales": {
+        "title": "Strona sprzedażowa",
+        "description": "Nagłówek z przyciskiem, korzyści i najczęstsze pytania."
+      },
+      "about": {
+        "title": "O mnie",
+        "description": "Kim jesteś i z kim pracujesz."
+      }
+    },
+    "create": {
+      "title": "Nowa strona",
+      "submit": "Utwórz stronę",
+      "created": "Utworzono stronę."
+    },
+    "settings": {
+      "open": "Ustawienia strony {name}",
+      "title": "Ustawienia strony {name}",
+      "save": "Zapisz",
+      "saved": "Zapisano ustawienia strony."
+    },
+    "delete": {
+      "open": "Usuń stronę {name}",
+      "title": "Usunąć stronę {name}?",
+      "description": "Strona i jej wersje znikną na zawsze.",
+      "publishedDescription": "Strona jest opublikowana pod adresem {path}: adres przestanie działać, a strona i jej wersje znikną na zawsze.",
+      "confirm": "Usuń stronę",
+      "deleted": "Usunięto stronę {name}."
+    },
+    "status": {
+      "draft": "Szkic",
+      "published": "Opublikowana",
+      "changed": "Opublikowana · zmiany w szkicu"
+    },
+    "notices": {
+      "conflict": "Strona zmieniła się w innym miejscu. Wczytaj ją ponownie.",
+      "notFound": "Nie ma już tej strony.",
+      "invalidDocument": "Strona ma nieprawidłową budowę i nie została zapisana.",
+      "invalidImage": "Ten obraz nie należy do tej strony.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+      "limit": "Osiągnięto limit stron w planie."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "pathFormat": "Do 3 części oddzielonych ukośnikiem; w każdej tylko małe litery, cyfry i pojedyncze myślniki.",
+      "pathReserved": "Tego adresu używa sama platforma. Wybierz inny.",
+      "pathTaken": "Ten adres ma już inna strona.",
+      "invalid": "Nieprawidłowa wartość."
+    },
+    "list": {
+      "search": "Szukaj strony…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po adresie.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Utwórz pierwszą stronę",
+      "emptyDescription": "Zacznij od szablonu strony sprzedażowej albo strony „O mnie”.",
+      "create": "Utwórz stronę",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}",
+      "limit": "Osiągnięto limit planu.",
+      "limitDescription": "Twój plan pozwala na {limit, plural, one {# stronę} few {# strony} many {# stron} other {# strony}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+    },
+    "builder": {
+      "saved": "Zapisano {when}",
+      "saving": "Zapisywanie…",
+      "saveFailed": "Nie udało się zapisać zmian.",
+      "retry": "Spróbuj ponownie",
+      "preview": "Podgląd",
+      "publish": "Opublikuj",
+      "publishChanges": "Opublikuj zmiany",
+      "publishedState": "Opublikowana",
+      "unpublish": "Wycofaj publikację",
+      "publishFailed": "Nie udało się zmienić publikacji. Spróbuj ponownie.",
+      "publishedNow": "Opublikowano stronę.",
+      "unpublishedNow": "Wycofano publikację strony.",
+      "close": "Zamknij edytor",
+      "conflict": {
+        "title": "Strona zmieniła się w innym miejscu",
+        "short": "Zmieniona gdzie indziej",
+        "description": "Ktoś (albo Ty w innej karcie) zapisał tę stronę po jej otwarciu tutaj. Wczytaj ją ponownie, żeby nie nadpisać tamtych zmian.",
+        "reload": "Wczytaj ponownie"
+      },
+      "versions": {
+        "open": "Historia wersji",
+        "title": "Historia wersji",
+        "close": "Zamknij",
+        "loading": "Wczytywanie wersji…",
+        "empty": "Strona nie była jeszcze publikowana.",
+        "failed": "Nie udało się wczytać wersji. Spróbuj ponownie.",
+        "hint": "Przywrócona wersja trafia do szkicu; strona na żywo zmieni się dopiero po publikacji.",
+        "version": "Wersja {number}",
+        "live": "na żywo",
+        "restore": "Przywróć wersję {number} do szkicu",
+        "restoreShort": "Przywróć"
+      },
+      "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
+      "previewFailed": "Zmiany nie są zapisane, więc podgląd pokazałby starszą wersję. Spróbuj ponownie.",
+      "refused": {
+        "invalidDocument": "Tej zmiany nie da się zapisać: strona ma nieprawidłową budowę (np. za długi tekst). Cofnij ją albo popraw.",
+        "invalidImage": "Tej zmiany nie da się zapisać: obraz nie należy do tej strony. Wybierz go ponownie."
+      }
+    }
+  },
+  "site": {
+    "notFound": "Nie ma takiej strony",
+    "notFoundHint": "Adres mógł się zmienić albo strona nie jest już publikowana.",
+    "home": "Strona główna"
   }
 }

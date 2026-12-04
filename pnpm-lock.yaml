@@ -229,6 +229,12 @@ importers:
       '@openeduro/organization':
         specifier: workspace:*
         version: link:../../modules/organization
+      '@openeduro/page-document':
+        specifier: workspace:*
+        version: link:../../packages/page-document
+      '@openeduro/pages':
+        specifier: workspace:*
+        version: link:../../modules/pages
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -247,15 +253,9 @@ importers:
       '@uppy/tus':
         specifier: 6.0.1
         version: 6.0.1(@uppy/core@6.3.2)
-      css-tree:
-        specifier: 3.2.1
-        version: 3.2.1
       geist:
         specifier: ^1.9.2
         version: 1.9.2(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
-      htmlparser2:
-        specifier: ^12.0.0
-        version: 12.0.0
       lucide-react:
         specifier: ^1.86.0
         version: 1.86.0(@types/react@19.3.3)(react@19.3.1)
@@ -293,9 +293,6 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
-      '@types/css-tree':
-        specifier: ^3.2.0
-        version: 3.2.0
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4
@@ -549,6 +546,49 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  modules/pages:
+    dependencies:
+      '@mikro-orm/core':
+        specifier: ^7.2.13
+        version: 7.2.13
+      '@mikro-orm/migrations':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/postgresql':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@openeduro/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@openeduro/files':
+        specifier: workspace:*
+        version: link:../files
+      '@openeduro/page-document':
+        specifier: workspace:*
+        version: link:../../packages/page-document
+      '@openeduro/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@openeduro/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@openeduro/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   modules/video:
     dependencies:
       '@mikro-orm/core':
@@ -612,6 +652,9 @@ importers:
       '@openeduro/organization':
         specifier: workspace:*
         version: link:../../modules/organization
+      '@openeduro/pages':
+        specifier: workspace:*
+        version: link:../../modules/pages
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../platform
@@ -813,6 +856,49 @@ importers:
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/page-document:
+    dependencies:
+      '@openeduro/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      css-tree:
+        specifier: 3.2.1
+        version: 3.2.1
+      htmlparser2:
+        specifier: ^12.0.0
+        version: 12.0.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@openeduro/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/css-tree':
+        specifier: ^3.2.0
+        version: 3.2.0
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: ~6.0.3
         version: 6.0.3

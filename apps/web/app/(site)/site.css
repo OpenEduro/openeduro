@@ -1,0 +1,17 @@
+/*
+ * The minimal base of pages built with the page builder (PLAN 4, ADR 0019): no panel styles and no Tailwind, only a
+ * readable default the page's own styles build on. The colours are the panel's tokens until the Theme SDK gives the
+ * creator's theme.
+ */
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
