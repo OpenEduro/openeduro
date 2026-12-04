@@ -342,6 +342,44 @@ test.describe('the editor', () => {
     await expect(background.getByRole('textbox', { name: /HEX/ })).toHaveCount(0);
   });
 
+  test('previews a colour while it is being picked, and saves it once, when the picker closes', async ({
+    page,
+  }) => {
+    await select(page, 'button');
+    await openStyles(page, 'Tło');
+    const picker = field(page, 'Kolor tła').getByLabel('Kolor tła: Wybierz kolor');
+    const button = preview(page).getByRole('link', { name: 'Dołącz za 497 zł' });
+    const published = async () => {
+      await page.getByRole('button', { name: 'Opublikuj' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Opublikowana strona (JSON)' });
+      const json = (await dialog.textContent()) ?? '';
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      return json;
+    };
+
+    // Dragging in the browser's picker: an input event for every colour it passes, then one change when it closes.
+    await picker.evaluate((input: HTMLInputElement) => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      for (const color of ['#be123c', '#15803d', '#0369a1']) {
+        setValue?.call(input, color);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    // The preview follows the picker; the page itself is not changed while it moves (the developer saw lag).
+    await expect(button).toHaveCSS('background-color', 'rgb(3, 105, 161)');
+    expect(await published()).not.toContain('#0369a1');
+
+    await picker.evaluate((input: HTMLInputElement) => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(button).toHaveCSS('background-color', 'rgb(3, 105, 161)');
+    expect(await published()).toContain('"backgroundColor":"#0369a1"');
+
+    await page.getByRole('button', { name: 'Cofnij' }).click();
+    await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  });
+
   test('changes one side of the padding and keeps the others from the base look', async ({
     page,
   }) => {
@@ -470,6 +508,12 @@ test.describe('the editor', () => {
     await page.keyboard.press('Enter');
     await expect(table.getByRole('row')).toHaveCount(5);
     await expect(addRow).toBeFocused();
+    // The buttons are one toolbar: one stop for Tab, the arrow keys, Home and End between them.
+    const toolbar = preview(page).getByRole('toolbar', { name: 'Wiersze i kolumny tabeli' });
+    await page.keyboard.press('Home');
+    await expect(toolbar.getByRole('button', { name: 'Wstaw kolumnę na początku' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(toolbar.getByRole('button', { name: 'Wstaw kolumnę między 1 a 2' })).toBeFocused();
 
     // A "−" in the new column's corner removes it; the focus goes to the next column's "−".
     await page.mouse.move(edge.x + edge.width + 20, edge.y + edge.height * 3);
@@ -502,6 +546,14 @@ test.describe('the editor', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Tabela' })).toBeVisible();
     await openStyles(page, 'Tabela');
     const previewStyles = preview(page).locator('style[data-oe-page-styles]');
+
+    // A click alone on a handle (no drag) leaves the size automatic.
+    const second = preview(page).getByRole('separator', { name: 'Szerokość kolumny 2' });
+    const secondBox = await second.boundingBox();
+    if (secondBox) {
+      await page.mouse.click(secondBox.x + secondBox.width / 2, secondBox.y + secondBox.height / 4);
+    }
+    await expect(second).toHaveAttribute('aria-valuetext', 'automatyczna');
 
     // The keyboard: the handle starts from the width the preview shows.
     const width = preview(page).getByRole('separator', { name: 'Szerokość kolumny 1' });

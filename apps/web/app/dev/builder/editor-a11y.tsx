@@ -62,7 +62,12 @@ export function EditorAccessibility({ preview }: { preview: Document | undefined
       });
     };
     fix();
-    const options = { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] };
+    const options = {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['role', 'aria-pressed'],
+    };
     const observers = [document.body, preview?.body].flatMap((root) => {
       if (!root) return [];
       const observer = new MutationObserver(fix);

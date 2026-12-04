@@ -1111,7 +1111,8 @@
       "columnAdded": "Dodano kolumnę {column}.",
       "columnRemoved": "Usunięto kolumnę {column}.",
       "insertColumn": "{position, select, start {Wstaw kolumnę na początku} end {Wstaw kolumnę na końcu} other {Wstaw kolumnę między {before} a {after}}}",
-      "insertRow": "{position, select, start {Wstaw wiersz na początku} end {Wstaw wiersz na końcu} other {Wstaw wiersz między {before} a {after}}}"
+      "insertRow": "{position, select, start {Wstaw wiersz na początku} end {Wstaw wiersz na końcu} other {Wstaw wiersz między {before} a {after}}}",
+      "toolbar": "Wiersze i kolumny tabeli"
     },
     "groups": {
       "layout": "Układ",

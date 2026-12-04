@@ -33,8 +33,9 @@ function StyleClipboard({ type }: { type: BlockType }) {
   const getPuck = useGetPuck();
   const { clipboard, setClipboard, announce } = usePanelState();
   const paste = () => {
-    const { selectedItem, appState, dispatch } = getPuck();
-    const selector = appState.ui.itemSelector;
+    const { selectedItem, dispatch, getSelectorForId } = getPuck();
+    const id = selectedItem?.props.id;
+    const selector = typeof id === 'string' ? getSelectorForId(id) : undefined;
     if (!clipboard || !selectedItem || !selector) {
       announce(t('clipboard.empty'));
       return;
@@ -43,7 +44,7 @@ function StyleClipboard({ type }: { type: BlockType }) {
     dispatch({
       type: 'replace',
       destinationIndex: selector.index,
-      destinationZone: selector.zone ?? '',
+      destinationZone: selector.zone,
       data: { ...selectedItem, props: { ...selectedItem.props, styles } },
     });
     announce(

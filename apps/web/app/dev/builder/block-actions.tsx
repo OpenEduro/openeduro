@@ -133,23 +133,33 @@ export function InsertableDrawerItem({ children, name }: { children: ReactNode; 
   const known = isBlockType(name);
   const block = known ? t(`blocks.${name}`) : name;
   const insert = useRef<() => void>(() => undefined);
-  insert.current = () => {
-    if (!known) return;
-    const { appState, selectedItem, dispatch, getItemById } = getPuck();
-    const { place, relation, anchorId } = insertPlace(appState.data, selectedItem ?? null, slotOf);
-    dispatch({
-      type: 'insert',
-      componentType: name,
-      destinationIndex: place.index,
-      destinationZone: place.zone,
-    });
-    dispatch({ type: 'setUi', ui: { itemSelector: { index: place.index, zone: place.zone } } });
-    const anchorType = anchorId ? getItemById(anchorId)?.type : undefined;
-    const anchor = isBlockType(anchorType) ? t(`blocks.${anchorType}`) : '';
-    announce(
-      relation === 'end' ? t('insert.end', { block }) : t(`insert.${relation}`, { block, anchor }),
-    );
-  };
+  // The latest insert for the item's own key listener, set after each render.
+  useEffect(() => {
+    insert.current = () => {
+      if (!known) return;
+      const { appState, selectedItem, dispatch, getItemById } = getPuck();
+      const { place, relation, anchorId } = insertPlace(
+        appState.data,
+        selectedItem ?? null,
+        slotOf,
+      );
+      dispatch({
+        type: 'insert',
+        componentType: name,
+        destinationIndex: place.index,
+        destinationZone: place.zone,
+      });
+      dispatch({ type: 'setUi', ui: { itemSelector: { index: place.index, zone: place.zone } } });
+      const anchorType = anchorId ? getItemById(anchorId)?.type : undefined;
+      const anchor = isBlockType(anchorType) ? t(`blocks.${anchorType}`) : '';
+      announce(
+        relation === 'end'
+          ? t('insert.end', { block })
+          : t(`insert.${relation}`, { block, anchor }),
+      );
+    };
+  });
+
   // Enter on Puck's item (Space starts its keyboard drag), said in the item's description.
   useEffect(() => {
     const item = wrapper.current?.closest<HTMLElement>('[data-puck-drawer-item]');

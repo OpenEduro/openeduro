@@ -2,7 +2,7 @@
 
 import { Button, Select } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { tableData } from '../../../../lib/page-content';
 import {
   CORNERS,
@@ -71,8 +71,10 @@ export function LengthInput({
   const t = useTranslations('web.builder');
   const labelId = useId();
   const [pendingUnit, setPendingUnit] = useState(firstUnitOf(bounds));
+  // A unit chosen over a keyword (auto → px): the number is typed next, then stored.
+  const [unitChosen, setUnitChosen] = useState(false);
   const length = typeof value === 'object' ? value : undefined;
-  const keyword = typeof value === 'string' ? value : undefined;
+  const keyword = typeof value === 'string' && !unitChosen ? value : undefined;
   const unit = length?.unit ?? pendingUnit;
   // Its own name goes above the number and the unit, so the two stay on one line.
   return (
@@ -86,7 +88,10 @@ export function LengthInput({
         <NumberInput
           value={length?.value}
           range={bounds[unit] ?? [0, 0]}
-          onCommit={(next) => onChange({ value: next, unit })}
+          onCommit={(next) => {
+            setUnitChosen(false);
+            onChange({ value: next, unit });
+          }}
           {...(onClear ? { onClear } : {})}
           labelledBy={labelledBy ?? labelId}
           {...edit}
@@ -104,9 +109,11 @@ export function LengthInput({
             if (nextUnit) {
               setPendingUnit(nextUnit);
               if (length) onChange(convertLength(length, nextUnit, bounds));
+              else setUnitChosen(true);
               return;
             }
             const nextKeyword = keywords.find((option) => option === next);
+            setUnitChosen(false);
             if (nextKeyword) onChange(nextKeyword);
           }}
         />
@@ -569,11 +576,36 @@ const NO_COLOR = 'none';
 export function ColorControl({
   value,
   onChange,
+  onLiveChange,
   label,
   labelledBy,
   describedBy,
 }: ControlProps<Color>) {
   const t = useTranslations('web.builder');
+  const picker = useRef<HTMLInputElement>(null);
+  // The colour the picker is on while it moves; the page changes once, when it closes.
+  const [draft, setDraft] = useState<string | null>(null);
+  const frame = useRef(0);
+  const latest = useRef({ onChange, onLiveChange });
+  useEffect(() => {
+    latest.current = { onChange, onLiveChange };
+  });
+  useEffect(() => {
+    const input = picker.current;
+    if (!input) return undefined;
+    // The browser's own change event: the picker was closed on a colour.
+    const choose = () => {
+      cancelAnimationFrame(frame.current);
+      setDraft(null);
+      const hex = parseColorInput(input.value);
+      if (hex) latest.current.onChange(hex);
+    };
+    input.addEventListener('change', choose);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      input.removeEventListener('change', choose);
+    };
+  }, []);
   const token = typeof value === 'object' ? value.token : '';
   return (
     <div className="flex items-center gap-2">
@@ -602,18 +634,24 @@ export function ColorControl({
       </Select>
       <span className="relative flex h-8 min-w-0 flex-1">
         <input
+          ref={picker}
           type="color"
-          value={colorPickerValue(value)}
+          value={draft ?? colorPickerValue(value)}
           aria-label={`${label}: ${t('colorPicker')}`}
           aria-describedby={describedBy}
           className="h-8 w-full cursor-pointer rounded-md border border-control-border bg-surface p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onChange={(event) => {
             const hex = parseColorInput(event.target.value);
-            if (hex) onChange(hex);
+            setDraft(event.target.value);
+            const preview = latest.current.onLiveChange;
+            if (!hex || !preview) return;
+            // At most one preview per frame, however fast the picker moves.
+            cancelAnimationFrame(frame.current);
+            frame.current = requestAnimationFrame(() => preview(hex));
           }}
         />
         {/* No colour yet: the swatch is crossed out rather than showing the picker's black. */}
-        {value === undefined ? (
+        {value === undefined && draft === null ? (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-0.5 rounded-sm bg-surface bg-[linear-gradient(135deg,transparent_46%,var(--border-strong)_46%,var(--border-strong)_54%,transparent_54%)]"

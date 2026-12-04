@@ -94,6 +94,8 @@ function blockRules(selector: string, declarations: Declarations, budget: Budget
 function rulesFor(blocks: StyledBlock[], device: Device, state: State, budget: Budget): string {
   return blocks
     .map(({ id, styles }) => {
+      // Once the page's budget is spent, the remaining blocks' rules are not even worked out.
+      if (budget.declarations <= 0) return '';
       const declarations = styles[device]?.[state];
       return declarations
         ? blockRules(`[data-oe-id="${id}"]${STATE_SELECTORS[state]}`, declarations, budget)

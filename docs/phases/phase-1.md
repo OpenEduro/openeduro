@@ -714,3 +714,70 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - B3: every CSS group with transitions and transforms; inserting and moving without dragging; the editor's accessibility gaps (ADR 0019); `inline` blocks for children's size.
   - B4: classes and custom CSS.
   - 2.3: lesson bodies through `renderRichText`, with headings and images added to its allowlist.
+
+## 2026-12-04 — 1.10 B3 Builder style panel
+
+- **Item:** 1.10, stage B3 (plan approved by the developer). During the work the developer asked for a box model drawn as in the developer tools, a colour chosen in one row without a HEX field, a table edited with a "−" in a corner and a "+" in the middle of an edge, and a cleaner panel; each request was taken into this item.
+- **Change:** PR (this branch, `feat/1.10-b3-style-panel`).
+- **Built:**
+  - `apps/web/lib/page-styles`:
+    - `grammars.ts`: numbers, lengths or keywords, sides of any value, corners, a gap of rows and columns, aspect ratio, shadows, filters, transforms, transitions and gradients; a length typed as text and stepped;
+    - the registry split by group (`properties-layout.ts`, `-box.ts`, `-text.ts`, `-visual.ts`, `property-def.ts`), about 60 properties;
+    - `keywords.ts`: the keyword properties and their message keys;
+    - `compile.ts`: transitions only without reduced motion, at most 50,000 declarations per page;
+    - `model.ts`: pasting styles onto another block, the hidden-focus check.
+  - `apps/web/lib/block-moves.ts`: where a block is inserted, and its moves, on Puck's zones.
+  - `apps/web/app/dev/builder`:
+    - `styles/`: the panel's state (device, state, tab, open groups, clipboard, announcements), its inputs and controls, list controls (shadows, transitions, gradient, filters, transforms), the box model, the field header, the groups;
+    - `panel-tabs.tsx`: the mockup's tabs, copying and pasting styles;
+    - `block-actions.tsx`: moving a block from its action bar, inserting one from the list;
+    - `editor-a11y.tsx`: accessible attributes on Puck's markup;
+    - `table-editor.tsx`: the corner "−" and edge "+" instead of the toolbar;
+    - a wider panel, the light theme in the editor, the colour in one row;
+    - the old `style-fields.tsx` removed.
+  - `packages/ui`: `Tabs` can be controlled.
+  - ADR 0024; PLAN B3 checked.
+- **Tests:**
+  - `apps/web/lib`:
+    - every grammar: accepted and refused values, written CSS (no exponents, no text);
+    - every new property's declaration and refused values; one group per property;
+    - every label in Polish and English;
+    - the stylesheet: transitions behind reduced motion, the declaration limit, stored text never reaching it through the new properties;
+    - pasting styles, the hidden focus;
+    - inserting and moving: places in and out of containers, an untrusted page.
+  - `apps/web/e2e/page-builder-panel.spec.ts` (9):
+    - the tabs with the arrow keys, kept for the next block;
+    - the box model: typed, stepped, Escape, a wrong value, an automatic margin;
+    - a transform, a shadow, a gradient and a transition, with and without reduced motion, and a value per device;
+    - the hidden-focus warning;
+    - copying styles with the properties left out announced;
+    - inserting with Enter and with the "+", moving with the keyboard;
+    - axe on the whole editor in the light and the dark theme.
+  - `apps/web/e2e/page-builder.spec.ts` (29): B1's and B2's specs moved to the tabs and groups; the table spec rewritten for the corner and edge buttons and their toolbar; a click on a size handle changes nothing; a colour previewed while it is picked and saved once; the typed-colour spec removed with the field.
+
+  The unit tests and the specs were written first and seen failing.
+  - Manual: `docs/test-cases/1.10-builder.md` TC-1.10-08 to 15 (08 and 09 updated, 02 and 04 follow the new panel).
+
+- **Review:** `/code-review` with typescript-reviewer and security-reviewer. Security: nothing above low; no stored text reaches the stylesheet, no DOM sink. Fixed:
+  - **The developer saw lag while picking a colour.** Every move of the browser's picker changed the page in Puck, which redraws the whole editor and preview. Now only the preview's stylesheet follows the picker, at most once a frame, and the page changes once, when the picker closes. A frame took up to 116 ms before, 20 ms after, in the dev server.
+  - A plain click on a size handle stored the measured size: a drag now starts after 3 px.
+  - A dragged handle changed the page on every pointer move: now at most once a frame.
+  - The table's overlay re-created its observers on every render: now only when the table's shape changes.
+  - The table's "+" and "−" buttons were one stop for Tab each (about 60 for a 10×10 table): they are now one toolbar with the arrow keys, Home and End.
+  - The buttons stayed shown when the pointer left the preview.
+  - A unit could not be chosen over `auto` or `none`.
+  - Typing "-" in an optional number (a filter, a transform) cleared it; an unreadable entry is now an error.
+  - Enter on a wrong box model side kept a partial value.
+  - Removing a shadow, a transition or a gradient colour lost the focus: it goes to "Add".
+  - Pasting styles fell back to an empty zone.
+  - A field's draft or chosen unit carried over to another block.
+  - The stylesheet compiler stopped working out rules once the page's budget was spent.
+  - Smaller ones: `aria-pressed` watched as well as `role` on the preview's blocks, a ref set in an effect, not while rendering.
+- **Deviations:**
+  - The developer's requests during the work (above).
+  - Puck's accessibility is fixed with attributes set by `editor-a11y.tsx` instead of a `pnpm patch` (ADR 0024).
+  - A colour with transparency can no longer be typed in the panel; a stored one stays valid.
+- **Follow-ups:**
+  - B4: classes and custom CSS (on "Zaawansowane").
+  - Phase 4, public pages: the platform's own layers above `z-index: 100`, or the page's content in its own stacking context (`isolation: isolate`), so a creator's fixed block cannot cover them.
+  - Puck upgrades: both builder specs, which cover the markup `editor-a11y.tsx` relies on.

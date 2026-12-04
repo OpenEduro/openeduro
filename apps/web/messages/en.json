@@ -1111,7 +1111,8 @@
       "columnAdded": "Column {column} added.",
       "columnRemoved": "Column {column} removed.",
       "insertColumn": "{position, select, start {Insert a column at the start} end {Insert a column at the end} other {Insert a column between {before} and {after}}}",
-      "insertRow": "{position, select, start {Insert a row at the start} end {Insert a row at the end} other {Insert a row between {before} and {after}}}"
+      "insertRow": "{position, select, start {Insert a row at the start} end {Insert a row at the end} other {Insert a row between {before} and {after}}}",
+      "toolbar": "Table rows and columns"
     },
     "groups": {
       "layout": "Layout",

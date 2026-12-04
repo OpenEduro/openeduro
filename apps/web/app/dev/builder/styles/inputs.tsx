@@ -16,6 +16,11 @@ export type Translate = ReturnType<typeof useTranslations<'web.builder'>>;
 export interface ControlProps<T> {
   value: T | undefined;
   onChange: (value: T) => void;
+  /**
+   * A value still moving (a colour being picked): shown in the preview only, without changing the page; `onChange`
+   * follows once it is chosen.
+   */
+  onLiveChange?: (value: T) => void;
   /** Typing started: remember the styles, so a value left unreadable changes nothing. */
   onEditStart: () => void;
   /** The field was left with a value that cannot be used: bring back the styles from when typing started. */
@@ -96,8 +101,10 @@ export function NumberInput({
   const inputId = useId();
   const errorId = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const cleared = onClear !== undefined && draft?.trim() === '';
-  const valid = draft === null || cleared || isAllowedNumber(draft, range, step);
+  // A number field reports an entry it cannot read ("-", "1e") as empty: it is wrong, not cleared.
+  const [unreadable, setUnreadable] = useState(false);
+  const cleared = onClear !== undefined && draft?.trim() === '' && !unreadable;
+  const valid = draft === null || cleared || (!unreadable && isAllowedNumber(draft, range, step));
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       {label ? (
@@ -120,13 +127,17 @@ export function NumberInput({
         onFocus={onEditStart}
         onChange={(event) => {
           const text = event.target.value;
+          const badInput = event.target.validity.badInput;
           setDraft(text);
+          setUnreadable(badInput);
+          if (badInput) return;
           if (onClear && text.trim() === '') onClear();
           else if (isAllowedNumber(text, range, step)) onCommit(Number(text));
         }}
         onBlur={() => {
           if (!valid) onEditCancel();
           setDraft(null);
+          setUnreadable(false);
         }}
       />
       <FieldError

@@ -2,7 +2,7 @@
 
 import { Button } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import {
   EASINGS,
   FILTER_FUNCTIONS,
@@ -73,17 +73,21 @@ function ItemColor({
   label,
   labelledBy,
   onChange,
+  onLiveChange,
   ...edit
 }: EditProps & {
   value: Color;
   label: string;
   labelledBy: string;
   onChange: (color: Color) => void;
+  /** The whole list with this colour, previewed while it is being picked. */
+  onLiveChange: ((color: Color) => void) | undefined;
 }) {
   return (
     <ColorControl
       value={value}
       onChange={onChange}
+      {...(onLiveChange ? { onLiveChange } : {})}
       label={label}
       labelledBy={labelledBy}
       {...edit}
@@ -114,12 +118,14 @@ const insetOf = (shadow: TextShadow) => (shadow as Partial<Shadow>).inset;
 /** Box shadows (`inset` included) or text shadows: up to four, each with its offsets, blur and colour. */
 function shadowsControl<T extends TextShadow>(fresh: T) {
   return function ShadowsControl(props: ControlProps<T[]>) {
-    const { value, onChange, label } = props;
+    const { value, onChange, onLiveChange, label } = props;
     const edit = editProps(props);
     const t = useTranslations('web.builder');
     const shadows = value ?? [];
-    const set = (index: number, shadow: T) =>
-      onChange(shadows.map((current, position) => (position === index ? shadow : current)));
+    const withShadow = (index: number, shadow: T) =>
+      shadows.map((current, position) => (position === index ? shadow : current));
+    const set = (index: number, shadow: T) => onChange(withShadow(index, shadow));
+    const add = useRef<HTMLButtonElement>(null);
     return (
       <div className="flex flex-col gap-2">
         {shadows.length === 0 ? (
@@ -133,7 +139,11 @@ function shadowsControl<T extends TextShadow>(fresh: T) {
                 key={index}
                 title={t('shadows.item', { number })}
                 removeLabel={t('shadows.remove', { number })}
-                onRemove={() => onChange(shadows.filter((_, position) => position !== index))}
+                onRemove={() => {
+                  onChange(shadows.filter((_, position) => position !== index));
+                  // The removed item had the focus: it goes to "Add".
+                  requestAnimationFrame(() => add.current?.focus());
+                }}
               >
                 {(legendId) => (
                   <>
@@ -174,6 +184,10 @@ function shadowsControl<T extends TextShadow>(fresh: T) {
                       label={`${t('shadows.item', { number })}: ${t('shadows.color')}`}
                       labelledBy={legendId}
                       onChange={(color) => set(index, { ...shadow, color })}
+                      onLiveChange={
+                        onLiveChange &&
+                        ((color) => onLiveChange(withShadow(index, { ...shadow, color })))
+                      }
                       {...edit}
                     />
                     {insetOf(shadow) === undefined ? null : (
@@ -195,6 +209,7 @@ function shadowsControl<T extends TextShadow>(fresh: T) {
           })}
         </ol>
         <Button
+          ref={add}
           type="button"
           variant="secondary"
           size="sm"
@@ -310,6 +325,7 @@ export function TransitionsControl(props: ControlProps<Transition[]>) {
   const transitions = value ?? [];
   const set = (index: number, transition: Transition) =>
     onChange(transitions.map((current, position) => (position === index ? transition : current)));
+  const add = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-text-secondary">{t('transitions.reducedMotion')}</p>
@@ -325,7 +341,10 @@ export function TransitionsControl(props: ControlProps<Transition[]>) {
               key={index}
               title={item}
               removeLabel={t('transitions.remove', { number })}
-              onRemove={() => onChange(transitions.filter((_, position) => position !== index))}
+              onRemove={() => {
+                onChange(transitions.filter((_, position) => position !== index));
+                requestAnimationFrame(() => add.current?.focus());
+              }}
             >
               {() => (
                 <div className="grid grid-cols-2 gap-2">
@@ -370,6 +389,7 @@ export function TransitionsControl(props: ControlProps<Transition[]>) {
         })}
       </ol>
       <Button
+        ref={add}
         type="button"
         variant="secondary"
         size="sm"
@@ -399,9 +419,10 @@ const POSITION_RANGE = [0, 100] as const;
 
 /** A linear or radial gradient of two to five colours; "Restore" takes it away. */
 export function GradientControl(props: ControlProps<Gradient>) {
-  const { value, onChange, label } = props;
+  const { value, onChange, onLiveChange, label } = props;
   const edit = editProps(props);
   const t = useTranslations('web.builder');
+  const add = useRef<HTMLButtonElement>(null);
   if (!value) {
     return (
       <Button
@@ -417,11 +438,12 @@ export function GradientControl(props: ControlProps<Gradient>) {
       </Button>
     );
   }
+  const withStop = (index: number, stop: Gradient['stops'][number]): Gradient => ({
+    ...value,
+    stops: value.stops.map((current, position) => (position === index ? stop : current)),
+  });
   const setStop = (index: number, stop: Gradient['stops'][number]) =>
-    onChange({
-      ...value,
-      stops: value.stops.map((current, position) => (position === index ? stop : current)),
-    });
+    onChange(withStop(index, stop));
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-2">
@@ -453,11 +475,13 @@ export function GradientControl(props: ControlProps<Gradient>) {
               removeLabel={t('gradient.removeStop', { number })}
               {...(value.stops.length > GRADIENT_STOPS.min
                 ? {
-                    onRemove: () =>
+                    onRemove: () => {
                       onChange({
                         ...value,
                         stops: value.stops.filter((_, position) => position !== index),
-                      }),
+                      });
+                      requestAnimationFrame(() => add.current?.focus());
+                    },
                   }
                 : {})}
             >
@@ -468,6 +492,9 @@ export function GradientControl(props: ControlProps<Gradient>) {
                     label={t('gradient.stop', { number })}
                     labelledBy={legendId}
                     onChange={(color) => setStop(index, { ...stop, color })}
+                    onLiveChange={
+                      onLiveChange && ((color) => onLiveChange(withStop(index, { ...stop, color })))
+                    }
                     {...edit}
                   />
                   <NumberInput
@@ -484,6 +511,7 @@ export function GradientControl(props: ControlProps<Gradient>) {
         })}
       </ol>
       <Button
+        ref={add}
         type="button"
         variant="secondary"
         size="sm"

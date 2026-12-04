@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import {
   useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
@@ -83,6 +84,8 @@ const RANGES: Record<Part, readonly [number, number]> = {
 const UNITS = { column: '%', row: 'px' } as const;
 /** How thick a handle is, in px. */
 const HANDLE = 8;
+/** How far the pointer moves before a press on a handle is a drag, in px. */
+const DRAG_THRESHOLD = 3;
 
 const clamp = (value: number, [min, max]: readonly [number, number]) =>
   Math.min(max, Math.max(min, Math.round(value)));
@@ -279,29 +282,40 @@ function placeControls(box: HTMLElement, layout: Layout, hover: Hover) {
   }
 }
 
+const partsOf = (editor: RefObject<HTMLDivElement | null>) => {
+  const box = editor.current?.querySelector<HTMLElement>('.oe-table-scroll');
+  const table = box?.querySelector('table');
+  return box && table ? { box, table } : null;
+};
+
+const place = (box: HTMLElement, table: HTMLTableElement, hover: Hover) => {
+  placeHandles(box, table);
+  placeControls(box, layoutOf(table), hover);
+};
+
 /**
  * Keeps the handles and buttons on their edges after every render and whenever the table, a row or a column changes
  * size, and shows the buttons the pointer is at. The preview's cells take no pointer events (Puck), so the pointer is
- * followed on the preview's document.
+ * followed on the preview's document; leaving it hides the buttons.
  */
 function useTableOverlay(
   editor: RefObject<HTMLDivElement | null>,
   active: boolean,
   hover: MutableRefObject<Hover>,
+  shape: string,
 ) {
   useLayoutEffect(() => {
-    const box = editor.current?.querySelector<HTMLElement>('.oe-table-scroll');
-    const table = box?.querySelector('table');
-    if (!active || !box || !table) return;
-    const place = () => {
-      placeHandles(box, table);
-      placeControls(box, layoutOf(table), hover.current);
-    };
-    place();
+    const parts = partsOf(editor);
+    if (active && parts) place(parts.box, parts.table, hover.current);
+  });
+  useLayoutEffect(() => {
+    const parts = partsOf(editor);
+    if (!active || !parts) return undefined;
+    const { box, table } = parts;
     // The preview is an iframe: observe and listen with its own window and document.
     const view = box.ownerDocument.defaultView;
-    if (!view) return;
-    const observer = new view.ResizeObserver(place);
+    if (!view) return undefined;
+    const observer = new view.ResizeObserver(() => place(box, table, hover.current));
     for (const element of [table, ...table.rows, ...(table.rows[0]?.cells ?? [])]) {
       observer.observe(element);
     }
@@ -314,13 +328,21 @@ function useTableOverlay(
         placeControls(box, layout, hover.current);
       });
     };
+    const leave = () => {
+      view.cancelAnimationFrame(frame);
+      hover.current = NO_HOVER;
+      placeControls(box, layoutOf(table), NO_HOVER);
+    };
+    const root = box.ownerDocument.documentElement;
     box.ownerDocument.addEventListener('pointermove', follow);
+    root.addEventListener('pointerleave', leave);
     return () => {
       observer.disconnect();
       view.cancelAnimationFrame(frame);
       box.ownerDocument.removeEventListener('pointermove', follow);
+      root.removeEventListener('pointerleave', leave);
     };
-  });
+  }, [editor, active, hover, shape]);
 }
 
 /**
@@ -342,7 +364,15 @@ function SizeHandle({
   onChange: (size: Size, recordHistory: boolean) => void;
 }) {
   const t = useTranslations('web.builder');
-  const drag = useRef<{ start: number; pixels: number; total: number; last: Size } | null>(null);
+  const drag = useRef<{
+    start: number;
+    pixels: number;
+    total: number;
+    last: Size;
+    /** Whether the pointer moved past the threshold: a click alone changes nothing. */
+    moved: boolean;
+    frame: number;
+  } | null>(null);
   const pending = useRef<Length | null>(null);
   const coordinate = (event: ReactPointerEvent) =>
     part === 'column' ? event.clientX : event.clientY;
@@ -352,9 +382,11 @@ function SizeHandle({
   };
   /** A drag cut short (a cancelled or lost pointer) keeps the size reached, as one step to undo. */
   const endDrag = () => {
-    const last = drag.current?.last;
+    const from = drag.current;
     drag.current = null;
-    if (last) onChange(last, true);
+    if (!from?.moved) return;
+    cancelAnimationFrame(from.frame);
+    if (from.last) onChange(from.last, true);
   };
   const [decrease, increase] =
     part === 'column' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
@@ -411,17 +443,33 @@ function SizeHandle({
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         const { pixels, total } = measured();
-        drag.current = { start: coordinate(event), pixels, total, last: null };
+        drag.current = {
+          start: coordinate(event),
+          pixels,
+          total,
+          last: null,
+          moved: false,
+          frame: 0,
+        };
       }}
       onPointerMove={(event) => {
+        const from = drag.current;
+        if (!from) return;
+        if (!from.moved && Math.abs(coordinate(event) - from.start) < DRAG_THRESHOLD) return;
+        from.moved = true;
         const next = dragged(event);
-        if (!next || !drag.current) return;
-        drag.current.last = next;
-        onChange(next, false);
+        if (!next) return;
+        from.last = next;
+        // The page changes at most once a frame, however fast the pointer moves.
+        cancelAnimationFrame(from.frame);
+        from.frame = requestAnimationFrame(() => onChange(next, false));
       }}
       onPointerUp={(event) => {
+        const from = drag.current;
         const next = dragged(event);
         drag.current = null;
+        if (!from?.moved) return;
+        cancelAnimationFrame(from.frame);
         if (next) onChange(next, true);
       }}
       onPointerCancel={endDrag}
@@ -438,12 +486,17 @@ function TableControl({
   index,
   label,
   disabled,
+  current,
+  onFocus,
   onPress,
 }: {
   kind: ControlKind;
   index: number;
   label: string;
   disabled: boolean;
+  /** The toolbar's one stop for Tab (the arrow keys move between its buttons). */
+  current: boolean;
+  onFocus: () => void;
   onPress: () => void;
 }) {
   const removes = kind.startsWith('remove');
@@ -456,6 +509,8 @@ function TableControl({
       aria-label={label}
       title={label}
       aria-disabled={disabled}
+      tabIndex={current ? 0 : -1}
+      onFocus={onFocus}
       className={`oe-table-control ${removes ? 'oe-table-control-remove' : 'oe-table-control-insert'}`}
       onClickCapture={(event) => {
         keepClick(event);
@@ -482,10 +537,12 @@ export function EditableTable(props: TableProps & { id: string }) {
   const device = useEditedDevice();
   const { announce } = usePanelState();
   const update = useTableUpdate(id);
-  useTableOverlay(editor, selected, hover);
   const { rows } = tableData({ rows: props.rows });
   const rowCount = rows.length;
   const columnCount = rows[0]?.length ?? 0;
+  useTableOverlay(editor, selected, hover, `${rowCount}x${columnCount}`);
+  // The toolbar's button reached with Tab; the arrow keys move from it.
+  const [current, setCurrent] = useState(0);
   const styles = sanitizeStyles(props.styles);
   const widths = resolveStyle(styles, device, 'normal', 'columnWidths')?.value ?? [];
   const heights = resolveStyle(styles, device, 'normal', 'rowHeights')?.value ?? [];
@@ -508,6 +565,8 @@ export function EditableTable(props: TableProps & { id: string }) {
         recordHistory,
       );
   const box = () => editor.current?.querySelector<HTMLElement>('.oe-table-scroll') ?? null;
+  const controlsOf = () =>
+    Array.from(editor.current?.querySelectorAll<HTMLElement>('[data-oe-control]') ?? []);
 
   /** Changes the table, says what was done and keeps the focus on a button that is still there. */
   const act = (
@@ -529,78 +588,106 @@ export function EditableTable(props: TableProps & { id: string }) {
     edge === 0 ? 'start' : edge === count ? 'end' : 'between';
   const edges = (count: number) => Array.from({ length: count + 1 }, (_, edge) => edge);
 
+  const controls: {
+    kind: ControlKind;
+    index: number;
+    label: string;
+    disabled: boolean;
+    press: () => void;
+  }[] = [
+    ...edges(columnCount).map((edge) => ({
+      kind: 'insert-column' as const,
+      index: edge,
+      label: t('tableTools.insertColumn', {
+        position: position(edge, columnCount),
+        before: edge,
+        after: edge + 1,
+      }),
+      disabled: columnCount >= TABLE_LIMITS.columns,
+      press: () =>
+        act(
+          (table) => insertColumn(table, edge),
+          t('tableTools.columnAdded', { column: edge + 1 }),
+          { kind: 'insert-column', index: edge + 1 },
+        ),
+    })),
+    ...Array.from({ length: columnCount }, (_, column) => ({
+      kind: 'remove-column' as const,
+      index: column,
+      label: t('tableTools.removeColumn', { column: column + 1 }),
+      disabled: columnCount <= 1,
+      press: () =>
+        act(
+          (table) => removeColumn(table, column),
+          t('tableTools.columnRemoved', { column: column + 1 }),
+          { kind: 'remove-column', index: Math.min(column, columnCount - 2) },
+        ),
+    })),
+    ...edges(rowCount).map((edge) => ({
+      kind: 'insert-row' as const,
+      index: edge,
+      label: t('tableTools.insertRow', {
+        position: position(edge, rowCount),
+        before: edge,
+        after: edge + 1,
+      }),
+      disabled: rowCount >= TABLE_LIMITS.rows,
+      press: () =>
+        act((table) => insertRow(table, edge), t('tableTools.rowAdded', { row: edge + 1 }), {
+          kind: 'insert-row',
+          index: edge + 1,
+        }),
+    })),
+    ...Array.from({ length: rowCount }, (_, row) => ({
+      kind: 'remove-row' as const,
+      index: row,
+      label: t('tableTools.removeRow', { row: row + 1 }),
+      disabled: rowCount <= 1,
+      press: () =>
+        act((table) => removeRow(table, row), t('tableTools.rowRemoved', { row: row + 1 }), {
+          kind: 'remove-row',
+          index: Math.min(row, rowCount - 2),
+        }),
+    })),
+  ];
+  const reachable = Math.min(current, controls.length - 1);
+
+  /** The arrow keys, Home and End move between the toolbar's buttons (one stop for Tab). */
+  const onToolbarKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const moves: Record<string, (from: number, last: number) => number> = {
+      ArrowRight: (from, last) => Math.min(from + 1, last),
+      ArrowDown: (from, last) => Math.min(from + 1, last),
+      ArrowLeft: (from) => Math.max(from - 1, 0),
+      ArrowUp: (from) => Math.max(from - 1, 0),
+      Home: () => 0,
+      End: (_, last) => last,
+    };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const buttons = controlsOf();
+    const from = buttons.findIndex((button) => button === event.target);
+    const next = move(from < 0 ? reachable : from, buttons.length - 1);
+    buttons[next]?.focus();
+  };
+
   const overlay = selected ? (
     <div className="oe-table-handles">
-      {edges(columnCount).map((edge) => (
-        <TableControl
-          key={`insert-column-${edge}`}
-          kind="insert-column"
-          index={edge}
-          label={t('tableTools.insertColumn', {
-            position: position(edge, columnCount),
-            before: edge,
-            after: edge + 1,
-          })}
-          disabled={columnCount >= TABLE_LIMITS.columns}
-          onPress={() =>
-            act(
-              (table) => insertColumn(table, edge),
-              t('tableTools.columnAdded', { column: edge + 1 }),
-              { kind: 'insert-column', index: edge + 1 },
-            )
-          }
-        />
-      ))}
-      {Array.from({ length: columnCount }, (_, column) => (
-        <TableControl
-          key={`remove-column-${column}`}
-          kind="remove-column"
-          index={column}
-          label={t('tableTools.removeColumn', { column: column + 1 })}
-          disabled={columnCount <= 1}
-          onPress={() =>
-            act(
-              (table) => removeColumn(table, column),
-              t('tableTools.columnRemoved', { column: column + 1 }),
-              { kind: 'remove-column', index: Math.min(column, columnCount - 2) },
-            )
-          }
-        />
-      ))}
-      {edges(rowCount).map((edge) => (
-        <TableControl
-          key={`insert-row-${edge}`}
-          kind="insert-row"
-          index={edge}
-          label={t('tableTools.insertRow', {
-            position: position(edge, rowCount),
-            before: edge,
-            after: edge + 1,
-          })}
-          disabled={rowCount >= TABLE_LIMITS.rows}
-          onPress={() =>
-            act((table) => insertRow(table, edge), t('tableTools.rowAdded', { row: edge + 1 }), {
-              kind: 'insert-row',
-              index: edge + 1,
-            })
-          }
-        />
-      ))}
-      {Array.from({ length: rowCount }, (_, row) => (
-        <TableControl
-          key={`remove-row-${row}`}
-          kind="remove-row"
-          index={row}
-          label={t('tableTools.removeRow', { row: row + 1 })}
-          disabled={rowCount <= 1}
-          onPress={() =>
-            act((table) => removeRow(table, row), t('tableTools.rowRemoved', { row: row + 1 }), {
-              kind: 'remove-row',
-              index: Math.min(row, rowCount - 2),
-            })
-          }
-        />
-      ))}
+      <div role="toolbar" aria-label={t('tableTools.toolbar')} onKeyDown={onToolbarKey}>
+        {controls.map((control, position) => (
+          <TableControl
+            key={`${control.kind}-${control.index}`}
+            kind={control.kind}
+            index={control.index}
+            label={control.label}
+            disabled={control.disabled}
+            current={position === reachable}
+            onFocus={() => setCurrent(position)}
+            onPress={control.press}
+          />
+        ))}
+      </div>
       {Array.from({ length: columnCount }, (_, column) => (
         <SizeHandle
           key={`column-${column}`}

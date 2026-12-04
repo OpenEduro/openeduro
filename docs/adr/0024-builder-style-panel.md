@@ -46,7 +46,7 @@ ADR 0019 left conditions on the editor itself before the builder ships: insertin
 - **Groups.** The groups open and close. A group's button shows how many values the block sets on this device and state.
 - **Fields.** A field's first line holds its name, where its value comes from (own, inherited from a device, or the default, which is said only to screen readers) and "Restore" as an icon.
 - **Box model.** The margin around the border around the padding around the content, each side typed or stepped with the arrow keys (Shift: by 10). Escape brings back the value from before the edit. A side not set shows the preview's computed value in grey; the content shows its size.
-- **Colour.** A theme colour or "own colour" in a select, and the browser's colour picker beside it as the swatch. There is no field to type a colour, so a see-through colour (`#rrggbbaa`) can no longer be entered in the panel; a stored one stays valid and is written.
+- **Colour.** A theme colour or "own colour" in a select, and the browser's colour picker beside it as the swatch. There is no field to type a colour, so a see-through colour (`#rrggbbaa`) can no longer be entered in the panel; a stored one stays valid and is written. While the picker moves, only the preview's stylesheet follows it (at most once a frame); the page changes once, when the picker closes, as one step to undo (the developer saw lag when every move changed the page).
 - **Width.** The panel is 21rem wide on a large screen (Puck's `--puck-user-sidebar-right-width`).
 - **Theme.** Puck's editor has a light look only, so the editor sets the light theme on the page while it is open; the preview keeps the visitor's theme.
 
@@ -55,7 +55,7 @@ ADR 0019 left conditions on the editor itself before the builder ships: insertin
 - a "−" in the top right corner of a column (its first cell) or a row (its last cell) removes it;
 - a "+" in the middle of the edge between two columns or rows, and before the first and after the last, adds one there.
 - The buttons show while the pointer is over the column or row, or near the edge. They stay in place, so the rest of an edge can still be dragged to size the column or row.
-- Every button is reached with Tab and shows when focused. The focus stays on a button that is still there, and the result is announced.
+- The buttons are one toolbar: one stop for Tab, then the arrow keys, Home and End (a 10×10 table would otherwise give about 60 stops). A focused button shows itself; the focus stays on a button that is still there, and the result is announced.
 - The preview's cells take no pointer events (Puck), so the pointer is followed on the preview's document.
 
 **Inserting and moving without dragging (WCAG 2.1.1, 2.5.7).**
@@ -89,3 +89,4 @@ ADR 0019 left conditions on the editor itself before the builder ships: insertin
 - The editor depends on Puck 0.24's markup in a few places: class name fragments (`ViewportControls-zoomSelect`, `_Loader_`, `DraggableComponent-actionsOverlay`, `Drawer-draggableBg`) and attributes (`data-puck-component`, `data-puck-drawer-item`). Upgrading Puck must pass both builder specs, which ADR 0019 already requires.
 - Playwright finds a block in the preview by Puck's wrapper (`[data-puck-component]`), as a person's click lands on it.
 - The pages module (Phase 4) validates styles with the same schemas and keeps values it does not know yet (ADR 0020).
+- Public pages (Phase 4) keep the platform's own layers above `z-index: 100`, or put the page's content in its own stacking context (`isolation: isolate`), so a creator's fixed, see-through block cannot cover or catch clicks meant for them.

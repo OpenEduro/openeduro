@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, useRef, type ComponentType } from 'react';
+import { useEffect, useId, useRef, type ComponentType } from 'react';
 import type { Device, State } from '../../../../lib/page-styles/devices';
 import type { SidesOf } from '../../../../lib/page-styles/grammars';
 import { KEYWORD_PROPERTIES, type KeywordProperty } from '../../../../lib/page-styles/keywords';
@@ -66,7 +66,8 @@ import {
   TransformControl,
   TransitionsControl,
 } from './list-controls';
-import { useEditedDevice, useEditedState, usePanelState } from './panel-state';
+import { setLiveStyles } from './live-styles';
+import { useEditedDevice, useEditedState, usePanelState, usePuck } from './panel-state';
 
 /** The box model's properties: one drawing edits the three (`box-model.tsx`). */
 const BOX_MODEL: ReadonlySet<PropertyName> = new Set(['margin', 'borderWidth', 'padding']);
@@ -148,6 +149,8 @@ const CONTROLS: Controls = {
 };
 
 interface FieldContext {
+  /** The selected block, whose styles the preview shows while a value moves. */
+  id: string | undefined;
   styles: Styles;
   base: Declarations;
   device: Device;
@@ -157,6 +160,7 @@ interface FieldContext {
 
 function PropertyField<P extends FieldProperty>({
   property,
+  id,
   styles,
   base,
   device,
@@ -189,7 +193,13 @@ function PropertyField<P extends FieldProperty>({
       />
       <Control
         value={resolved?.value ?? baseValue}
-        onChange={(next) => onChange(withStyle(styles, device, state, property, next))}
+        onChange={(next) => {
+          onChange(withStyle(styles, device, state, property, next));
+          setLiveStyles(null);
+        }}
+        onLiveChange={(next) => {
+          if (id) setLiveStyles({ id, styles: withStyle(styles, device, state, property, next) });
+        }}
         onEditStart={() => {
           before.current = styles;
         }}
@@ -295,9 +305,16 @@ export function StylesField({
     properties.filter((property) => state === 'normal' || !NORMAL_ONLY_PROPERTIES.has(property)),
   );
   const contrast = contrastOf(styles, device, state, base);
-  const context: FieldContext = { styles, base, device, state, onChange };
+  const id = usePuck((puck) => {
+    const selected = puck.selectedItem?.props.id;
+    return typeof selected === 'string' ? selected : undefined;
+  });
+  // A value left moving (another block selected, the panel closed) is not previewed any more.
+  useEffect(() => () => setLiveStyles(null), [id]);
+  const context: FieldContext = { id, styles, base, device, state, onChange };
   return (
-    <div className="-mx-4 flex flex-col border-b border-border">
+    // Keyed by the block: a field's draft or chosen unit never carries over to another block.
+    <div key={id ?? 'none'} className="-mx-4 flex flex-col border-b border-border">
       {STYLE_GROUPS.map((group) => {
         const shown = GROUP_PROPERTIES[group].filter((property) => offered.has(property));
         return shown.length > 0 ? (

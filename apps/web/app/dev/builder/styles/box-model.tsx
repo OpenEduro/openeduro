@@ -168,7 +168,7 @@ function SideInput({
       placeholder={computed === undefined ? '' : round(computed)}
       value={draft ?? (value === undefined ? '' : lengthText(value))}
       className={cn(
-        'h-6 w-8 rounded-sm border border-transparent bg-transparent px-0.5 text-center text-[0.6875rem] text-text-primary tabular-nums',
+        'h-6 w-full min-w-0 rounded-sm border border-transparent bg-transparent px-0.5 text-center text-[0.6875rem] text-text-primary tabular-nums',
         'placeholder:text-text-secondary hover:border-control-border focus:w-14 focus:bg-surface focus-visible:border-control-border focus-visible:outline-2 focus-visible:outline-ring',
         !valid && 'border-danger bg-surface',
       )}
@@ -184,8 +184,11 @@ function SideInput({
       }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') step(event);
-        else if (event.key === 'Enter') leave();
-        else if (event.key === 'Escape') {
+        else if (event.key === 'Enter') {
+          // Enter on a value that cannot be used brings back the one from before, as leaving the side does.
+          if (!valid) onEditCancel();
+          leave();
+        } else if (event.key === 'Escape') {
           // Escape brings back the value from before the edit and keeps the focus here.
           event.stopPropagation();
           onEditCancel();
@@ -282,7 +285,7 @@ export function BoxModel({
     return (
       <div
         className={cn(
-          'relative grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center justify-items-center rounded-sm px-0.5 pt-3.5 pb-0.5',
+          'relative grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center justify-items-center rounded-sm px-0.5 pt-3.5 pb-0.5 @max-[16rem]:grid-cols-[1.5rem_minmax(0,1fr)_1.5rem]',
           LAYER_LOOK[layer],
         )}
       >
@@ -292,16 +295,16 @@ export function BoxModel({
         >
           {t(`boxModel.layers.${LAYERS[layer].message}`)}
         </span>
-        <span className="col-start-2 row-start-1">{sideInput('top')}</span>
-        <span className="col-start-1 row-start-2">{sideInput('left')}</span>
+        <span className="col-start-2 row-start-1 w-8">{sideInput('top')}</span>
+        <span className="col-start-1 row-start-2 w-full">{sideInput('left')}</span>
         <span className="col-start-2 row-start-2 w-full min-w-0">{inner}</span>
-        <span className="col-start-3 row-start-2">{sideInput('right')}</span>
-        <span className="col-start-2 row-start-3">{sideInput('bottom')}</span>
+        <span className="col-start-3 row-start-2 w-full">{sideInput('right')}</span>
+        <span className="col-start-2 row-start-3 w-8">{sideInput('bottom')}</span>
       </div>
     );
   };
   const content = (
-    <div className="flex h-7 items-center justify-center rounded-sm border border-border-strong bg-info-background px-1 text-[0.6875rem] whitespace-nowrap text-text-primary tabular-nums">
+    <div className="flex h-7 items-center justify-center overflow-hidden rounded-sm border border-border-strong bg-info-background px-1 text-[0.6875rem] text-ellipsis whitespace-nowrap @max-[16rem]:text-[0.625rem] text-text-primary tabular-nums">
       <span className="sr-only">{t('boxModel.content')}: </span>
       {box
         ? t('boxModel.size', { width: round(box.width), height: round(box.height) })
@@ -310,7 +313,7 @@ export function BoxModel({
   );
   const borderStyle = resolveStyle(styles, device, state, 'borderStyle')?.value ?? base.borderStyle;
   return (
-    <fieldset data-oe-field className="flex min-w-0 flex-col gap-2 border-0 p-0">
+    <fieldset data-oe-field className="@container flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="sr-only">{t('boxModel.label')}</legend>
       <p id={hintId} className="text-xs text-text-secondary">
         {t('boxModel.hint')}
