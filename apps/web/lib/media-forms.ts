@@ -155,10 +155,20 @@ export type MediaNotice =
   | 'bunnyUnreachable'
   | 'limitReached'
   | 'uploadFailed'
+  | 'cancelled'
   | 'unexpected';
 
 /** What a media action answers: its value, or the notice to show. */
 export type MediaResult<T = null> = { ok: true; value: T } | { ok: false; notice: MediaNotice };
+
+/** How a transfer ended, for the screen reader's announcement. */
+export type TransferEnd = 'done' | 'cancelled' | 'failed';
+
+/** How a sent file's result ends its transfer: a cancel is not a failure (no alert). */
+export function transferEnd(result: { ok: boolean; notice?: MediaNotice }): TransferEnd {
+  if (result.ok) return 'done';
+  return result.notice === 'cancelled' ? 'cancelled' : 'failed';
+}
 
 /** An error's own fields, when it is the named error (checked by name: this file cannot import the classes). */
 function errorNamed(error: unknown, name: string): Record<string, unknown> | null {

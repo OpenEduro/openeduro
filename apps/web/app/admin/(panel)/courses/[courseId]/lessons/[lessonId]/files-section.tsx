@@ -5,13 +5,20 @@ import { FILE_RULES } from '@openeduro/files/rules';
 import { cn, Card, CardContent, CardHeader, CardTitle } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { fileProblem, typeList, type StoredFileView } from '../../../../../../../lib/media-forms';
+import {
+  fileProblem,
+  transferEnd,
+  typeList,
+  type StoredFileView,
+} from '../../../../../../../lib/media-forms';
 import { sendFile } from '../../../../../../../lib/upload';
 import {
   linkButton,
   RefusalRow,
   UploadProgress,
+  UploadStatus,
   useBytes,
+  useFocusRescue,
   useLeaveWarning,
   useRefusalText,
   useTransfer,
@@ -42,16 +49,20 @@ interface RefusedFile {
 export function FilesSection({
   lessonId,
   files,
+  onBusyChange,
 }: {
   lessonId: string;
   files: readonly StoredFileView[];
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const t = useTranslations('web.courses.lesson.files');
   const ids = useId();
   const bytes = useBytes();
   const refusalText = useRefusalText();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { transfer, begin, end } = useTransfer();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focus = useFocusRescue<HTMLElement>(() => headingRef.current);
+  const { transfer, begin, end, cancel, announcement } = useTransfer(onBusyChange);
   const [refused, setRefused] = useState<readonly RefusedFile[]>([]);
   const [removing, setRemoving] = useState<string | null>(null);
   const counter = useRef(0);
@@ -76,16 +87,19 @@ export function FilesSection({
         refuse(file.name, { kind: 'notice', notice: 'tooManyFiles' });
         continue;
       }
-      const onProgress = begin(file);
+      const { onProgress, signal } = begin(file);
       const result = await sendFile(file, {
         start: () =>
           startLessonFileAction(lessonId, 'attachment', { name: file.name, size: file.size }),
         complete: (fileId) => completeLessonFileAction(lessonId, 'attachment', fileId),
         abort: abortUploadAction,
         onProgress,
+        signal,
       });
-      end();
+      end(transferEnd(result));
       if (result.ok) room -= 1;
+      // A cancelled file stops the ones after it too.
+      else if (result.notice === 'cancelled') return;
       else refuse(file.name, { kind: 'notice', notice: result.notice });
     }
   }
@@ -101,9 +115,16 @@ export function FilesSection({
   }
 
   return (
-    <Card aria-labelledby={`${ids}-title`}>
+    <Card aria-labelledby={`${ids}-title`} {...focus}>
       <CardHeader>
-        <CardTitle id={`${ids}-title`}>{t('title')}</CardTitle>
+        <CardTitle
+          id={`${ids}-title`}
+          ref={headingRef}
+          tabIndex={-1}
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t('title')}
+        </CardTitle>
         <p className="text-sm text-text-secondary">
           {t('rules', { types: TYPES, max: bytes(RULE.maxBytes), count: LESSON_FILES_MAX })}
         </p>
@@ -142,7 +163,6 @@ export function FilesSection({
                   onClick={() => void remove(file)}
                   aria-label={t('removeFile', { name: file.name })}
                   aria-busy={removing === file.id || undefined}
-                  disabled={removing !== null}
                   className={linkButton}
                 >
                   {t('remove')}
@@ -180,9 +200,10 @@ export function FilesSection({
             )}
           </RefusalRow>
         ))}
+        <UploadStatus text={announcement} />
         {transfer ? (
           <div className="rounded-lg border border-border px-3 py-2.5">
-            <UploadProgress transfer={transfer} />
+            <UploadProgress transfer={transfer} onCancel={cancel} />
           </div>
         ) : null}
         {full ? (
@@ -190,9 +211,11 @@ export function FilesSection({
         ) : (
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={transfer !== null}
-            className={`self-start ${linkButton}`}
+            onClick={() => {
+              if (!transfer) inputRef.current?.click();
+            }}
+            aria-disabled={transfer !== null || undefined}
+            className={`self-start ${linkButton} aria-disabled:opacity-50`}
           >
             {t('add')}
           </button>

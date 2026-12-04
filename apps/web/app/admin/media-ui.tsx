@@ -1,10 +1,25 @@
 'use client';
 
 import { LESSON_FILES_MAX } from '@openeduro/courses/rules';
-import { cn, Progress } from '@openeduro/ui';
+import { Button, cn, Progress } from '@openeduro/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { startTransition, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { formatBytes, type FileProblem, type MediaNotice } from '../../lib/media-forms';
+import { useRouter } from 'next/navigation';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react';
+import {
+  formatBytes,
+  type FileProblem,
+  type MediaNotice,
+  type TransferEnd,
+} from '../../lib/media-forms';
 
 // Pieces shared by the panel's uploads (PLAN 2.2): the lesson editor's video, audio and files, and the onboarding
 // logo. Messages live under `web.media`.
@@ -40,27 +55,106 @@ export interface Transfer {
   total: number;
 }
 
-export function useTransfer() {
-  const [transfer, setTransfer] = useState<Transfer | null>(null);
-  const begin = useCallback((file: File) => {
-    setTransfer({ name: file.name, sent: 0, total: file.size });
-    return (sent: number) => setTransfer((current) => current && { ...current, sent });
-  }, []);
-  // In a transition: it then lands with the page refreshed by the server action, so the old state never flashes.
-  const end = useCallback(() => startTransition(() => setTransfer(null)), []);
-  return { transfer, begin, end };
+/** What `begin` hands to the transfer: its progress callback, its abort signal and whether the user cancelled it. */
+export interface TransferHandle {
+  onProgress: (sent: number) => void;
+  signal: AbortSignal;
+  cancelledByUser: () => boolean;
 }
 
-/** A file on its way (mockup LessonEditor: "lekcja.mp4 · wysyłanie 46%", "1,9 GB z 4,1 GB"). */
-export function UploadProgress({ transfer, hint }: { transfer: Transfer; hint?: ReactNode }) {
+/**
+ * One transfer of a section at a time: its progress, an abort signal that "Anuluj wysyłanie" and leaving the screen
+ * (unmounting) trigger, and a polite announcement when it starts and ends (WCAG 4.1.3; not every percent).
+ * `onBusyChange` tells the screen while a transfer runs.
+ */
+export function useTransfer(onBusyChange?: (busy: boolean) => void) {
+  const t = useTranslations('web.media');
+  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const running = useRef<{ controller: AbortController; name: string; byUser: boolean } | null>(
+    null,
+  );
+  const busy = useRef(onBusyChange);
+  useEffect(() => {
+    busy.current = onBusyChange;
+  }, [onBusyChange]);
+  // Leaving the screen stops the transfer instead of letting it run unseen.
+  useEffect(() => () => running.current?.controller.abort(), []);
+
+  const begin = useCallback(
+    (file: File): TransferHandle => {
+      running.current?.controller.abort();
+      const current = { controller: new AbortController(), name: file.name, byUser: false };
+      running.current = current;
+      setTransfer({ name: file.name, sent: 0, total: file.size });
+      setAnnouncement(t('started', { name: file.name }));
+      busy.current?.(true);
+      return {
+        onProgress: (sent) => setTransfer((shown) => shown && { ...shown, sent }),
+        signal: current.controller.signal,
+        cancelledByUser: () => current.byUser,
+      };
+    },
+    [t],
+  );
+  const end = useCallback(
+    (how: TransferEnd) => {
+      const name = running.current?.name ?? '';
+      running.current = null;
+      busy.current?.(false);
+      // A failure is announced by its alert.
+      setAnnouncement(
+        how === 'done'
+          ? t('finished', { name })
+          : how === 'cancelled'
+            ? t('cancelledFile', { name })
+            : '',
+      );
+      // In a transition: it then lands with the page refreshed by the server action, so the old state never flashes.
+      startTransition(() => setTransfer(null));
+    },
+    [t],
+  );
+  const cancel = useCallback(() => {
+    if (!running.current) return;
+    running.current.byUser = true;
+    running.current.controller.abort();
+  }, []);
+  return { transfer, begin, end, cancel, announcement };
+}
+
+/** The transfer's announcement, read politely by screen readers. */
+export function UploadStatus({ text }: { text: string }) {
+  return (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
+  );
+}
+
+/** A file on its way (mockup LessonEditor: "lekcja.mp4 · wysyłanie 46%", "1,9 GB z 4,1 GB"), with "Anuluj wysyłanie". */
+export function UploadProgress({
+  transfer,
+  hint,
+  onCancel,
+}: {
+  transfer: Transfer;
+  hint?: ReactNode;
+  onCancel: () => void;
+}) {
   const t = useTranslations('web.media');
   const bytes = useBytes();
   const percent =
     transfer.total > 0 ? Math.min(100, Math.floor((transfer.sent / transfer.total) * 100)) : 0;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <span className="truncate font-medium">
-        {t('uploading', { name: transfer.name, percent })}
+      <span className="flex items-center justify-between gap-3">
+        <span className="truncate font-medium">
+          {t('uploading', { name: transfer.name, percent })}
+        </span>
+        <Button variant="ghost" size="sm" onClick={onCancel} className="shrink-0">
+          {t('cancel')}
+        </Button>
       </span>
       <Progress aria-label={t('progress')} value={percent} />
       <span className="text-sm text-text-secondary">
@@ -69,6 +163,57 @@ export function UploadProgress({ transfer, hint }: { transfer: Transfer; hint?: 
       </span>
     </div>
   );
+}
+
+/**
+ * Keeps the keyboard focus in a section whose content is replaced (an upload starts or ends, a row is removed): when
+ * the focused element disappears, focus moves to `target` instead of the page's body (WCAG 2.4.3). Spread the
+ * handlers on the section.
+ */
+export function useFocusRescue<T extends HTMLElement>(
+  target: (section: T | null) => HTMLElement | null,
+) {
+  const inside = useRef(false);
+  const section = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (!inside.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    target(section.current)?.focus();
+  });
+  return {
+    ref: section,
+    onFocus: () => {
+      inside.current = true;
+    },
+    onBlur: (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      // Focus moving elsewhere leaves the section; a removed element keeps it (its focus is rescued).
+      inside.current =
+        next instanceof Node
+          ? Boolean(section.current?.contains(next))
+          : !(event.target as Node).isConnected;
+    },
+  };
+}
+
+/**
+ * A signed media link that may expire while the editor is open: on the player's first error the page is refreshed
+ * once, and the new link replaces it.
+ */
+export function useFreshSource(url: string): { src: string; onError: () => void } {
+  const router = useRouter();
+  const [src, setSrc] = useState(url);
+  const refreshed = useRef(false);
+  useEffect(() => {
+    if (refreshed.current) setSrc(url);
+  }, [url]);
+  const onError = useCallback(() => {
+    if (refreshed.current) return;
+    refreshed.current = true;
+    router.refresh();
+  }, [router]);
+  return { src, onError };
 }
 
 /** What an upload is refused for: a check before sending it, or the server's notice. */
@@ -129,7 +274,10 @@ export function DropZone({
         event.preventDefault();
         setOver(true);
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={(event) => {
+        // Moving over the zone's own text is not leaving it.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+      }}
       onDrop={(event) => {
         event.preventDefault();
         setOver(false);

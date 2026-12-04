@@ -532,6 +532,7 @@
       "webhookHint": "Paste it into the library's settings in Bunny (Webhook URL), so video statuses update by themselves.",
       "copy": "Copy URL",
       "copied": "Webhook URL copied.",
+      "copyFailed": "Could not copy. Select the address in the field and copy it yourself.",
       "watchHours": "Watch hours: {hours, number} in {month, select, 1 {January} 2 {February} 3 {March} 4 {April} 5 {May} 6 {June} 7 {July} 8 {August} 9 {September} 10 {October} 11 {November} other {December}}",
       "switching": "Changing the provider does not move existing videos: they stay with the previous one and keep playing. New videos go to the one you choose.",
       "cancel": "Cancel",
@@ -769,6 +770,7 @@
           "description": "MP3 recording"
         }
       },
+      "kindLocked": "You can change the lesson type once the file has finished uploading.",
       "access": "Access and completion",
       "release": "Available",
       "releases": {
@@ -1223,6 +1225,10 @@
     "uploading": "{name} · uploading {percent}%",
     "progress": "Uploading",
     "sent": "{sent} of {total}",
+    "cancel": "Cancel upload",
+    "started": "Uploading {name}…",
+    "finished": "Uploaded {name}.",
+    "cancelledFile": "Cancelled the upload of {name}.",
     "problems": {
       "invalidType": "<file>{name}</file> — unsupported format. Allowed: {types} · max. {max}.",
       "tooLarge": "<file>{name}</file> — the file is too large. Allowed: {types} · max. {max}.",
@@ -1239,7 +1245,8 @@
       "bunnyUnreachable": "Bunny does not answer. Try again in a moment.",
       "limitReached": "Your plan's file storage limit has been reached.",
       "uploadFailed": "The upload was interrupted. Check your connection and try again.",
-      "unexpected": "Could not save. Check your connection and try again."
+      "unexpected": "Could not save. Check your connection and try again.",
+      "cancelled": "Upload cancelled."
     }
   }
 }

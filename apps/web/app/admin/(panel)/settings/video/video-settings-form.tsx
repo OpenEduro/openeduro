@@ -121,6 +121,7 @@ export function VideoSettingsForm({
       snackbar.show(t('copied'));
     } catch {
       // Without clipboard access the address stays selectable in its field.
+      snackbar.show(t('copyFailed'));
     }
   }
 

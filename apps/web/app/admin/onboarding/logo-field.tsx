@@ -3,9 +3,21 @@
 import { cn, Button } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { fileProblem, type LogoView, type MediaNotice } from '../../../lib/media-forms';
+import {
+  fileProblem,
+  transferEnd,
+  type LogoView,
+  type MediaNotice,
+} from '../../../lib/media-forms';
 import { sendFile } from '../../../lib/upload';
-import { linkButton, UploadProgress, useLeaveWarning, useTransfer } from '../media-ui';
+import {
+  linkButton,
+  UploadProgress,
+  UploadStatus,
+  useFocusRescue,
+  useLeaveWarning,
+  useTransfer,
+} from '../media-ui';
 import {
   abortLogoUploadAction,
   completeLogoUploadAction,
@@ -15,7 +27,8 @@ import {
 
 /**
  * Mockup Onboarding3, step "Marka": "Wgraj logo" (SVG or PNG, at least 256×256 px, up to 2 MB), then the file with its
- * size and "Usuń". The logo is saved as soon as it is uploaded, so skipping the step keeps it.
+ * size and "Usuń". The logo is saved as soon as it is uploaded, so skipping the step keeps it; leaving the step
+ * while it is on its way stops the upload.
  */
 export function LogoField({
   logo,
@@ -28,7 +41,8 @@ export function LogoField({
   const tMedia = useTranslations('web.media');
   const ids = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { transfer, begin, end } = useTransfer();
+  const focus = useFocusRescue<HTMLDivElement>((field) => field?.querySelector('button') ?? null);
+  const { transfer, begin, end, cancel, announcement } = useTransfer();
   const [refusal, setRefusal] = useState<'invalid' | 'tooLarge' | MediaNotice | null>(null);
   const [removing, setRemoving] = useState(false);
   useLeaveWarning(transfer !== null);
@@ -40,16 +54,19 @@ export function LogoField({
       setRefusal(problem === 'tooLarge' ? 'tooLarge' : 'invalid');
       return;
     }
-    const onProgress = begin(file);
+    const { onProgress, signal } = begin(file);
     const result = await sendFile(file, {
       start: () => startLogoUploadAction({ name: file.name, size: file.size }),
       complete: completeLogoUploadAction,
       abort: abortLogoUploadAction,
       onProgress,
+      signal,
     });
-    end();
+    end(transferEnd(result));
     if (result.ok) onChange(result.value);
-    else setRefusal(result.notice === 'invalidFile' ? 'invalid' : result.notice);
+    else if (result.notice !== 'cancelled') {
+      setRefusal(result.notice === 'invalidFile' ? 'invalid' : result.notice);
+    }
   }
 
   async function remove() {
@@ -72,12 +89,14 @@ export function LogoField({
           : null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" {...focus}>
+      <UploadStatus text={announcement} />
       <input
         ref={inputRef}
         type="file"
         hidden
         accept=".png,.svg,image/png,image/svg+xml"
+        aria-describedby={refusalText ? `${ids}-error` : undefined}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
@@ -86,7 +105,7 @@ export function LogoField({
       />
       <div className="flex flex-wrap items-center gap-3">
         {transfer ? (
-          <UploadProgress transfer={transfer} />
+          <UploadProgress transfer={transfer} onCancel={cancel} />
         ) : logo ? (
           <>
             <span className="font-medium break-all">
@@ -107,7 +126,9 @@ export function LogoField({
             <Button
               variant="outline"
               onClick={() => inputRef.current?.click()}
-              aria-describedby={`${ids}-rules`}
+              aria-describedby={[`${ids}-rules`, refusalText ? `${ids}-error` : '']
+                .filter(Boolean)
+                .join(' ')}
               className="border-dashed"
             >
               {t('logoUpload')}
@@ -119,7 +140,7 @@ export function LogoField({
         )}
       </div>
       {refusalText ? (
-        <p role="alert" className="text-sm text-danger-foreground">
+        <p id={`${ids}-error`} role="alert" className="text-sm text-danger-foreground">
           {refusalText}
         </p>
       ) : null}

@@ -4,14 +4,22 @@ import { FILE_RULES } from '@openeduro/files/rules';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { fileProblem, typeList, type StoredFileView } from '../../../../../../../lib/media-forms';
+import {
+  fileProblem,
+  transferEnd,
+  typeList,
+  type StoredFileView,
+} from '../../../../../../../lib/media-forms';
 import { sendFile } from '../../../../../../../lib/upload';
 import {
   DropZone,
   linkButton,
   RefusalRow,
   UploadProgress,
+  UploadStatus,
   useBytes,
+  useFocusRescue,
+  useFreshSource,
   useLeaveWarning,
   useRefusalText,
   useTransfer,
@@ -31,16 +39,20 @@ const TYPES = typeList(Object.keys(RULE.types));
 export function AudioSection({
   lessonId,
   audio,
+  onBusyChange,
 }: {
   lessonId: string;
   audio: StoredFileView | null;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const t = useTranslations('web.courses.lesson.audio');
   const ids = useId();
   const bytes = useBytes();
   const refusalText = useRefusalText();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { transfer, begin, end } = useTransfer();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focus = useFocusRescue<HTMLElement>(() => headingRef.current);
+  const { transfer, begin, end, cancel, announcement } = useTransfer(onBusyChange);
   const [refusal, setRefusal] = useState<(UploadRefusal & { name: string }) | null>(null);
   const [removing, setRemoving] = useState(false);
   useLeaveWarning(transfer !== null);
@@ -52,15 +64,18 @@ export function AudioSection({
       setRefusal({ kind: 'problem', problem, name: file.name });
       return;
     }
-    const onProgress = begin(file);
+    const { onProgress, signal } = begin(file);
     const result = await sendFile(file, {
       start: () => startLessonFileAction(lessonId, 'audio', { name: file.name, size: file.size }),
       complete: (fileId) => completeLessonFileAction(lessonId, 'audio', fileId),
       abort: abortUploadAction,
       onProgress,
+      signal,
     });
-    end();
-    if (!result.ok) setRefusal({ kind: 'notice', notice: result.notice, name: file.name });
+    end(transferEnd(result));
+    if (!result.ok && result.notice !== 'cancelled') {
+      setRefusal({ kind: 'notice', notice: result.notice, name: file.name });
+    }
   }
 
   async function remove() {
@@ -77,9 +92,16 @@ export function AudioSection({
   const pick = () => inputRef.current?.click();
 
   return (
-    <Card aria-labelledby={`${ids}-title`}>
+    <Card aria-labelledby={`${ids}-title`} {...focus}>
       <CardHeader>
-        <CardTitle id={`${ids}-title`}>{t('title')}</CardTitle>
+        <CardTitle
+          id={`${ids}-title`}
+          ref={headingRef}
+          tabIndex={-1}
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t('title')}
+        </CardTitle>
         <p className="text-sm text-text-secondary">{t('description')}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -94,9 +116,10 @@ export function AudioSection({
             if (file) void send(file);
           }}
         />
+        <UploadStatus text={announcement} />
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border p-4">
           {transfer ? (
-            <UploadProgress transfer={transfer} />
+            <UploadProgress transfer={transfer} onCancel={cancel} />
           ) : audio ? (
             <div key={audio.id} className="flex min-w-0 flex-1 flex-col gap-3">
               <span className="font-medium break-all">
@@ -148,8 +171,20 @@ export function AudioSection({
   );
 }
 
-/** The signed link is kept while the editor is open, so a refreshed page does not restart the player. */
+/**
+ * The signed link is kept while the editor is open, so a refreshed page does not restart the player; an expired one
+ * is replaced once by a fresh one.
+ */
 function AudioPlayer({ audio, label }: { audio: StoredFileView; label: string }) {
-  const [url] = useState(audio.url);
-  return <audio src={url} controls preload="metadata" aria-label={label} className="w-full" />;
+  const { src, onError } = useFreshSource(audio.url);
+  return (
+    <audio
+      src={src}
+      controls
+      preload="metadata"
+      aria-label={label}
+      onError={onError}
+      className="w-full"
+    />
+  );
 }

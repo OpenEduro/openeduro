@@ -532,6 +532,7 @@
       "webhookHint": "Wklej go w Bunny w ustawieniach biblioteki (Webhook URL), aby stan filmów aktualizował się sam.",
       "copy": "Kopiuj adres",
       "copied": "Skopiowano adres webhooka.",
+      "copyFailed": "Nie udało się skopiować. Zaznacz adres w polu i skopiuj go ręcznie.",
       "watchHours": "Godziny oglądania: {hours, number} {month, select, 1 {w styczniu} 2 {w lutym} 3 {w marcu} 4 {w kwietniu} 5 {w maju} 6 {w czerwcu} 7 {w lipcu} 8 {w sierpniu} 9 {we wrześniu} 10 {w październiku} 11 {w listopadzie} other {w grudniu}}",
       "switching": "Zmiana operatora nie przenosi istniejących filmów: zostają u poprzedniego i dalej się odtwarzają. Nowe filmy trafią do wybranego.",
       "cancel": "Anuluj",
@@ -769,6 +770,7 @@
           "description": "nagranie MP3"
         }
       },
+      "kindLocked": "Typ lekcji zmienisz po zakończeniu wysyłania pliku.",
       "access": "Dostęp i ukończenie",
       "release": "Kiedy dostępna",
       "releases": {
@@ -1223,6 +1225,10 @@
     "uploading": "{name} · wysyłanie {percent}%",
     "progress": "Wysyłanie",
     "sent": "{sent} z {total}",
+    "cancel": "Anuluj wysyłanie",
+    "started": "Wysyłanie pliku {name}…",
+    "finished": "Wysłano plik {name}.",
+    "cancelledFile": "Anulowano wysyłanie pliku {name}.",
     "problems": {
       "invalidType": "<file>{name}</file> — nieobsługiwany format. Dozwolone: {types} · maks. {max}.",
       "tooLarge": "<file>{name}</file> — plik jest za duży. Dozwolone: {types} · maks. {max}.",
@@ -1239,7 +1245,8 @@
       "bunnyUnreachable": "Bunny nie odpowiada. Spróbuj ponownie za chwilę.",
       "limitReached": "Osiągnięto limit miejsca na pliki w planie.",
       "uploadFailed": "Wysyłka została przerwana. Sprawdź połączenie i spróbuj ponownie.",
-      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "cancelled": "Anulowano wysyłanie."
     }
   }
 }

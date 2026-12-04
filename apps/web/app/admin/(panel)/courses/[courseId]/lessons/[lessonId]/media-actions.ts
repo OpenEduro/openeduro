@@ -169,6 +169,26 @@ export async function completeLessonVideoAction(
 }
 
 /**
+ * "Anuluj wysyłanie": the video being sent leaves the lesson and is discarded, with what its provider received of it.
+ * The video it replaced was already discarded when the upload started.
+ */
+export async function cancelLessonVideoAction(
+  lessonId: unknown,
+  videoId: unknown,
+): Promise<MediaResult> {
+  const events = await getBus();
+  return inLesson(
+    lessonId,
+    async (context, lesson) => {
+      requireLessonVideo(lesson, videoId);
+      await setLessonVideo(context, events, lesson.id, null);
+      return ok(null);
+    },
+    { refresh: true },
+  );
+}
+
+/**
  * Asked every few seconds while the lesson's video is processing: its state, from Bunny when needed. The editor is
  * refreshed only when the state changed, so its players keep their place.
  */

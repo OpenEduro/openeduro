@@ -13,6 +13,7 @@ import {
   formatDuration,
   mediaNotice,
   partsToSend,
+  transferEnd,
   typeList,
   videoProblem,
   videoSettingsErrors,
@@ -124,6 +125,15 @@ describe('mediaNotice', () => {
   it('calls anything else unexpected', () => {
     expect(mediaNotice(new Error('boom'))).toBe('unexpected');
     expect(mediaNotice('boom')).toBe('unexpected');
+  });
+});
+
+describe('transferEnd', () => {
+  it('tells a finished, a cancelled and a failed transfer apart', () => {
+    expect(transferEnd({ ok: true })).toBe('done');
+    expect(transferEnd({ ok: false, notice: 'cancelled' })).toBe('cancelled');
+    expect(transferEnd({ ok: false, notice: 'uploadFailed' })).toBe('failed');
+    expect(transferEnd({ ok: false, notice: 'invalidFile' })).toBe('failed');
   });
 });
 

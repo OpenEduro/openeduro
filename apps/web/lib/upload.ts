@@ -17,6 +17,9 @@ export class UploadFailed extends Error {
   }
 }
 
+/** A transfer without any progress for this long is stalled: it is stopped and counts as failed. */
+export const STALL_MS = 60_000;
+
 /** Sends `body` with the signed request; answers storage's ETag (needed for the parts of a multipart upload). */
 export function putBody(
   target: UploadTarget,
@@ -29,28 +32,46 @@ export function putBody(
       return;
     }
     const request = new XMLHttpRequest();
+    let stalled = false;
+    let timer = setTimeout(stall, STALL_MS);
+    function stall() {
+      stalled = true;
+      request.abort();
+    }
+    const stop = () => request.abort();
+    const settle = (finish: () => void) => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+      finish();
+    };
     request.open(target.method, target.url);
     for (const [name, value] of Object.entries(target.headers)) {
       request.setRequestHeader(name, value);
     }
-    request.upload.onprogress = (event) => onProgress?.(event.loaded);
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve(request.getResponseHeader('ETag'));
-      } else {
-        reject(new UploadFailed());
-      }
+    request.upload.onprogress = (event) => {
+      clearTimeout(timer);
+      timer = setTimeout(stall, STALL_MS);
+      onProgress?.(event.loaded);
     };
-    request.onerror = () => reject(new UploadFailed());
-    request.onabort = () => reject(new UploadFailed(true));
-    signal?.addEventListener('abort', () => request.abort(), { once: true });
+    request.onload = () =>
+      settle(() => {
+        if (request.status >= 200 && request.status < 300) {
+          resolve(request.getResponseHeader('ETag'));
+        } else {
+          reject(new UploadFailed());
+        }
+      });
+    request.onerror = () => settle(() => reject(new UploadFailed()));
+    // A stall is a failed transfer (tried again); the page's own abort is not.
+    request.onabort = () => settle(() => reject(new UploadFailed(!stalled)));
+    signal?.addEventListener('abort', stop, { once: true });
     request.send(body);
   });
 }
 
 /**
  * Sends a small file in one signed request: `start` asks the server for the request, `complete` hands the arrived file
- * to its module. A transfer that fails is aborted, so storage keeps nothing of it.
+ * to its module. A transfer that fails or is cancelled (`signal`) is aborted, so storage keeps nothing of it.
  */
 export async function sendFile<T>(
   file: File,
@@ -59,21 +80,23 @@ export async function sendFile<T>(
     complete,
     abort,
     onProgress,
+    signal,
   }: {
     start: () => Promise<MediaResult<{ fileId: string; target: UploadTarget }>>;
     complete: (fileId: string) => Promise<MediaResult<T>>;
     abort: (fileId: string) => Promise<unknown>;
     onProgress: OnProgress;
+    signal?: AbortSignal;
   },
 ): Promise<MediaResult<T>> {
   const started = await start().catch(() => null);
   if (!started) return { ok: false, notice: 'unexpected' };
   if (!started.ok) return started;
   try {
-    await putBody(started.value.target, file, { onProgress });
+    await putBody(started.value.target, file, { onProgress, signal });
   } catch {
     await abort(started.value.fileId).catch(() => undefined);
-    return { ok: false, notice: 'uploadFailed' };
+    return { ok: false, notice: signal?.aborted ? 'cancelled' : 'uploadFailed' };
   }
   return (
     (await complete(started.value.fileId).catch(() => null)) ?? {
@@ -83,11 +106,16 @@ export async function sendFile<T>(
   );
 }
 
-/** Tries again after a lost connection: each part up to this many times. */
+/** Tries again after a lost connection or a stall: each part up to this many times. */
 const PART_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Only a transfer that failed (or stalled) is tried again; a refusal of the server or the page's abort is final. */
+export function retryable(error: unknown): boolean {
+  return error instanceof UploadFailed && !error.aborted;
+}
 
 async function putPart(
   sign: () => Promise<UploadTarget>,
@@ -100,8 +128,7 @@ async function putPart(
       if (!etag) throw new UploadFailed();
       return etag;
     } catch (error) {
-      const aborted = error instanceof UploadFailed && error.aborted;
-      if (aborted || attempt >= PART_ATTEMPTS) throw error;
+      if (!retryable(error) || attempt >= PART_ATTEMPTS) throw error;
       await wait(RETRY_DELAY_MS * attempt);
     }
   }

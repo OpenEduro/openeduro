@@ -27,7 +27,7 @@ import {
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import {
   lessonErrors,
   lessonValues,
@@ -65,6 +65,19 @@ export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: L
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  // The sections with a file on its way: the kind cannot change meanwhile, so no section is closed mid-transfer.
+  const [uploading, setUploading] = useState<ReadonlySet<string>>(new Set());
+  const busy = useCallback(
+    (section: string) => (active: boolean) =>
+      setUploading((current) => {
+        const next = new Set(current);
+        if (active) next.add(section);
+        else next.delete(section);
+        return next;
+      }),
+    [],
+  );
+  const kindLocked = uploading.size > 0;
   const errors: FieldErrors = { ...(submitted ? lessonErrors(values) : {}), ...serverErrors };
   const titleError = errorText(errors.title);
   const daysError = errorText(errors.days);
@@ -164,8 +177,14 @@ export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: L
               <legend id={`${ids}-kind`} className="mb-2 text-sm font-medium text-text-primary">
                 <RequiredLabel>{t('kind')}</RequiredLabel>
               </legend>
+              {kindLocked ? (
+                <p id={`${ids}-kind-locked`} className="mb-2 text-sm text-text-secondary">
+                  {t('kindLocked')}
+                </p>
+              ) : null}
               <RadioCards
                 aria-labelledby={`${ids}-kind`}
+                aria-describedby={kindLocked ? `${ids}-kind-locked` : undefined}
                 value={values.kind}
                 onValueChange={(kind) => {
                   const chosen = LESSON_KINDS.find((item) => item === kind);
@@ -177,6 +196,7 @@ export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: L
                   value: kind,
                   title: t(`kinds.${kind}.title`),
                   description: t(`kinds.${kind}.description`),
+                  disabled: kindLocked && kind !== values.kind,
                 }))}
                 className="sm:grid-cols-3"
               />
@@ -184,10 +204,17 @@ export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: L
           </CardContent>
         </Card>
         {values.kind === 'video' ? (
-          <VideoSection lessonId={lesson.id} provider={media.provider} video={media.video} />
+          <VideoSection
+            lessonId={lesson.id}
+            provider={media.provider}
+            video={media.video}
+            onBusyChange={busy('video')}
+          />
         ) : null}
-        {values.kind === 'audio' ? <AudioSection lessonId={lesson.id} audio={media.audio} /> : null}
-        <FilesSection lessonId={lesson.id} files={media.files} />
+        {values.kind === 'audio' ? (
+          <AudioSection lessonId={lesson.id} audio={media.audio} onBusyChange={busy('audio')} />
+        ) : null}
+        <FilesSection lessonId={lesson.id} files={media.files} onBusyChange={busy('files')} />
         <Card>
           <CardHeader>
             <CardTitle>{t('access')}</CardTitle>
