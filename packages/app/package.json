@@ -22,7 +22,8 @@
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",
-    "@openeduro/platform": "workspace:*"
+    "@openeduro/platform": "workspace:*",
+    "@openeduro/video": "workspace:*"
   },
   "devDependencies": {
     "@mikro-orm/postgresql": "^7.2.13",

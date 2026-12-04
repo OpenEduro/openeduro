@@ -4,6 +4,7 @@ export { fileDiscarded } from './events';
 export {
   abortUpload,
   completeUpload,
+  deleteFile,
   deleteTenantFiles,
   discardFile,
   exportFiles,

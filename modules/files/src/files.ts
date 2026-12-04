@@ -219,6 +219,16 @@ async function purge(context: TenantContext, storage: FileStorage, file: FileRow
   await context.em.flush();
 }
 
+/** Deletes a file from storage and the database at once, e.g. from another module's background job. */
+export async function deleteFile(
+  context: TenantContext,
+  storage: FileStorage,
+  id: string,
+): Promise<void> {
+  const file = await context.em.findOne(StoredFile, { id });
+  if (file) await purge(context, storage, file);
+}
+
 /** Stops a pending upload and deletes what storage received of it. */
 export async function abortUpload(
   context: TenantContext,

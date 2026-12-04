@@ -15,10 +15,12 @@ import {
   StoredFile,
   abortUpload,
   completeUpload,
+  deleteFile,
   deleteTenantFiles,
   discardFile,
   exportFiles,
   fileDiscarded,
+  fileKey,
   fileUrl,
   filesModule,
   getFile,
@@ -332,6 +334,17 @@ describe('files (ADR 0024)', () => {
 
     await inTenant(anna, async (ctx) => expect(await getFile(ctx, file.id)).toBeNull());
     expect(await storage.stat(key)).toBeNull();
+  });
+
+  it('deletes a file at once for another module, and does nothing for one already gone', async () => {
+    const anna = newTenant();
+    const file = await uploaded(anna, 'attachment', 'a.pdf', 'x');
+
+    await inTenant(anna, (ctx) => deleteFile(ctx, storage, file.id));
+    await inTenant(anna, (ctx) => deleteFile(ctx, storage, file.id));
+
+    await inTenant(anna, async (ctx) => expect(await getFile(ctx, file.id)).toBeNull());
+    expect(await storage.stat(fileKey(anna, 'attachment', file.id))).toBeNull();
   });
 
   it("deletes every file of a platform from storage, and nothing of another's", async () => {

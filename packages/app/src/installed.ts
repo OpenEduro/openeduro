@@ -8,7 +8,13 @@ import {
 } from '@openeduro/files';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
-import { createRegistry, type ModuleDefinition, type Registry } from '@openeduro/platform';
+import {
+  createRegistry,
+  secretBoxFromEnv,
+  type ModuleDefinition,
+  type Registry,
+} from '@openeduro/platform';
+import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { platformDeletionModule } from './platform-deletion';
 
 // Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
@@ -16,7 +22,10 @@ import { platformDeletionModule } from './platform-deletion';
 let registry: Registry | undefined;
 let auth: Auth | undefined;
 let storage: FileStorage | undefined;
+let video: VideoDeps | undefined;
 const fileStorage = () => (storage ??= createS3Storage(storageConfigFromEnv()));
+const videoDeps = () =>
+  (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
 
 /**
  * The modules of the open-source app, in any order (the registry sorts them by dependency). A hosted edition
@@ -27,6 +36,7 @@ export const installedModules: ModuleDefinition[] = [
   i18nModule,
   organizationModule,
   filesModule({ storage: fileStorage }),
+  videoModule({ deps: videoDeps }),
   coursesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
