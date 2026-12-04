@@ -10,6 +10,7 @@ import {
 } from './entity';
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { cancelPlatformSubscriptions } from './orders';
+import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -31,7 +32,9 @@ export function paymentsModule({
     dependsOn: ['courses', 'organization'],
     // Parents first: a platform's deletion removes children first.
     entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
-    migrations: [],
+    migrations: [
+      { name: 'Migration20261204152425PaymentInit', class: Migration20261204152425PaymentInit },
+    ],
     emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
     listens: [
       on(stripeEventReceived, 'job', async ({ eventId }, context) =>

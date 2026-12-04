@@ -24,6 +24,7 @@
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/pages": "workspace:*",
+    "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/video": "workspace:*"
   },

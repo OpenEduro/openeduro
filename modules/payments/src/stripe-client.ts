@@ -298,3 +298,30 @@ export function createStripeGateway({
       }),
   };
 }
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The installation's Stripe gateway from its environment: STRIPE_SECRET_KEY makes it a Connect platform (none: each
+ * platform uses its own keys); STRIPE_API_URL points it at a local stub for e2e, and nothing else, so no key ever
+ * goes to another address.
+ */
+export function stripeGatewayFromEnv(env: Record<string, string | undefined> = process.env): {
+  gateway: StripeGateway;
+  connect: boolean;
+} {
+  const platformSecretKey = env.STRIPE_SECRET_KEY?.trim() || null;
+  const override = env.STRIPE_API_URL;
+  let apiUrl: string | null = null;
+  if (override) {
+    const url = URL.canParse(override) ? new URL(override) : null;
+    if (!url || url.protocol !== 'http:' || !LOOPBACK.has(url.hostname)) {
+      throw new Error('STRIPE_API_URL may only point at a local stub (http://localhost:<port>)');
+    }
+    apiUrl = url.origin;
+  }
+  return {
+    gateway: createStripeGateway({ platformSecretKey, apiUrl }),
+    connect: platformSecretKey !== null,
+  };
+}

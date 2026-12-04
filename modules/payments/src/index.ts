@@ -39,6 +39,6 @@ export {
   type StartedCheckout,
 } from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';
-export { createStripeGateway } from './stripe-client';
+export { createStripeGateway, stripeGatewayFromEnv } from './stripe-client';
 export { handleStripeEvent, receiveStripeEvent, tenantOfStripeAccount } from './stripe-events';
 export * from './rules';
