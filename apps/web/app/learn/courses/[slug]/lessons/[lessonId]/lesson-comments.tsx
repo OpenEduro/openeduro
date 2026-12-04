@@ -41,7 +41,7 @@ function CommentItem({
 }: {
   comment: CommentView;
   age: string;
-  onDelete: (comment: CommentView, age: string) => void;
+  onDelete: (comment: CommentView, age: string, button: HTMLButtonElement) => void;
 }) {
   const t = useTranslations('web.learn.comments');
   const name = comment.author ?? t('deletedAuthor');
@@ -61,7 +61,7 @@ function CommentItem({
           {comment.mayDelete ? (
             <button
               type="button"
-              onClick={() => onDelete(comment, age)}
+              onClick={(event) => onDelete(comment, age, event.currentTarget)}
               aria-label={t('deleteLabel', { author, age })}
               className="ml-auto rounded-sm text-sm font-medium text-danger-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
@@ -111,6 +111,8 @@ export function LessonComments({
   const pendingRef = useRef(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  // The dialog has no trigger of its own: the comment's "Usuń" gets the focus back when it is cancelled.
+  const deleteButton = useRef<HTMLButtonElement | null>(null);
 
   const problem = submitted ? (commentError(body) ?? serverError) : serverError;
   const errorText = problem
@@ -253,7 +255,12 @@ export function LessonComments({
               key={comment.id}
               comment={comment}
               age={age(comment.createdAt)}
-              onDelete={(target, when) => setDeleting({ comment: target, age: when })}
+              onDelete={(target, when, button) => {
+                // A notice of an earlier action no longer applies.
+                setNotice(undefined);
+                deleteButton.current = button;
+                setDeleting({ comment: target, age: when });
+              }}
             />
           ))}
         </ul>
@@ -277,12 +284,12 @@ export function LessonComments({
         title={t('confirmTitle')}
         description={t('confirmText')}
         closeLabel={t('close')}
-        // The comment is gone with its button: the confirmation takes the focus instead.
+        // Back to the comment's button; once the comment is gone with it, to the confirmation.
         onCloseAutoFocus={(event) => {
-          if (notice === 'deleted') {
-            event.preventDefault();
-            noticeRef.current?.focus();
-          }
+          event.preventDefault();
+          const button = deleteButton.current;
+          if (notice !== 'deleted' && button?.isConnected) button.focus();
+          else noticeRef.current?.focus();
         }}
         footer={
           <>

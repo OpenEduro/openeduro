@@ -375,6 +375,13 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   await expect(comments.getByRole('status')).toBeFocused();
   await expect(mistake).toHaveCount(0);
   await expect(comments.getByRole('heading')).toHaveText('Pytania i komentarze (1)');
+  // Cancelled, the confirmation gives the focus back to the comment's button.
+  const keep = question.getByRole('button', { name: `Usuń komentarz: ${student.name}, dziś` });
+  await keep.click();
+  await confirm.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(keep).toBeFocused();
+  await expect(comments.getByRole('status')).toHaveText('');
 
   // Twenty per page: older ones on request.
   for (let number = 1; number <= 20; number += 1) {
