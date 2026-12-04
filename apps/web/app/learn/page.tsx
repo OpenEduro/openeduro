@@ -61,17 +61,17 @@ function firstName(name: string): string {
  * and later phases.
  */
 export default async function StudentHomePage({ searchParams }: { searchParams: SearchParams }) {
-  const area = await studentPlatform();
-  if (area.closed) return <PlatformClosed area={area} />;
-  const visitor = await studentVisitor(area.platform.id);
-  if (!visitor) {
-    // A welcome link has no error page of its own: a used or expired one lands here.
+  const visit = await studentVisitor();
+  const { area } = visit;
+  if (visit.status === 'closed') return <PlatformClosed area={area} />;
+  if (visit.status === 'signed-out') {
+    // A sign-in link that failed and came here (e.g. one sent before links named the login page) keeps its error.
     const error = firstParam((await searchParams).error);
     redirect(error ? `/learn/login?${new URLSearchParams({ error }).toString()}` : '/learn/login');
   }
-  const { user } = visitor.session;
-  if (!visitor.role) return <NoAccess area={area} email={user.email} />;
-  if (visitor.role === STUDENT_ROLE) await recordVisit(area.platform.id, user.id);
+  const { user } = visit.session;
+  if (!visit.role) return <NoAccess area={area} email={user.email} />;
+  if (visit.role === STUDENT_ROLE) await recordVisit(area.platform.id, user.id);
   const courses = await coursesOf(area.platform.id, user.id);
   const t = await getTranslations('web.learn.home');
   return (

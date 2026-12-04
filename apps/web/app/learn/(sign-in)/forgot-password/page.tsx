@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { studentPlatform } from '../../../../lib/student-platform';
+import { studentVisitor } from '../../../../lib/student-platform';
 import { AuthCard, BackToLogin } from '../../../(auth)/auth-page';
 import { ForgotPasswordForm } from '../../../(auth)/forgot-password/forgot-password-form';
 import { ClosedNotice } from '../../platform-frame';
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * with a link back to this address (ADR 0028).
  */
 export default async function StudentForgotPasswordPage() {
-  if ((await studentPlatform()).closed) return <ClosedNotice />;
+  if ((await studentVisitor()).status === 'closed') return <ClosedNotice />;
   const t = await getTranslations('web.auth');
   return (
     <>

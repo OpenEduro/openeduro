@@ -63,9 +63,23 @@ async function logoUrl(context: TenantContext, fileId: string): Promise<string |
   }
 }
 
-/** Who is signed in on this address and their role on the platform (null when they are none of its people). */
-export async function studentVisitor(platformId: string) {
+type Session = NonNullable<Awaited<ReturnType<typeof currentSession>>>;
+
+/**
+ * Who visits the student area: nobody while the platform is closed (ADR 0015), else the session on this address and
+ * the person's role on the platform (null when they are none of its people). Every student area page and action asks
+ * this first, so a closed platform shows nothing of itself to anyone.
+ */
+export type StudentVisit =
+  | { status: 'closed'; area: StudentPlatform }
+  | { status: 'signed-out'; area: StudentPlatform }
+  | { status: 'signed-in'; area: StudentPlatform; session: Session; role: string | null };
+
+export async function studentVisitor(): Promise<StudentVisit> {
+  const area = await studentPlatform();
+  if (area.closed) return { status: 'closed', area };
   const session = await currentSession();
-  if (!session) return null;
-  return { session, role: await getAuth().memberRole(platformId, session.user.id) };
+  if (!session) return { status: 'signed-out', area };
+  const role = await getAuth().memberRole(area.platform.id, session.user.id);
+  return { status: 'signed-in', area, session, role };
 }

@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { studentLinkNotice } from '../../../../lib/auth-forms';
 import { STUDENT_AREA_PATH } from '../../../../lib/platform';
-import { studentPlatform, studentVisitor } from '../../../../lib/student-platform';
+import { studentVisitor } from '../../../../lib/student-platform';
 import { AuthCard, firstParam, type SearchParams } from '../../../(auth)/auth-page';
 import { ClosedNotice } from '../../platform-frame';
 import { StudentLoginForm } from './student-login-form';
@@ -18,10 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * that was used or has expired comes back here with `?error=…`. Someone already signed in here goes to their courses.
  */
 export default async function StudentLoginPage({ searchParams }: { searchParams: SearchParams }) {
-  const area = await studentPlatform();
-  if (area.closed) return <ClosedNotice />;
+  const visit = await studentVisitor();
+  if (visit.status === 'closed') return <ClosedNotice />;
+  const { area } = visit;
   const notice = studentLinkNotice(firstParam((await searchParams).error));
-  if (!notice && (await studentVisitor(area.platform.id))?.role) redirect(STUDENT_AREA_PATH);
+  if (!notice && visit.status === 'signed-in' && visit.role) redirect(STUDENT_AREA_PATH);
   const t = await getTranslations('web.learn.login');
   return (
     <AuthCard title={t('title')} subtitle={t('subtitle', { platform: area.platform.name })}>

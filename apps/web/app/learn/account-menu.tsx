@@ -54,7 +54,8 @@ export function SignOutButton({ className }: { className?: string }) {
 
 /**
  * The student's account in the header (mockup StudentHome): their initials open a small panel with who is signed in
- * and "Wyloguj". A disclosure: Escape or a click elsewhere closes it, and the focus returns to the button.
+ * and "Wyloguj". A disclosure: Escape closes it and returns the focus to the button; a click or the focus elsewhere
+ * closes it too.
  */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
   const t = useTranslations('web.learn.account');
@@ -82,7 +83,16 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      // Tabbing out of the panel closes it, like a click elsewhere. Only focus that lands outside counts: a click on
+      // its own button may move no focus at all (Safari), and pointerdown outside is handled above.
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && !rootRef.current?.contains(next)) setOpen(false);
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"

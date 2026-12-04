@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { studentPlatform } from '../../../../lib/student-platform';
+import { studentVisitor } from '../../../../lib/student-platform';
 import { AuthCard, BackToLogin, firstParam, type SearchParams } from '../../../(auth)/auth-page';
 import { NewPasswordForm } from '../../../(auth)/new-password/new-password-form';
 import { ClosedNotice } from '../../platform-frame';
@@ -19,7 +19,7 @@ export default async function StudentNewPasswordPage({
 }: {
   searchParams: SearchParams;
 }) {
-  if ((await studentPlatform()).closed) return <ClosedNotice />;
+  if ((await studentVisitor()).status === 'closed') return <ClosedNotice />;
   const params = await searchParams;
   const t = await getTranslations('web.auth');
   return (

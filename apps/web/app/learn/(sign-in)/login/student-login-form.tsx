@@ -132,7 +132,11 @@ export function StudentLoginForm({ initialNotice }: { initialNotice: Notice | un
           value={mode}
           onValueChange={(value) => {
             const chosen = MODES.find((each) => each === value);
-            if (chosen) setMode(chosen);
+            if (!chosen || chosen === mode) return;
+            setMode(chosen);
+            // A message about the other way of signing in no longer applies.
+            setSent(undefined);
+            form.setNotice(undefined);
           }}
           options={MODES.map((each) => ({
             value: each,
