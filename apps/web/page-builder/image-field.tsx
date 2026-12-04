@@ -115,13 +115,21 @@ export function ImageField({
           variant="outline"
           disabled={progress !== null}
           aria-describedby={describedBy}
+          // The visible word starts the accessible name, which says which image (WCAG 2.5.3).
+          aria-label={image ? t('replace', { label }) : t('choose', { label })}
           onClick={() => input.current?.click()}
         >
-          {image ? t('replace', { label }) : t('choose', { label })}
+          {image ? t('replaceShort') : t('chooseShort')}
         </Button>
         {image ? (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-            {t('remove', { label })}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={t('remove', { label })}
+            onClick={() => onChange(null)}
+          >
+            {t('removeShort')}
           </Button>
         ) : null}
       </div>

@@ -1646,7 +1646,10 @@
       "types": "{types} · maks. {max}",
       "uploaded": "Wgrano obraz.",
       "decorative": "Obraz dekoracyjny",
-      "decorativeHint": "Tylko dla ozdób bez treści: czytnik ekranu go pominie. Inny obraz potrzebuje tekstu alternatywnego."
+      "decorativeHint": "Tylko dla ozdób bez treści: czytnik ekranu go pominie. Inny obraz potrzebuje tekstu alternatywnego.",
+      "chooseShort": "Wybierz",
+      "replaceShort": "Zmień",
+      "removeShort": "Usuń"
     }
   },
   "media": {

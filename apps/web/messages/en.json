@@ -1646,7 +1646,10 @@
       "types": "{types} · max {max}",
       "uploaded": "Image uploaded.",
       "decorative": "Decorative image",
-      "decorativeHint": "Only for ornaments with no content: screen readers skip it. Any other image needs alternative text."
+      "decorativeHint": "Only for ornaments with no content: screen readers skip it. Any other image needs alternative text.",
+      "chooseShort": "Choose",
+      "replaceShort": "Change",
+      "removeShort": "Remove"
     }
   },
   "media": {
