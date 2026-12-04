@@ -38,5 +38,9 @@
   "studentResetPassword": {
     "subject": "Ustaw nowe hasło",
     "text": "Cześć {name},\n\nustaw nowe hasło do konta na platformie {platform}:\n{url}\n\nLink jest ważny przez 1 godzinę. Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość."
+  },
+  "studentVerifyEmail": {
+    "subject": "Potwierdź adres e-mail",
+    "text": "Cześć {name},\n\npotwierdź adres e-mail swojego konta na platformie {platform}:\n{url}\n\nJeśli to nie Ty, zignoruj tę wiadomość."
   }
 }

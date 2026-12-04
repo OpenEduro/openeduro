@@ -429,7 +429,11 @@ export function createAuth(config: AuthConfig) {
           if (await mayUseMagicLink(pool, organizationId, user)) {
             await welcomeInProgress.run({ courseTitle, accessUntil, timeZone }, () =>
               auth.api.signInMagicLink({
-                body: { email: user.email, callbackURL: '/learn' },
+                body: {
+                  email: user.email,
+                  callbackURL: '/learn',
+                  errorCallbackURL: '/learn/login',
+                },
                 headers: new Headers({ host: new URL(origin).host }),
               }),
             );
@@ -627,15 +631,30 @@ function buildAuth(
       // Off on purpose: someone may register an address they do not own; the owner who clicks the link must not
       // end up signed in to an account whose password the registrant knows (ADR 0009).
       autoSignInAfterVerification: false,
-      sendVerificationEmail: async ({ user, url }, request) =>
-        config.email.send(
-          authEmail(request?.url.includes('/change-email') ? 'confirmNewEmail' : 'verifyEmail', {
-            locale,
-            to: user.email,
-            name: user.name,
-            url,
-          }),
-        ),
+      sendVerificationEmail: async ({ user, url }, request) => {
+        const changing = request?.url.includes('/change-email') ?? false;
+        // On a platform's address, a student confirms their address in the platform's name (ADR 0028).
+        const platform =
+          !changing && request
+            ? await studentPlatform(pool, hosts, new URL(request.url).origin, user)
+            : null;
+        await config.email.send(
+          platform
+            ? studentEmail('studentVerifyEmail', {
+                locale: localeOf(user, config.locale),
+                to: user.email,
+                name: user.name,
+                platform: platform.name,
+                url,
+              })
+            : authEmail(changing ? 'confirmNewEmail' : 'verifyEmail', {
+                locale,
+                to: user.email,
+                name: user.name,
+                url,
+              }),
+        );
+      },
     },
     ...(config.google ? { socialProviders: { google: config.google } } : {}),
     account: {

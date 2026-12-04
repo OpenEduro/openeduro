@@ -399,6 +399,8 @@ describe("a student's welcome email (mockup EmailWelcome)", () => {
     expect(lifetime?.fromName).toBe('Akademia Anny');
     expect(lifetime?.text).toContain('bez limitu czasu');
     expect(new URL(linkIn(lifetime)).origin).toBe(anna.origin);
+    // A used or expired welcome link lands on the sign-in page with its error.
+    expect(new URL(linkIn(lifetime)).searchParams.get('errorCallbackURL')).toBe('/learn/login');
     expect(dated?.text).toContain('31.03.2027');
     expect((await call(anna.origin, authPath(linkIn(lifetime)))).status).toBe(302);
   });
@@ -415,6 +417,30 @@ describe("a student's welcome email (mockup EmailWelcome)", () => {
     });
 
     expect(linkIn(mailsTo(anna.ownerEmail).at(-1))).toBe(`${anna.origin}/learn/login`);
+  });
+});
+
+describe("a student's email confirmation", () => {
+  it("is sent in the platform's name when a student signs in with a password before confirming", async () => {
+    const anna = await platform();
+    const email = `student-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.linkAccount({
+      userId,
+      providerId: 'credential',
+      accountId: userId,
+      password: await ctx.password.hash(PASSWORD),
+    });
+
+    await call(anna.origin, '/sign-in/email', { email, password: PASSWORD });
+    await settle();
+
+    const message = mailsTo(email).at(-1);
+    expect(message?.fromName).toBe('Akademia Anny');
+    expect(message?.text).toContain('Akademia Anny');
+    expect(message?.text).not.toContain('OpenEduro');
+    expect(new URL(linkIn(message)).origin).toBe(anna.origin);
   });
 });
 

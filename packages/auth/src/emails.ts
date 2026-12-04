@@ -41,7 +41,7 @@ export function authEmail(
  * OpenEduro's, and plain text until the branded templates of Phase 3.
  */
 export function studentEmail(
-  kind: 'studentLoginLink' | 'studentResetPassword',
+  kind: 'studentLoginLink' | 'studentResetPassword' | 'studentVerifyEmail',
   input: { locale: Locale; to: string; name: string; platform: string; url: string },
 ): EmailMessage {
   const t = createTranslator({

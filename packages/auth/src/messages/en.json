@@ -38,5 +38,9 @@
   "studentResetPassword": {
     "subject": "Set a new password",
     "text": "Hi {name},\n\nset a new password for your account on {platform}:\n{url}\n\nThe link is valid for 1 hour. If you didn't ask to change your password, ignore this email."
+  },
+  "studentVerifyEmail": {
+    "subject": "Confirm your email address",
+    "text": "Hi {name},\n\nconfirm the email address of your account on {platform}:\n{url}\n\nIf it wasn't you, ignore this email."
   }
 }
