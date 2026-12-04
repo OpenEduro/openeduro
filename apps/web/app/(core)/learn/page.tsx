@@ -9,7 +9,11 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { firstParam, type SearchParams } from '../(auth)/auth-page';
 import { getOrm } from '../../../lib/db';
-import { studentPlatform, studentVisitor, type StudentPlatform } from '../../../lib/student-platform';
+import {
+  studentPlatform,
+  studentVisitor,
+  type StudentPlatform,
+} from '../../../lib/student-platform';
 import { SignOutButton } from './account-menu';
 import { PlatformClosed, PlatformFrame } from './platform-frame';
 import { StudentShell } from './student-shell';

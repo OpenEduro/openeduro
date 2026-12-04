@@ -7,7 +7,11 @@ import { getAuth } from '../../../../../../../lib/auth';
 import { getBus } from '../../../../../../../lib/bus';
 import { calendarDay, endOfDay } from '../../../../../../../lib/calendar';
 import { getOrm } from '../../../../../../../lib/db';
-import { managedPlatform, platformProfile, platformTimeZone } from '../../../../../../../lib/platform';
+import {
+  managedPlatform,
+  platformProfile,
+  platformTimeZone,
+} from '../../../../../../../lib/platform';
 import {
   addStudentErrors,
   STUDENT_ACCESSES,
