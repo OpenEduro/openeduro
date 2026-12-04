@@ -30,7 +30,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - `@openeduro/files`: the purpose `image` (JPEG, PNG, WebP, sizes from their headers), `readyImages`, `openImage`, `FileStorage.read`.
   - `apps/web`:
     - two root layouts: `(core)` for the app (with a catch-all 404) and `(site)` for built pages;
-    - `PagesList` at `/admin/pages`: search, pages, new page / settings / deletion dialogs, the empty, loading, error and limit states;
+    - `PagesList` at `/admin/pages`: search, pages, new page / settings / deletion dialogs (a new page's address follows its name until one is typed), the empty, loading, error and limit states;
     - `Builder` at `/admin/pages/<id>/edit`: autosave, conflict between tabs, publish, unpublish, version history, preview, X;
     - the Image block and the sharing image (uploaded per page);
     - the root's SEO title, description, sharing image and noindex;
