@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
@@ -113,4 +114,44 @@ export async function signInAsAnna(page: Page, baseURL: string | undefined): Pro
     headers: { origin: baseURL ?? '', 'x-forwarded-for': clientIp() },
   });
   expect(response.status(), await response.text()).toBe(200);
+}
+
+/** A file made in the test, with its name and type. */
+type MadeFile = { name: string; mimeType: string; buffer: Buffer };
+
+/** Clicks what opens the file chooser (a button, as a person would) and picks the files: paths or made files. */
+export async function chooseFiles(
+  page: Page,
+  opener: Locator,
+  files: string | MadeFile | MadeFile[],
+): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await opener.click();
+  await (await chooser).setFiles(files);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, checksum]);
+}
+
+/** A real PNG of one colour (8-bit RGB), e.g. a logo of a given size. */
+export function pngImage(width: number, height: number): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  // Each row: filter 0, then its pixels.
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x4f)]);
+  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(pixels)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
 }

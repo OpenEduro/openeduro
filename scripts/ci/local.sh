@@ -60,7 +60,11 @@ export MAILPIT_URL="http://localhost:8025"
 export TRUSTED_PROXIES="127.0.0.1,::1"
 # The component reference page (/dev/ui) is only served for tests.
 export ENABLE_UI_SHOWCASE=1
-export ENCRYPTION_KEY="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))")"
+# The e2e database is reused between runs and keeps provider keys sealed with this key, so it stays the same: a
+# key derived from a fixed text, for this test database only.
+export ENCRYPTION_KEY="$(node -e "process.stdout.write(require('node:crypto').createHash('sha256').update('openeduro-e2e-database').digest('base64'))")"
+# Bunny Stream's API is the e2e stub (apps/web/e2e/stubs/bunny.ts), started by Playwright.
+export BUNNY_STREAM_API_URL="http://localhost:${E2E_BUNNY_PORT:-3102}"
 # Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.
 export S3_ENDPOINT="http://localhost:${S3_PORT:-8333}"
 export S3_REGION="us-east-1"
