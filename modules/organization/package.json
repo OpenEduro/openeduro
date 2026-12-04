@@ -17,6 +17,7 @@
     "@mikro-orm/migrations": "^7.2.13",
     "@mikro-orm/postgresql": "^7.2.13",
     "@openeduro/db": "workspace:*",
+    "@openeduro/files": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "zod": "^4.6.7"
   },

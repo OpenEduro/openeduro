@@ -422,6 +422,9 @@ importers:
       '@openeduro/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@openeduro/files':
+        specifier: workspace:*
+        version: link:../files
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform

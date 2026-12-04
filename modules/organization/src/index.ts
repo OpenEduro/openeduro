@@ -14,6 +14,7 @@ export {
   isSetUp,
   saveAbout,
   saveBrand,
+  setLogo,
   saveLocaleSettings,
   setupTasks,
   type AboutInput,
