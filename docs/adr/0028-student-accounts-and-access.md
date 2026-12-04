@@ -20,7 +20,7 @@ The developer split PLAN 2.3 into 2.3a (access: this ADR), 2.3b (learning) and 2
 
 - A Better Auth user who is a member of the platform with the new role `student`, which has no permission. Deleting a platform deletes its students' accounts with its other members (ADR 0015), unless they belong to another platform.
 - Users are installation-wide, so in a hosted edition one person has one account (email, password, name) on every platform where they learn.
-- The panel needs the role `owner`, `admin` or `member`; a student is sent to the student area. Better Auth's organization endpoints list members with their emails, so a student is refused on every `/organization/*` endpoint of a platform where they are a student.
+- The panel needs the role `owner`, `admin` or `member`; a student is sent to the student area. Better Auth's organization endpoints list members with their emails: an account that only learns is refused on all of them but its own list of platforms, and someone who also runs a platform is refused whenever a request names (by id or address) a platform where they only learn.
 - Students are added by the module functions (`ensureStudent`), not through Better Auth's invitations, so they do not count against its member cap (which stays for the team, PLAN Phase 7).
 
 **Signing in** (developer's decision):
@@ -33,6 +33,7 @@ The developer split PLAN 2.3 into 2.3a (access: this ADR), 2.3b (learning) and 2
 **Addresses and sessions** (developer's decision):
 
 - With `PLATFORM_DOMAIN` set, each platform's student area lives at `<address>.<PLATFORM_DOMAIN>`. Better Auth resolves its base URL per request from the allowed hosts, so links, redirects and cookies stay on that address: sessions are host-only, never shared across platforms (a platform's own pages may hold the creator's HTML and CSS).
+- Every platform address is a trusted origin of the same site, so a change (any request but GET) must come from the address it is sent to; a page on one platform cannot send a signed-in student's changes to another.
 - The app's own address serves the installation's only platform, so a self-hosted install without wildcard DNS works (the open-source app has one platform). Without `PLATFORM_DOMAIN`, that is the only address.
 - Routes are in English without a locale prefix (ADR 0023): `/learn`, `/learn/courses/<address>`, `/learn/courses/<address>/lessons/<id>`, `/learn/login`. `/courses/<address>` stays for the public course page (Phase 3); `/` serves a published page of the pages module, or the student area.
 - `apps/web/lib/student-platform.ts` is the one place that maps a request's host to its platform; the pages module builds on it.
@@ -59,5 +60,8 @@ The developer split PLAN 2.3 into 2.3a (access: this ADR), 2.3b (learning) and 2
 - The panel search does not list students until `Students` and `StudentDetail` (Phase 3, developer's decision).
 - **Accepted for now:**
   - a refused enrolment (e.g. the course is full) can leave a new student of the platform without a course;
+  - in a hosted edition, a creator who adds an address sees the name its account already has (users are installation-wide); whether the account existed is not shown;
+  - anyone can use up an address's three sign-in links in 15 minutes and delay that student's sign-in (the password still works);
+  - a page on a sibling platform address could set a cookie for the whole domain; creators' pages carry no scripts of their own (ADR 0022, 0026), and production cookies use the `__Secure-` prefix;
   - a creator's manual add trusts the email they type: the account's address is verified when its first link is opened;
   - emails are plain text, and the sender's address is the installation's (`EMAIL_FROM`).
