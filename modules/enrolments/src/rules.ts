@@ -63,3 +63,75 @@ export const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 export function monthOf(date: Date): string {
   return date.toISOString().slice(0, 7);
 }
+
+/** Most seconds one heartbeat of the player may add: it reports about every 15 seconds. */
+export const HEARTBEAT_MAX_SECONDS = 30;
+
+/** A lesson completed by watching completes once this share of its video was watched. */
+export const WATCH_COMPLETION_RATIO = 0.9;
+
+/** `part` of `whole` in whole percent, rounded down: 100 only once all of it is done; 0 of nothing. */
+export function percentOf(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return Math.min(100, Math.floor((part / whole) * 100));
+}
+
+/** The calendar date (`YYYY-MM-DD`) of `date` in `timeZone`. */
+export function calendarDateIn(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((each) => each.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** The calendar date `days` after `day` (`YYYY-MM-DD`): calendar days, whatever the clocks do. */
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** What decides when a lesson opens for one student (mockups ModuleEditor and LessonEditor). */
+export interface LessonRelease {
+  enrolledAt: Date;
+  moduleReleaseAfterDays: number | null;
+  lessonReleaseAfterDays: number | null;
+  /** `YYYY-MM-DD` in the platform's time zone. */
+  lessonReleaseOn: string | null;
+  /** The platform's time zone. */
+  timeZone: string;
+}
+
+/**
+ * The calendar date (`YYYY-MM-DD` in the platform's time zone) a lesson opens for a student, or null when it is open
+ * from the start. Days count from the enrolment's date in the platform's time zone; the latest of the module's days,
+ * the lesson's days and the lesson's date wins.
+ */
+export function lessonOpensOn({
+  enrolledAt,
+  moduleReleaseAfterDays,
+  lessonReleaseAfterDays,
+  lessonReleaseOn,
+  timeZone,
+}: LessonRelease): string | null {
+  const enrolledOn = calendarDateIn(enrolledAt, timeZone);
+  const dates = [
+    moduleReleaseAfterDays === null ? null : addDays(enrolledOn, moduleReleaseAfterDays),
+    lessonReleaseAfterDays === null ? null : addDays(enrolledOn, lessonReleaseAfterDays),
+    lessonReleaseOn,
+  ].filter((date): date is string => date !== null);
+  // `YYYY-MM-DD` sorts as text.
+  return dates.length === 0
+    ? null
+    : dates.reduce((latest, date) => (date > latest ? date : latest));
+}
+
+/** Whether a lesson that opens on `opensOn` (null: from the start) is open at `now`, from midnight in `timeZone`. */
+export function isOpenOn(opensOn: string | null, now: Date, timeZone: string): boolean {
+  return opensOn === null || calendarDateIn(now, timeZone) >= opensOn;
+}
