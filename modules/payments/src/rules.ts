@@ -1,0 +1,105 @@
+/**
+ * Rules of the payments module (PLAN 3, ADR 0030). Browser-safe: the panel's and the checkout's screens use them too.
+ */
+
+/**
+ * How a platform takes payments: through the installation's Stripe Connect platform (`connect`, its own Stripe
+ * account linked to it), or with its own Stripe keys (`keys`, a self-hosted installation without a Connect platform).
+ * Either way the money goes to the creator's own Stripe account, and the installation takes no fee (invariant 9).
+ */
+export const PAYMENT_MODES = ['connect', 'keys'] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+/** The states of mockup SettingsPayments and of the onboarding step "Płatności". */
+export const ACCOUNT_STATES = ['not-connected', 'verifying', 'connected', 'needs-action'] as const;
+export type AccountState = (typeof ACCOUNT_STATES)[number];
+
+export const PAYMENT_METHODS = ['card', 'blik', 'p24'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const CURRENCIES = ['PLN', 'EUR'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** A course may be paid in 2 to 12 monthly installments, by card only. */
+export const INSTALLMENTS_MIN = 2;
+export const INSTALLMENTS_MAX = 12;
+
+export const ORDER_STATUSES = [
+  'pending',
+  'paid',
+  'partially-refunded',
+  'refunded',
+  'failed',
+  'canceled',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/** What the module reads of a Stripe account (the fields of Stripe's Account object it needs). */
+export interface StripeAccountView {
+  id: string;
+  detailsSubmitted: boolean;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  currentlyDue: readonly string[];
+  pastDue: readonly string[];
+  pendingVerification: readonly string[];
+  disabledReason: string | null;
+  /** Capability name → its status (`active`, `pending`, `inactive`, `unrequested`). */
+  capabilities: Readonly<Record<string, string>>;
+}
+
+const VERIFYING_REASONS = new Set(['requirements.pending_verification', 'under_review', 'listed']);
+
+/**
+ * The account's state for the creator (Stripe's guidance on handling verification): it takes payments
+ * (`connected`), Stripe checks what was sent (`verifying`), or the creator has something to do (`needs-action`).
+ */
+export function accountStateOf(account: StripeAccountView | null): AccountState {
+  if (!account) return 'not-connected';
+  if (account.pastDue.length > 0) return 'needs-action';
+  if (account.chargesEnabled) return 'connected';
+  if (!account.detailsSubmitted || account.currentlyDue.length > 0) return 'needs-action';
+  if (
+    account.pendingVerification.length > 0 ||
+    (account.disabledReason !== null && VERIFYING_REASONS.has(account.disabledReason))
+  ) {
+    return 'verifying';
+  }
+  return 'needs-action';
+}
+
+const CAPABILITIES: Readonly<Record<PaymentMethod, string>> = {
+  card: 'card_payments',
+  blik: 'blik_payments',
+  p24: 'p24_payments',
+};
+
+/** The payment methods the account can take now: their capability is active. */
+export function activeMethods(account: StripeAccountView): PaymentMethod[] {
+  return PAYMENT_METHODS.filter(
+    (method) => account.capabilities[CAPABILITIES[method]] === 'active',
+  );
+}
+
+/**
+ * The methods a checkout offers: BLIK takes PLN only; installments are paid by card, as BLIK (one-time here) and
+ * Przelewy24 cannot be charged again.
+ */
+export function methodsFor(
+  active: readonly PaymentMethod[],
+  currency: Currency,
+  installments: number,
+): PaymentMethod[] {
+  if (installments > 1) return active.filter((method) => method === 'card');
+  return active.filter((method) => method !== 'blik' || currency === 'PLN');
+}
+
+/**
+ * A price split into monthly installments in minor units: equal parts, the first taking what does not divide, so they
+ * always add up to the price.
+ */
+export function installmentAmounts(total: number, count: number): number[] {
+  const part = Math.floor(total / count);
+  const first = total - part * (count - 1);
+  return [first, ...Array.from({ length: count - 1 }, () => part)];
+}
