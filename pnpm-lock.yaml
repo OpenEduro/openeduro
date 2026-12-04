@@ -205,6 +205,9 @@ importers:
       '@openeduro/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@openeduro/comments':
+        specifier: workspace:*
+        version: link:../../modules/comments
       '@openeduro/courses':
         specifier: workspace:*
         version: link:../../modules/courses

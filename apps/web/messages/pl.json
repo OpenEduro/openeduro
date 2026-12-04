@@ -754,6 +754,8 @@
     "lesson": {
       "close": "Zamknij i wróć: Program kursu",
       "context": "{course} · {module} · Lekcja",
+      "preview": "Podgląd",
+      "previewLabel": "Podgląd lekcji w strefie kursanta (otwiera się w nowej karcie)",
       "save": "Zapisz lekcję",
       "saved": "✓ Zapisano",
       "basics": "Podstawowe",
@@ -1810,7 +1812,24 @@
       "modules": "{count, plural, one {# moduł} few {# moduły} many {# modułów} other {# modułu}}",
       "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
       "empty": "Nie masz jeszcze kursów",
-      "emptyDescription": "Gdy autor doda Cię do kursu, pojawi się tutaj."
+      "emptyDescription": "Gdy autor doda Cię do kursu, pojawi się tutaj.",
+      "continueSection": "Kontynuuj naukę",
+      "continue": "Kontynuuj · {course} · Moduł {module}",
+      "watched": "Obejrzano {percent}%",
+      "position": "{position} / {duration}",
+      "progress": "Postęp: {percent}%",
+      "status": {
+        "next": "{percent}% · następna: „{lesson}”",
+        "completed": "✓ Ukończony {date}",
+        "opens": "Lekcje odblokowują się od {date}",
+        "prerequisite": "Najpierw ukończ kurs „{course}”",
+        "empty": "Kurs nie ma jeszcze lekcji"
+      },
+      "cta": {
+        "start": "Zacznij",
+        "continue": "Kontynuuj",
+        "view": "Zobacz kurs"
+      }
     },
     "noAccess": {
       "title": "Nie masz dostępu do tej platformy",
@@ -1823,7 +1842,109 @@
     "account": {
       "menu": "Moje konto: {name}",
       "signOut": "Wyloguj",
-      "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie."
+      "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie.",
+      "tab": "Konto"
+    },
+    "nav": {
+      "label": "Menu",
+      "courses": "Kursy"
+    },
+    "breadcrumbs": "Okruszki",
+    "preview": "Podgląd: tak kursanci widzą ten kurs. Postęp i oglądanie nie są tu zapisywane.",
+    "course": {
+      "back": "Wróć: Moje kursy",
+      "myCourses": "Moje kursy",
+      "access": {
+        "lifetime": "dostęp bez limitu czasu",
+        "until": "dostęp do {date}",
+        "preview": "podgląd kursu"
+      },
+      "summary": "{percent}% ukończone · {completed} z {total} lekcji",
+      "continue": "Kontynuuj lekcję",
+      "start": "Zacznij",
+      "completed": "✓ Ukończony {date}",
+      "opens": "Lekcje odblokowują się od {date}",
+      "module": "Moduł {number} · {title}",
+      "moduleCount": "{completed} z {total}",
+      "moduleOpens": "od {date}",
+      "marks": {
+        "completed": "ukończona",
+        "in-progress": "w trakcie",
+        "todo": "do zrobienia",
+        "locked": "zablokowana"
+      },
+      "kinds": {
+        "video": "Wideo",
+        "text": "Tekst",
+        "audio": "Audio"
+      },
+      "duration": "{kind} · {duration}",
+      "position": "{kind} · {position} z {duration}",
+      "availableFrom": "Dostępna od {date}",
+      "empty": "Ten kurs nie ma jeszcze lekcji.",
+      "prerequisite": {
+        "title": "Najpierw ukończ kurs „{course}”",
+        "text": "Lekcje tego kursu otworzą się, gdy ukończysz wymagany kurs.",
+        "cta": "Przejdź do kursu „{course}”"
+      },
+      "noAccessTitle": "Nie masz dostępu do tego kursu"
+    },
+    "lesson": {
+      "back": "Wróć: {course}",
+      "place": "Moduł {module} · lekcja {lesson} z {total}",
+      "previous": "‹ Poprzednia",
+      "next": "Następna ›",
+      "markCompleted": "Oznacz jako ukończoną",
+      "completed": "✓ Ukończona",
+      "watched": "Obejrzano {percent}%",
+      "saveFailed": "Nie udało się zapisać postępu. Spróbuj ponownie.",
+      "video": "Wideo lekcji {title}",
+      "videoPending": "Wideo tej lekcji nie jest jeszcze gotowe.",
+      "audio": "Nagranie lekcji {title}",
+      "files": "Materiały do pobrania",
+      "file": "{name} · {size}",
+      "program": "Program modułu",
+      "wholeProgram": "Cały program →",
+      "locked": {
+        "dripTitle": "Ta lekcja otworzy się {date}",
+        "dripText": "Autorka udostępnia materiał stopniowo.",
+        "dripCta": "Wróć do programu",
+        "noAccessTitle": "Nie masz dostępu do tej lekcji",
+        "expiredText": "Dostęp wygasł {date} albo kurs nie jest przypisany do Twojego konta.",
+        "noAccessText": "Ten kurs nie jest przypisany do Twojego konta.",
+        "noAccessCta": "Wróć do moich kursów"
+      }
+    },
+    "comments": {
+      "title": "Pytania i komentarze ({count})",
+      "label": "Twój komentarz",
+      "counter": "{count}/{max}",
+      "hint": "Widoczny dla kursantów tego kursu i autorki.",
+      "publish": "Opublikuj",
+      "published": "✓ Komentarz opublikowany",
+      "errors": {
+        "commentRequired": "Napisz komentarz.",
+        "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+        "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+        "unavailable": "Nie udało się opublikować komentarza. Odśwież stronę i spróbuj ponownie."
+      },
+      "byManager": "{name} · autorka",
+      "deletedAuthor": "Konto usunięte",
+      "today": "dziś",
+      "yesterday": "wczoraj",
+      "daysAgo": "{days} dni temu",
+      "empty": "Nikt jeszcze nie skomentował tej lekcji.",
+      "delete": "Usuń",
+      "deleteLabel": "Usuń komentarz: {author}, {age}",
+      "confirmTitle": "Usunąć komentarz?",
+      "confirmText": "Komentarz zniknie dla wszystkich kursantów tego kursu.",
+      "confirmDelete": "Usuń komentarz",
+      "cancel": "Anuluj",
+      "close": "Zamknij",
+      "deleted": "Usunięto komentarz.",
+      "deleteFailed": "Nie udało się usunąć komentarza. Spróbuj ponownie.",
+      "older": "Pokaż starsze",
+      "olderFailed": "Nie udało się wczytać starszych komentarzy. Spróbuj ponownie."
     }
   }
 }

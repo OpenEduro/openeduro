@@ -17,8 +17,7 @@ import { NoticeAlert, RequiredLabel, useAuthForm, useErrorText } from '../../../
 const MODES = ['link', 'password'] as const;
 type Mode = (typeof MODES)[number];
 
-/** Where a sign-in ends: the student's courses; a used or expired link comes back to the login page. */
-const HOME = '/learn';
+/** A used or expired link comes back to the login page. */
 const LOGIN = '/learn/login';
 
 function needsSecondStep(data: unknown): boolean {
@@ -27,9 +26,16 @@ function needsSecondStep(data: unknown): boolean {
 
 /**
  * The StudentLogin mockup: a one-time link by email (the default) or a password. The link's answer is the same for
- * every address, so the screen never tells who has an account (ADR 0028).
+ * every address, so the screen never tells who has an account (ADR 0028). A sign-in ends at `home`: the student's
+ * courses, or the page of the student area that sent them here (checked by the page).
  */
-export function StudentLoginForm({ initialNotice }: { initialNotice: Notice | undefined }) {
+export function StudentLoginForm({
+  initialNotice,
+  home,
+}: {
+  initialNotice: Notice | undefined;
+  home: string;
+}) {
   const t = useTranslations('web.learn.login');
   const tAuth = useTranslations('web.auth');
   const errorText = useErrorText();
@@ -54,7 +60,7 @@ export function StudentLoginForm({ initialNotice }: { initialNotice: Notice | un
   async function sendLink(email: string) {
     const result = await postAuth('/sign-in/magic-link', {
       email,
-      callbackURL: HOME,
+      callbackURL: home,
       errorCallbackURL: LOGIN,
     });
     if (result.ok) setSent({ email, at: Date.now() });
@@ -65,7 +71,7 @@ export function StudentLoginForm({ initialNotice }: { initialNotice: Notice | un
     const result = await postAuth('/sign-in/email', {
       email,
       password: form.values.password,
-      callbackURL: HOME,
+      callbackURL: home,
     });
     if (!result.ok) {
       form.setNotice(studentSignInNotice(result));
@@ -79,7 +85,7 @@ export function StudentLoginForm({ initialNotice }: { initialNotice: Notice | un
     }
     setSignedIn(true);
     // A full load, so the student area's server components see the new session cookie.
-    window.location.assign(HOME);
+    window.location.assign(home);
   }
 
   const submit = (event: FormEvent<HTMLFormElement>) =>

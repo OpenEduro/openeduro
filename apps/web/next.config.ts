@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@openeduro/app',
     '@openeduro/auth',
+    '@openeduro/comments',
     '@openeduro/design-tokens',
     '@openeduro/db',
     '@openeduro/enrolments',

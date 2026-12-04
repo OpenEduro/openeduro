@@ -1,21 +1,13 @@
 'use client';
 
-import { Alert, Button } from '@openeduro/ui';
+import { Alert, Button, cn } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { postAuth } from '../../lib/auth-client';
+import { initials } from '../../lib/learning-view';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => (Array.from(part)[0] ?? '').toUpperCase())
-    .join('');
-}
 
 /** "Wyloguj": ends the session on this address, then opens the student login page. */
 export function SignOutButton({ className }: { className?: string }) {
@@ -53,11 +45,19 @@ export function SignOutButton({ className }: { className?: string }) {
 }
 
 /**
- * The student's account in the header (mockup StudentHome): their initials open a small panel with who is signed in
- * and "Wyloguj". A disclosure: Escape closes it and returns the focus to the button; a click or the focus elsewhere
- * closes it too.
+ * The student's account (mockups StudentHome and their mobile versions): their initials in the header, or "Konto" in
+ * the bottom menu of narrow screens, open a small panel with who is signed in and "Wyloguj". A disclosure: Escape
+ * closes it and returns the focus to the button; a click or the focus elsewhere closes it too.
  */
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+export function AccountMenu({
+  name,
+  email,
+  variant = 'header',
+}: {
+  name: string;
+  email: string;
+  variant?: 'header' | 'bottom';
+}) {
   const t = useTranslations('web.learn.account');
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -85,7 +85,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className={cn('relative', variant === 'bottom' && 'w-full')}
       // Tabbing out of the panel closes it, like a click elsewhere. Only focus that lands outside counts: a click on
       // its own button may move no focus at all (Safari), and pointerdown outside is handled above.
       onBlur={(event) => {
@@ -93,21 +93,43 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         if (next instanceof Node && !rootRef.current?.contains(next)) setOpen(false);
       }}
     >
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={t('menu', { name })}
-        onClick={() => setOpen((current) => !current)}
-        className={`flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${focusRing}`}
-      >
-        <span aria-hidden="true">{initials(name)}</span>
-      </button>
+      {variant === 'header' ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={t('menu', { name })}
+          onClick={() => setOpen((current) => !current)}
+          className={`flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ${focusRing}`}
+        >
+          <span aria-hidden="true">{initials(name)}</span>
+        </button>
+      ) : (
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((current) => !current)}
+          className={`flex h-14 w-full items-center justify-center gap-2 text-sm font-medium text-text-secondary ${focusRing}`}
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
+          >
+            {initials(name)}
+          </span>
+          {t('tab')}
+        </button>
+      )}
       {open ? (
         <div
           id={panelId}
-          className="absolute top-11 right-0 z-10 flex w-72 flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-4 shadow-lg"
+          className={cn(
+            'absolute right-0 z-10 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-4 shadow-lg',
+            variant === 'header' ? 'top-11' : 'right-2 bottom-full mb-2',
+          )}
         >
           <div className="min-w-0">
             <p className="truncate font-medium">{name}</p>

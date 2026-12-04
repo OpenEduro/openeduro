@@ -754,6 +754,8 @@
     "lesson": {
       "close": "Close and return: Course program",
       "context": "{course} · {module} · Lesson",
+      "preview": "Preview",
+      "previewLabel": "Preview the lesson in the student area (opens in a new tab)",
       "save": "Save lesson",
       "saved": "✓ Saved",
       "basics": "Basics",
@@ -1810,7 +1812,24 @@
       "modules": "{count, plural, one {# module} other {# modules}}",
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
       "empty": "You have no courses yet",
-      "emptyDescription": "When the author adds you to a course, it will appear here."
+      "emptyDescription": "When the author adds you to a course, it will appear here.",
+      "continueSection": "Continue learning",
+      "continue": "Continue · {course} · Module {module}",
+      "watched": "Watched {percent}%",
+      "position": "{position} / {duration}",
+      "progress": "Progress: {percent}%",
+      "status": {
+        "next": "{percent}% · next: “{lesson}”",
+        "completed": "✓ Completed {date}",
+        "opens": "Lessons unlock from {date}",
+        "prerequisite": "Complete “{course}” first",
+        "empty": "The course has no lessons yet"
+      },
+      "cta": {
+        "start": "Start",
+        "continue": "Continue",
+        "view": "View course"
+      }
     },
     "noAccess": {
       "title": "You have no access to this platform",
@@ -1823,7 +1842,109 @@
     "account": {
       "menu": "My account: {name}",
       "signOut": "Sign out",
-      "signOutFailed": "Signing out did not work. Please try again."
+      "signOutFailed": "Signing out did not work. Please try again.",
+      "tab": "Account"
+    },
+    "nav": {
+      "label": "Menu",
+      "courses": "Courses"
+    },
+    "breadcrumbs": "Breadcrumbs",
+    "preview": "Preview: this is how students see this course. Progress and watching are not saved here.",
+    "course": {
+      "back": "Back: My courses",
+      "myCourses": "My courses",
+      "access": {
+        "lifetime": "access without a time limit",
+        "until": "access until {date}",
+        "preview": "course preview"
+      },
+      "summary": "{percent}% completed · {completed} of {total, plural, one {# lesson} other {# lessons}}",
+      "continue": "Continue lesson",
+      "start": "Start",
+      "completed": "✓ Completed {date}",
+      "opens": "Lessons unlock from {date}",
+      "module": "Module {number} · {title}",
+      "moduleCount": "{completed} of {total}",
+      "moduleOpens": "from {date}",
+      "marks": {
+        "completed": "completed",
+        "in-progress": "in progress",
+        "todo": "to do",
+        "locked": "locked"
+      },
+      "kinds": {
+        "video": "Video",
+        "text": "Text",
+        "audio": "Audio"
+      },
+      "duration": "{kind} · {duration}",
+      "position": "{kind} · {position} of {duration}",
+      "availableFrom": "Available from {date}",
+      "empty": "This course has no lessons yet.",
+      "prerequisite": {
+        "title": "Complete “{course}” first",
+        "text": "The lessons of this course open once you complete the required course.",
+        "cta": "Go to “{course}”"
+      },
+      "noAccessTitle": "You have no access to this course"
+    },
+    "lesson": {
+      "back": "Back: {course}",
+      "place": "Module {module} · lesson {lesson} of {total}",
+      "previous": "‹ Previous",
+      "next": "Next ›",
+      "markCompleted": "Mark as completed",
+      "completed": "✓ Completed",
+      "watched": "Watched {percent}%",
+      "saveFailed": "Your progress could not be saved. Please try again.",
+      "video": "Lesson video {title}",
+      "videoPending": "This lesson's video is not ready yet.",
+      "audio": "Lesson recording {title}",
+      "files": "Files to download",
+      "file": "{name} · {size}",
+      "program": "Module program",
+      "wholeProgram": "Whole program →",
+      "locked": {
+        "dripTitle": "This lesson opens on {date}",
+        "dripText": "The author releases the material step by step.",
+        "dripCta": "Back to the program",
+        "noAccessTitle": "You have no access to this lesson",
+        "expiredText": "Your access ended on {date}, or the course is not assigned to your account.",
+        "noAccessText": "This course is not assigned to your account.",
+        "noAccessCta": "Back to my courses"
+      }
+    },
+    "comments": {
+      "title": "Questions and comments ({count})",
+      "label": "Your comment",
+      "counter": "{count}/{max}",
+      "hint": "Visible to this course's students and its author.",
+      "publish": "Publish",
+      "published": "✓ Comment published",
+      "errors": {
+        "commentRequired": "Write a comment.",
+        "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+        "maxLength": "At most {max} characters (now {count}).",
+        "unavailable": "The comment could not be published. Refresh the page and try again."
+      },
+      "byManager": "{name} · author",
+      "deletedAuthor": "Deleted account",
+      "today": "today",
+      "yesterday": "yesterday",
+      "daysAgo": "{days} days ago",
+      "empty": "Nobody has commented on this lesson yet.",
+      "delete": "Delete",
+      "deleteLabel": "Delete comment: {author}, {age}",
+      "confirmTitle": "Delete the comment?",
+      "confirmText": "The comment disappears for all students of this course.",
+      "confirmDelete": "Delete comment",
+      "cancel": "Cancel",
+      "close": "Close",
+      "deleted": "Comment deleted.",
+      "deleteFailed": "The comment could not be deleted. Please try again.",
+      "older": "Show older",
+      "olderFailed": "Older comments could not be loaded. Please try again."
     }
   }
 }
