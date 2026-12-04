@@ -185,7 +185,9 @@
       "verified": "Email confirmed. You can sign in now.",
       "verifyLinkInvalid": "The confirmation link has expired or is invalid. Sign in and we will send a new one.",
       "googleAccountExists": "An account with this address already exists. Sign in with your email and password.",
-      "signInFailed": "Signing in did not work. Please try again."
+      "signInFailed": "Signing in did not work. Please try again.",
+      "linkExpired": "The link has expired or was already used. Send a new one.",
+      "useSignInLink": "This email address is not confirmed yet. Sign in with a link by email, which confirms it."
     }
   },
   "onboarding": {
@@ -662,6 +664,7 @@
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
       "tabs": "Course sections",
       "program": "Program",
+      "students": "Students",
       "settings": "Settings",
       "publish": "Publish",
       "unpublish": "Unpublish",
@@ -863,7 +866,28 @@
         }
       },
       "save": "Save changes",
-      "saved": "✓ Changes saved"
+      "saved": "✓ Changes saved",
+      "access": {
+        "section": "Access",
+        "length": "Access length",
+        "lengths": {
+          "lifetime": {
+            "title": "No time limit",
+            "description": "with future updates"
+          },
+          "days": {
+            "title": "For X days",
+            "description": "counted from the purchase"
+          }
+        },
+        "days": "Days of access",
+        "daysUnit": "days",
+        "daysHint": "1–3650.",
+        "prerequisite": "Required earlier course",
+        "noPrerequisite": "None",
+        "capacity": "Seat limit (optional)",
+        "capacityHint": "Empty = no limit."
+      }
     },
     "errors": {
       "required": "This field is required.",
@@ -877,6 +901,9 @@
       "integer": "Enter a whole number.",
       "daysMin": "{min, plural, one {The smallest value is # day.} other {The smallest value is # days.}}",
       "daysMax": "{max, plural, one {The largest value is # day.} other {The largest value is # days.}}",
+      "valueMin": "The smallest value is {min}.",
+      "valueMax": "The largest value is {max}.",
+      "prerequisiteCycle": "This course cannot be required: the requirements would go round in a circle.",
       "chooseTarget": "Choose the target module.",
       "nameMismatch": "The name does not match the module name.",
       "chooseDate": "Choose a date.",
@@ -886,6 +913,102 @@
       "unexpected": "We could not save. Check your connection and try again.",
       "notFound": "This item no longer exists. Refresh the page.",
       "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again."
+    }
+  },
+  "students": {
+    "title": "Students",
+    "export": "Export CSV",
+    "add": "+ Add student",
+    "search": "Search students…",
+    "filters": {
+      "label": "Student status",
+      "all": "All ({count})",
+      "in-progress": "In progress",
+      "completed": "Completed",
+      "inactive": "Inactive",
+      "expired": "Access expired"
+    },
+    "table": "Students of {course}",
+    "columns": {
+      "student": "Student",
+      "email": "Email",
+      "progress": "Progress",
+      "status": "Status",
+      "access": "Access",
+      "lastActivity": "Last activity"
+    },
+    "progress": "{value}%",
+    "status": {
+      "not-started": "Not started",
+      "in-progress": "In progress",
+      "completed": "Completed",
+      "inactive": "Inactive 30 days",
+      "expired": "Access expired"
+    },
+    "access": {
+      "lifetime": "no limit",
+      "until": "until {date}",
+      "expired": "expired {date}"
+    },
+    "activity": {
+      "none": "—",
+      "noneLabel": "none",
+      "today": "today",
+      "yesterday": "yesterday"
+    },
+    "pagination": {
+      "label": "Pagination",
+      "range": "{from}–{to} of {total}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {page}"
+    },
+    "loading": "Loading",
+    "noResults": "No results for “{query}”",
+    "noResultsHint": "Check the spelling or search by another field.",
+    "clearSearch": "Clear search",
+    "noStatus": "Nobody in this course has this status.",
+    "showAll": "Show everyone",
+    "empty": "This course has no students yet",
+    "emptyDescription": "Add a student by email address. They get an email with a link that signs them in on your platform.",
+    "emptyAction": "Add student",
+    "dialog": {
+      "title": "Add a student to the course",
+      "email": "Student email",
+      "emailHint": "If there is no account yet, we will send an invitation.",
+      "access": "Access",
+      "accesses": {
+        "lifetime": "No time limit",
+        "until": "Until a chosen date"
+      },
+      "date": "Access until",
+      "welcome": "Send a welcome email",
+      "note": "Adding by hand creates no order or invoice.",
+      "cancel": "Cancel",
+      "submit": "Add",
+      "close": "Close",
+      "added": "Student added. We sent a welcome email.",
+      "addedQuietly": "Student added."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "email": "Enter a valid email address, e.g. anna@domain.com.",
+      "chooseDate": "Choose the last day of access.",
+      "date": "Enter a real date.",
+      "futureDate": "The date must be in the future.",
+      "alreadyEnrolled": "This person already has access to the course.",
+      "courseFull": "The course has no free seats left.",
+      "notFound": "This course no longer exists. Refresh the page.",
+      "unexpected": "We could not save. Check your connection and try again."
+    },
+    "csv": {
+      "name": "Name",
+      "email": "Email",
+      "status": "Status",
+      "progress": "Progress (%)",
+      "access": "Access until",
+      "enrolledAt": "Added",
+      "lifetime": "no limit"
     }
   },
   "builder": {
@@ -1655,6 +1778,52 @@
       "uploadFailed": "The upload was interrupted. Check your connection and try again.",
       "unexpected": "Could not save. Check your connection and try again.",
       "cancelled": "Upload cancelled."
+    }
+  },
+  "learn": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "To your courses at {platform}",
+      "emailPlaceholder": "you@email.com",
+      "emailHint": "The one you were given access to the course with.",
+      "mode": "How do you want to sign in?",
+      "modes": {
+        "link": {
+          "title": "Link by email",
+          "description": "no password"
+        },
+        "password": {
+          "title": "Password",
+          "description": "if you have set one"
+        }
+      },
+      "sendLink": "Send sign-in link",
+      "submit": "Sign in",
+      "linkSent": "We sent a sign-in link to {email}. The link works for 15 minutes.",
+      "signedIn": "Signed in. Taking you to your courses…"
+    },
+    "home": {
+      "title": "My courses",
+      "greeting": "Hello, {name}",
+      "myCourses": "My courses",
+      "courseMeta": "{modules} · {lessons}",
+      "modules": "{count, plural, one {# module} other {# modules}}",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "empty": "You have no courses yet",
+      "emptyDescription": "When the author adds you to a course, it will appear here."
+    },
+    "noAccess": {
+      "title": "You have no access to this platform",
+      "description": "You are signed in as {email}, and this account has no courses at {platform}. Sign out and sign in with the address you were given access with."
+    },
+    "closed": {
+      "title": "The platform is unavailable",
+      "description": "This platform is closed for now. If you have questions, contact its author."
+    },
+    "account": {
+      "menu": "My account: {name}",
+      "signOut": "Sign out",
+      "signOutFailed": "Signing out did not work. Please try again."
     }
   }
 }

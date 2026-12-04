@@ -5,6 +5,8 @@ import {
   fieldErrorFor,
   isExpiredResetLink,
   loginNotice,
+  studentLinkNotice,
+  studentSignInNotice,
   nameError,
   newPasswordError,
   repeatError,
@@ -132,5 +134,32 @@ describe('isExpiredResetLink', () => {
   it('recognises a used or expired reset token', () => {
     expect(isExpiredResetLink({ status: 400, code: 'INVALID_TOKEN' })).toBe(true);
     expect(isExpiredResetLink({ status: 400, code: 'PASSWORD_TOO_SHORT' })).toBe(false);
+  });
+});
+
+describe('the student login page (mockup StudentLogin)', () => {
+  it('points a student whose address is not confirmed yet to the emailed link', () => {
+    expect(studentSignInNotice({ status: 403, code: 'EMAIL_NOT_VERIFIED' })).toEqual({
+      tone: 'error',
+      key: 'useSignInLink',
+    });
+    expect(studentSignInNotice({ status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' })).toEqual({
+      tone: 'error',
+      key: 'invalidCredentials',
+    });
+    expect(studentSignInNotice({ status: 429, retryAfterSeconds: 61 })).toEqual({
+      tone: 'error',
+      key: 'tooManyAttempts',
+      values: { minutes: 2 },
+    });
+  });
+
+  it('explains a used or expired sign-in link', () => {
+    expect(studentLinkNotice(undefined)).toBeUndefined();
+    expect(studentLinkNotice('INVALID_TOKEN')).toEqual({ tone: 'error', key: 'linkExpired' });
+    expect(studentLinkNotice('failed_to_create_session')).toEqual({
+      tone: 'error',
+      key: 'signInFailed',
+    });
   });
 });
