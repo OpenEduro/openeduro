@@ -82,3 +82,19 @@ export interface StripeGateway {
   retrieveSubscription(scope: StripeScope, id: string): Promise<SubscriptionView>;
   retrieveInvoice(scope: StripeScope, id: string): Promise<InvoiceView>;
 }
+
+/** Stripe refused the call: wrong keys, a missing permission, an invalid request. */
+export class StripeRefused extends Error {
+  constructor(message = 'Stripe refused the request') {
+    super(message);
+    this.name = 'StripeRefused';
+  }
+}
+
+/** Stripe did not answer (network, timeout, its own error). */
+export class StripeUnreachable extends Error {
+  constructor(message = 'Stripe did not answer') {
+    super(message);
+    this.name = 'StripeUnreachable';
+  }
+}
