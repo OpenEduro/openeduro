@@ -17,6 +17,7 @@ import {
   updateModule,
 } from '@openeduro/courses';
 import {
+  COURSE_ACCESSES,
   COURSE_VISIBILITIES,
   LESSON_COMPLETIONS,
   LESSON_KINDS,
@@ -31,6 +32,7 @@ import { getBus } from '../../../../lib/bus';
 import {
   courseFailure,
   courseSettingsErrors,
+  courseSettingsPayload,
   lessonErrors,
   lessonPayload,
   moduleDeletionErrors,
@@ -63,7 +65,14 @@ const NEW_COURSE_INPUT = z.object({
   start: z.string(),
   sourceId: z.string(),
 });
-const SETTINGS_INPUT = z.object({ slug: z.string(), visibility: z.enum(COURSE_VISIBILITIES) });
+const SETTINGS_INPUT = z.object({
+  slug: z.string(),
+  visibility: z.enum(COURSE_VISIBILITIES),
+  access: z.enum(COURSE_ACCESSES),
+  days: z.string(),
+  prerequisiteCourseId: z.string(),
+  capacity: z.string(),
+});
 const MODULE_INPUT = z.object({
   title: z.string(),
   description: z.string(),
@@ -140,7 +149,7 @@ export async function createCourseAction(values: unknown): Promise<CourseActionR
   );
 }
 
-/** "Zapisz zmiany" (mockup CourseSettings): the address and the visibility. */
+/** "Zapisz zmiany" (mockup CourseSettings): the address, the visibility and the access ("Dostęp", PLAN 2.3a). */
 export async function saveCourseSettingsAction(
   courseId: unknown,
   values: unknown,
@@ -152,18 +161,7 @@ export async function saveCourseSettingsAction(
   const invalid = refused(courseSettingsErrors(input.data));
   if (invalid) return invalid;
   return inCourses(tenantId, async (context) => {
-    // Until the form has its "Dostęp" section (PLAN 2.3), the access rules keep their saved values.
-    const course = await getCourse(context, id.data);
-    if (!course) throw new CourseError('not-found');
-    await updateCourseSettings(context, id.data, {
-      slug: input.data.slug.trim(),
-      visibility: input.data.visibility,
-      ...(course.accessDays === null
-        ? ({ access: 'lifetime' } as const)
-        : ({ access: 'days', days: course.accessDays } as const)),
-      prerequisiteCourseId: course.prerequisiteCourseId,
-      capacity: course.capacity,
-    });
+    await updateCourseSettings(context, id.data, courseSettingsPayload(input.data));
     return null;
   });
 }
