@@ -1976,5 +1976,10 @@
         "invalidImage": "This change cannot be saved: the image does not belong to this page. Choose it again."
       }
     }
+  },
+  "site": {
+    "notFound": "There is no such page",
+    "notFoundHint": "The address may have changed, or the page is no longer published.",
+    "home": "Home page"
   }
 }

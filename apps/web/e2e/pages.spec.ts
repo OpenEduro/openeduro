@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { chooseFiles, expectAccessible, hydrated, pngImage, signInAsAnna } from './support';
+import {
+  chooseFiles,
+  demoStudentArea,
+  expectAccessible,
+  hydrated,
+  pngImage,
+  signInAsAnna,
+} from './support';
 
 // PLAN 4, the pages module on the demo platform (mockups PagesList and Builder, ADR 0027): pages created from a
 // template in a dialog, the builder's autosave, publishing, versions, a conflict between two tabs, the preview of the
@@ -252,5 +259,86 @@ test.describe('the builder (mockup Builder)', () => {
     const [, tenant] = src.split('/').slice(1);
     expect((await view.request.get(`/media/${tenant}/${randomUUID()}`)).status()).toBe(404);
     expect((await view.request.get('/media/nie/obraz')).status()).toBe(404);
+  });
+});
+
+/** The scripts a page loads, to check that none of the editor reaches visitors. */
+async function scriptsOf(page: Page, url: string): Promise<string[]> {
+  const bodies: Promise<string>[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') bodies.push(response.text());
+  });
+  await page.goto(url);
+  await page.waitForLoadState('networkidle');
+  return Promise.all(bodies);
+}
+
+test.describe('public pages on the platform’s address', () => {
+  test.setTimeout(90_000);
+
+  test('serve the published version with its search engine data, sitemap and robots rules, and nothing once unpublished', async ({
+    page,
+    baseURL,
+    browser,
+  }) => {
+    const area = demoStudentArea(baseURL);
+    const path = `/publiczna-${run}`;
+    await newPage(page, `Publiczna ${run}`, path.slice(1), 'Strona sprzedażowa');
+    // The page's own settings: nothing selected (a click beside the preview, on Puck's canvas).
+    await page
+      .locator('[class*="_PuckCanvas_"]')
+      .first()
+      .click({ position: { x: 8, y: 300 } });
+    await page.getByRole('textbox', { name: 'Tytuł strony (SEO)' }).fill(`Mów pewnie ${run}`);
+    await page
+      .getByRole('textbox', { name: 'Opis strony (SEO)' })
+      .fill('Kurs o mówieniu o sukcesach.');
+    await expect(saveState(page)).toHaveText(/^Zapisano/);
+    await page.getByRole('button', { name: 'Opublikuj' }).click();
+    await expect(announcer(page)).toHaveText('Opublikowano stronę.');
+
+    // A visitor: another browser, signed in nowhere.
+    const visitorContext = await browser.newContext({ locale: 'pl-PL' });
+    const visitor = await visitorContext.newPage();
+    await visitor.goto(`${area}${path}`);
+    await expect(visitor).toHaveTitle(`Mów pewnie ${run}`);
+    await expect(visitor.locator('html')).toHaveAttribute('lang', 'pl');
+    await expect(visitor.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      'Kurs o mówieniu o sukcesach.',
+    );
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      `${area}${path}`,
+    );
+    await expect(visitor.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      `${area}${path}`,
+    );
+    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Tytuł Twojego kursu');
+    const data = JSON.parse(
+      (await visitor.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
+    ) as { '@graph': { '@type': string; mainEntity?: { name: string }[] }[] };
+    const faq = data['@graph'].find((node) => node['@type'] === 'FAQPage');
+    expect(faq?.mainEntity?.[0]?.name).toBe('Jak długo mam dostęp do kursu?');
+    await expectAccessible(visitor, 'Public page');
+    const scripts = await scriptsOf(visitor, `${area}${path}`);
+    expect(scripts.filter((source) => source.includes('viewport-zoom-auto'))).toEqual([]);
+
+    const sitemap = await visitor.request.get(`${area}/sitemap.xml`);
+    expect(sitemap.headers()['content-type']).toContain('application/xml');
+    expect(await sitemap.text()).toContain(`<loc>${area}${path}</loc>`);
+    const robots = await (await visitor.request.get(`${area}/robots.txt`)).text();
+    expect(robots).toContain(`Sitemap: ${area}/sitemap.xml`);
+    // The internal segment is never served as it is.
+    expect((await visitor.request.get(`${area}/_site${path}`)).status()).toBe(404);
+
+    await page.getByRole('button', { name: 'Wycofaj publikację' }).click();
+    await expect(announcer(page)).toHaveText('Wycofano publikację strony.');
+    const gone = await visitor.goto(`${area}${path}`);
+    expect(gone?.status()).toBe(404);
+    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Nie ma takiej strony');
+    expect(await (await visitor.request.get(`${area}/sitemap.xml`)).text()).not.toContain(path);
+    await visitorContext.close();
   });
 });

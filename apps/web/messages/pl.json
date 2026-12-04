@@ -1976,5 +1976,10 @@
         "invalidImage": "Tej zmiany nie da się zapisać: obraz nie należy do tej strony. Wybierz go ponownie."
       }
     }
+  },
+  "site": {
+    "notFound": "Nie ma takiej strony",
+    "notFoundHint": "Adres mógł się zmienić albo strona nie jest już publikowana.",
+    "home": "Strona główna"
   }
 }
