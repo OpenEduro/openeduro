@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "docker compose up -d --wait && turbo run dev",
     "build": "turbo run build",
-    "lint": "eslint .",
+    "lint": "NODE_OPTIONS=--max-old-space-size=8192 eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
