@@ -23,6 +23,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import {
   courseAddressPreview,
   newCourseErrors,
+  newCourseTitle,
   type CourseNotice,
   type FieldErrors,
   type NewCourseValues,
@@ -70,6 +71,16 @@ export function NewCourseForm({
   function change(field: keyof NewCourseValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
     setServerErrors((current) => withoutField(current, field));
+  }
+
+  /** A new name; the address that follows it changes too, and loses an error about the old address. */
+  function changeTitle(title: string) {
+    const next = newCourseTitle(values, title);
+    setValues(next);
+    setServerErrors((current) => {
+      const rest: FieldErrors = withoutField(current, 'title');
+      return next.slug === values.slug ? rest : withoutField(rest, 'slug');
+    });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -140,7 +151,7 @@ export function NewCourseForm({
                 required
                 placeholder={t('namePlaceholder')}
                 value={values.title}
-                onChange={(event) => change('title', event.target.value)}
+                onChange={(event) => changeTitle(event.target.value)}
               />
             )}
           </FormField>

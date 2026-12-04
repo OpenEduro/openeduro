@@ -137,6 +137,20 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - Phase 7 "Video extras": Cloudflare Stream, captions, moving videos to another provider, cleaning up unfinished uploads.
   - After merging: add `ENCRYPTION_KEY` and the `S3_*` settings from `.env.example` to `.env`, run `pnpm install`, `pnpm db:migrate` (new tables and columns) and `pnpm storage:setup`, then restart `pnpm dev` (it starts SeaweedFS).
 
+## 2026-12-04 — 2.1 Courses: the address follows the name
+
+- **Item:** 2.1, mockup `NewCourse`. Developer's request: the course address fills itself from the course name as a slug.
+- **Change:** PR (this branch, `feat/2.1-course-slug-from-title`).
+- **Built:**
+  - `@openeduro/courses`: `courseSlug(title)` in `rules.ts`, built on `searchKey` (lowercase, no diacritics, `ł` → `l`), every run of other characters as one dash, cut to 80 characters; the result always matches `COURSE_SLUG` or is empty.
+  - `apps/web`: `newCourseTitle()` in `lib/course-forms.ts`; on `/admin/courses/new` the address follows the name while it is empty or still the one built from the name, and stays once the creator types another; an address error from the server goes when the followed address changes. Only the new course form: the course settings keep their address, so a published course keeps its links.
+- **Tests:**
+  - `modules/courses/test/rules.test.ts` (`courseSlug`: Polish letters, punctuation, no letters, the cut), `apps/web/lib/course-forms.test.ts` (`newCourseTitle`). Written first and seen failing.
+  - E2E: `apps/web/e2e/courses.spec.ts`, "a new course: the address follows the name until the creator types one" (saved with the built address, a taken address cleared by a new name, a typed address kept, an emptied one following again).
+  - Manual: TC-2.1-11 in `docs/test-cases/2.1-courses.md`.
+- **Deviations:** none.
+- **Follow-ups:** none.
+
 ## 2026-12-04 — 2.3a Student access
 
 - **Item:** 2.3a (PLAN 2.3 split into 2.3a access, 2.3b learning and 2.3c lesson content and onboarding; ADR 0028). Developer's decisions while planning: students are members of the platform with the role `student`, one account per person across platforms; sign-in by a link from the email (students without two-step verification only) or a password; host-only sessions on each platform's address, the app's address serving the installation's only platform; routes under `/learn`; access settings in the courses module, enrolments in a new module; basic comments in 2.3b; students in the panel search, the CSV import and `Students` in Phase 3; plain-text emails through a new email package.
