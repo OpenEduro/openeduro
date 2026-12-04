@@ -8,12 +8,8 @@ import {
   videoPlayback,
   type VideoPlayback,
 } from '@openeduro/video';
-import type {
-  LessonMediaView,
-  LessonVideoView,
-  StoredFileView,
-} from '../../../../../../../lib/media-forms';
-import { getStorage, getVideoDeps } from '../../../../../../../lib/media';
+import type { LessonMediaView, LessonVideoView, StoredFileView } from './media-forms';
+import { getStorage, getVideoDeps } from './media';
 
 /** An audio preview lives as long as a video's playback link; files to download get the default quarter hour. */
 const AUDIO_URL_SECONDS = 6 * 60 * 60;
@@ -55,7 +51,10 @@ async function lessonVideo(context: TenantContext, id: string): Promise<LessonVi
   };
 }
 
-/** The lesson's video, audio and files with signed links, read in the page's tenant transaction. */
+/**
+ * The lesson's video, audio and files with signed, short-lived links (invariant 11), read in the page's tenant
+ * transaction: for the lesson editor (PLAN 2.2) and for the lesson in the student area once it may be opened (PLAN 2.3b).
+ */
 export async function lessonMediaView(
   context: TenantContext,
   media: LessonMedia,

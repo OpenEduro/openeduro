@@ -6,7 +6,7 @@ import { cache } from 'react';
 import { getOrm } from '../../../../../../../lib/db';
 import { requirePlatform } from '../../../../../../../lib/platform';
 import { LessonEditor } from './lesson-editor';
-import { lessonMediaView } from './media-view';
+import { lessonMediaView } from '../../../../../../../lib/lesson-media';
 
 type Params = Promise<{ courseId: string; lessonId: string }>;
 
