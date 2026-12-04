@@ -1,0 +1,120 @@
+import type { InferEntity } from '@mikro-orm/core';
+import { getCourse } from '@openeduro/courses';
+import type { TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
+import { LessonComment } from './entity';
+import { CommentError } from './errors';
+import { COMMENTS_PAGE_SIZE_MAX, COMMENT_BODY_SCHEMA } from './rules';
+
+type CommentRow = InferEntity<typeof LessonComment>;
+
+/** A comment as the lesson shows it; the author's name comes from the accounts. */
+export interface CommentSummary {
+  id: string;
+  userId: string;
+  body: string;
+  createdAt: Date;
+}
+
+export interface ExportedComment extends CommentSummary {
+  courseId: string;
+  lessonId: string;
+}
+
+const UUID = z.uuid();
+
+/** An id from a URL or a form: anything but a UUID names no row. */
+const isId = (value: string): boolean => UUID.safeParse(value).success;
+
+const NEW_COMMENT_SCHEMA = z.object({
+  courseId: z.string(),
+  lessonId: z.string(),
+  userId: z.uuid(),
+  body: z.string(),
+  now: z.date().optional(),
+});
+export type NewCommentInput = z.input<typeof NEW_COMMENT_SCHEMA>;
+
+const LIST_SCHEMA = z.object({
+  limit: z.number().int().min(1).max(COMMENTS_PAGE_SIZE_MAX),
+  before: z.date().optional(),
+});
+export type ListCommentsOptions = z.input<typeof LIST_SCHEMA>;
+
+const DELETE_SCHEMA = z.object({
+  commentId: z.string(),
+  userId: z.uuid(),
+  moderator: z.boolean(),
+});
+export type DeleteCommentInput = z.input<typeof DELETE_SCHEMA>;
+
+const summaryOf = (row: CommentRow): CommentSummary => ({
+  id: row.id,
+  userId: row.userId,
+  body: row.body,
+  createdAt: row.createdAt,
+});
+
+/**
+ * Adds a student's comment under a lesson of the course. The caller has checked that the student may open the lesson
+ * (enrolments' `lessonAvailability`); a lesson that is not the course's is `not-found`, a text out of the rules
+ * `invalid`.
+ */
+export async function addComment(context: TenantContext, input: NewCommentInput): Promise<string> {
+  const { courseId, lessonId, userId, body, now = new Date() } = NEW_COMMENT_SCHEMA.parse(input);
+  const text = COMMENT_BODY_SCHEMA.safeParse(body);
+  if (!text.success) throw new CommentError('invalid');
+  const course = await getCourse(context, courseId);
+  const inCourse = course?.modules.some((module) =>
+    module.lessons.some((lesson) => lesson.id === lessonId),
+  );
+  if (!course || !inCourse) throw new CommentError('not-found');
+  const comment = context.em.create(LessonComment, {
+    tenantId: context.tenantId,
+    courseId: course.id,
+    lessonId,
+    userId,
+    body: text.data,
+    createdAt: now,
+  });
+  await context.em.flush();
+  return comment.id;
+}
+
+/** A page of a lesson's comments, newest first; `before` continues below the oldest one shown. */
+export async function listComments(
+  { em }: TenantContext,
+  lessonId: string,
+  options: ListCommentsOptions,
+): Promise<{ items: CommentSummary[]; total: number }> {
+  const { limit, before } = LIST_SCHEMA.parse(options);
+  if (!isId(lessonId)) return { items: [], total: 0 };
+  const rows = await em.find(
+    LessonComment,
+    { lessonId, ...(before ? { createdAt: { $lt: before } } : {}) },
+    { orderBy: { createdAt: 'desc', id: 'desc' }, limit },
+  );
+  return { items: rows.map(summaryOf), total: await em.count(LessonComment, { lessonId }) };
+}
+
+/**
+ * Deletes a comment: its author may delete it, and so may a moderator (the caller decides who is one: the
+ * platform's owners and admins); anyone else is `forbidden`.
+ */
+export async function deleteComment(
+  { em }: TenantContext,
+  input: DeleteCommentInput,
+): Promise<void> {
+  const { commentId, userId, moderator } = DELETE_SCHEMA.parse(input);
+  const comment = isId(commentId) ? await em.findOne(LessonComment, { id: commentId }) : null;
+  if (!comment) throw new CommentError('not-found');
+  if (!moderator && comment.userId !== userId) throw new CommentError('forbidden');
+  em.remove(comment);
+  await em.flush();
+}
+
+/** Every comment of the platform, oldest first, for the data export (ADR 0015). */
+export async function exportComments({ em }: TenantContext): Promise<ExportedComment[]> {
+  const rows = await em.find(LessonComment, {}, { orderBy: { createdAt: 'asc', id: 'asc' } });
+  return rows.map((row) => ({ ...summaryOf(row), courseId: row.courseId, lessonId: row.lessonId }));
+}

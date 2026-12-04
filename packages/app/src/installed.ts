@@ -1,4 +1,5 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
+import { commentsModule } from '@openeduro/comments';
 import { coursesModule } from '@openeduro/courses';
 import { enrolmentsModule } from '@openeduro/enrolments';
 import {
@@ -42,6 +43,7 @@ export const installedModules: ModuleDefinition[] = [
   videoModule({ deps: videoDeps }),
   coursesModule,
   enrolmentsModule,
+  commentsModule,
   studentWelcomeModule({ auth: authInstance }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),

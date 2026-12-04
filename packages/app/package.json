@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@openeduro/auth": "workspace:*",
+    "@openeduro/comments": "workspace:*",
     "@openeduro/courses": "workspace:*",
     "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
