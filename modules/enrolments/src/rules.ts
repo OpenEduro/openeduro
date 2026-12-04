@@ -67,6 +67,12 @@ export function monthOf(date: Date): string {
 /** Most seconds one heartbeat of the player may add: it reports about every 15 seconds. */
 export const HEARTBEAT_MAX_SECONDS = 30;
 
+/**
+ * A heartbeat this soon after the lesson's last saved one is answered without saving anything: hammered calls cost no
+ * write, and the time is counted by the next saved report (its allowance runs from the last saved one).
+ */
+export const HEARTBEAT_MIN_SECONDS = 5;
+
 /** Students often watch at 1.5x or 2x: a heartbeat may count up to this many seconds of video per second passed. */
 export const MAX_PLAYBACK_RATE = 2;
 

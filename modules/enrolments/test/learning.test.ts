@@ -22,6 +22,7 @@ import { ZodError } from 'zod';
 import {
   Enrolment,
   EnrolmentError,
+  HEARTBEAT_MIN_SECONDS,
   LessonProgress,
   MAX_PLAYBACK_RATE,
   StudentActivity,
@@ -411,13 +412,24 @@ describe('watching a video lesson (heartbeats of the player)', () => {
 
     // The first report counts what it says, up to 30 seconds.
     expect(await report(30, 0)).toMatchObject({ countedSeconds: 30 });
-    // Twenty reports within the next second count next to nothing: no ten-minute lesson completes that way.
-    for (let beat = 1; beat <= 20; beat++) await report(30, beat * 0.05);
-    expect((await progressRows(s))[0]?.watchedSeconds).toBe(30);
-    // A report counts at most twice the time since the previous one (2x playback), plus a little slack.
-    expect(await report(30, 6)).toMatchObject({ countedSeconds: 15 });
-    expect(await report(15, 21)).toMatchObject({ countedSeconds: 15 });
-    expect(await report(15, 21)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
+    // Twenty reports within the next second count nothing and write nothing: no ten-minute lesson completes that way.
+    for (let beat = 1; beat <= 20; beat++) {
+      expect(await report(30, beat * 0.05)).toEqual({
+        watchedPercent: 5,
+        completed: false,
+        countedSeconds: 0,
+      });
+    }
+    expect(await progressRows(s)).toEqual([
+      expect.objectContaining({ watchedSeconds: 30, updatedAt: seconds(0) }),
+    ]);
+    expect(await enrolmentOf(s)).toMatchObject({ lastActivityAt: seconds(0) });
+    // Within 5 seconds of the last saved report nothing is saved; the time is counted by the next report instead.
+    expect(await report(30, 4.9)).toMatchObject({ countedSeconds: 0 });
+    // A report counts at most twice the time since the previous saved one (2x playback), plus a little slack.
+    expect(await report(30, 5)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 20)).toMatchObject({ countedSeconds: 15 });
+    expect(await report(15, 20)).toMatchObject({ countedSeconds: 0, watchedPercent: 10 });
   });
 
   it('completes a lesson watched at double speed, and counts a faster one only up to that', async () => {
@@ -427,6 +439,7 @@ describe('watching a video lesson (heartbeats of the player)', () => {
       watch(s, s.lessons[0] ?? '', { delta, duration: 600, now: seconds(at) });
 
     expect(MAX_PLAYBACK_RATE).toBe(2);
+    expect(HEARTBEAT_MIN_SECONDS).toBe(5);
     // At 2x a report every 15 seconds says 30 seconds of video: a ten-minute video completes in about five minutes.
     const results = [];
     for (let beat = 0; beat < 18; beat++) results.push(await report(double, 30, beat * 15));

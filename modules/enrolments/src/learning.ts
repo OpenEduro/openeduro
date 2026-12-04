@@ -11,6 +11,7 @@ import { completionDates, hasCompletedCourse, programCompletion } from './comple
 import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
 import {
+  HEARTBEAT_MIN_SECONDS,
   WATCH_COMPLETION_RATIO,
   countedSeconds,
   hasAccess,
@@ -308,6 +309,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
  * burst of reports next to nothing), adds them up to the video's length and keeps the position. A lesson completed by watching completes once
  * {@link WATCH_COMPLETION_RATIO} of the video was watched, and stays completed.
  *
+ * A report within {@link HEARTBEAT_MIN_SECONDS} of the lesson's last saved one is answered with the current state
+ * and saves nothing (`countedSeconds` 0): its position is not kept, and its time counts with the next report.
+ *
  * `durationSeconds` must be the video module's stored length, read on the server (`getVideo`), never a value from
  * the request. The result's `countedSeconds` is what the caller passes to the video module's
  * `recordStoragePlayback`.
@@ -317,6 +321,13 @@ export async function recordWatch(context: TenantContext, input: WatchInput): Pr
   const step = await startStep(context, { ...lesson, now: lesson.now ?? new Date() });
   const { row, placed, now } = step;
   const elapsed = step.isNew ? null : (now.getTime() - row.updatedAt.getTime()) / 1000;
+  if (elapsed !== null && elapsed < HEARTBEAT_MIN_SECONDS) {
+    return {
+      watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
+      completed: Boolean(row.completedAt),
+      countedSeconds: 0,
+    };
+  }
   const counted = countedSeconds(deltaSeconds, elapsed);
   row.watchedSeconds = Math.min(row.watchedSeconds + counted, durationSeconds);
   row.positionSeconds = Math.round(clamp(positionSeconds, 0, durationSeconds));
