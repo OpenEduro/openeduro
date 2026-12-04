@@ -183,3 +183,15 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - 2.3b: links from the home cards, `StudentCourse`, `Lesson`, progress, comments; 2.3c: lesson content, the onboarding step.
   - The pages module adds the platform-host rewrite to its public pages on top of `lib/student-platform.ts` (agreed with its session); a student-branded sign-up and `StudentAccount` (Phase 3).
   - After merging: run `pnpm install` and `pnpm db:migrate` (new tables, columns and the auth role); set `PLATFORM_DOMAIN` (with wildcard DNS) to serve student areas on subdomains.
+
+## 2026-12-04 — 2.2 Video and files: the database connection follows a hot reload
+
+- **Item:** 2.2 (the per-bundle database connection). Found while checking PLAN 4's new page dialog in `pnpm dev`: after a file of `modules/pages` changed, "Strony" failed with `Cannot read properties of undefined (reading 'filter')` in `listPages` until the dev server restarted. A hot reload makes new objects of that module's entities only, and `getOrm` told the copies of the entities apart by the first one, so it kept an ORM that did not know the new `Page`.
+- **Change:** PR (this branch, `fix/dev-orm-cache`).
+- **Built:** `apps/web/lib/orm-cache.ts`, `ormFor()`: one ORM per copy of the entities, told apart by every entity; a failed attempt is still forgotten. `lib/db.ts` uses it. Route handlers keep their own ORM, as before.
+- **Tests:**
+  - `apps/web/lib/orm-cache.test.ts`: the same objects reuse their ORM, a new object of any entity opens another, the copies of route handlers and pages each keep theirs, a failed attempt is retried. Written first and seen failing.
+  - No e2e: e2e runs `next start`, which has no hot reload. Checked by hand on a `next dev` server: after a change to `modules/pages/src/rules.ts` "Strony" loads, and it failed with the previous `getOrm`.
+  - Manual: TC-2.2-09 in `docs/test-cases/2.2-video-files.md`.
+- **Deviations:** none.
+- **Follow-ups:** in development each hot reload of a module's entities opens one more connection pool, as a reload of the first module already did; a restart closes them.
