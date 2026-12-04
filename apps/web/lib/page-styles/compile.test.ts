@@ -36,6 +36,86 @@ describe('compilePageCss', () => {
     );
   });
 
+  it('writes the layout of a flex container', () => {
+    const css = compilePageCss({
+      content: [
+        block('Container-1', {
+          desktop: {
+            normal: {
+              display: 'flex',
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: px(24),
+            },
+          },
+          mobile: { normal: { flexDirection: 'column', gap: { value: 1, unit: 'rem' } } },
+        }),
+      ],
+    });
+
+    expect(css).toBe(
+      '[data-oe-id="Container-1"]{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:24px}' +
+        '@media (max-width:767.98px){[data-oe-id="Container-1"]{flex-direction:column;gap:1rem}}',
+    );
+  });
+
+  it('writes a table’s column widths and row heights as rules for its parts, per device', () => {
+    const percent = (value: number) => ({ value, unit: '%' as const });
+    const css = compilePageCss({
+      content: [
+        block('Table-1', {
+          desktop: {
+            normal: {
+              fontSize: px(16),
+              columnWidths: [null, percent(30), percent(20)],
+              rowHeights: [px(48), null],
+            },
+          },
+          // A device that sets the widths sets all of them: the others go back to automatic.
+          mobile: { normal: { columnWidths: [percent(50), null, null] } },
+        }),
+      ],
+    });
+
+    expect(css).toBe(
+      '[data-oe-id="Table-1"]{font-size:16px}' +
+        '[data-oe-id="Table-1"] tr>:nth-child(1){width:auto}' +
+        '[data-oe-id="Table-1"] tr>:nth-child(2){width:30%}' +
+        '[data-oe-id="Table-1"] tr>:nth-child(3){width:20%}' +
+        '[data-oe-id="Table-1"] [data-oe-row="0"]{height:48px}' +
+        '[data-oe-id="Table-1"] [data-oe-row="1"]{height:auto}' +
+        '@media (max-width:767.98px){' +
+        '[data-oe-id="Table-1"] tr>:nth-child(1){width:50%}' +
+        '[data-oe-id="Table-1"] tr>:nth-child(2){width:auto}' +
+        '[data-oe-id="Table-1"] tr>:nth-child(3){width:auto}}',
+    );
+  });
+
+  it('writes at most 10,000 rules for the parts of the page’s blocks', () => {
+    const rows = Array.from({ length: 200 }, () => px(40));
+    const tables = Array.from({ length: 60 }, (_, index) =>
+      block(`Table-${index}`, { desktop: { normal: { rowHeights: rows } } }),
+    );
+    const css = compilePageCss({ content: tables });
+    expect(css.match(/data-oe-row/g)).toHaveLength(10_000);
+  });
+
+  it('drops sizes out of range or past the table’s limits', () => {
+    const many = Array.from({ length: 21 }, () => ({ value: 5, unit: '%' }));
+    expect(
+      compilePageCss({
+        content: [
+          block('Table-1', { desktop: { normal: { columnWidths: many } } }),
+          block('Table-2', { desktop: { normal: { columnWidths: [{ value: 150, unit: '%' }] } } }),
+          block('Table-3', { desktop: { normal: { rowHeights: [{ value: 5, unit: 'px' }] } } }),
+          block('Table-4', { desktop: { normal: { rowHeights: [{ value: 40, unit: 'em' }] } } }),
+        ],
+      }),
+    ).toBe('');
+  });
+
   it('writes a pressed look after a hover look from a smaller device', () => {
     const css = compilePageCss({
       content: [
@@ -120,8 +200,8 @@ describe('compilePageCss', () => {
     expect(compilePageCss({ content: twice })).toBe('[data-oe-id="Heading-1"]{display:none}');
   });
 
-  it('counts everything it walks towards the limit, not only blocks', () => {
-    const junk = Array.from({ length: 5000 }, () => ({ junk: true }));
+  it('counts everything it walks towards the item limit, not only blocks', () => {
+    const junk = Array.from({ length: 25_000 }, () => ({ junk: true }));
     const late = block('Late', { desktop: { normal: { display: 'none' } } });
 
     expect(compilePageCss({ content: [...junk, late] })).toBe('');

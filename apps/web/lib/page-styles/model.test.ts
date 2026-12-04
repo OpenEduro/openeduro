@@ -100,6 +100,18 @@ describe('sanitizeStyles (a stored page is untrusted)', () => {
     ).toEqual({ desktop: { normal: { fontSize: px(44) } } });
   });
 
+  it('keeps a table’s sizes in the normal look only: they size its parts, not a state', () => {
+    const sizes = [{ value: 30, unit: '%' }];
+    expect(
+      sanitizeStyles({
+        desktop: {
+          normal: { columnWidths: sizes },
+          hover: { columnWidths: sizes, rowHeights: [] },
+        },
+      }),
+    ).toEqual({ desktop: { normal: { columnWidths: sizes } } });
+  });
+
   it('reads only own keys: neither an inherited device nor a "__proto__" key', () => {
     const inherited = Object.create({ desktop: { normal: { display: 'none' } } }) as unknown;
     const ownProto: unknown = JSON.parse(

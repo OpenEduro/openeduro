@@ -1,0 +1,105 @@
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  CirclePlay,
+  Clock,
+  Coffee,
+  Download,
+  FileText,
+  Gift,
+  Globe,
+  GraduationCap,
+  Headphones,
+  Heart,
+  Info,
+  Lightbulb,
+  Link,
+  Lock,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Mic,
+  Phone,
+  Quote,
+  Rocket,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  Star,
+  Target,
+  ThumbsUp,
+  TrendingUp,
+  Trophy,
+  User,
+  Users,
+  Video,
+  X,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * The icons a page may use (PLAN 1.10 B2, ADR 0022): a fixed set of Lucide icons, rendered as SVG with the page, so
+ * a stored page names an icon and never carries SVG of its own. Only the icons a page uses reach its HTML.
+ */
+export const ICONS = {
+  arrowRight: ArrowRight,
+  award: Award,
+  bookOpen: BookOpen,
+  calendar: Calendar,
+  check: Check,
+  chevronRight: ChevronRight,
+  circleCheck: CircleCheck,
+  circleHelp: CircleHelp,
+  circlePlay: CirclePlay,
+  clock: Clock,
+  coffee: Coffee,
+  download: Download,
+  fileText: FileText,
+  gift: Gift,
+  globe: Globe,
+  graduationCap: GraduationCap,
+  headphones: Headphones,
+  heart: Heart,
+  info: Info,
+  lightbulb: Lightbulb,
+  link: Link,
+  lock: Lock,
+  mail: Mail,
+  mapPin: MapPin,
+  messageCircle: MessageCircle,
+  mic: Mic,
+  phone: Phone,
+  quote: Quote,
+  rocket: Rocket,
+  shieldCheck: ShieldCheck,
+  smile: Smile,
+  sparkles: Sparkles,
+  star: Star,
+  target: Target,
+  thumbsUp: ThumbsUp,
+  trendingUp: TrendingUp,
+  trophy: Trophy,
+  user: User,
+  users: Users,
+  video: Video,
+  x: X,
+  zap: Zap,
+} as const satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICONS;
+export const ICON_NAMES = Object.keys(ICONS) as IconName[];
+
+const isIconName = (value: unknown): value is IconName =>
+  typeof value === 'string' && Object.hasOwn(ICONS, value);
+
+/** An icon name from a stored page; own names of the set only, so `constructor` or `__proto__` is no icon. */
+export function iconName(value: unknown): IconName | undefined {
+  return isIconName(value) ? value : undefined;
+}

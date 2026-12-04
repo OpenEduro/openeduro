@@ -1,6 +1,12 @@
 import { contrastRatio } from '@openeduro/design-tokens';
 import { DEVICES, STATES, inheritanceChain, type Device, type State } from './devices';
-import { PROPERTIES, PROPERTY_NAMES, type PropertyName, type PropertyValue } from './properties';
+import {
+  NORMAL_ONLY_PROPERTIES,
+  PROPERTIES,
+  PROPERTY_NAMES,
+  type PropertyName,
+  type PropertyValue,
+} from './properties';
 import { colorHex, type Theme } from './values';
 
 const THEMES: readonly Theme[] = ['light', 'dark'];
@@ -17,10 +23,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const own = (record: Record<string, unknown>, key: string): unknown =>
   Object.hasOwn(record, key) ? record[key] : undefined;
 
-function sanitizeDeclarations(raw: unknown): Declarations {
+function sanitizeDeclarations(raw: unknown, state: State): Declarations {
   if (!isRecord(raw)) return {};
   const declarations: Record<string, unknown> = {};
   for (const name of PROPERTY_NAMES) {
+    if (state !== 'normal' && NORMAL_ONLY_PROPERTIES.has(name)) continue;
     const parsed = PROPERTIES[name].schema.safeParse(own(raw, name));
     if (parsed.success) declarations[name] = parsed.data;
   }
@@ -36,7 +43,7 @@ export function sanitizeStyles(raw: unknown): Styles {
     const states = own(raw, device);
     if (!isRecord(states)) continue;
     for (const state of STATES) {
-      const declarations = sanitizeDeclarations(own(states, state));
+      const declarations = sanitizeDeclarations(own(states, state), state);
       if (Object.keys(declarations).length > 0) {
         styles[device] = { ...styles[device], [state]: declarations };
       }

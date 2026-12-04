@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   colorHex,
+  colorPickerValue,
   colorSchema,
   formatColor,
   formatLength,
@@ -97,5 +98,23 @@ describe('colours', () => {
     `rgb(1${' '.repeat(40_000)}x`,
   ])('does not read %j', (text) => {
     expect(parseColorInput(text)).toBeUndefined();
+  });
+});
+
+describe('colorPickerValue (the browser’s colour picker takes #rrggbb only)', () => {
+  it.each([
+    ['#1A73E8', '#1a73e8'],
+    ['#abc', '#aabbcc'],
+    ['#1a73e880', '#1a73e8'],
+  ])('shows %s as %s', (color, shown) => {
+    expect(colorPickerValue(color)).toBe(shown);
+  });
+
+  it('shows a theme colour as its HEX', () => {
+    expect(colorPickerValue({ token: 'primary' })).toBe(colorHex({ token: 'primary' }));
+  });
+
+  it('shows black for no colour', () => {
+    expect(colorPickerValue(undefined)).toBe('#000000');
   });
 });

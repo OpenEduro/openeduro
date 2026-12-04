@@ -544,20 +544,46 @@
       "label": "Etykieta",
       "href": "Adres linku",
       "title": "Tytuł strony (SEO)",
-      "description": "Opis strony (SEO)"
+      "description": "Opis strony (SEO)",
+      "tag": "Element HTML",
+      "ariaLabel": "Nazwa dla czytników ekranu",
+      "quote": "Cytat",
+      "source": "Źródło",
+      "items": "Pozycje",
+      "term": "Termin",
+      "definition": "Opis",
+      "caption": "Podpis tabeli",
+      "headerRow": "Pierwszy wiersz to nagłówki",
+      "headerColumn": "Pierwsza kolumna to nagłówki",
+      "rows": "Wiersze",
+      "cells": "Komórki",
+      "cell": "Komórka",
+      "summary": "Tytuł",
+      "open": "Otwarta na start",
+      "icon": "Ikona",
+      "iconLabel": "Opis dla czytników (puste, gdy ikona jest ozdobą)",
+      "newTab": "Otwórz w nowej karcie",
+      "rel": "Rodzaj linku (SEO)"
     },
     "levels": {
       "h1": "Nagłówek 1 (H1)",
       "h2": "Nagłówek 2 (H2)",
-      "h3": "Nagłówek 3 (H3)"
+      "h3": "Nagłówek 3 (H3)",
+      "h4": "Nagłówek 4 (H4)",
+      "h5": "Nagłówek 5 (H5)",
+      "h6": "Nagłówek 6 (H6)"
     },
     "blocks": {
-      "section": "Sekcja",
-      "columns": "Kolumny",
-      "group": "Grupa",
-      "heading": "Nagłówek",
-      "text": "Tekst",
-      "button": "Przycisk"
+      "Container": "Kontener",
+      "Heading": "Nagłówek",
+      "Text": "Tekst",
+      "Quote": "Cytat",
+      "DefinitionList": "Lista definicji",
+      "Divider": "Separator",
+      "Table": "Tabela",
+      "Details": "Rozwijana sekcja",
+      "Icon": "Ikona",
+      "Button": "Przycisk"
     },
     "puck": {
       "header-publish": "Opublikuj",
@@ -652,7 +678,14 @@
       "gridColumns": "Kolumny",
       "color": "Kolor tekstu",
       "backgroundColor": "Kolor tła",
-      "display": "Widoczność"
+      "display": "Widoczność",
+      "flexDirection": "Kierunek",
+      "flexWrap": "Zawijanie",
+      "justifyContent": "Rozkład w osi głównej",
+      "alignItems": "Wyrównanie w osi poprzecznej",
+      "gap": "Odstęp między elementami",
+      "columnWidths": "Szerokości kolumn",
+      "rowHeights": "Wysokości wierszy"
     },
     "displays": {
       "none": "Ukryty",
@@ -678,9 +711,136 @@
     },
     "colorCustom": "Własny kolor",
     "colorInput": "Kolor (HEX, rgb lub hsl)",
+    "colorPicker": "Wybierz kolor",
     "colorInvalid": "Wpisz kolor jako HEX, rgb() lub hsl().",
     "lowContrast": "Kontrast tekstu i tła {ratio}:1 jest za niski (minimum 4,5:1).",
     "hiddenWarning": "Ukryte na tym urządzeniu. Ukrywaj tylko dekoracje: wyszukiwarki czytają stronę w wersji na telefon.",
-    "baseValue": "Wygląd domyślny bloku."
+    "baseValue": "Wygląd domyślny bloku.",
+    "categories": {
+      "structure": "Struktura",
+      "text": "Tekst",
+      "actions": "Akcje"
+    },
+    "tags": {
+      "section": "Sekcja (section)",
+      "article": "Artykuł (article)",
+      "aside": "Na marginesie (aside)",
+      "nav": "Nawigacja (nav)",
+      "header": "Nagłówek obszaru (header)",
+      "footer": "Stopka (footer)",
+      "div": "Bez znaczenia (div)"
+    },
+    "rels": {
+      "nofollow": "Nie polecaj (nofollow)",
+      "sponsored": "Płatny (sponsored)",
+      "ugc": "Od użytkowników (ugc)"
+    },
+    "icons": {
+      "arrowRight": "Strzałka w prawo",
+      "award": "Odznaka",
+      "bookOpen": "Otwarta książka",
+      "calendar": "Kalendarz",
+      "check": "Ptaszek",
+      "chevronRight": "Szewron w prawo",
+      "circleCheck": "Ptaszek w kółku",
+      "circleHelp": "Znak zapytania",
+      "circlePlay": "Odtwórz",
+      "clock": "Zegar",
+      "coffee": "Kawa",
+      "download": "Pobierz",
+      "fileText": "Dokument",
+      "gift": "Prezent",
+      "globe": "Glob",
+      "graduationCap": "Biret",
+      "headphones": "Słuchawki",
+      "heart": "Serce",
+      "info": "Informacja",
+      "lightbulb": "Żarówka",
+      "link": "Link",
+      "lock": "Kłódka",
+      "mail": "Koperta",
+      "mapPin": "Pinezka",
+      "messageCircle": "Dymek",
+      "mic": "Mikrofon",
+      "phone": "Telefon",
+      "quote": "Cudzysłów",
+      "rocket": "Rakieta",
+      "shieldCheck": "Tarcza",
+      "smile": "Uśmiech",
+      "sparkles": "Iskry",
+      "star": "Gwiazdka",
+      "target": "Cel",
+      "thumbsUp": "Kciuk w górę",
+      "trendingUp": "Wzrost",
+      "trophy": "Puchar",
+      "user": "Osoba",
+      "users": "Ludzie",
+      "video": "Kamera",
+      "x": "Krzyżyk",
+      "zap": "Błyskawica"
+    },
+    "outline": {
+      "title": "Struktura nagłówków",
+      "item": "H{level} · {text}",
+      "empty": "(bez tekstu)",
+      "none": "Strona nie ma jeszcze nagłówków.",
+      "noH1": "Strona nie ma nagłówka h1.",
+      "manyH1": "Więcej niż jeden nagłówek h1 ({count}).",
+      "skippedLevel": "Przeskok z h{from} do h{to}: „{text}”."
+    },
+    "flexDirections": {
+      "row": "W wierszu",
+      "rowReverse": "W wierszu, odwrotnie",
+      "column": "W kolumnie",
+      "columnReverse": "W kolumnie, odwrotnie"
+    },
+    "flexWraps": {
+      "nowrap": "Bez zawijania",
+      "wrap": "Zawijaj",
+      "wrapReverse": "Zawijaj, odwrotnie"
+    },
+    "justifyContents": {
+      "start": "Do początku",
+      "center": "Do środka",
+      "end": "Do końca",
+      "between": "Rozłóż, bez odstępu na brzegach",
+      "around": "Rozłóż, z połową odstępu na brzegach",
+      "evenly": "Rozłóż równo"
+    },
+    "alignItems": {
+      "stretch": "Rozciągnij",
+      "start": "Do początku",
+      "center": "Do środka",
+      "end": "Do końca",
+      "baseline": "Do linii tekstu"
+    },
+    "yes": "Tak",
+    "no": "Nie",
+    "ariaLabelHint": "Czytniki ekranu ogłaszają ją przy wejściu w obszar. Nawigacja musi ją mieć.",
+    "navNeedsLabel": "Nawigacja potrzebuje nazwy dla czytników ekranu.",
+    "partSizes": {
+      "columnWidths": "Kolumna {number}",
+      "rowHeights": "Wiersz {number}",
+      "auto": "Auto",
+      "autoLabel": "{name}: rozmiar automatyczny"
+    },
+    "tableTools": {
+      "toolbar": "Edycja tabeli",
+      "current": "Komórka: wiersz {row}, kolumna {column}",
+      "none": "Kliknij komórkę, aby wybrać jej wiersz i kolumnę.",
+      "rowAbove": "Wiersz powyżej",
+      "rowBelow": "Wiersz poniżej",
+      "removeRow": "Usuń wiersz {row}",
+      "columnBefore": "Kolumna przed",
+      "columnAfter": "Kolumna po",
+      "removeColumn": "Usuń kolumnę {column}",
+      "columnWidth": "Szerokość kolumny {column}",
+      "rowHeight": "Wysokość wiersza {row}",
+      "automatic": "automatyczna",
+      "rowAdded": "Dodano wiersz {row}.",
+      "rowRemoved": "Usunięto wiersz {row}.",
+      "columnAdded": "Dodano kolumnę {column}.",
+      "columnRemoved": "Usunięto kolumnę {column}."
+    }
   }
 }
