@@ -17,6 +17,7 @@ export {
   PaymentOrderItem,
 } from './entity';
 export { PaymentError, type PaymentErrorCode } from './errors';
+export { paymentsModule } from './module';
 export { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 export {
   StripeRefused,
@@ -38,5 +39,6 @@ export {
   type StartedCheckout,
 } from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';
+export { createStripeGateway } from './stripe-client';
 export { handleStripeEvent, receiveStripeEvent, tenantOfStripeAccount } from './stripe-events';
 export * from './rules';

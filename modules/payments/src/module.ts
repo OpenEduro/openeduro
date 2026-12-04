@@ -1,0 +1,46 @@
+import { deletionScheduled } from '@openeduro/organization';
+import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
+import type { PaymentDeps } from './accounts';
+import {
+  PaymentAccount,
+  PaymentCharge,
+  PaymentEvent,
+  PaymentOrder,
+  PaymentOrderItem,
+} from './entity';
+import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
+import { cancelPlatformSubscriptions } from './orders';
+import { handleStripeEvent } from './stripe-events';
+
+/**
+ * Payments (PLAN 3, ADR 0030): the platform's Stripe account, orders paid at once or in installments, refunds.
+ * Money goes to the creator's own Stripe account with no fee (invariant 9). `deps` and `events` are created on first
+ * use, so processes that only read the module list need neither.
+ */
+export function paymentsModule({
+  deps,
+  events,
+}: {
+  deps: () => PaymentDeps;
+  /** The event bus, for the background handling of Stripe events (it emits the order's events). */
+  events: () => Promise<EventBus>;
+}): ModuleDefinition {
+  return defineModule({
+    id: 'payments',
+    version: '1.0.0',
+    dependsOn: ['courses', 'organization'],
+    // Parents first: a platform's deletion removes children first.
+    entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
+    migrations: [],
+    emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
+    listens: [
+      on(stripeEventReceived, 'job', async ({ eventId }, context) =>
+        handleStripeEvent(context, deps(), await events(), eventId),
+      ),
+      // ADR 0015, 0017: a platform waiting for its deletion charges its students no more.
+      on(deletionScheduled, 'job', (_payload, context) =>
+        cancelPlatformSubscriptions(context, deps()),
+      ),
+    ],
+  });
+}
