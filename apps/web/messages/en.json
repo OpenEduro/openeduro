@@ -493,7 +493,8 @@
     "empty": "No results",
     "emptyDescription": "The search covers courses. Students, orders and community posts join once they arrive in the panel.",
     "modules": {
-      "courses": "Courses"
+      "courses": "Courses",
+      "pages": "Pages"
     }
   },
   "settings": {
@@ -1800,7 +1801,11 @@
         "restoreShort": "Restore"
       },
       "closeFailed": "Your changes are not saved, so the editor stays open. Try saving again.",
-      "previewFailed": "Your changes are not saved, so the preview would show an older version. Try again."
+      "previewFailed": "Your changes are not saved, so the preview would show an older version. Try again.",
+      "refused": {
+        "invalidDocument": "This change cannot be saved: the page's structure is invalid (e.g. a text too long). Undo or correct it.",
+        "invalidImage": "This change cannot be saved: the image does not belong to this page. Choose it again."
+      }
     }
   }
 }

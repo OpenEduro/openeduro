@@ -76,10 +76,40 @@ const JPEG_FRAMES = new Set([
 /** Markers without a length: restarts, start and end of image, and TEM. */
 const isStandalone = (marker: number) => (marker >= 0xd0 && marker <= 0xd9) || marker === 0x01;
 
-/** Walks a JPEG's segments to its frame header, which holds the height and then the width. */
+const ascii = (bytes: Uint8Array, from: number, to: number) =>
+  String.fromCharCode(...bytes.slice(from, to));
+
+/** EXIF orientations that turn the image a quarter: browsers show it with its sides swapped. */
+const TURNED = new Set([5, 6, 7, 8]);
+const EXIF_HEADER = 'Exif\u0000\u0000';
+const ORIENTATION_TAG = 0x0112;
+
+/** The orientation in an EXIF segment (APP1) starting at `start`, or null when it has none. */
+function exifOrientation(view: DataView, start: number, end: number): number | null {
+  const tiff = start + EXIF_HEADER.length;
+  if (tiff + 8 > end) return null;
+  const order = view.getUint16(tiff);
+  if (order !== 0x4949 && order !== 0x4d4d) return null;
+  const little = order === 0x4949;
+  const ifd = tiff + view.getUint32(tiff + 4, little);
+  if (ifd + 2 > end) return null;
+  const entries = view.getUint16(ifd, little);
+  for (let index = 0; index < entries; index += 1) {
+    const entry = ifd + 2 + index * 12;
+    if (entry + 12 > end) return null;
+    if (view.getUint16(entry, little) === ORIENTATION_TAG) return view.getUint16(entry + 8, little);
+  }
+  return null;
+}
+
+/**
+ * Walks a JPEG's segments to its frame header, which holds the height and then the width; an EXIF orientation that
+ * turns the image a quarter swaps them, as browsers show it (`image-orientation: from-image`).
+ */
 function jpegSize(bytes: Uint8Array): ImageSize | null {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let orientation: number | null = null;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return null;
@@ -98,15 +128,22 @@ function jpegSize(bytes: Uint8Array): ImageSize | null {
     if (length < 2) return null;
     if (JPEG_FRAMES.has(marker)) {
       if (offset + 9 > bytes.length) return null;
-      return positive(view.getUint16(offset + 7), view.getUint16(offset + 5));
+      const width = view.getUint16(offset + 7);
+      const height = view.getUint16(offset + 5);
+      return TURNED.has(orientation ?? 1) ? positive(height, width) : positive(width, height);
+    }
+    const end = Math.min(bytes.length, offset + 2 + length);
+    if (
+      marker === 0xe1 &&
+      orientation === null &&
+      ascii(bytes, offset + 4, offset + 10) === EXIF_HEADER
+    ) {
+      orientation = exifOrientation(view, offset + 4, end);
     }
     offset += 2 + length;
   }
   return null;
 }
-
-const ascii = (bytes: Uint8Array, from: number, to: number) =>
-  String.fromCharCode(...bytes.slice(from, to));
 
 /** A WebP's size from its first chunk: lossy (VP8), lossless (VP8L) or extended (VP8X). */
 function webpSize(bytes: Uint8Array): ImageSize | null {

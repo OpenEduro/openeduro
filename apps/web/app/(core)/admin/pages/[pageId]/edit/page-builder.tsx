@@ -30,15 +30,21 @@ const AUTOSAVE_DELAY_MS = 1500;
 const CLOCK_MS = 10_000;
 const PAGES_PATH = '/admin/pages';
 
-type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'conflict';
+type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'refused' | 'conflict';
+/** Why the server refuses the draft as it is: sending it again changes nothing. */
+type Refusal = 'invalidDocument' | 'invalidImage';
 
 interface Autosave {
   state: SaveState;
+  /** Why the draft is refused, while it is. */
+  refusal: Refusal | null;
   savedAt: Date;
   /** The draft's revision the server has; the next save sends it. */
   revision: () => number;
   /** A change not saved yet, or a save on its way. */
   pending: () => boolean;
+  /** The draft as it is cannot be saved: leaving loses only what the server refuses anyway. */
+  refused: () => boolean;
   change: (data: BuilderData) => void;
   /** Saves at once what is not saved yet; true when nothing is left unsaved. */
   flush: () => Promise<boolean>;
@@ -54,6 +60,12 @@ interface Autosave {
  */
 function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Date): Autosave {
   const [state, setState] = useState<SaveState>('saved');
+  const [refusal, setRefusalState] = useState<Refusal | null>(null);
+  const refusalRef = useRef<Refusal | null>(null);
+  const setRefusal = useCallback((value: Refusal | null) => {
+    refusalRef.current = value;
+    setRefusalState(value);
+  }, []);
   const [savedAt, setSavedAt] = useState(initialSavedAt);
   const revision = useRef(initialRevision);
   const latest = useRef<BuilderData | null>(null);
@@ -94,13 +106,22 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
         setState('conflict');
         return false;
       }
+      if (
+        result?.failure.kind === 'notice' &&
+        (result.failure.notice === 'invalidDocument' || result.failure.notice === 'invalidImage')
+      ) {
+        // Not kept: the same draft would be refused again; the next change is sent as usual.
+        setRefusal(result.failure.notice);
+        setState('refused');
+        return false;
+      }
       if (result === null) uncertain.current = data;
       // Kept to be sent again with the next change or "Spróbuj ponownie".
       latest.current ??= data;
       setState('failed');
       return false;
     },
-    [pageId, arrived],
+    [pageId, arrived, setRefusal],
   );
 
   const save = useCallback(async (): Promise<boolean> => {
@@ -130,11 +151,12 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
     (data: BuilderData) => {
       if (stopped.current) return;
       latest.current = data;
+      setRefusal(null);
       setState((current) => (current === 'saving' ? current : 'unsaved'));
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(), AUTOSAVE_DELAY_MS);
     },
-    [save],
+    [save, setRefusal],
   );
 
   const flush = useCallback(async () => {
@@ -156,7 +178,9 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
     state,
     savedAt,
     revision: () => revision.current,
+    refusal,
     pending: () => latest.current !== null || running.current !== null,
+    refused: () => refusalRef.current !== null,
     change,
     flush,
     leave: () => {
@@ -201,7 +225,10 @@ function TopBar({
   useEffect(() => {
     if (autosave.state === 'failed') announce(t('saveFailed'));
     if (autosave.state === 'conflict') announce(t('conflict.title'));
-  }, [autosave.state, announce, t]);
+    if (autosave.state === 'refused' && autosave.refusal) {
+      announce(t(`refused.${autosave.refusal}`));
+    }
+  }, [autosave.state, autosave.refusal, announce, t]);
 
   async function publish(published: boolean) {
     if (busy) return;
@@ -213,8 +240,11 @@ function TopBar({
       announce(t('publishFailed'));
       return;
     }
-    // A change made while publishing is not in the published version.
-    onStatus(published ? (autosave.pending() ? 'changed' : 'published') : 'draft');
+    // A change saved or still on its way while publishing is not in the published version.
+    const publishedRevision = result.value.revision;
+    const behind =
+      autosave.pending() || (publishedRevision !== null && autosave.revision() > publishedRevision);
+    onStatus(published ? (behind ? 'changed' : 'published') : 'draft');
     announce(t(published ? 'publishedNow' : 'unpublishedNow'));
   }
 
@@ -234,20 +264,24 @@ function TopBar({
   }
 
   async function close() {
-    // Unsaved changes keep the editor open: leaving would lose them.
-    if (await autosave.flush()) router.push(PAGES_PATH);
+    // Unsaved changes keep the editor open: leaving would lose them. A refused draft cannot be saved as it is, and
+    // says why: leaving is then the creator's choice.
+    if ((await autosave.flush()) || autosave.refused()) router.push(PAGES_PATH);
     else announce(t('closeFailed'));
   }
 
-  const troubled = autosave.state === 'failed' || autosave.state === 'conflict';
+  const troubled =
+    autosave.state === 'failed' || autosave.state === 'refused' || autosave.state === 'conflict';
   const stateText =
     autosave.state === 'saved'
       ? t('saved', { when: savedText })
       : autosave.state === 'failed'
         ? t('saveFailed')
-        : autosave.state === 'conflict'
-          ? t('conflict.short')
-          : t('saving');
+        : autosave.state === 'refused' && autosave.refusal
+          ? t(`refused.${autosave.refusal}`)
+          : autosave.state === 'conflict'
+            ? t('conflict.short')
+            : t('saving');
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <span

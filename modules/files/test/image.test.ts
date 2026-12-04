@@ -81,6 +81,21 @@ describe('inspectImage (a page’s image: JPEG, PNG or WebP)', () => {
     });
   });
 
+  it('swaps a JPEG’s sides when its EXIF orientation turns it, as browsers show it', () => {
+    expect(inspectImage('image/jpeg', jpeg(4032, 3024, { orientation: 6 }))).toEqual({
+      width: 3024,
+      height: 4032,
+    });
+    expect(inspectImage('image/jpeg', jpeg(4032, 3024, { orientation: 8, order: 'MM' }))).toEqual({
+      width: 3024,
+      height: 4032,
+    });
+    expect(inspectImage('image/jpeg', jpeg(4032, 3024, { orientation: 3 }))).toEqual({
+      width: 4032,
+      height: 3024,
+    });
+  });
+
   it('refuses a JPEG cut before its frame, without a frame, or bytes of another format', () => {
     const whole = jpeg(1200, 800, { exifBytes: 500 });
     expect(inspectImage('image/jpeg', whole.slice(0, 300))).toBeNull();

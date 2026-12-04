@@ -44,7 +44,7 @@ Serving pages on the platform's address needs the student area's host resolution
   - slots that are not lists;
   - ids that do not fit a selector (`[A-Za-z0-9_-]{1,64}`), or ids used twice;
   - values of the wrong kind (zod schemas per block and for the root);
-  - pages past the limits: 1,000,000 characters as JSON, 2000 blocks, 12 levels.
+  - pages past the limits: 1,000,000 bytes as JSON in UTF-8 (as it travels), 2000 blocks, 12 levels.
 - **Normalized:** unknown props are dropped and a missing slot starts empty.
 - **Kept:** style values are kept as they are (ADR 0020); the compiler writes only checked values.
 - **Problems** carry their path (`content.0.props.items.1`) and are capped at 20.
@@ -65,8 +65,9 @@ Serving pages on the platform's address needs the student area's host resolution
 - **Autosave.** The builder saves the draft 1.5 seconds after a change, one request at a time, with the revision it loaded.
   - A save from a stale editor (another tab) is refused (`conflict`, under a row lock). The editor stops saving and asks to load the page again, so it never overwrites the other save.
   - When the answer to a save was lost (the network failed after the server committed), a later `conflict` is first checked against the server's draft; if that is the lost save, the editor takes its revision and saves again.
+  - A draft the server refuses as it is (`invalid-document`, `invalid-image`) says why; it is not sent again until it changes, and X may leave it.
   - A failed save keeps the change and offers "Spróbuj ponownie". X and the preview wait for the save: the editor stays open, and the preview is not opened, while changes are not saved.
-- **Publishing** checks the draft again, compiles its stylesheet and makes a version. A draft already published as it is (another tab, a repeated request) makes no new version.
+- **Publishing** checks the draft again, compiles its stylesheet and makes a version. It answers with the revision it published, so a save that ends while publishing still shows "changes not published". A draft already published as it is (another tab, a repeated request) makes no new version.
 - **Unpublishing** takes the page off its address and keeps its versions.
 - **A version is restored** into the draft, as a new save; the live page changes only when it is published.
 
@@ -88,7 +89,7 @@ Serving pages on the platform's address needs the student area's host resolution
 
 - **Upload.** A new purpose of the files module, `image`:
   - JPEG, PNG or WebP, at most 10 MB, 20,000 px a side and 50 million pixels (visitors' browsers decode it whole);
-  - its size is read from its header (JPEG frames after EXIF, the three WebP forms);
+  - its size is read from its header (JPEG frames after EXIF, turned by its EXIF orientation as browsers show it; the three WebP forms);
   - never SVG on a public page.
 - **Ownership.** An uploaded image becomes one of its page's images (`page_image`), and a page may show only its own images.
   - Their size is taken from the file, not from the editor.
@@ -158,7 +159,7 @@ Serving pages on the platform's address needs the student area's host resolution
 - **Theme SDK (PLAN 4):** the blocks and the editor move from `apps/web/page-builder` into it; the colours of `builder.css` become the creator's theme.
 - **Lessons (2.3)** store their content as documents of `@openeduro/page-document`, checked with `validateDocument`.
 - **Orphaned uploads.** An image uploaded but never saved into a page is kept until its page is deleted (it is the page's from its upload). Unfinished uploads stay until a clean-up job exists (ADR 0025).
-- **Request size.** A draft travels in a server action. A page's JSON may reach 1,000,000 characters, more than the default 1 MB request once encoded, so server actions take up to 2 MB.
+- **Request size.** A draft travels in a server action. A page's JSON may reach 1,000,000 bytes, more than the default 1 MB request once the action encodes its arguments, so server actions take up to 2 MB.
 - **Future work:**
   - a Content Security Policy for public pages needs a hash or nonce for the page's stylesheet and its JSON-LD;
   - responsive image sizes (`srcset`) with an image optimizer;

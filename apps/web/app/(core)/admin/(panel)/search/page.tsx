@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const HITS_PER_MODULE = 20;
 
 /** Modules whose results the panel can name and open (ADR 0023); students, orders and posts join with theirs. */
-const MODULE_TITLES = new Set(['courses']);
+const MODULE_TITLES = new Set(['courses', 'pages']);
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';

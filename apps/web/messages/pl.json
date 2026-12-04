@@ -493,7 +493,8 @@
     "empty": "Brak wyników",
     "emptyDescription": "Wyszukiwanie obejmuje kursy. Kursanci, zamówienia i posty społeczności dojdą, gdy pojawią się w panelu.",
     "modules": {
-      "courses": "Kursy"
+      "courses": "Kursy",
+      "pages": "Strony"
     }
   },
   "settings": {
@@ -1800,7 +1801,11 @@
         "restoreShort": "Przywróć"
       },
       "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
-      "previewFailed": "Zmiany nie są zapisane, więc podgląd pokazałby starszą wersję. Spróbuj ponownie."
+      "previewFailed": "Zmiany nie są zapisane, więc podgląd pokazałby starszą wersję. Spróbuj ponownie.",
+      "refused": {
+        "invalidDocument": "Tej zmiany nie da się zapisać: strona ma nieprawidłową budowę (np. za długi tekst). Cofnij ją albo popraw.",
+        "invalidImage": "Tej zmiany nie da się zapisać: obraz nie należy do tej strony. Wybierz go ponownie."
+      }
     }
   }
 }

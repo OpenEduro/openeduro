@@ -218,9 +218,12 @@ describe('validateDocument', () => {
     ]);
     const long = {
       type: 'Text',
-      props: { id: 'T-1', text: 'x'.repeat(DOCUMENT_LIMITS.characters) },
+      props: { id: 'T-1', text: 'x'.repeat(DOCUMENT_LIMITS.bytes) },
     };
     expect(problemsOf(validateDocument(page([long])))).toEqual([{ path: '', reason: 'too-large' }]);
+    // Measured in UTF-8, as it travels: 400,000 characters of three bytes each are too many.
+    const wide = { type: 'Text', props: { id: 'T-2', text: '漢'.repeat(400_000) } };
+    expect(problemsOf(validateDocument(page([wide])))).toEqual([{ path: '', reason: 'too-large' }]);
   });
 
   it('lists at most 20 problems', () => {

@@ -362,6 +362,13 @@ describe('files (ADR 0025)', () => {
         code: 'invalid-file',
       });
     }
+    // A script past the first megabyte is still found: a logo is read whole.
+    const padded = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><desc>${'x'.repeat(
+      1024 * 1024 + 10,
+    )}</desc><script>alert(1)</script></svg>`;
+    await expect(uploaded(anna, 'logo', 'padded.svg', padded)).rejects.toMatchObject({
+      code: 'invalid-file',
+    });
     // A refused upload leaves nothing behind.
     const left = await inTenant(anna, (ctx) => ctx.em.count(StoredFile, {}));
     expect(left).toBe(2);

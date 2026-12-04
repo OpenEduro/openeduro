@@ -61,6 +61,15 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
     - closing the builder or opening its preview no longer goes ahead with changes that failed to save;
     - a save whose answer was lost no longer ends in a false conflict: the server's draft is compared first;
     - a change made while publishing shows as "changes not published"; reloading on purpose (a conflict, a restored version) no longer asks to leave; publishing an unchanged draft again makes no new version.
+  - `/code-review`:
+    - a logo SVG was scanned only in its first megabyte after the image change: a logo is read whole again (security, high: a script past 1 MB passed);
+    - pages were missing from the panel search;
+    - a phone photo's sides ignored its EXIF orientation;
+    - a refused draft (`invalid-document`) left the builder retrying forever: it now says why and lets X leave;
+    - status after publishing is decided by the published revision;
+    - a name of letters that decompose (Hangul) overflowed the search column;
+    - an image completed but not attached was left ready and unowned: both happen in one transaction;
+    - the document's limit is counted in UTF-8 bytes.
   - **Accepted (ADR 0027):** page images stay cached for a year, even after their page is deleted; the media route has no rate limit of its own; members who are not owners or admins can open the builder and the preview.
 - **Deviations:**
   - From the mockups:

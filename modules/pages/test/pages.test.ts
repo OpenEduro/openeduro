@@ -123,6 +123,16 @@ describe('pages (PLAN 4, ADR 0027)', () => {
     expect(JSON.stringify(page?.draft)).toContain('Dołącz teraz');
   });
 
+  it('takes a name whose letters decompose into more characters for search (Hangul)', async () => {
+    const tenant = randomUUID();
+    const name = '한'.repeat(60);
+    const id = await inTenant(tenant, (ctx) => createPage(ctx, usage, newPage(name, '/hangul')));
+    expect((await inTenant(tenant, (ctx) => getPage(ctx, id)))?.name).toBe(name);
+    await inTenant(tenant, (ctx) =>
+      updatePageSettings(ctx, id, { name: '글'.repeat(120), path: '/hangul' }),
+    );
+  });
+
   it('asks the usage gate before creating, and creates nothing when it refuses', async () => {
     const tenant = randomUUID();
     await expect(
@@ -219,7 +229,7 @@ describe('pages (PLAN 4, ADR 0027)', () => {
     );
 
     const first = await inTenant(tenant, (ctx) => publishPage(ctx, id));
-    expect(first.number).toBe(1);
+    expect(first).toMatchObject({ number: 1, revision: 1 });
     const served = await inTenant(tenant, (ctx) => getPublishedPage(ctx, '/oferta'));
     expect(served).toMatchObject({ id, name: 'Strona', path: '/oferta' });
     expect(served?.document.content[0]?.props.text).toBe('Pierwsza');

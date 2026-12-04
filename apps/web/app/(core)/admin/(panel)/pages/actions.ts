@@ -181,7 +181,7 @@ export async function pageDraftAction(
 export async function setPagePublishedAction(
   pageId: unknown,
   published: unknown,
-): Promise<PageActionResult<{ publishedAt: string | null }>> {
+): Promise<PageActionResult<{ publishedAt: string | null; revision: number | null }>> {
   const tenantId = await managedPlatform();
   const id = ID.safeParse(pageId);
   const publish = z.boolean().safeParse(published);
@@ -189,10 +189,10 @@ export async function setPagePublishedAction(
   return inPages(tenantId, async (context) => {
     if (!publish.data) {
       await unpublishPage(context, id.data);
-      return { publishedAt: null };
+      return { publishedAt: null, revision: null };
     }
-    const { publishedAt } = await publishPage(context, id.data);
-    return { publishedAt: publishedAt.toISOString() };
+    const { publishedAt, revision } = await publishPage(context, id.data);
+    return { publishedAt: publishedAt.toISOString(), revision };
   });
 }
 
@@ -276,18 +276,15 @@ export async function completePageImageAction(
   const id = ID.safeParse(pageId);
   const file = ID.safeParse(fileId);
   if (!tenantId || !id.success || !file.success) return MEDIA_UNEXPECTED;
-  const completed = await inImages(tenantId, async (context) => {
+  // One transaction: an image that cannot become the page's (the page is gone) is not left ready and unowned.
+  return inImages(tenantId, async (context) => {
     // Only an image's upload is completed here, never another file of the platform.
     if ((await getFile(context, file.data))?.purpose !== 'image') return MEDIA_UNEXPECTED;
     const result = await completeUpload(context, getStorage(), file.data);
     // The refused file is already deleted: answer, so that the transaction commits.
-    return result.ok ? { ok: true, value: null } : { ok: false, notice: 'invalidFile' };
+    if (!result.ok) return { ok: false, notice: 'invalidFile' };
+    return { ok: true, value: await attachPageImage(context, id.data, file.data) };
   });
-  if (!completed.ok) return completed;
-  return inImages(tenantId, async (context) => ({
-    ok: true,
-    value: await attachPageImage(context, id.data, file.data),
-  }));
 }
 
 /** A cancelled or failed transfer: storage keeps nothing of it. */

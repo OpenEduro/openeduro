@@ -30,10 +30,35 @@ const segment = (marker: number, body: Buffer) => {
  * A JPEG's markers up to its frame header: JFIF, optionally a large EXIF segment before the frame (as cameras write),
  * and a baseline or progressive frame with the size.
  */
+/** An EXIF segment's body with only the orientation tag, in Intel (II) or Motorola (MM) byte order. */
+function exifOrientation(orientation: number, order: 'II' | 'MM'): Buffer {
+  const little = order === 'II';
+  const tiff = Buffer.alloc(26);
+  tiff.write(order, 0, 'latin1');
+  const u16 = (value: number, at: number) =>
+    little ? tiff.writeUInt16LE(value, at) : tiff.writeUInt16BE(value, at);
+  const u32 = (value: number, at: number) =>
+    little ? tiff.writeUInt32LE(value, at) : tiff.writeUInt32BE(value, at);
+  u16(42, 2);
+  u32(8, 4);
+  u16(1, 8);
+  // One IFD entry: tag 0x0112 (orientation), type SHORT, count 1, the value.
+  u16(0x0112, 10);
+  u16(3, 12);
+  u32(1, 14);
+  u16(orientation, 18);
+  return Buffer.concat([Buffer.from('Exif\u0000\u0000', 'latin1'), tiff]);
+}
+
 export function jpeg(
   width: number,
   height: number,
-  { progressive = false, exifBytes = 0 }: { progressive?: boolean; exifBytes?: number } = {},
+  {
+    progressive = false,
+    exifBytes = 0,
+    orientation,
+    order = 'II',
+  }: { progressive?: boolean; exifBytes?: number; orientation?: number; order?: 'II' | 'MM' } = {},
 ): Uint8Array {
   const frame = Buffer.alloc(15);
   frame.writeUInt8(8, 0);
@@ -46,6 +71,7 @@ export function jpeg(
       0xe0,
       Buffer.from('JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000', 'latin1'),
     ),
+    ...(orientation ? [segment(0xe1, exifOrientation(orientation, order))] : []),
     ...(exifBytes > 0 ? [segment(0xe1, Buffer.alloc(exifBytes))] : []),
     segment(progressive ? 0xc2 : 0xc0, frame),
     Buffer.from([0xff, 0xd9]),

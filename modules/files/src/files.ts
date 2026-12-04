@@ -222,10 +222,9 @@ export async function completeUpload(
   if (!stored) throw new FileError('not-uploaded');
   if (stored.size !== file.size) return refuse(context, storage, file);
   if (file.purpose === 'logo' || file.purpose === 'image') {
-    const image = inspectImage(
-      file.contentType,
-      await storage.readStart(checkedKey, Math.min(file.size, IMAGE_HEADER_BYTES)),
-    );
+    // A logo may be an SVG, checked for scripts in all of it; a page image's size is in its first bytes.
+    const read = file.purpose === 'logo' ? file.size : Math.min(file.size, IMAGE_HEADER_BYTES);
+    const image = inspectImage(file.contentType, await storage.readStart(checkedKey, read));
     if (!image || !fitsPurpose(file.purpose, image)) return refuse(context, storage, file);
     file.width = image.width;
     file.height = image.height;

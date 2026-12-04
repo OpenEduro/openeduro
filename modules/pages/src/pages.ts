@@ -294,18 +294,25 @@ export async function attachPageImage(
 
 /**
  * Publishes the draft as a new version, its stylesheet compiled once (ADR 0026, 0027), and keeps the newest 20
- * versions. A draft already published as it is gets no new version.
+ * versions. A draft already published as it is gets no new version. Answers with the draft's revision it published,
+ * so the editor knows whether a later save is still to publish.
  */
 export async function publishPage(
   context: TenantContext,
   id: string,
-): Promise<{ number: number; publishedAt: Date }> {
+): Promise<{ number: number; publishedAt: Date; revision: number }> {
   const page = await requirePage(context, id, { lock: true });
   const { em, tenantId } = context;
   // The same draft again (a second tab, a repeated request): its version is already live.
   if (page.publishedVersionId && page.publishedRevision === page.revision) {
     const live = await em.findOne(PageVersion, { id: page.publishedVersionId });
-    if (live) return { number: live.number, publishedAt: page.publishedAt ?? live.createdAt };
+    if (live) {
+      return {
+        number: live.number,
+        publishedAt: page.publishedAt ?? live.createdAt,
+        revision: page.revision,
+      };
+    }
   }
   const check = validateDocument(page.draft);
   if (!check.ok) throw new PageError('invalid-document', check.problems);
@@ -335,7 +342,7 @@ export async function publishPage(
     em.remove(old);
     await em.flush();
   }
-  return { number, publishedAt };
+  return { number, publishedAt, revision: page.revision };
 }
 
 /** Takes the page off its address; its versions stay, to publish again. */

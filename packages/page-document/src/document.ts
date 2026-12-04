@@ -22,8 +22,8 @@ import { BLOCK_ID } from './walk';
  */
 
 export const DOCUMENT_LIMITS = {
-  /** The page as JSON. */
-  characters: 1_000_000,
+  /** The page as JSON in UTF-8, as it travels to the server and is stored. */
+  bytes: 1_000_000,
   blocks: 2000,
   /** Blocks nested in blocks: a top-level block is at depth 1. */
   depth: 12,
@@ -210,9 +210,12 @@ function measure(content: readonly unknown[]): 'too-many-blocks' | 'too-deep' | 
   return visit(content, 1);
 }
 
+const encoder = new TextEncoder();
+
+/** The page's size as JSON in UTF-8 bytes; undefined for a value JSON cannot hold (a cycle, a BigInt). */
 const sizeOf = (raw: unknown): number | undefined => {
   try {
-    return JSON.stringify(raw).length;
+    return encoder.encode(JSON.stringify(raw)).length;
   } catch {
     return undefined;
   }
@@ -227,7 +230,7 @@ export function validateDocument(raw: unknown): DocumentCheck {
   }
   const size = sizeOf(raw);
   if (size === undefined) return refuse('not-a-page');
-  if (size > DOCUMENT_LIMITS.characters) return refuse('too-large');
+  if (size > DOCUMENT_LIMITS.bytes) return refuse('too-large');
   const measured = measure(raw.content);
   if (measured) return refuse(measured);
 

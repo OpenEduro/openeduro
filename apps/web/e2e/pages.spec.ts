@@ -130,6 +130,16 @@ test.describe('pages list (mockup PagesList)', () => {
     await expect(page.getByText(`Brak wyników dla „brak-${run}”`).first()).toBeVisible();
     await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();
     await expect(search).toHaveValue('');
+
+    // The panel's own search finds pages too, and opens them in the builder.
+    const topbar = page.getByRole('search').getByRole('searchbox', { name: 'Szukaj', exact: true });
+    await topbar.fill(`webinar ${run}`);
+    await page.keyboard.press('Enter');
+    const results = page.getByRole('region', { name: 'Strony' });
+    await expect(results.getByRole('link', { name: `Webinar ${run}` })).toHaveAttribute(
+      'href',
+      /\/admin\/pages\/[0-9a-f-]{36}\/edit$/,
+    );
   });
 });
 

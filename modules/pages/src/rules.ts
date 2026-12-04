@@ -82,11 +82,15 @@ export type PageStatus = (typeof PAGE_STATUSES)[number];
 /** Published versions kept per page; older ones are deleted when a new one is published. */
 export const PAGE_VERSIONS_KEPT = 20;
 
-/** Text compared by search: lowercase, without diacritics; `ł` has no decomposition, so it is mapped by hand. */
+/**
+ * Text compared by search: lowercase, without diacritics; `ł` has no decomposition, so it is mapped by hand. Cut to
+ * a name's length: some letters decompose into several (a Hangul syllable into three), and the column is a name's.
+ */
 export function searchKey(text: string): string {
   return text
     .toLowerCase()
     .replaceAll('ł', 'l')
     .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '');
+    .replace(/\p{Diacritic}/gu, '')
+    .slice(0, PAGE_NAME_MAX_LENGTH);
 }

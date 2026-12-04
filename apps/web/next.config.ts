@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
     ];
   },
-  // A page's draft travels in a server action: up to 1,000,000 characters of JSON (ADR 0027), more than the 1 MB
+  // A page's draft travels in a server action: up to 1,000,000 bytes of JSON in UTF-8 (ADR 0027), more than the 1 MB
   // default once encoded.
   experimental: { serverActions: { bodySizeLimit: '2mb' } },
   transpilePackages: [
