@@ -1,0 +1,173 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Pool } from 'pg';
+import { platformAddressProblem } from './rules';
+
+/** A platform (organization = tenant) as the student area knows it. */
+export interface PlatformRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/** A person of a platform, for the creator's lists (names and emails stay in the `auth` schema, ADR 0009). */
+export interface StudentProfile {
+  userId: string;
+  name: string;
+  email: string;
+}
+
+export const STUDENT_ROLE = 'student';
+/** A magic link lives 15 minutes (mockups StudentLogin, EmailLoginLink). */
+export const MAGIC_LINK_SECONDS = 15 * 60;
+/** At most this many sign-in links to one address in a window, so nobody can flood a mailbox (ADR 0009 follow-up). */
+export const MAGIC_LINK_SENDS_PER_WINDOW = 3;
+const THROTTLE_PREFIX = 'magic-link-sent:';
+const MAX_LISTED = 500;
+const MAX_QUERY_LENGTH = 100;
+
+/** What a welcome email says; set around the magic link it carries (`sendStudentWelcome`). */
+export interface WelcomeEmail {
+  courseTitle: string;
+  accessUntil: Date | null;
+  timeZone: string;
+}
+
+/** The welcome being sent by this call chain, if any: a request from outside can never set it. */
+export const welcomeInProgress = new AsyncLocalStorage<WelcomeEmail>();
+
+/**
+ * Student areas live at `<address>.<platformDomain>` when PLATFORM_DOMAIN is set; the app's own address serves the
+ * installation's only platform, so a self-hosted install needs no wildcard DNS (ADR 0028).
+ */
+export interface StudentHosts {
+  appOrigin: string;
+  platformDomain?: string;
+}
+
+const FIELDS = 'id, name, slug';
+
+/** The address label of `host` under the platform domain, or null. */
+function addressOf(host: string, platformDomain: string | undefined): string | null {
+  if (!platformDomain) return null;
+  const suffix = `.${platformDomain.toLowerCase()}`;
+  if (!host.endsWith(suffix)) return null;
+  const label = host.slice(0, -suffix.length);
+  return platformAddressProblem(label) === null ? label : null;
+}
+
+/** The platform served on `host`, or null. */
+export async function platformOfHost(
+  pool: Pool,
+  hosts: StudentHosts,
+  rawHost: string,
+): Promise<PlatformRef | null> {
+  const host = rawHost.trim().toLowerCase();
+  if (!host) return null;
+  if (host === new URL(hosts.appOrigin).host) {
+    const only = await pool.query<PlatformRef>(`select ${FIELDS} from organization limit 2`);
+    return only.rows.length === 1 ? (only.rows[0] ?? null) : null;
+  }
+  const address = addressOf(host, hosts.platformDomain);
+  if (!address) return null;
+  const found = await pool.query<PlatformRef>(
+    `select ${FIELDS} from organization where slug = $1`,
+    [address],
+  );
+  return found.rows[0] ?? null;
+}
+
+export async function platformById(pool: Pool, id: string): Promise<PlatformRef | null> {
+  const found = await pool.query<PlatformRef>(`select ${FIELDS} from organization where id = $1`, [
+    id,
+  ]);
+  return found.rows[0] ?? null;
+}
+
+/** Where a platform's student area lives: its own address, or the app's when there is no platform domain. */
+export function studentAreaOrigin(hosts: StudentHosts, platform: PlatformRef): string {
+  if (!hosts.platformDomain) return hosts.appOrigin;
+  const { protocol } = new URL(hosts.appOrigin);
+  return `${protocol}//${platform.slug}.${hosts.platformDomain}`;
+}
+
+export async function memberRole(
+  pool: Pool,
+  organizationId: string,
+  userId: string,
+): Promise<string | null> {
+  const found = await pool.query<{ role: string }>(
+    'select role from member where "organizationId" = $1 and "userId" = $2',
+    [organizationId, userId],
+  );
+  return found.rows[0]?.role ?? null;
+}
+
+/**
+ * Whether a sign-in link may be emailed to this account for this platform: a student there, with no other role on
+ * any platform (people who run a platform sign in with their password and two-step verification, ADR 0016) and
+ * without two-step verification.
+ */
+export async function mayUseMagicLink(
+  pool: Pool,
+  organizationId: string,
+  user: { id: string; twoFactorEnabled?: boolean | null },
+): Promise<boolean> {
+  if (user.twoFactorEnabled) return false;
+  const roles = await pool.query<{ organizationId: string; role: string }>(
+    'select "organizationId", role from member where "userId" = $1',
+    [user.id],
+  );
+  return (
+    roles.rows.some((row) => row.organizationId === organizationId) &&
+    roles.rows.every((row) => row.role === STUDENT_ROLE)
+  );
+}
+
+/** Records a sign-in link sent to `email`; false when the address had its share in the window. */
+export async function takeMagicLinkSend(
+  pool: Pool,
+  email: string,
+  now = new Date(),
+): Promise<boolean> {
+  const identifier = `${THROTTLE_PREFIX}${email.toLowerCase()}`;
+  const sent = await pool.query<{ count: number }>(
+    'select count(*)::int as count from verification where identifier = $1 and "expiresAt" > $2',
+    [identifier, now],
+  );
+  if ((sent.rows[0]?.count ?? 0) >= MAGIC_LINK_SENDS_PER_WINDOW) return false;
+  await pool.query(
+    'insert into verification (id, identifier, value, "expiresAt", "createdAt", "updatedAt") values (gen_random_uuid(), $1, $2, $3, $4, $4)',
+    [identifier, 'sent', new Date(now.getTime() + MAGIC_LINK_SECONDS * 1000), now],
+  );
+  return true;
+}
+
+/** `query` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */
+const contains = (query: string) => `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** People of a platform by id, or whose name or email contains `query`. */
+export async function studentsOf(
+  pool: Pool,
+  organizationId: string,
+  { userIds, query }: { userIds?: readonly string[]; query?: string },
+): Promise<StudentProfile[]> {
+  const params: unknown[] = [organizationId];
+  const filters: string[] = [];
+  if (userIds) {
+    if (userIds.length === 0) return [];
+    params.push([...userIds]);
+    filters.push(`u.id = any($${params.length}::uuid[])`);
+  }
+  const text = query?.trim().slice(0, MAX_QUERY_LENGTH);
+  if (text) {
+    params.push(contains(text));
+    filters.push(`(u.name ilike $${params.length} or u.email ilike $${params.length})`);
+  }
+  const rows = await pool.query<StudentProfile>(
+    `select u.id as "userId", u.name, u.email from member m join "user" u on u.id = m."userId"
+     where m."organizationId" = $1 ${filters.map((filter) => `and ${filter}`).join(' ')}
+     order by u.name, u.id limit ${MAX_LISTED}`,
+    params,
+  );
+  return rows.rows;
+}

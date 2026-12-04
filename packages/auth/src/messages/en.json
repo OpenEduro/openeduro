@@ -22,5 +22,21 @@
   "deletionCancelled": {
     "subject": "Deletion of {platform} cancelled",
     "text": "Hi {name},\n\nthe deletion of the platform {platform} on OpenEduro was cancelled. The platform is open again and its data stays.\n\nIf this was not you, change your password and check the active sessions in the account settings."
+  },
+  "studentLoginLink": {
+    "subject": "Your sign-in link",
+    "text": "Hi {name},\n\nsomeone (hopefully you) asked to sign in to {platform}:\n{url}\n\nThe link works for 15 minutes and only once. If it wasn't you, ignore this email."
+  },
+  "studentWelcome": {
+    "subject": "You have access: {course}",
+    "text": "Hi {name},\n\nyou now have access to the course “{course}” on {platform}. {access}\n\nSign in and start the course:\n{url}\n\n{linkNote}",
+    "accessLifetime": "Your access has no time limit.",
+    "accessUntil": "Your access lasts until {date}.",
+    "magicLinkNote": "The link works for 15 minutes. After that you can sign in with a link sent to this address or set a password.",
+    "loginNote": "Sign in with the same email address as usual."
+  },
+  "studentResetPassword": {
+    "subject": "Set a new password",
+    "text": "Hi {name},\n\nset a new password for your account on {platform}:\n{url}\n\nThe link is valid for 1 hour. If you didn't ask to change your password, ignore this email."
   }
 }

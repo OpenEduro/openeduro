@@ -1,10 +1,17 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { organization, twoFactor } from 'better-auth/plugins';
+import { magicLink, organization, twoFactor } from 'better-auth/plugins';
+import { createAccessControl } from 'better-auth/plugins/access';
+import {
+  adminAc,
+  defaultStatements,
+  memberAc,
+  ownerAc,
+} from 'better-auth/plugins/organization/access';
 import { Pool } from 'pg';
 import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
 import type { EmailSender } from './email';
-import { authEmail, type Locale } from './emails';
+import { authEmail, studentEmail, studentWelcomeEmail, type Locale } from './emails';
 import {
   nameProblem,
   PANEL_LOCALES,
@@ -18,6 +25,20 @@ import {
   requireSecondFactorAfterSocialSignIn,
   TWO_FACTOR_CHALLENGE_SECONDS,
 } from './social-two-factor';
+import {
+  MAGIC_LINK_SECONDS,
+  mayUseMagicLink,
+  memberRole,
+  platformById,
+  platformOfHost,
+  STUDENT_ROLE,
+  studentAreaOrigin,
+  studentsOf,
+  takeMagicLinkSend,
+  welcomeInProgress,
+  type PlatformRef,
+  type StudentHosts,
+} from './students';
 
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
 const SIGN_IN_MAX_ATTEMPTS = 5;
@@ -70,7 +91,21 @@ export interface AuthConfig {
   google?: { clientId: string; clientSecret: string };
   /** Who may create an organization (platform); the open-source default allows one per installation. */
   organizationPolicy?: OrganizationPolicy;
+  /**
+   * PLATFORM_DOMAIN: student areas are served at `<address>.<platformDomain>` (ADR 0028). Without it, the app's own
+   * address serves the installation's only platform.
+   */
+  platformDomain?: string;
 }
+
+/** Roles of a platform's members: the panel's owner, admin and member, plus students, who have no permission. */
+const accessControl = createAccessControl(defaultStatements);
+const ROLES = {
+  owner: ownerAc,
+  admin: adminAc,
+  member: memberAc,
+  [STUDENT_ROLE]: accessControl.newRole({}),
+};
 
 /**
  * Decides whether a user may create an organization. An extension point (ADR 0004, 0014): a hosted edition with
@@ -164,12 +199,38 @@ function rejectUnsupportedPlatformFields(fields: Record<string, unknown>): void 
   }
 }
 
+/**
+ * The organization's endpoints list members with their emails and change the platform: a student never uses them,
+ * on any platform where they are a student (ADR 0028).
+ */
+async function rejectStudentsOnOrganizationEndpoints(
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+  pool: Pool,
+  body: Record<string, unknown>,
+): Promise<void> {
+  if (!ctx.path.startsWith('/organization/') || ctx.path === '/organization/list') return;
+  const session = await getSessionFromCtx(ctx);
+  if (!session) return;
+  const query = (ctx.query ?? {}) as Record<string, unknown>;
+  const target = [
+    body.organizationId,
+    query.organizationId,
+    session.session.activeOrganizationId,
+  ].find((value): value is string => typeof value === 'string' && value !== '');
+  if (target && (await memberRole(pool, target, session.user.id)) === STUDENT_ROLE) {
+    throw new APIError('FORBIDDEN', { code: 'STUDENT', message: 'STUDENT' });
+  }
+}
+
 /** Enforces the redirect rule on every endpoint and the account rules of the mockups where names or passwords are set. */
-const accountRules = (base: URL) =>
+const accountRules = (fallbackBase: URL, pool: Pool) =>
   createAuthMiddleware(async (ctx) => {
     // Values are narrowed with String() / === true / typeof below, so untyped records are safe here.
     const body = (ctx.body ?? {}) as Record<string, unknown>;
+    // Redirects stay on the address the request came to: the app's, or a platform's own (ADR 0028).
+    const base = ctx.context.baseURL ? new URL(ctx.context.baseURL) : fallbackBase;
     rejectUnsafeRedirects([body, (ctx.query ?? {}) as Record<string, unknown>], base);
+    await rejectStudentsOnOrganizationEndpoints(ctx, pool, body);
     // A Google id token signs in without the redirect, so the second step could not be asked for; the app never
     // uses it (ADR 0016).
     if (ctx.path === '/sign-in/social' && 'idToken' in body) {
@@ -217,8 +278,12 @@ export function createAuth(config: AuthConfig) {
   const policy = config.organizationPolicy ?? onePlatformPerInstallation;
   const mayCreate = async (userId: string) =>
     policy({ userId, organizations: await countOrganizations(pool) });
+  const hosts: StudentHosts = {
+    appOrigin: new URL(config.baseURL).origin,
+    platformDomain: config.platformDomain?.toLowerCase(),
+  };
   try {
-    const auth = buildAuth(config, pool, mayCreate);
+    const auth = buildAuth(config, pool, hosts, mayCreate);
     const mayOnOrganization =
       (action: 'update' | 'delete') =>
       async (headers: Headers): Promise<boolean> => {
@@ -262,6 +327,90 @@ export function createAuth(config: AuthConfig) {
           organizationId,
           notice,
         ),
+      /** The platform whose student area is served on `host` (a request's Host), or null (ADR 0028). */
+      platformOfHost: (host: string) => platformOfHost(pool, hosts, host),
+      platformById: (id: string) => platformById(pool, id),
+      /** Where a platform's student area lives, e.g. `http://anna.localhost:3000`. */
+      studentAreaOrigin: (platform: PlatformRef) => studentAreaOrigin(hosts, platform),
+      /** The member's role on a platform (`owner`, `admin`, `member`, `student`), or null. */
+      memberRole: (organizationId: string, userId: string) =>
+        memberRole(pool, organizationId, userId),
+      /** People of a platform by id or by a search of their name and email (for the creator's student lists). */
+      studentsOf: (
+        organizationId: string,
+        filter: { userIds?: readonly string[]; query?: string },
+      ) => studentsOf(pool, organizationId, filter),
+      /**
+       * Makes the person with this email a student of the platform: a new account (no password; they sign in with a
+       * link) or an existing one, which keeps any role it already has there.
+       */
+      ensureStudent: async (
+        organizationId: string,
+        email: string,
+      ): Promise<{ userId: string; created: boolean }> => {
+        const ctx = await auth.$context;
+        const address = email.trim().toLowerCase();
+        const found = await ctx.internalAdapter.findUserByEmail(address);
+        const user =
+          found?.user ??
+          (await ctx.internalAdapter.createUser(
+            { email: address, name: address.split('@')[0] || address, emailVerified: false },
+            { method: 'admin' },
+          ));
+        if (!(await memberRole(pool, organizationId, user.id))) {
+          await ctx.adapter.create({
+            model: 'member',
+            data: { organizationId, userId: user.id, role: STUDENT_ROLE, createdAt: new Date() },
+          });
+        }
+        return { userId: user.id, created: !found };
+      },
+      /**
+       * Emails a student that they have access to a course (mockup EmailWelcome), with a link that signs them in on
+       * the platform; someone who also runs a platform gets the sign-in page instead. Throws when sending fails, so
+       * the job that calls it is retried.
+       */
+      sendStudentWelcome: async ({
+        organizationId,
+        userId,
+        courseTitle,
+        accessUntil,
+        timeZone = 'UTC',
+      }: {
+        organizationId: string;
+        userId: string;
+        courseTitle: string;
+        accessUntil: Date | null;
+        timeZone?: string;
+      }): Promise<void> => {
+        const ctx = await auth.$context;
+        const platform = await platformById(pool, organizationId);
+        const user = await ctx.internalAdapter.findUserById(userId);
+        if (!platform || !user) return;
+        const origin = studentAreaOrigin(hosts, platform);
+        if (await mayUseMagicLink(pool, organizationId, user)) {
+          await welcomeInProgress.run({ courseTitle, accessUntil, timeZone }, () =>
+            auth.api.signInMagicLink({
+              body: { email: user.email, callbackURL: '/learn' },
+              headers: new Headers({ host: new URL(origin).host }),
+            }),
+          );
+          return;
+        }
+        await config.email.send(
+          studentWelcomeEmail({
+            locale: localeOf(user, config.locale),
+            to: user.email,
+            name: user.name,
+            platform: platform.name,
+            url: `${origin}/learn/login`,
+            course: courseTitle,
+            accessUntil,
+            timeZone,
+            magicLink: false,
+          }),
+        );
+      },
     });
   } catch (error) {
     void pool.end();
@@ -269,9 +418,42 @@ export function createAuth(config: AuthConfig) {
   }
 }
 
+/** The language of a person's emails: their own, else the installation's default. */
+function localeOf(user: object, fallback: Locale | undefined): Locale {
+  const { locale } = user as { locale?: unknown };
+  return locale === 'pl' || locale === 'en' ? locale : (fallback ?? 'pl');
+}
+
+/**
+ * The base URL per request: the app's address and, with a platform domain, every platform's own address, so links
+ * and cookies stay on the address a student uses (host-only cookies, ADR 0028).
+ */
+function baseURLOption(config: AuthConfig, hosts: StudentHosts) {
+  if (!hosts.platformDomain) return config.baseURL;
+  const app = new URL(config.baseURL);
+  return {
+    allowedHosts: [app.host, `*.${hosts.platformDomain}`],
+    fallback: config.baseURL,
+    protocol: app.protocol === 'https:' ? ('https' as const) : ('http' as const),
+  };
+}
+
+/** The platform a request came to and the person's role there, when they are only a student. */
+async function studentPlatform(
+  pool: Pool,
+  hosts: StudentHosts,
+  baseURL: string | undefined,
+  user: { id: string; twoFactorEnabled?: boolean | null },
+): Promise<PlatformRef | null> {
+  if (!baseURL) return null;
+  const platform = await platformOfHost(pool, hosts, new URL(baseURL).host);
+  return platform && (await mayUseMagicLink(pool, platform.id, user)) ? platform : null;
+}
+
 function buildAuth(
   config: AuthConfig,
   pool: Pool,
+  hosts: StudentHosts,
   mayCreateOrganization: (userId: string) => Promise<boolean>,
 ) {
   const locale = config.locale ?? 'pl';
@@ -287,6 +469,51 @@ function buildAuth(
         // Deleting a platform over the API would skip its tenant data; the DataPrivacy screen schedules the whole
         // deletion instead (ADR 0015).
         disableOrganizationDeletion: true,
+        ac: accessControl,
+        roles: ROLES,
+      }),
+      // A student signs in with a one-time link from their email (mockup StudentLogin, ADR 0028). Accounts come only
+      // from enrolments, and only students without two-step verification get links (ADR 0016).
+      magicLink({
+        expiresIn: MAGIC_LINK_SECONDS,
+        disableSignUp: true,
+        storeToken: 'hashed',
+        sendMagicLink: async ({ email, url }, ctx) => {
+          const found = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+          const platform = found
+            ? await studentPlatform(pool, hosts, ctx?.context.baseURL, found.user)
+            : null;
+          if (!found || !platform) return;
+          const welcome = welcomeInProgress.getStore();
+          const user = found.user;
+          if (welcome) {
+            await config.email.send(
+              studentWelcomeEmail({
+                locale: localeOf(user, config.locale),
+                to: user.email,
+                name: user.name,
+                platform: platform.name,
+                url,
+                course: welcome.courseTitle,
+                accessUntil: welcome.accessUntil,
+                timeZone: welcome.timeZone,
+                magicLink: true,
+              }),
+            );
+            return;
+          }
+          if (!(await takeMagicLinkSend(pool, user.email))) return;
+          sendInBackground(
+            config.email,
+            studentEmail('studentLoginLink', {
+              locale: localeOf(user, config.locale),
+              to: user.email,
+              name: user.name,
+              platform: platform.name,
+              url,
+            }),
+          );
+        },
       }),
       // Codes from an authenticator app; turned on only after the first correct code (PLAN 1.7). Asked for after a
       // Google sign-in too (hooks below, ADR 0016).
@@ -298,7 +525,7 @@ function buildAuth(
       changeEmail: { enabled: true },
     },
     appName: 'OpenEduro',
-    baseURL: config.baseURL,
+    baseURL: baseURLOption(config, hosts),
     secret: config.secret,
     trustedOrigins: [config.baseURL],
     advanced: {
@@ -314,11 +541,23 @@ function buildAuth(
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, url }) =>
+      sendResetPassword: async ({ user, url }, request) => {
+        // On a platform's address, a student gets the platform's email (ADR 0028).
+        const base = request ? new URL(request.url).origin : undefined;
+        const platform = await studentPlatform(pool, hosts, base, user);
         sendInBackground(
           config.email,
-          authEmail('resetPassword', { locale, to: user.email, name: user.name, url }),
-        ),
+          platform
+            ? studentEmail('studentResetPassword', {
+                locale: localeOf(user, config.locale),
+                to: user.email,
+                name: user.name,
+                platform: platform.name,
+                url,
+              })
+            : authEmail('resetPassword', { locale, to: user.email, name: user.name, url }),
+        );
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -345,7 +584,7 @@ function buildAuth(
       accountLinking: { disableImplicitLinking: true },
     },
     hooks: {
-      before: accountRules(new URL(config.baseURL)),
+      before: accountRules(new URL(config.baseURL), pool),
       after: createAuthMiddleware(async (ctx) => {
         await requireSecondFactorAfterSocialSignIn(ctx);
         // Someone with the session asked to move the account to another address: tell the current one, so a
@@ -370,16 +609,27 @@ function buildAuth(
         create: {
           // A new session starts in the user's organization (= tenant), so tenant data is available right away.
           before: async (session, context) => {
+            // A sign-in link only signs in a student without two-step verification (ADR 0016, 0028), even when
+            // that changed after it was sent.
+            if (context?.path === '/magic-link/verify') {
+              const user = await context.context.internalAdapter.findUserById(session.userId);
+              const platform =
+                user && (await studentPlatform(pool, hosts, context.context.baseURL, user));
+              if (!platform) return false;
+            }
             if (session.activeOrganizationId || !context) return undefined;
-            // The oldest membership, so the starting tenant is the same on every sign-in.
-            const [membership] = await context.context.adapter.findMany<{ organizationId: string }>(
-              {
-                model: 'member',
-                where: [{ field: 'userId', value: session.userId }],
-                sortBy: { field: 'createdAt', direction: 'asc' },
-                limit: 1,
-              },
-            );
+            // The oldest membership, so the starting tenant is the same on every sign-in; a platform the person runs
+            // comes before one where they are only a student.
+            const memberships = await context.context.adapter.findMany<{
+              organizationId: string;
+              role: string;
+            }>({
+              model: 'member',
+              where: [{ field: 'userId', value: session.userId }],
+              sortBy: { field: 'createdAt', direction: 'asc' },
+            });
+            const membership =
+              memberships.find((each) => each.role !== STUDENT_ROLE) ?? memberships[0];
             return membership
               ? { data: { ...session, activeOrganizationId: membership.organizationId } }
               : undefined;

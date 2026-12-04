@@ -85,6 +85,21 @@ function assertProductionReady(
   required(env, 'EMAIL_FROM');
 }
 
+/** A host name with an optional port, e.g. `kursy.example.com` or `localhost:3000`. */
+const DOMAIN =
+  /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::\d{1,5})?$/;
+
+function parsePlatformDomain(value: string | undefined): string | undefined {
+  const domain = value?.trim().toLowerCase();
+  if (!domain) return undefined;
+  if (!DOMAIN.test(domain)) {
+    throw new Error(
+      'PLATFORM_DOMAIN must be a host name such as kursy.example.com (no scheme or path)',
+    );
+  }
+  return domain;
+}
+
 /** Reads the auth configuration from the environment and refuses to start when something is missing or unsafe. */
 export function authConfigFromEnv(env: Env = process.env): AuthConfig {
   const secret = required(env, 'BETTER_AUTH_SECRET');
@@ -95,6 +110,7 @@ export function authConfigFromEnv(env: Env = process.env): AuthConfig {
   const baseUrl = parseBaseUrl(baseURL);
   const trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES);
   const locale = parseLocale(env.DEFAULT_LOCALE);
+  const platformDomain = parsePlatformDomain(env.PLATFORM_DOMAIN);
   if (env.NODE_ENV === 'production') assertProductionReady(env, secret, baseUrl, trustedProxies);
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
@@ -111,6 +127,7 @@ export function authConfigFromEnv(env: Env = process.env): AuthConfig {
     }),
     locale,
     ...(trustedProxies.length > 0 ? { trustedProxies } : {}),
+    ...(platformDomain ? { platformDomain } : {}),
     ...(google ? { google } : {}),
   };
 }

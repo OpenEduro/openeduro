@@ -42,3 +42,9 @@ export {
 } from './rules';
 export { DEMO, seedDemo } from './seed';
 export { tenantIdOf } from './tenant';
+export {
+  MAGIC_LINK_SECONDS,
+  STUDENT_ROLE,
+  type PlatformRef,
+  type StudentProfile,
+} from './students';
