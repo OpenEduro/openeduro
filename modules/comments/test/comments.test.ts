@@ -38,6 +38,7 @@ afterAll(async () => {
 
 const NOW = new Date('2026-12-04T12:00:00Z');
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000);
+const seconds = (count: number) => new Date(NOW.getTime() + count * 1000);
 
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
   withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
@@ -138,6 +139,35 @@ describe('comments under a lesson (mockup Lesson "Komentarze")', () => {
 
     // Comments of the same moment come by id, newest first; the earlier one follows them, and nothing after it.
     expect(seen).toEqual([...[...ids].sort().reverse(), earlier]);
+  });
+
+  it('refuses a sixth comment of one person within a minute on the platform', async () => {
+    const tenant = randomUUID();
+    const { courseId, lessons } = await course(tenant);
+    const lessonId = lessons[0] ?? '';
+    const anna = randomUUID();
+    const byAnna = (at: number) =>
+      comment(tenant, courseId, lessonId, { userId: anna, now: seconds(at) });
+    for (const at of [0, 10, 20, 30, 40]) await byAnna(at);
+
+    const sixth = await refusal(byAnna(50));
+    // Someone else may, and so may Anna on another platform.
+    await comment(tenant, courseId, lessonId, { now: seconds(50) });
+    const elsewhere = randomUUID();
+    const other = await course(elsewhere);
+    await comment(elsewhere, other.courseId, other.lessons[0] ?? '', {
+      userId: anna,
+      now: seconds(50),
+    });
+    // A minute after her first comment a place is free again, and taken by the next one.
+    await byAnna(60);
+    const again = await refusal(byAnna(61));
+
+    for (const refused of [sixth, again]) {
+      expect(refused).toBeInstanceOf(CommentError);
+      expect(refused).toMatchObject({ code: 'too-many' });
+    }
+    expect((await list(tenant, lessonId, { limit: 100 })).total).toBe(7);
   });
 
   it("refuses a lesson that is not the course's", async () => {

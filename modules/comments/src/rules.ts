@@ -6,6 +6,9 @@ import { z } from 'zod';
 export const COMMENT_MIN = 2;
 export const COMMENT_MAX = 2000;
 
+/** Most comments one person may add on a platform within a minute. */
+export const COMMENTS_PER_MINUTE = 5;
+
 /** Most comments on one page of a lesson's comments. */
 export const COMMENTS_PAGE_SIZE_MAX = 100;
 

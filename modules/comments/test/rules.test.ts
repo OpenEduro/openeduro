@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { COMMENT_MAX, COMMENT_MIN, COMMENT_SCHEMA, COMMENTS_PAGE_SIZE_MAX } from '../src/rules';
+import {
+  COMMENT_MAX,
+  COMMENT_MIN,
+  COMMENT_SCHEMA,
+  COMMENTS_PAGE_SIZE_MAX,
+  COMMENTS_PER_MINUTE,
+} from '../src/rules';
 
 describe('comment rules (mockup Lesson "Komentarze")', () => {
-  it('takes 2 to 2000 characters, at most 100 comments a page', () => {
+  it('takes 2 to 2000 characters, at most 100 comments a page and 5 a minute per person', () => {
+    expect(COMMENTS_PER_MINUTE).toBe(5);
     expect(COMMENT_MIN).toBe(2);
     expect(COMMENT_MAX).toBe(2000);
     expect(COMMENTS_PAGE_SIZE_MAX).toBe(100);

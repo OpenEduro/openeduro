@@ -4,7 +4,7 @@ import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { LessonComment } from './entity';
 import { CommentError } from './errors';
-import { COMMENTS_PAGE_SIZE_MAX, COMMENT_BODY_SCHEMA } from './rules';
+import { COMMENTS_PAGE_SIZE_MAX, COMMENTS_PER_MINUTE, COMMENT_BODY_SCHEMA } from './rules';
 
 type CommentRow = InferEntity<typeof LessonComment>;
 
@@ -56,11 +56,33 @@ const summaryOf = (row: CommentRow): CommentSummary => ({
   createdAt: row.createdAt,
 });
 
+const MINUTE_MS = 60_000;
+
 /**
- * Adds a student's comment under a lesson of the course; a lesson that is not the course's is `not-found`, a text out
- * of the rules `invalid`. The caller checks first that the user may open the lesson (enrolments'
- * `lessonAvailability`, or the course's creators) and takes `userId` from the session: this module knows nothing of
- * access.
+ * Refuses a comment beyond {@link COMMENTS_PER_MINUTE} of one person on the platform within the minute before `now`.
+ * One person's comments are added one after another until their transactions end, so two at once cannot both take
+ * the last place.
+ */
+async function assertCommentAllowed(
+  { em, tenantId }: TenantContext,
+  userId: string,
+  now: Date,
+): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `comments-user:${tenantId}:${userId}`,
+  ]);
+  const recent = await em.count(LessonComment, {
+    userId,
+    createdAt: { $gt: new Date(now.getTime() - MINUTE_MS) },
+  });
+  if (recent >= COMMENTS_PER_MINUTE) throw new CommentError('too-many');
+}
+
+/**
+ * Adds a student's comment under a lesson of the course. A lesson that is not the course's is `not-found`, a text out
+ * of the rules `invalid`, more than {@link COMMENTS_PER_MINUTE} a minute per person `too-many`. The caller checks
+ * first that the user may open the lesson (enrolments' `lessonAvailability`, or the course's creators) and takes
+ * `userId` from the session: this module knows nothing of access.
  */
 export async function addComment(context: TenantContext, input: NewCommentInput): Promise<string> {
   const { courseId, lessonId, userId, body, now = new Date() } = NEW_COMMENT_SCHEMA.parse(input);
@@ -71,6 +93,7 @@ export async function addComment(context: TenantContext, input: NewCommentInput)
     module.lessons.some((lesson) => lesson.id === lessonId),
   );
   if (!course || !inCourse) throw new CommentError('not-found');
+  await assertCommentAllowed(context, userId, now);
   const comment = context.em.create(LessonComment, {
     tenantId: context.tenantId,
     courseId: course.id,
