@@ -1,8 +1,10 @@
 import { tenantIdOf } from '@openeduro/auth';
 import { withTenant } from '@openeduro/db';
 import { getProfile, isSetUp, type Profile } from '@openeduro/organization';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
+import { getAuth } from './auth';
 import { getOrm } from './db';
 import { requireSession } from './session';
 
@@ -35,4 +37,13 @@ export async function requirePlatform(options: { whileDeleting?: boolean } = {})
   if (!isSetUp(profile)) redirect(ONBOARDING_PATH);
   if (profile.deletionDueAt && !options.whileDeleting) redirect(DATA_SETTINGS_PATH);
   return { session, tenantId, profile };
+}
+
+/**
+ * The signed-in creator's platform when they may change it (owners and admins, like its settings), or null. Server
+ * actions ask first, before they look at their input (ADR 0012).
+ */
+export async function managedPlatform(): Promise<string | null> {
+  const { tenantId } = await requirePlatform();
+  return (await getAuth().canManageOrganization(await headers())) ? tenantId : null;
 }

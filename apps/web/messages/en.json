@@ -271,7 +271,15 @@
       "contrastUnknown": "Contrast with white text: —",
       "preview": "Preview of the student page",
       "previewText": "This is what students will see",
-      "previewButton": "Continue the lesson"
+      "previewButton": "Continue the lesson",
+      "logoUpload": "Upload logo",
+      "logoRules": "SVG or PNG, min. 256×256 px, up to 2 MB",
+      "logoFile": "{name} · {width}×{height} px",
+      "logoRemove": "Remove",
+      "logoRemoveLabel": "Remove logo",
+      "logoAlt": "{name} logo",
+      "logoInvalid": "The logo must be a PNG or SVG file of at least 256×256 px.",
+      "logoTooLarge": "The logo can be at most 2 MB."
     },
     "locale": {
       "language": "Default language",
@@ -493,7 +501,57 @@
     "subtitle": "Your data belongs to you — export it at any time",
     "nav": "Settings sections",
     "sections": {
-      "data": "Data and privacy"
+      "data": "Data and privacy",
+      "video": "Video"
+    },
+    "video": {
+      "title": "Video",
+      "operator": "Video provider",
+      "source": "Where videos play from",
+      "providers": {
+        "storage": {
+          "title": "Own storage (MP4)",
+          "description": "files from this installation's storage, without quality adaptation"
+        },
+        "bunny": {
+          "title": "Own Bunny account",
+          "description": "you pay Bunny directly"
+        }
+      },
+      "libraryId": "Library ID",
+      "cdnHost": "CDN host",
+      "cdnHostPlaceholder": "vz-xxxx.b-cdn.net",
+      "apiKey": "Library API key",
+      "apiKeyHint": "We store the keys encrypted. Turn on “Embed view token authentication” in Bunny.",
+      "readOnlyKey": "Read-only API key",
+      "readOnlyKeyHint": "Signs the webhooks.",
+      "tokenKey": "Token authentication key",
+      "tokenKeyHint": "Security → “Embed view token authentication”.",
+      "keySaved": "The key is saved — leave this empty to keep it.",
+      "webhook": "Webhook URL",
+      "webhookHint": "Paste it into the library's settings in Bunny (Webhook URL), so video statuses update by themselves.",
+      "copy": "Copy URL",
+      "copied": "Webhook URL copied.",
+      "watchHours": "Watch hours: {hours, number} in {month, select, 1 {January} 2 {February} 3 {March} 4 {April} 5 {May} 6 {June} 7 {July} 8 {August} 9 {September} 10 {October} 11 {November} other {December}}",
+      "switching": "Changing the provider does not move existing videos: they stay with the previous one and keep playing. New videos go to the one you choose.",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saved": "✓ Changes saved",
+      "errors": {
+        "required": "This field is required.",
+        "libraryId": "The library ID is a number (3–10 digits).",
+        "cdnHost": "Format: vz-xxxx.b-cdn.net",
+        "apiKeyRequired": "Paste the library API key.",
+        "readOnlyKeyRequired": "Paste the read-only API key.",
+        "tokenKeyRequired": "Paste the token authentication key.",
+        "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+        "maxLength": "At most {max} characters (now {count}).",
+        "libraryInUse": "This library already has videos in courses. To change the library, remove them from the lessons first.",
+        "invalid": "Check this value.",
+        "bunnyRejected": "Bunny rejected the library ID or the API key.",
+        "bunnyUnreachable": "Could not connect to Bunny. Try again in a moment.",
+        "unexpected": "Could not save. Check your connection and try again."
+      }
     }
   },
   "privacy": {
@@ -573,6 +631,10 @@
         "empty": {
           "title": "Empty course",
           "description": "start from scratch"
+        },
+        "video": {
+          "title": "Video course",
+          "description": "3 modules, video lessons"
         },
         "copy": {
           "title": "Copy of a course",
@@ -725,6 +787,55 @@
       "date": "Release date",
       "freePreview": "Free preview",
       "freePreviewHint": "The lesson is visible on the sales page before purchase.",
+      "video": {
+        "title": "Video",
+        "description": "Plays only for students with access (signed, short-lived links).",
+        "drop": "Drag a video file here or <pick>choose from your device</pick>",
+        "rules": "{types} · up to {max} · resumable upload",
+        "resumeHint": "If you close the tab, choose the same file again — the upload will resume.",
+        "interrupted": "The upload of {name} did not finish. Choose the same file again — the upload will resume.",
+        "processing": "Processing video…",
+        "processingHint": "We are creating 1080p / 720p / 480p versions. This usually takes a few minutes — the status updates by itself.",
+        "ready": "✓ Ready",
+        "readyResolutions": "✓ Ready · {resolutions}",
+        "duration": "Duration: {duration}",
+        "player": "Video preview {name}",
+        "replace": "Replace file",
+        "replaceTitle": "Replace the video file?",
+        "replaceDescription": "The current video will be deleted once the new file starts uploading.",
+        "replaceConfirm": "Choose a new file",
+        "cancel": "Cancel",
+        "failed": "The file could not be processed.",
+        "failedHint": "The file is damaged or uses an unsupported codec. Export it as MP4 (H.264) and try again.",
+        "failedCode": "The file is damaged or uses an unsupported codec (error code: {code}). Export it as MP4 (H.264) and try again.",
+        "retry": "Upload again",
+        "announce": {
+          "processing": "Processing video…",
+          "ready": "The video is ready.",
+          "failed": "The file could not be processed."
+        }
+      },
+      "audio": {
+        "title": "Audio",
+        "description": "A recording played only for students with access (signed, short-lived links).",
+        "drop": "Drag a recording here or <pick>choose from your device</pick>",
+        "rules": "{types} · up to {max}",
+        "file": "{name} · {size}",
+        "player": "Listen to {name}",
+        "replace": "Replace file",
+        "remove": "Remove"
+      },
+      "files": {
+        "title": "Downloadable materials",
+        "rules": "{types} · max. {max} · up to {count, plural, one {# file} other {# files}}",
+        "list": "Files to download",
+        "file": "{name} · {size}",
+        "remove": "Remove",
+        "removeFile": "Remove file {name}",
+        "dismiss": "Remove the message about {name}",
+        "add": "+ Add file",
+        "full": "The lesson already has {max, plural, one {# file} other {# files}} — remove one to add another."
+      },
       "delete": "Delete lesson",
       "deleteTitle": "Delete the lesson?",
       "deleteDescription": "The lesson “{title}” will disappear from the course program. This cannot be undone.",
@@ -1106,6 +1217,29 @@
       "rowRemoved": "Row {row} removed.",
       "columnAdded": "Column {column} added.",
       "columnRemoved": "Column {column} removed."
+    }
+  },
+  "media": {
+    "uploading": "{name} · uploading {percent}%",
+    "progress": "Uploading",
+    "sent": "{sent} of {total}",
+    "problems": {
+      "invalidType": "<file>{name}</file> — unsupported format. Allowed: {types} · max. {max}.",
+      "tooLarge": "<file>{name}</file> — the file is too large. Allowed: {types} · max. {max}.",
+      "empty": "<file>{name}</file> — the file is empty."
+    },
+    "notices": {
+      "invalidType": "Unsupported file format.",
+      "tooLarge": "The file is too large.",
+      "invalidFile": "The file is damaged or its content does not match its extension.",
+      "notUploaded": "The file did not arrive in full. Try again.",
+      "notFound": "This file is gone. Refresh the page.",
+      "tooManyFiles": "The lesson already has {max, plural, one {# file} other {# files}} — remove one to add another.",
+      "noAccount": "The video account in Settings → Video does not work. Check the Bunny keys and try again.",
+      "bunnyUnreachable": "Bunny does not answer. Try again in a moment.",
+      "limitReached": "Your plan's file storage limit has been reached.",
+      "uploadFailed": "The upload was interrupted. Check your connection and try again.",
+      "unexpected": "Could not save. Check your connection and try again."
     }
   }
 }

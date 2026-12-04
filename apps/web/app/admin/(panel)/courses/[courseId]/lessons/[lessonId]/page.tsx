@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { getOrm } from '../../../../../../../lib/db';
 import { requirePlatform } from '../../../../../../../lib/platform';
 import { LessonEditor } from './lesson-editor';
+import { lessonMediaView } from './media-view';
 
 type Params = Promise<{ courseId: string; lessonId: string }>;
 
@@ -25,10 +26,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * Mockup `LessonEditor` (PLAN 2.1): a full-screen editor for the lesson's title, kind, release, completion and free
- * preview. Its video, files and content come with PLAN 2.2 and the page builder.
+ * Mockup `LessonEditor` (PLAN 2.1, 2.2): a full-screen editor for the lesson's title, kind, video or audio, files to
+ * download, release, completion and free preview. Its content comes with the page builder.
  */
 export default async function LessonPage({ params }: { params: Params }) {
   const { courseId, lessonId } = await params;
-  return <LessonEditor lesson={await loadLesson(courseId, lessonId)} />;
+  const lesson = await loadLesson(courseId, lessonId);
+  const { tenantId } = await requirePlatform();
+  const media = await withTenant(await getOrm(), tenantId, (em) =>
+    lessonMediaView({ em, tenantId }, lesson.media),
+  );
+  return <LessonEditor lesson={lesson} media={media} />;
 }

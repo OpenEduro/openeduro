@@ -36,15 +36,20 @@ import {
   type FieldErrors,
   type LessonValues,
 } from '../../../../../../../lib/course-forms';
+import type { LessonMediaView } from '../../../../../../../lib/media-forms';
 import { RequiredLabel } from '../../../../../../(auth)/form-kit';
 import { deleteLessonAction, saveLessonAction } from '../../../actions';
 import { useCourseErrorText, withoutField } from '../../../form-errors';
+import { AudioSection } from './audio-section';
+import { FilesSection } from './files-section';
+import { VideoSection } from './video-section';
 
 /**
- * Mockup `LessonEditor` without its video, content and files (they come with PLAN 2.2 and the page builder):
- * "Podstawowe" and "Dostęp i ukończenie", saved from the top bar; X returns to the program.
+ * Mockup `LessonEditor` without its content (it comes with the page builder): "Podstawowe", the video or the audio of
+ * the chosen kind, "Materiały do pobrania" and "Dostęp i ukończenie". The form is saved from the top bar; media are
+ * saved as soon as they are uploaded. X returns to the program.
  */
-export function LessonEditor({ lesson }: { lesson: LessonDetail }) {
+export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: LessonMediaView }) {
   const t = useTranslations('web.courses.lesson');
   const tCourses = useTranslations('web.courses');
   const errorText = useCourseErrorText();
@@ -178,6 +183,11 @@ export function LessonEditor({ lesson }: { lesson: LessonDetail }) {
             </fieldset>
           </CardContent>
         </Card>
+        {values.kind === 'video' ? (
+          <VideoSection lessonId={lesson.id} provider={media.provider} video={media.video} />
+        ) : null}
+        {values.kind === 'audio' ? <AudioSection lessonId={lesson.id} audio={media.audio} /> : null}
+        <FilesSection lessonId={lesson.id} files={media.files} />
         <Card>
           <CardHeader>
             <CardTitle>{t('access')}</CardTitle>

@@ -26,9 +26,7 @@ import {
 import { withTenant } from '@openeduro/db';
 import { usageGate, type TenantContext } from '@openeduro/platform';
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
 import { z } from 'zod';
-import { getAuth } from '../../../../lib/auth';
 import { getBus } from '../../../../lib/bus';
 import {
   courseFailure,
@@ -46,7 +44,7 @@ import {
   type FieldErrors,
 } from '../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../lib/db';
-import { requirePlatform } from '../../../../lib/platform';
+import { managedPlatform } from '../../../../lib/platform';
 
 // Server actions of the course screens (PLAN 2.1): they check who asks, check the shape of what the client sent,
 // validate with the forms' own rules, call the courses module in the tenant's transaction and answer in a form the
@@ -99,14 +97,8 @@ const UNEXPECTED: CourseActionResult<never> = {
   failure: { kind: 'notice', notice: 'unexpected' },
 };
 
-/**
- * The signed-in creator's platform when they may change its courses (owners and admins, like its settings), or
- * null. Every action asks first, before it looks at its input (ADR 0012).
- */
-async function managedTenant(): Promise<string | null> {
-  const { tenantId } = await requirePlatform();
-  return (await getAuth().canManageOrganization(await headers())) ? tenantId : null;
-}
+/** Owners and admins change courses, like the platform's settings (ADR 0012). */
+const managedTenant = managedPlatform;
 
 /** The pages that show courses: the course screens and their list, the dashboard and the panel search. */
 function revalidateCourses(): void {
