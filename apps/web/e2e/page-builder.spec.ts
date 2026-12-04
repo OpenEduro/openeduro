@@ -56,17 +56,55 @@ test.describe('the rendered page, without JavaScript', () => {
       const headline = page.getByRole('heading', { level: 1, name: HEADLINE });
       await expect(headline).toHaveCSS('font-size', device.fontSize);
       await expect(headline).toHaveCSS('text-align', device.align);
-      const hero = page.locator('section', { has: headline });
+      const hero = page.locator('header', { has: headline });
       await expect(hero).toHaveCSS('padding-top', device.paddingTop);
       await expect(hero).toHaveCSS('padding-right', device.paddingRight);
       // One track per column, e.g. "376px 376px 376px".
       const tracks = new RegExp(`^${Array(device.columns).fill('[\\d.]+px').join(' ')}$`);
-      await expect(page.locator('.oe-columns')).toHaveCSS('grid-template-columns', tracks);
+      const benefits = page.locator('[data-oe-id="Container-benefits-grid"]');
+      await expect(benefits).toHaveCSS('grid-template-columns', tracks);
+      await expect(benefits).toHaveCSS('column-gap', '24px');
       // The eyebrow is decoration, hidden on the phone only.
       const eyebrow = page.getByText(EYEBROW);
       await (device.width < 768 ? expect(eyebrow).toBeHidden() : expect(eyebrow).toBeVisible());
     });
   }
+
+  test('renders landmarks, rich text, a table, definitions, a quote and an FAQ', async ({
+    page,
+  }) => {
+    await page.goto('/dev/builder/render');
+
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.locator('main > header')).toContainText(HEADLINE);
+    await expect(page.locator('main > footer')).toBeVisible();
+    const footerNav = page.getByRole('navigation', { name: 'Stopka' });
+    await expect(footerNav.getByRole('link', { name: 'Regulamin' })).toHaveAttribute(
+      'href',
+      '/regulamin',
+    );
+    await expect(page.locator('strong', { hasText: 'świetną robotę' })).toBeVisible();
+
+    const table = page.getByRole('table', { name: 'Program kursu' });
+    await expect(table.getByRole('columnheader', { name: 'Temat' })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: 'Tydzień 1' })).toBeVisible();
+    await expect(page.locator('dl dt', { hasText: 'Czas trwania' })).toBeVisible();
+    await expect(page.locator('dl dd', { hasText: '6 tygodni' })).toBeVisible();
+    await expect(page.locator('figure blockquote')).toContainText('Wreszcie mówię');
+    await expect(page.locator('figure figcaption')).toContainText('Marta, uczestniczka');
+
+    // A decorative icon is hidden from screen readers.
+    await expect(page.locator('[data-oe-id="Icon-scripts"] svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+
+    // The FAQ opens without JavaScript.
+    const answer = page.getByText('Tak, po ukończeniu wszystkich lekcji.');
+    await expect(answer).toBeHidden();
+    await page.getByText('Czy dostanę certyfikat?').click();
+    await expect(answer).toBeVisible();
+  });
 
   test('styles the button when hovered and when focused from the keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -96,8 +134,11 @@ async function scriptsOf(page: Page, path: string): Promise<string[]> {
   return Promise.all(bodies);
 }
 
-/** Strings found only in the editor: Puck's own interface, and our style fields. */
-const EDITOR_MARKERS = ['viewport-zoom-auto', 'data-oe-field'];
+/**
+ * Strings found only in the editor: Puck's own interface, our style fields, and htmlparser2 (an error message of its
+ * parser), which the public page runs on the server only (ADR 0022).
+ */
+const EDITOR_MARKERS = ['viewport-zoom-auto', 'data-oe-field', '.end() after done!'];
 const editorCode = (scripts: string[]) =>
   EDITOR_MARKERS.filter((marker) => scripts.some((source) => source.includes(marker)));
 
@@ -285,6 +326,23 @@ test.describe('the editor', () => {
     await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
   });
 
+  test('picks a colour with the browser’s colour picker', async ({ page }) => {
+    await select(page, 'button');
+    const background = field(page, 'Kolor tła');
+    const picker = background.getByLabel('Kolor tła: Wybierz kolor');
+    const button = preview(page).getByRole('link', { name: 'Dołącz za 497 zł' });
+    // The theme's primary colour, as the picker shows it.
+    await expect(picker).toHaveValue('#4f46e5');
+
+    await picker.fill('#be123c');
+
+    await expect(button).toHaveCSS('background-color', 'rgb(190, 18, 60)');
+    await expect(background.getByRole('textbox', { name: 'Kolor (HEX, rgb lub hsl)' })).toHaveValue(
+      '#be123c',
+    );
+    await expect(background.getByRole('combobox')).toHaveValue('');
+  });
+
   test('changes one side of the padding and keeps the others from the base look', async ({
     page,
   }) => {
@@ -298,6 +356,173 @@ test.describe('the editor', () => {
       'padding',
       '16px 20px 12px',
     );
+  });
+
+  test('changes the element of a container, and asks for a name for a navigation', async ({
+    page,
+  }) => {
+    await page.goto('/dev/builder');
+    await preview(page).getByRole('heading', { name: 'Co dostajesz' }).click();
+    // Puck's action bar sits in the preview, over the selected block.
+    await preview(page).getByRole('button', { name: 'Zaznacz element nadrzędny' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kontener' })).toBeVisible();
+
+    await page
+      .getByRole('combobox', { name: 'Element HTML' })
+      .selectOption({ label: 'Nawigacja (nav)' });
+
+    // The warning is read with the field (Puck keeps hidden copies of fields, so the role query finds this one).
+    const name = page.getByRole('textbox', { name: 'Nazwa dla czytników ekranu' });
+    await expect(name).toHaveAccessibleDescription(
+      /Nawigacja potrzebuje nazwy dla czytników ekranu\./,
+    );
+    await name.fill('Korzyści');
+    await expect(name).not.toHaveAccessibleDescription(/Nawigacja potrzebuje nazwy/);
+    await expect(preview(page).getByRole('navigation', { name: 'Korzyści' })).toBeVisible();
+
+    // A plain div is never named, so the field goes away.
+    await page
+      .getByRole('combobox', { name: 'Element HTML' })
+      .selectOption({ label: 'Bez znaczenia (div)' });
+    await expect(name).toBeHidden();
+  });
+
+  test('formats rich text in the preview with the keyboard', async ({ page }) => {
+    await select(page, 'text');
+    // Puck shows the stored text until its rich text editor (tiptap, ProseMirror) has loaded; type into the editor.
+    const editor = preview(page).locator('[data-oe-id="Text-hero"] .ProseMirror');
+    await editor.click();
+    await expect(editor).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+i');
+
+    // The italic wraps the text around the bold part, so it comes in pieces.
+    await expect(preview(page).locator('[data-oe-id="Text-hero"] em').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Opublikuj' }).click();
+    await expect(page.getByRole('dialog', { name: 'Opublikowana strona (JSON)' })).toContainText(
+      '<em>Praktyczny kurs dla osób',
+    );
+  });
+
+  test('edits a heading and a button label in place, in the preview', async ({ page }) => {
+    await select(page, 'headline');
+    const headline = preview(page).getByRole('heading', { level: 1 });
+    await headline.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Nowy tytuł');
+
+    await expect(headline).toHaveText('Nowy tytuł');
+    await page.getByRole('button', { name: 'Opublikuj' }).click();
+    await expect(page.getByRole('dialog', { name: 'Opublikowana strona (JSON)' })).toContainText(
+      '"text":"Nowy tytuł"',
+    );
+  });
+
+  test('warns about a second h1 in the heading structure', async ({ page }) => {
+    await page.goto('/dev/builder');
+    const outline = page.getByRole('region', { name: 'Struktura nagłówków' });
+    await expect(outline).toContainText('Mów o swoich sukcesach pewnie');
+    await expect(outline).not.toContainText('Więcej niż jeden nagłówek h1');
+
+    await preview(page).getByRole('heading', { name: 'Co dostajesz' }).click();
+    await page
+      .getByRole('combobox', { name: 'Poziom nagłówka' })
+      .selectOption({ label: 'Nagłówek 1 (H1)' });
+
+    await expect(page.getByRole('region', { name: 'Struktura nagłówków' })).toContainText(
+      'Więcej niż jeden nagłówek h1',
+    );
+  });
+
+  test('edits the table on the page: a cell in place, rows and columns from its toolbar', async ({
+    page,
+  }) => {
+    await page.goto('/dev/builder');
+    const table = preview(page).getByRole('table', { name: 'Program kursu' });
+    // A click on a cell's text selects the table and edits the cell.
+    await table.getByText('Twoje sukcesy na papierze').click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Tabela' })).toBeVisible();
+    const tools = preview(page).getByRole('group', { name: 'Edycja tabeli' });
+    await expect(tools).toContainText('Komórka: wiersz 2, kolumna 2');
+    // The toolbar and the size handles in the preview.
+    const axe = await new AxeBuilder({ page })
+      .include(['#preview-frame', '.oe-table-editor'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    // It did look inside the preview.
+    expect(axe.passes.map((v) => v.id)).toContain('aria-allowed-attr');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Pewność w rozmowie');
+    await expect(table.getByRole('cell', { name: 'Pewność w rozmowie' })).toBeVisible();
+
+    await tools.getByRole('button', { name: 'Wiersz poniżej' }).click();
+    await expect(table.getByRole('row')).toHaveCount(5);
+    await tools.getByRole('button', { name: 'Kolumna po' }).click();
+    const headers = table.getByRole('row').first().getByRole('columnheader');
+    await expect(headers).toHaveCount(3);
+    // The new, empty header cell's in-place field.
+    await headers.nth(2).locator('[contenteditable]').click();
+    await expect(tools).toContainText('Komórka: wiersz 1, kolumna 3');
+    await tools.getByRole('button', { name: 'Usuń kolumnę 3' }).click();
+    await expect(headers).toHaveCount(2);
+    // Announced, and the chosen cell stays within the table.
+    await expect(tools).toContainText('Usunięto kolumnę 3. Komórka: wiersz 1, kolumna 2');
+
+    await page.getByRole('button', { name: 'Opublikuj' }).click();
+    const json = page.getByRole('dialog', { name: 'Opublikowana strona (JSON)' });
+    await expect(json).toContainText('{"text":"Pewność w rozmowie"}');
+    await expect(json).toContainText('{"cells":[{"text":""},{"text":""}]}');
+  });
+
+  test('sizes a column and a row on the page per device: keys, a drag and the panel', async ({
+    page,
+  }) => {
+    await page.goto('/dev/builder');
+    const table = preview(page).getByRole('table', { name: 'Program kursu' });
+    await table.getByText('Tydzień 1').click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Tabela' })).toBeVisible();
+    const previewStyles = preview(page).locator('style[data-oe-page-styles]');
+
+    // The keyboard: the handle starts from the width the preview shows.
+    const width = preview(page).getByRole('separator', { name: 'Szerokość kolumny 1' });
+    await expect(width).toHaveAttribute('aria-valuetext', 'automatyczna');
+    await width.focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(width).toHaveAttribute('aria-valuetext', /^\d+ %$/);
+    const percent = await width.getAttribute('aria-valuenow');
+    await expect
+      .poll(() => previewStyles.textContent())
+      .toContain(`[data-oe-id="Table-program"] tr>:nth-child(1){width:${percent}%}`);
+    await expect(
+      field(page, 'Szerokości kolumn').getByRole('spinbutton', { name: 'Kolumna 1 (%)' }),
+    ).toHaveValue(String(percent));
+
+    // A drag: the second row gets a height.
+    const height = preview(page).getByRole('separator', { name: 'Wysokość wiersza 2' });
+    const box = await height.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 5 });
+      await page.mouse.up();
+    }
+    await expect(height).toHaveAttribute('aria-valuetext', /^\d+ px$/);
+    await expect
+      .poll(() => previewStyles.textContent())
+      .toMatch(/\[data-oe-row="1"\]\{height:\d+px\}/);
+
+    // The phone inherits the width, and gets its own from the panel.
+    await switchTo(page, 'Telefon');
+    await expect(width).toHaveAttribute('aria-valuenow', String(percent));
+    await field(page, 'Szerokości kolumn')
+      .getByRole('spinbutton', { name: 'Kolumna 2 (%)' })
+      .fill('40');
+    await expect
+      .poll(() => previewStyles.textContent())
+      .toMatch(/@media \(max-width:767\.98px\)\{[^@]*tr>:nth-child\(2\)\{width:40%\}/);
   });
 
   test('sets the alignment with the keyboard, and its fields pass axe', async ({ page }) => {

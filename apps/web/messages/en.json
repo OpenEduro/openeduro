@@ -809,20 +809,46 @@
       "label": "Label",
       "href": "Link address",
       "title": "Page title (SEO)",
-      "description": "Page description (SEO)"
+      "description": "Page description (SEO)",
+      "tag": "HTML element",
+      "ariaLabel": "Name for screen readers",
+      "quote": "Quote",
+      "source": "Source",
+      "items": "Items",
+      "term": "Term",
+      "definition": "Description",
+      "caption": "Table caption",
+      "headerRow": "The first row holds headers",
+      "headerColumn": "The first column holds headers",
+      "rows": "Rows",
+      "cells": "Cells",
+      "cell": "Cell",
+      "summary": "Title",
+      "open": "Open at first",
+      "icon": "Icon",
+      "iconLabel": "Description for screen readers (empty when the icon is decoration)",
+      "newTab": "Open in a new tab",
+      "rel": "Kind of link (SEO)"
     },
     "levels": {
       "h1": "Heading 1 (H1)",
       "h2": "Heading 2 (H2)",
-      "h3": "Heading 3 (H3)"
+      "h3": "Heading 3 (H3)",
+      "h4": "Heading 4 (H4)",
+      "h5": "Heading 5 (H5)",
+      "h6": "Heading 6 (H6)"
     },
     "blocks": {
-      "section": "Section",
-      "columns": "Columns",
-      "group": "Group",
-      "heading": "Heading",
-      "text": "Text",
-      "button": "Button"
+      "Container": "Container",
+      "Heading": "Heading",
+      "Text": "Text",
+      "Quote": "Quote",
+      "DefinitionList": "Definition list",
+      "Divider": "Divider",
+      "Table": "Table",
+      "Details": "Expandable section",
+      "Icon": "Icon",
+      "Button": "Button"
     },
     "puck": {
       "header-publish": "Publish",
@@ -917,7 +943,14 @@
       "gridColumns": "Columns",
       "color": "Text colour",
       "backgroundColor": "Background colour",
-      "display": "Visibility"
+      "display": "Visibility",
+      "flexDirection": "Direction",
+      "flexWrap": "Wrapping",
+      "justifyContent": "Distribution along the main axis",
+      "alignItems": "Alignment across",
+      "gap": "Gap between items",
+      "columnWidths": "Column widths",
+      "rowHeights": "Row heights"
     },
     "displays": {
       "none": "Hidden",
@@ -943,9 +976,136 @@
     },
     "colorCustom": "Custom colour",
     "colorInput": "Colour (HEX, rgb or hsl)",
+    "colorPicker": "Pick a colour",
     "colorInvalid": "Enter the colour as HEX, rgb() or hsl().",
     "lowContrast": "The contrast of text and background, {ratio}:1, is too low (at least 4.5:1).",
     "hiddenWarning": "Hidden on this device. Hide only decoration: search engines read the page as it is on a phone.",
-    "baseValue": "The block's default look."
+    "baseValue": "The block's default look.",
+    "categories": {
+      "structure": "Structure",
+      "text": "Text",
+      "actions": "Actions"
+    },
+    "tags": {
+      "section": "Section (section)",
+      "article": "Article (article)",
+      "aside": "Aside (aside)",
+      "nav": "Navigation (nav)",
+      "header": "Area header (header)",
+      "footer": "Footer (footer)",
+      "div": "No meaning (div)"
+    },
+    "rels": {
+      "nofollow": "Do not endorse (nofollow)",
+      "sponsored": "Paid (sponsored)",
+      "ugc": "User-generated (ugc)"
+    },
+    "icons": {
+      "arrowRight": "Arrow right",
+      "award": "Award",
+      "bookOpen": "Open book",
+      "calendar": "Calendar",
+      "check": "Check mark",
+      "chevronRight": "Chevron right",
+      "circleCheck": "Check in a circle",
+      "circleHelp": "Help",
+      "circlePlay": "Play",
+      "clock": "Clock",
+      "coffee": "Coffee",
+      "download": "Download",
+      "fileText": "Document",
+      "gift": "Gift",
+      "globe": "Globe",
+      "graduationCap": "Graduation cap",
+      "headphones": "Headphones",
+      "heart": "Heart",
+      "info": "Information",
+      "lightbulb": "Light bulb",
+      "link": "Link",
+      "lock": "Lock",
+      "mail": "Mail",
+      "mapPin": "Map pin",
+      "messageCircle": "Message",
+      "mic": "Microphone",
+      "phone": "Phone",
+      "quote": "Quote",
+      "rocket": "Rocket",
+      "shieldCheck": "Shield",
+      "smile": "Smile",
+      "sparkles": "Sparkles",
+      "star": "Star",
+      "target": "Target",
+      "thumbsUp": "Thumbs up",
+      "trendingUp": "Trending up",
+      "trophy": "Trophy",
+      "user": "Person",
+      "users": "People",
+      "video": "Video",
+      "x": "Cross",
+      "zap": "Lightning"
+    },
+    "outline": {
+      "title": "Heading structure",
+      "item": "H{level} · {text}",
+      "empty": "(no text)",
+      "none": "The page has no headings yet.",
+      "noH1": "The page has no h1 heading.",
+      "manyH1": "More than one h1 heading ({count}).",
+      "skippedLevel": "A jump from h{from} to h{to}: “{text}”."
+    },
+    "flexDirections": {
+      "row": "In a row",
+      "rowReverse": "In a row, reversed",
+      "column": "In a column",
+      "columnReverse": "In a column, reversed"
+    },
+    "flexWraps": {
+      "nowrap": "No wrapping",
+      "wrap": "Wrap",
+      "wrapReverse": "Wrap, reversed"
+    },
+    "justifyContents": {
+      "start": "To the start",
+      "center": "To the centre",
+      "end": "To the end",
+      "between": "Spread, no space at the edges",
+      "around": "Spread, half space at the edges",
+      "evenly": "Spread evenly"
+    },
+    "alignItems": {
+      "stretch": "Stretch",
+      "start": "To the start",
+      "center": "To the centre",
+      "end": "To the end",
+      "baseline": "To the text baseline"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "ariaLabelHint": "Screen readers announce it when entering the area. A navigation must have one.",
+    "navNeedsLabel": "A navigation needs a name for screen readers.",
+    "partSizes": {
+      "columnWidths": "Column {number}",
+      "rowHeights": "Row {number}",
+      "auto": "Auto",
+      "autoLabel": "{name}: automatic size"
+    },
+    "tableTools": {
+      "toolbar": "Table editing",
+      "current": "Cell: row {row}, column {column}",
+      "none": "Click a cell to choose its row and column.",
+      "rowAbove": "Row above",
+      "rowBelow": "Row below",
+      "removeRow": "Remove row {row}",
+      "columnBefore": "Column before",
+      "columnAfter": "Column after",
+      "removeColumn": "Remove column {column}",
+      "columnWidth": "Width of column {column}",
+      "rowHeight": "Height of row {row}",
+      "automatic": "automatic",
+      "rowAdded": "Row {row} added.",
+      "rowRemoved": "Row {row} removed.",
+      "columnAdded": "Column {column} added.",
+      "columnRemoved": "Column {column} removed."
+    }
   }
 }

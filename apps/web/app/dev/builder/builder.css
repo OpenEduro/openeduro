@@ -12,15 +12,8 @@
   color: var(--text-primary);
 }
 
-:where(.oe-section) {
+:where(.oe-container) {
   display: block;
-  padding: 40px;
-}
-
-:where(.oe-columns) {
-  display: grid;
-  gap: 24px;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
 }
 
 :where(.oe-heading) {
@@ -34,8 +27,148 @@
   margin: 0 0 16px;
   font-size: 16px;
   line-height: 1.5;
-  /* The text field is multi-line: its line breaks are kept. */
+}
+
+/* Rich text: paragraphs, lists, quotes and code (lib/rich-text.ts). */
+:where(.oe-text, .oe-quote blockquote) :where(p, ul, ol, blockquote, pre) {
+  margin: 0 0 0.75em;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ul, ol) {
+  padding-left: 1.5em;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ul) {
+  list-style: disc;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(ol) {
+  list-style: decimal;
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(blockquote) {
+  padding-left: 1em;
+  border-left: 3px solid var(--border-strong);
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(code, pre) {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+:where(.oe-text, .oe-quote blockquote) :where(pre) {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-muted);
+}
+
+:where(.oe-text, .oe-quote) :where(a) {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+:where(.oe-quote) {
+  margin: 0 0 16px;
+  padding: 0 0 0 20px;
+  border-left: 4px solid var(--primary);
+  font-size: 20px;
+}
+
+:where(.oe-quote blockquote) {
+  margin: 0;
+  font-style: italic;
+}
+
+:where(.oe-quote figcaption) {
+  margin-top: 8px;
+  font-size: 0.8em;
+  color: var(--text-secondary);
+}
+
+:where(.oe-definitions) {
+  margin: 0 0 16px;
+}
+
+:where(.oe-definitions dt) {
+  font-weight: 600;
+}
+
+/* A description keeps the line breaks typed into it. */
+:where(.oe-definitions dd) {
+  margin: 0 0 8px;
   white-space: pre-line;
+}
+
+:where(.oe-divider) {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid currentcolor;
+  color: var(--border);
+}
+
+/* A wide table scrolls sideways in its own box rather than widening the page. */
+:where(.oe-table-scroll) {
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+
+:where(.oe-table-scroll:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+:where(.oe-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+/* Cells follow the table's alignment (a style of the block), not the browser's centred headers. */
+:where(.oe-table caption) {
+  margin-bottom: 8px;
+  font-weight: 600;
+  text-align: inherit;
+}
+
+:where(.oe-table) :where(th, td) {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  text-align: inherit;
+  vertical-align: top;
+}
+
+:where(.oe-table th) {
+  font-weight: 600;
+  background-color: var(--surface-muted);
+}
+
+:where(.oe-details) {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+:where(.oe-details summary) {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+:where(.oe-details-body) {
+  margin-top: 8px;
+}
+
+:where(.oe-icon) {
+  display: inline-block;
+  font-size: 24px;
+  line-height: 0;
+}
+
+/* An icon the stored page names wrongly, shown only in the editor. */
+:where(.oe-icon-missing) {
+  width: 1em;
+  height: 1em;
+  outline: 2px dashed var(--border-strong);
 }
 
 :where(.oe-button-row) {
@@ -63,4 +196,64 @@
 :where(.oe-button-unlinked) {
   outline: 2px dashed var(--border-strong);
   outline-offset: 2px;
+}
+
+/*
+ * The table's own controls in the editor only (table-editor.tsx): a toolbar under it while it is selected, laid over
+ * what follows so selecting the table moves nothing, and handles over the columns' and rows' edges, placed by script.
+ */
+.oe-table-editor,
+.oe-table-editor .oe-table-scroll {
+  position: relative;
+}
+
+.oe-table-tools {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  font-size: 14px;
+}
+
+.oe-table-tools-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* The cell's in-place field (Puck's) takes the cell's whole width, so an empty cell can be clicked too. */
+.oe-table-editor :where(th, td) > [data-puck-overlay-portal] {
+  display: block;
+  min-height: 1.5em;
+}
+
+.oe-table-handle {
+  position: absolute;
+  z-index: 1;
+  background-color: transparent;
+}
+
+.oe-table-handle-column {
+  cursor: col-resize;
+}
+
+.oe-table-handle-row {
+  cursor: row-resize;
+}
+
+.oe-table-handle:hover,
+.oe-table-handle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  background-color: var(--primary);
 }
