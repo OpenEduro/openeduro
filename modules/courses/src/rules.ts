@@ -82,6 +82,18 @@ export function searchKey(text: string): string {
     .replace(/\p{Diacritic}/gu, '');
 }
 
+/**
+ * The address a new course gets from its name: the search text with every run of other characters as one dash,
+ * cut to the longest address. A name without letters or digits gives `''`; anything else matches COURSE_SLUG.
+ */
+export function courseSlug(title: string): string {
+  return searchKey(title)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, COURSE_SLUG_MAX_LENGTH)
+    .replace(/-$/, '');
+}
+
 /** Most files to download from one lesson. */
 export const LESSON_FILES_MAX = 20;
 
