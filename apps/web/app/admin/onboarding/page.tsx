@@ -12,6 +12,7 @@ import type { AboutValues, PlatformValues } from '../../../lib/onboarding-forms'
 import { DATA_SETTINGS_PATH, platformProfile } from '../../../lib/platform';
 import { platformDomain } from '../../../lib/platform-domain';
 import { requireSession } from '../../../lib/session';
+import { logoView } from './logo-view';
 import { OnboardingWizard } from './onboarding-wizard';
 import { SignOutButton } from './sign-out-button';
 
@@ -54,6 +55,7 @@ export default async function OnboardingPage({
         platform={null}
         about={null}
         brandColor={null}
+        logo={null}
         seller={null}
       />,
     );
@@ -73,7 +75,13 @@ export default async function OnboardingPage({
     headers: requestHeaders,
     query: { organizationId: tenantId },
   });
-  const seller = await withTenant(await getOrm(), tenantId, (em) => getSeller({ em, tenantId }));
+  const { seller, logo } = await withTenant(await getOrm(), tenantId, async (em) => {
+    const context = { em, tenantId };
+    return {
+      seller: await getSeller(context),
+      logo: profile.logoFileId ? await logoView(context, profile.logoFileId) : null,
+    };
+  });
   const platform: PlatformValues | null = organization
     ? { name: organization.name, address: organization.slug }
     : null;
@@ -93,6 +101,7 @@ export default async function OnboardingPage({
       platform={platform}
       about={about}
       brandColor={profile.brandColor}
+      logo={logo}
       seller={
         seller
           ? {
