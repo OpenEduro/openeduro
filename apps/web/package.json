@@ -26,6 +26,7 @@
     "@openeduro/i18n": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/page-document": "workspace:*",
+    "@openeduro/pages": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/ui": "workspace:*",
     "@openeduro/video": "workspace:*",

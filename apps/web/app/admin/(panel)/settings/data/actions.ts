@@ -3,6 +3,7 @@
 import { exportCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { exportFiles } from '@openeduro/files';
+import { exportPages } from '@openeduro/pages';
 import {
   cancelDeletion,
   deletionCancelled,
@@ -110,6 +111,8 @@ export async function exportData(): Promise<ExportResult> {
     return {
       ...(await exportOrganizationData(context)),
       courses: await exportCourses(context),
+      // Each page's draft and published versions (PLAN 4).
+      pages: await exportPages(context),
       // Names, types and sizes, without links (PLAN 2.2); the files themselves come with the ZIP export (ADR 0015).
       files: await exportFiles(context),
       videos: await exportVideos(context),

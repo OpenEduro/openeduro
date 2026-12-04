@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DOCUMENT_LIMITS, documentImages, validateDocument, type DocumentCheck } from './document';
+import {
+  DOCUMENT_LIMITS,
+  documentImages,
+  validateDocument,
+  withImageSizes,
+  type DocumentCheck,
+} from './document';
 
 const FILE = '0b8f6f1e-5c1a-4c39-9a52-3f1d2c7a9e10';
 const OTHER_FILE = '5d2c8a41-7e93-4b6f-8c10-2a9f4e6b1d37';
@@ -238,5 +244,37 @@ describe('documentImages', () => {
       ),
     );
     expect(documentImages(data)).toEqual([FILE, OTHER_FILE]);
+  });
+});
+
+describe('withImageSizes', () => {
+  it('gives every image and the sharing image the size of its file, without changing the page', () => {
+    const data = documentOf(
+      validateDocument(
+        page(
+          [
+            container('C-1', [
+              {
+                type: 'Image',
+                props: { id: 'I-1', image: { fileId: FILE, width: 1, height: 1 }, alt: 'a' },
+              },
+            ]),
+          ],
+          { ogImage: { fileId: OTHER_FILE, width: 2, height: 2 } },
+        ),
+      ),
+    );
+    const copy = structuredClone(data);
+    const sized = withImageSizes(
+      data,
+      new Map([
+        [FILE, { width: 1200, height: 800 }],
+        [OTHER_FILE, { width: 1200, height: 630 }],
+      ]),
+    );
+    const image = (sized.content[0]?.props.items as { props: { image: unknown } }[])[0]?.props.image;
+    expect(image).toEqual({ fileId: FILE, width: 1200, height: 800 });
+    expect(sized.root.props.ogImage).toEqual({ fileId: OTHER_FILE, width: 1200, height: 630 });
+    expect(data).toEqual(copy);
   });
 });

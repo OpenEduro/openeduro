@@ -295,3 +295,38 @@ export function documentImages(document: PageDocument): string[] {
   if (document.root.props.ogImage) found.add(document.root.props.ogImage.fileId);
   return [...found];
 }
+
+type Sizes = ReadonlyMap<string, { width: number; height: number }>;
+
+const sized = (image: ImageRef, sizes: Sizes): ImageRef => {
+  const size = sizes.get(image.fileId);
+  return size ? { fileId: image.fileId, width: size.width, height: size.height } : image;
+};
+
+/**
+ * A copy of the page whose images and sharing image take their files' sizes, as the files module measured them: the
+ * size the editor sent is only what it showed. The page is never changed.
+ */
+export function withImageSizes(document: PageDocument, sizes: Sizes): PageDocument {
+  const mapList = (list: readonly DocumentBlock[]): DocumentBlock[] =>
+    list.map(({ type, props }) => {
+      const image = type === 'Image' ? imageSchema.safeParse(props.image) : undefined;
+      const slots = BLOCKS[type].slots.flatMap((slot) => {
+        const nested = props[slot];
+        return Array.isArray(nested) ? [[slot, mapList(nested as DocumentBlock[])]] : [];
+      });
+      return {
+        type,
+        props: {
+          ...props,
+          ...(image?.success ? { image: sized(image.data, sizes) } : {}),
+          ...Object.fromEntries(slots),
+        },
+      };
+    });
+  const { ogImage } = document.root.props;
+  return {
+    root: { props: { ...document.root.props, ...(ogImage ? { ogImage: sized(ogImage, sizes) } : {}) } },
+    content: mapList(document.content),
+  };
+}

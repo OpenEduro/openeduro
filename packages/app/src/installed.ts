@@ -8,6 +8,7 @@ import {
 } from '@openeduro/files';
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
+import { pagesModule } from '@openeduro/pages';
 import {
   createRegistry,
   secretBoxFromEnv,
@@ -38,6 +39,7 @@ export const installedModules: ModuleDefinition[] = [
   filesModule({ storage: fileStorage }),
   videoModule({ deps: videoDeps }),
   coursesModule,
+  pagesModule,
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: () => (auth ??= createAuth(authConfigFromEnv())),
