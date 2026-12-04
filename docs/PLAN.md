@@ -176,11 +176,23 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 
 ### 2.3 Student area
 
-- [ ] **Tenant resolution** by subdomain (moved from 1.6): the student area is served on the platform's address. Custom domain comes later. A platform with a scheduled deletion is closed there too (ADR 0015).
-- [ ] **Student screens** (creator-branded): `StudentLogin` (magic link + password), `StudentHome`, `StudentCourse`, `Lesson` (drip / no-access variants, mark complete, comments), `LessonMobile`, `StudentHomeMobile`.
-- [ ] **Enrolments.** `CourseStudents` (adding a student by hand, welcome email), access duration, prerequisite course and capacity in `CourseSettings`; release and completion rules applied; progress. Students join the panel search.
-- [ ] **Lesson content** in the page builder, once its editor meets ADR 0019's conditions (1.10 B3), rendered for students.
-- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template, empty course or student import); the setup list item "Utwórz pierwszy kurs" came with 2.1.
+Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are members of the platform with the role `student`; sign-in links only for students without two-step verification; host-only sessions per platform address.
+
+#### 2.3a Access
+
+- [x] **Tenant resolution** by subdomain (moved from 1.6): the student area is served at `<address>.<PLATFORM_DOMAIN>`, and the app's own address serves the installation's only platform. Custom domain comes later. A platform with a scheduled deletion is closed there too (ADR 0015).
+- [x] **Student accounts and sign-in:** `StudentLogin` (magic link + password, the platform's own password reset), a basic `StudentHome`; students never reach the panel.
+- [x] **Enrolments.** `CourseStudents` (adding a student by hand, welcome email, CSV export), access duration, prerequisite course and capacity in `CourseSettings`; monthly active students for the hosted edition. Students join the panel search with `Students` (Phase 3, developer's decision).
+
+#### 2.3b Learning
+
+- [ ] **Student screens** (creator-branded): `StudentHome` with progress and "Kontynuuj", `StudentCourse`, `Lesson` (drip / no-access variants, prerequisite, mark complete, basic comments), `LessonMobile`, `StudentHomeMobile`; files to download and audio for students.
+- [ ] **Progress:** release and completion rules applied (watching 90% completes a video lesson, from the player's heartbeats; the "Ukończ" button otherwise), resume position, watch hours of videos played from storage.
+
+#### 2.3c Lesson content and onboarding
+
+- [ ] **Lesson content** in the page builder (a builder document per lesson, validated by the shared page-document package of the pages module), rendered for students.
+- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template or empty course; the student import comes with `Students` in Phase 3); the setup list item "Utwórz pierwszy kurs" came with 2.1.
 - [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
 
 ## Phase 3 — Sales → private beta (weeks 18–22)
@@ -196,7 +208,7 @@ Developer's decision (ADR 0023): the rest of the phase ships as 2.1, 2.2 and 2.3
 - [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
   - A private seller (unregistered activity, 1.6b) issues receipts (rachunki) instead of invoices and keeps a simple sales record; the panel warns before the revenue limit is reached.
 - [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
-- [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail`.
+- [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail` (with students in the panel search and the CSV student import, from 2.3).
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
 - [ ] **Creator's legal links.** The creator sets the terms and privacy policy URLs in the panel's settings; `Checkout`, `LeadMagnet` and the student sign-up show them where students accept them (ADR 0013).
 - [ ] **Marketing consent.** An optional, unticked "news and offers" checkbox on `Checkout`, `LeadMagnet` and `StudentAccount`. Each consent is stored with its time and the consent text (GDPR proof) and can be withdrawn; the mailing integration (Phase 4b) sends only to students who consented.
