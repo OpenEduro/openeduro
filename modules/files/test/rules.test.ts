@@ -21,6 +21,10 @@ describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0025)', (
     expect(FILE_RULES.video.maxBytes).toBe(20 * 1024 * MB);
     expect(FILE_RULES.video.multipart).toBe(true);
     expect(FILE_RULES.attachment.multipart).toBe(false);
+    // A page's image (PLAN 4): formats every browser shows, never SVG on a public page.
+    expect(Object.keys(FILE_RULES.image.types)).toEqual(['jpg', 'jpeg', 'png', 'webp']);
+    expect(FILE_RULES.image.maxBytes).toBe(10 * MB);
+    expect(FILE_RULES.image.multipart).toBe(false);
   });
 
   it('takes the type from the extension, whatever its case, never from the browser', () => {

@@ -63,6 +63,8 @@ export interface FileStorage {
   stat(key: string): Promise<{ size: number; contentType: string | undefined } | null>;
   /** The first `bytes` bytes of an object. */
   readStart(key: string, bytes: number): Promise<Uint8Array>;
+  /** An object's bytes as a stream, or null when there is no such object. */
+  read(key: string): Promise<ReadableStream<Uint8Array> | null>;
   presignGet(key: string, options: DownloadOptions): Promise<string>;
   /** Copies an object within the bucket, with its type. */
   copy(from: string, to: string): Promise<void>;
@@ -237,6 +239,15 @@ export function createS3Storage(config: StorageConfig): FileStorage {
         new GetObjectCommand({ Bucket, Key: key, Range: `bytes=0-${bytes - 1}` }),
       );
       return object.Body ? object.Body.transformToByteArray() : new Uint8Array();
+    },
+    async read(key) {
+      try {
+        const object = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        return object.Body ? object.Body.transformToWebStream() : null;
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
     },
     presignGet(key, { fileName, contentType, expiresInSeconds = DOWNLOAD_URL_SECONDS }) {
       return getSignedUrl(

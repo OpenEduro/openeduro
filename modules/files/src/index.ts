@@ -12,7 +12,9 @@ export {
   fileUrl,
   getFile,
   listUploadParts,
+  openImage,
   purgeDiscardedFile,
+  readyImages,
   requireReadyFile,
   signUploadPart,
   startUpload,
@@ -26,6 +28,7 @@ export { filesModule } from './module';
 export {
   FILE_PURPOSES,
   FILE_RULES,
+  IMAGE_MAX_PIXELS,
   LOGO_MIN_PIXELS,
   cleanFileName,
   fileTypeFor,

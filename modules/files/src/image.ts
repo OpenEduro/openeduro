@@ -69,12 +69,76 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
   return positive(box[2] ?? 0, box[3] ?? 0);
 }
 
+/** Frame markers that carry the image's size: baseline, progressive, lossless and arithmetic (not DHT, JPG, DAC). */
+const JPEG_FRAMES = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+/** Markers without a length: restarts, start and end of image, and TEM. */
+const isStandalone = (marker: number) => (marker >= 0xd0 && marker <= 0xd9) || marker === 0x01;
+
+/** Walks a JPEG's segments to its frame header, which holds the height and then the width. */
+function jpegSize(bytes: Uint8Array): ImageSize | null {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    const marker = bytes[offset + 1] ?? 0;
+    // Fill bytes: a marker may be preceded by any number of 0xFF.
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    if (isStandalone(marker)) {
+      if (marker === 0xd9) return null;
+      offset += 2;
+      continue;
+    }
+    const length = view.getUint16(offset + 2);
+    if (length < 2) return null;
+    if (JPEG_FRAMES.has(marker)) {
+      if (offset + 9 > bytes.length) return null;
+      return positive(view.getUint16(offset + 7), view.getUint16(offset + 5));
+    }
+    offset += 2 + length;
+  }
+  return null;
+}
+
+const ascii = (bytes: Uint8Array, from: number, to: number) =>
+  String.fromCharCode(...bytes.slice(from, to));
+
+/** A WebP's size from its first chunk: lossy (VP8), lossless (VP8L) or extended (VP8X). */
+function webpSize(bytes: Uint8Array): ImageSize | null {
+  if (bytes.length < 16 || ascii(bytes, 0, 4) !== 'RIFF' || ascii(bytes, 8, 12) !== 'WEBP') {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunk = ascii(bytes, 12, 16);
+  if (chunk === 'VP8 ') {
+    if (bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+    return positive(view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff);
+  }
+  if (chunk === 'VP8L') {
+    if (bytes.length < 25 || bytes[20] !== 0x2f) return null;
+    const bits = view.getUint32(21, true);
+    return positive((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+  }
+  if (chunk === 'VP8X') {
+    if (bytes.length < 30) return null;
+    const width = (bytes[24] ?? 0) | ((bytes[25] ?? 0) << 8) | ((bytes[26] ?? 0) << 16);
+    const height = (bytes[27] ?? 0) | ((bytes[28] ?? 0) << 8) | ((bytes[29] ?? 0) << 16);
+    return positive(width + 1, height + 1);
+  }
+  return null;
+}
+
 /**
- * The size of an uploaded image, read from its bytes; null when they are not a valid PNG, or not a safe SVG with a
- * size (ADR 0025: a logo is SVG or PNG).
+ * The size of an uploaded image, read from its bytes; null when they are not a valid image of `contentType`: a PNG,
+ * a JPEG or a WebP (a page's image, ADR 0027), or a safe SVG with a size (a logo, ADR 0025).
  */
 export function inspectImage(contentType: string, bytes: Uint8Array): ImageSize | null {
   if (contentType === 'image/png') return pngSize(bytes);
+  if (contentType === 'image/jpeg') return jpegSize(bytes);
+  if (contentType === 'image/webp') return webpSize(bytes);
   if (contentType === 'image/svg+xml') return svgSize(bytes);
   return null;
 }

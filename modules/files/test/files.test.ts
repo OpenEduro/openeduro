@@ -29,11 +29,13 @@ import {
   signUploadPart,
   startUpload,
   multipartPartSize,
+  openImage,
+  readyImages,
   type FileStorage,
   type UploadTarget,
 } from '../src/index';
 import { testStorage } from '../src/testing';
-import { png } from './fixtures';
+import { jpeg, png, webp } from './fixtures';
 
 let db: TestDatabase;
 let storage: FileStorage;
@@ -79,7 +81,7 @@ function recordingBus(): EventBus & { emitted: { name: string; payload: unknown 
 
 async function uploaded(
   tenantId: string,
-  purpose: 'attachment' | 'logo' | 'audio',
+  purpose: 'attachment' | 'logo' | 'audio' | 'image',
   name: string,
   body: Uint8Array | string,
 ) {
@@ -363,6 +365,67 @@ describe('files (ADR 0025)', () => {
     // A refused upload leaves nothing behind.
     const left = await inTenant(anna, (ctx) => ctx.em.count(StoredFile, {}));
     expect(left).toBe(2);
+  });
+
+  it("checks a page's image: a JPEG, PNG or WebP whose size it keeps, at most 20,000 px a side", async () => {
+    const anna = newTenant();
+
+    const photo = await uploaded(anna, 'image', 'Zdjęcie.JPG', jpeg(1200, 800, { exifBytes: 2000 }));
+    expect(photo).toMatchObject({
+      purpose: 'image',
+      contentType: 'image/jpeg',
+      status: 'ready',
+      width: 1200,
+      height: 800,
+    });
+    expect(await uploaded(anna, 'image', 'a.webp', webp(640, 360, 'lossless'))).toMatchObject({
+      width: 640,
+      height: 360,
+    });
+    for (const [name, body] of [
+      ['fake.jpg', png(10, 10)],
+      ['huge.png', png(20_001, 10)],
+      ['short.webp', 'RIFF'],
+    ] as const) {
+      await expect(uploaded(anna, 'image', name, body)).rejects.toMatchObject({
+        code: 'invalid-file',
+      });
+    }
+    await expect(uploaded(anna, 'image', 'logo.svg', '<svg/>')).rejects.toMatchObject({
+      code: 'invalid-type',
+    });
+  });
+
+  it('serves a ready page image by id, and nothing else', async () => {
+    const anna = newTenant();
+    const bob = newTenant();
+    const bytes = png(40, 30);
+    const image = await uploaded(anna, 'image', 'a.png', bytes);
+    const attachment = await uploaded(anna, 'attachment', 'a.pdf', '%PDF');
+
+    const opened = await inTenant(anna, (ctx) => openImage(ctx, storage, image.id));
+    expect(opened).toMatchObject({ contentType: 'image/png', size: bytes.length });
+    expect(new Uint8Array(await new Response(opened?.body).arrayBuffer())).toEqual(
+      new Uint8Array(bytes),
+    );
+    expect(await inTenant(anna, (ctx) => openImage(ctx, storage, attachment.id))).toBeNull();
+    expect(await inTenant(anna, (ctx) => openImage(ctx, storage, 'not-a-uuid'))).toBeNull();
+    expect(await inTenant(bob, (ctx) => openImage(ctx, storage, image.id))).toBeNull();
+    await inTenant(anna, (ctx) => discardFile(ctx, recordingBus(), image.id));
+    expect(await inTenant(anna, (ctx) => openImage(ctx, storage, image.id))).toBeNull();
+  });
+
+  it('finds the ready page images among ids, with their sizes', async () => {
+    const anna = newTenant();
+    const image = await uploaded(anna, 'image', 'a.png', png(10, 20));
+    const attachment = await uploaded(anna, 'attachment', 'b.pdf', 'x');
+
+    const found = await inTenant(anna, (ctx) =>
+      readyImages(ctx, [image.id, attachment.id, 'not-a-uuid', randomUUID()]),
+    );
+    expect(found.map(({ id, width, height }) => ({ id, width, height }))).toEqual([
+      { id: image.id, width: 10, height: 20 },
+    ]);
   });
 
   it('lets another module require a ready file of a purpose', async () => {
