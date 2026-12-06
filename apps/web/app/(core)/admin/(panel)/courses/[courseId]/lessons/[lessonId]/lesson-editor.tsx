@@ -47,9 +47,18 @@ import { VideoSection } from './video-section';
 /**
  * Mockup `LessonEditor` without its content (it comes with the page builder): "Podstawowe", the video or the audio of
  * the chosen kind, "Materiały do pobrania" and "Dostęp i ukończenie". The form is saved from the top bar; media are
- * saved as soon as they are uploaded. X returns to the program.
+ * saved as soon as they are uploaded; "Podgląd" opens the lesson in the student area. X returns to the program.
  */
-export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: LessonMediaView }) {
+export function LessonEditor({
+  lesson,
+  media,
+  previewUrl,
+}: {
+  lesson: LessonDetail;
+  media: LessonMediaView;
+  /** The lesson in the platform's student area, where its owners and admins preview it (PLAN 2.3b). */
+  previewUrl: string;
+}) {
   const t = useTranslations('web.courses.lesson');
   const tCourses = useTranslations('web.courses');
   const errorText = useCourseErrorText();
@@ -136,6 +145,16 @@ export function LessonEditor({ lesson, media }: { lesson: LessonDetail; media: L
           <span role="status" className="text-sm text-success-foreground">
             {saved ? t('saved') : null}
           </span>
+          <Button variant="outline" size="sm" asChild>
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('previewLabel')}
+            >
+              {t('preview')}
+            </a>
+          </Button>
           <Button type="submit" form={formId} aria-busy={pending || undefined}>
             {t('save')}
           </Button>

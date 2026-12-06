@@ -54,3 +54,32 @@ export const StudentActivity = defineEntity({
     month: p.string().length(7),
   },
 });
+
+/**
+ * A student's progress in one lesson of an enrolment's course: the seconds of its video watched (from the player's
+ * heartbeats, capped at the video's length), where to resume, and when it was completed. The lesson (courses module)
+ * is referenced by id only.
+ */
+export const LessonProgress = defineEntity({
+  name: 'LessonProgress',
+  tableName: 'lesson_progress',
+  ...tenantScoped,
+  uniques: [{ properties: ['enrolment', 'lessonId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    enrolment: () => p.manyToOne(Enrolment).deleteRule('cascade'),
+    lessonId: p.uuid(),
+    watchedSeconds: p.integer().default(0),
+    positionSeconds: p.integer().default(0),
+    completedAt: p.datetime().nullable(),
+    /** The student's last step in the lesson: where "Kontynuuj" resumes. */
+    updatedAt: p
+      .datetime()
+      .defaultRaw('current_timestamp')
+      .onCreate(() => new Date()),
+  },
+});

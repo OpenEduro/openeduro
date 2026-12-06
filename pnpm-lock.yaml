@@ -205,6 +205,9 @@ importers:
       '@openeduro/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@openeduro/comments':
+        specifier: workspace:*
+        version: link:../../modules/comments
       '@openeduro/courses':
         specifier: workspace:*
         version: link:../../modules/courses
@@ -336,6 +339,46 @@ importers:
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
+
+  modules/comments:
+    dependencies:
+      '@mikro-orm/core':
+        specifier: ^7.2.13
+        version: 7.2.13
+      '@mikro-orm/migrations':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/postgresql':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@openeduro/courses':
+        specifier: workspace:*
+        version: link:../courses
+      '@openeduro/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@openeduro/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@openeduro/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@openeduro/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   modules/courses:
     dependencies:
@@ -591,6 +634,9 @@ importers:
       '@openeduro/auth':
         specifier: workspace:*
         version: link:../auth
+      '@openeduro/comments':
+        specifier: workspace:*
+        version: link:../../modules/comments
       '@openeduro/courses':
         specifier: workspace:*
         version: link:../../modules/courses

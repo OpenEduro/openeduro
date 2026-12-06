@@ -1,7 +1,8 @@
 import { defineModule, on, type ModuleDefinition } from '@openeduro/platform';
-import { Video, VideoAccount, VideoSettings } from './entity';
+import { Video, VideoAccount, VideoSettings, VideoWatch } from './entity';
 import { videoDiscarded } from './events';
 import { Migration20261204091850VideoInit } from './migrations/Migration20261204091850VideoInit';
+import { Migration20261204142145VideoWatch } from './migrations/Migration20261204142145VideoWatch';
 import type { VideoDeps } from './providers';
 import { purgeDiscardedVideo } from './video';
 
@@ -14,9 +15,10 @@ export function videoModule({ deps }: { deps: () => VideoDeps }): ModuleDefiniti
     id: 'video',
     version: '1.0.0',
     dependsOn: ['files'],
-    entities: [VideoSettings, VideoAccount, Video],
+    entities: [VideoSettings, VideoAccount, Video, VideoWatch],
     migrations: [
       { name: 'Migration20261204091850VideoInit', class: Migration20261204091850VideoInit },
+      { name: 'Migration20261204142145VideoWatch', class: Migration20261204142145VideoWatch },
     ],
     emits: [videoDiscarded],
     listens: [

@@ -40,3 +40,11 @@ export const VIDEO_COMPLETE_SCHEMA = z.object({
   durationSeconds: z.number().min(0).max(VIDEO_MAX_SECONDS).optional(),
 });
 export type VideoCompleteInput = z.input<typeof VIDEO_COMPLETE_SCHEMA>;
+
+/** A heartbeat of the student player: the video, and the seconds played since the last heartbeat (clamped). */
+export const STORAGE_PLAYBACK_SCHEMA = z.object({
+  videoId: z.string(),
+  seconds: z.number(),
+  now: z.date().optional(),
+});
+export type StoragePlaybackInput = z.input<typeof STORAGE_PLAYBACK_SCHEMA>;
