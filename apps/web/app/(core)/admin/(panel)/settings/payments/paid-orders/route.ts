@@ -26,11 +26,13 @@ export async function GET(request: Request): Promise<Response> {
     PAID_ORDERS_CSV_COLUMNS.map((column) => [column, t(column)]),
   ) as Record<PaidOrdersCsvColumn, string>;
   try {
-    const csv = await withTenant(await getOrm(), tenantId, (em) =>
+    const result = await withTenant(await getOrm(), tenantId, (em) =>
       paidOrdersCsv({ em, tenantId }, range.data, { headers }),
     );
+    // More paid orders than one file takes (PAID_ORDERS_CSV_MAX_ROWS): the creator picks a shorter period.
+    if (result.status !== 'ready') return new Response(null, { status: 422 });
     const filename = csvFilename('paid-orders', range.data.from, range.data.to);
-    return new Response(csv, {
+    return new Response(result.csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`,

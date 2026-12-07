@@ -152,11 +152,19 @@ function cell(value: string | number): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
+/** The most paid orders one CSV holds; a period with more is refused (`too-many-orders`), never cut short. */
+export const PAID_ORDERS_CSV_MAX_ROWS = 10_000;
+
+/** The CSV, or why there is none: the period has more paid orders than `max`, so the creator picks a shorter one. */
+export type PaidOrdersCsv =
+  { status: 'ready'; csv: string } | { status: 'too-many-orders'; max: number };
+
 /**
  * The paid orders of a period as CSV ("Eksport CSV"), for every seller, and the only record without an invoicing
  * service: order number, paid date, buyer, billing data, items, total, refunded, currency and the documents' numbers
  * with the invoice's status. `headers` are the `invoicing` messages `csv.<column>` in the creator's language. UTF-8
- * with a byte order mark and CRLF lines, every cell quoted, so spreadsheets open it as it is.
+ * with a byte order mark and CRLF lines, every cell quoted, so spreadsheets open it as it is. At most `maxRows` orders
+ * (PAID_ORDERS_CSV_MAX_ROWS).
  */
 export async function paidOrdersCsv(
   context: TenantContext,
@@ -164,14 +172,22 @@ export async function paidOrdersCsv(
   {
     headers,
     delimiter = ',',
-  }: { headers: Record<PaidOrdersCsvColumn, string>; delimiter?: ',' | ';' },
-): Promise<string> {
+    maxRows = PAID_ORDERS_CSV_MAX_ROWS,
+  }: {
+    headers: Record<PaidOrdersCsvColumn, string>;
+    delimiter?: ',' | ';';
+    maxRows?: number;
+  },
+): Promise<PaidOrdersCsv> {
   const { from, to } = PAID_ORDERS_RANGE_SCHEMA.parse(range);
   const timeZone = await platformTimeZone(context);
   const orders = await paidOrders(context, {
     from: startOfLocalDay(from, timeZone),
     to: startOfLocalDay(nextDay(to), timeZone),
+    // One more than the file takes tells a period that is too long.
+    limit: maxRows + 1,
   });
+  if (orders.length > maxRows) return { status: 'too-many-orders', max: maxRows };
   const ids = orders.map((order) => order.id);
   const billings = await orderBillings(context, ids);
   const documents = await orderDocuments(context, ids);
@@ -199,5 +215,8 @@ export async function paidOrdersCsv(
     return PAID_ORDERS_CSV_COLUMNS.map((column) => cell(values[column])).join(delimiter);
   });
   const header = PAID_ORDERS_CSV_COLUMNS.map((column) => cell(headers[column])).join(delimiter);
-  return `\uFEFF${[header, ...rows].map((line) => `${line}\r\n`).join('')}`;
+  return {
+    status: 'ready',
+    csv: `\uFEFF${[header, ...rows].map((line) => `${line}\r\n`).join('')}`,
+  };
 }

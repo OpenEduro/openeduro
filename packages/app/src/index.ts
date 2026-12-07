@@ -7,11 +7,13 @@ export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from
 export { platformDeletionModule } from './platform-deletion';
 export {
   PAID_ORDERS_CSV_MAX_DAYS,
+  PAID_ORDERS_CSV_MAX_ROWS,
   PAID_ORDERS_RANGE_SCHEMA,
   SALES_RECORD_SCHEMA,
   paidOrdersCsv,
   salesRecord,
   startOfLocalDay,
+  type PaidOrdersCsv,
   type PaidOrdersRange,
   type SalesRecord,
   type SalesRecordDay,
