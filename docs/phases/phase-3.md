@@ -105,3 +105,23 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
     - `payments.spec.ts` through the cart;
     - the course, shell, students, auth-screen and fresh-install specs with the new navigation.
   - Manual: `docs/test-cases/3-products.md` TC-3-PROD-01 … 07.
+
+- **Review** (`security-reviewer` and `typescript-reviewer`): no critical or high security findings.
+  - **Fixed:**
+    - the cart could change while its payment was open, and the payment charged the old cart;
+    - removals could race; a cart could hold two currencies; the plan stayed on installments after they were gone; free items took a cart's installments away;
+    - the claims' per-client limit trusted any `X-Forwarded-For` and never forgot a client; one request could email a confirmation per product; a confirmation pressed twice could say "invalid";
+    - downloads asked only for a session, not one of the platform's people;
+    - focus after a free claim, a link to the products on ThankYou.
+  - **Accepted (ADR 0032):** see its "Accepted after review" list.
+- **Deviations:**
+  - `ProductList` and `CourseList` became one "Produkty" panel (developer's decision), with a "Dodano" column for sorting by date.
+  - `Checkout` is a cart; `ProductEditor` has no subscription or consultation kinds; `LeadMagnet` texts only (its page comes in Phase 4).
+- **Follow-ups:**
+  - deleting expired free claims;
+  - ProductBuyers and StudentDetail grants (with bundles' courses);
+  - coupons and cart offers;
+  - storefront and product pages;
+  - MailerLite tags;
+  - a resumable upload after a closed tab.
+  - After merging: run `pnpm install` and `pnpm db:migrate` (new tables, the order item position, new job queues), then restart `pnpm dev`.
