@@ -232,10 +232,13 @@ test('stops saving when the content changed in another tab, and loads it again',
     .fill('Z drugiej karty');
   const conflict = other.getByRole('dialog', { name: 'Treść lekcji zmieniła się w innym miejscu' });
   await expect(conflict).toContainText('Lekcja zmieniła się w innym miejscu (np. w innej karcie).');
-  await conflict.getByRole('button', { name: 'Wczytaj ponownie' }).first().click();
+  // The focus starts on "Wczytaj ponownie"; every way out of the dialog, Escape too, loads the content again.
+  await expect(conflict.getByRole('button', { name: 'Wczytaj ponownie' }).first()).toBeFocused();
+  await other.keyboard.press('Escape');
   await expect(builderPreview(other).getByRole('heading', { level: 2 })).toHaveText(
     'Z pierwszej karty',
   );
+  await expect(conflict).toHaveCount(0);
 });
 
 test('asks before leaving a change it cannot save, and leaves without it', async ({ page }) => {

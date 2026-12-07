@@ -80,6 +80,11 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
     router.refresh();
   }
 
+  function reload() {
+    autosave.leave();
+    window.location.reload();
+  }
+
   async function close() {
     // Unsaved changes keep the editor open: leaving would lose them. A refused change cannot be saved as it is, and
     // says why: leaving without it is the creator's choice, asked first.
@@ -140,23 +145,19 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
           </>
         }
       />
+      {/* Saving has stopped: every way out of the dialog (its button, X, Escape) loads the content again. */}
       <Dialog
         open={autosave.state === 'conflict'}
-        onOpenChange={() => undefined}
+        onOpenChange={(open) => {
+          if (!open) reload();
+        }}
         title={t('conflict.title')}
         closeLabel={t('conflict.reload')}
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-secondary">{refusals('conflict')}</p>
           <div className="flex justify-end">
-            <Button
-              onClick={() => {
-                autosave.leave();
-                window.location.reload();
-              }}
-            >
-              {t('conflict.reload')}
-            </Button>
+            <Button onClick={reload}>{t('conflict.reload')}</Button>
           </div>
         </div>
       </Dialog>
