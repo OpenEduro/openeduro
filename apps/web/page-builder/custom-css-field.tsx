@@ -14,6 +14,7 @@ import {
   type LivePatch,
 } from './styles/live-styles';
 import { useEditedDevice, usePanelState, usePuck } from './styles/panel-state';
+import { useBuilderText } from './editor-fields';
 
 /** How long typing pauses before the preview follows. */
 const PREVIEW_DELAY = 200;
@@ -27,7 +28,7 @@ function ProblemList({
   problems: CssProblem[];
   scope: 'block' | 'page';
 }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   // Not a live region: it changes while typing; the count is announced when the field is left.
   return (
     <div id={id} className="flex flex-col gap-1">
@@ -75,7 +76,7 @@ function CssEditor({
   preview: (text: string) => LivePatch;
   onCommit: (text: string) => void;
 }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const { announce } = usePanelState();
   const fieldId = useId();
   const hintId = useId();
@@ -209,7 +210,7 @@ export function PageCssField({
   value: unknown;
   onChange: (css: string) => void;
 }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   return (
     <CssEditor
       label={t('customCss.page')}

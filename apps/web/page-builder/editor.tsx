@@ -165,8 +165,15 @@ export function BuilderEditor({
       })),
     [t],
   );
-  // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself.
-  const dictionary = useMemo(() => t.raw('puck') as Record<string, string>, [t]);
+  // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself. A lesson's
+  // content replaces the page's wording ("Strona") with its own (`web.builder.lesson.puck`).
+  const dictionary = useMemo(
+    () => ({
+      ...(t.raw('puck') as Record<string, string>),
+      ...(variant === 'lesson' ? (t.raw('lesson.puck') as Record<string, string>) : {}),
+    }),
+    [t, variant],
+  );
   useLightEditor();
   const editor = (
     <PanelStateProvider>

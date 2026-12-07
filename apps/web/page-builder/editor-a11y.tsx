@@ -1,10 +1,10 @@
 'use client';
 
 import { useGetPuck } from '@puckeditor/core';
-import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import type { BlockType } from './blocks';
 import { STYLE_PROPERTIES } from './editor-config';
+import { useBuilderText } from './editor-fields';
 
 const isBlockType = (type: unknown): type is BlockType =>
   typeof type === 'string' && Object.hasOwn(STYLE_PROPERTIES, type);
@@ -20,7 +20,7 @@ const setIfDifferent = (element: Element, name: string, value: string) => {
  * editor is named after its block. The attributes are set again whenever Puck draws something new.
  */
 export function EditorAccessibility({ preview }: { preview: Document | undefined }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const getPuck = useGetPuck();
   useEffect(() => {
     const blockName = (element: Element) => {

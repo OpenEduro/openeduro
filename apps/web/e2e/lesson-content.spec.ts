@@ -87,10 +87,14 @@ test('a text lesson’s content: written in its editor, required to publish, sho
   await expect(contentSaveState(page)).toHaveText('Zmiany zapisują się same');
   await expect(page.getByRole('textbox', { name: 'Tytuł strony (SEO)' })).toHaveCount(0);
   await hydrated(page.getByTestId('drawer-item:Heading').getByTitle('Wstaw: Nagłówek'));
+  // The builder speaks of the lesson where the page builder speaks of the page.
+  await expect(page.getByRole('heading', { name: 'Klasy lekcji' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'CSS lekcji' })).toBeVisible();
+  await expect(page.locator('#preview-frame')).toHaveAttribute('title', 'Podgląd lekcji');
 
   // A heading from h2 down (the lesson's title is its h1), then a text and an image.
   await insert(page, 'Heading', 'Nagłówek');
-  await expect(announcer(page)).toHaveText('Wstawiono Nagłówek na końcu strony.');
+  await expect(announcer(page)).toHaveText('Wstawiono Nagłówek na końcu lekcji.');
   // Puck names its options with their `label`.
   const levels = page.getByRole('combobox', { name: 'Poziom nagłówka' }).locator('option');
   await expect

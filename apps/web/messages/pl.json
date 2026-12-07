@@ -1828,6 +1828,37 @@
       "chooseShort": "Wybierz",
       "replaceShort": "Zmień",
       "removeShort": "Usuń"
+    },
+    "lesson": {
+      "puck": {
+        "label-page": "Lekcja"
+      },
+      "hiddenWarning": "Ukryte na tym urządzeniu. Kursanci, którzy otwierają na nim lekcję, nie zobaczą tego elementu.",
+      "outline": {
+        "none": "Lekcja nie ma jeszcze nagłówków."
+      },
+      "insert": {
+        "end": "Wstawiono {block} na końcu lekcji.",
+        "hint": "Enter wstawia element bez przeciągania: do zaznaczonego kontenera, za zaznaczonym elementem albo na koniec lekcji."
+      },
+      "a11y": {
+        "previewTitle": "Podgląd lekcji"
+      },
+      "classes": {
+        "choose": "Klasa lekcji",
+        "noneLeft": "Ten element ma już wszystkie klasy lekcji.",
+        "limit": "Lekcja ma już {max} klas.",
+        "pageTitle": "Klasy lekcji",
+        "pageNone": "Lekcja nie ma jeszcze klas. Utworzysz je w zakładce Zaawansowane elementu."
+      },
+      "customCss": {
+        "page": "CSS lekcji",
+        "pageHint": "Reguły dla całej treści lekcji; body, html i :root oznaczają treść lekcji. Style elementów wygrywają z CSS lekcji. Bez url(), @import i @font-face.",
+        "problems": "{count, plural, one {# problem} few {# problemy} many {# problemów} other {# problemu}}: te części nie trafią do lekcji.",
+        "problem": {
+          "selector": "Linia {line}: selektor „{subject}” wychodzi poza {scope, select, page {lekcję} other {element}}."
+        }
+      }
     }
   },
   "media": {

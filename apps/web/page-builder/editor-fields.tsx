@@ -2,8 +2,8 @@
 
 import { Input } from '@openeduro/ui';
 import { createUsePuck } from '@puckeditor/core';
-import { useTranslations } from 'next-intl';
-import { createContext, useContext, useId, useMemo } from 'react';
+import { useTranslations, type TranslationValues } from 'next-intl';
+import { createContext, useCallback, useContext, useId, useMemo } from 'react';
 import { headingOutline } from '@openeduro/page-document/outline';
 import { mapBlocks } from '@openeduro/page-document/walk';
 import type { BuilderVariant } from './blocks';
@@ -59,6 +59,33 @@ export function AreaLabelField({
 export const BuilderVariantContext = createContext<BuilderVariant>('page');
 
 /**
+ * The message key of the builder's `key` (under `web.builder`) in the variant: a lesson's content says "lekcja" where a
+ * page says "strona", so `lesson.<key>` replaces the key where it exists. A page's texts are never replaced.
+ */
+export function variantKey(
+  key: string,
+  variant: BuilderVariant,
+  has: (key: string) => boolean,
+): string {
+  const own = `lesson.${key}`;
+  return variant === 'lesson' && has(own) ? own : key;
+}
+
+/** The builder's texts (`web.builder`) in the wording of the variant being edited (`variantKey`). */
+export function useBuilderText(): (key: string, values?: TranslationValues) => string {
+  const t = useTranslations('web.builder');
+  const variant = useContext(BuilderVariantContext);
+  return useCallback(
+    (key: string, values?: TranslationValues) =>
+      t(
+        variantKey(key, variant, (own) => t.has(own)),
+        values,
+      ),
+    [t, variant],
+  );
+}
+
+/**
  * The document's headings as readers get them, with what they would miss. A page is checked as it is. A lesson's
  * content shows a stored h1 as an h2 (blocks.tsx), under the lesson's title, its h1: it is checked that way, and its
  * missing h1 is no warning.
@@ -80,7 +107,7 @@ export function builderOutline(
  * page and for a selected heading, as the level of a heading is chosen there (`builderOutline`).
  */
 export function HeadingOutlinePanel() {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const titleId = useId();
   const variant = useContext(BuilderVariantContext);
   const data = usePuck((puck) => puck.appState.data);

@@ -1828,6 +1828,37 @@
       "chooseShort": "Choose",
       "replaceShort": "Change",
       "removeShort": "Remove"
+    },
+    "lesson": {
+      "puck": {
+        "label-page": "Lesson"
+      },
+      "hiddenWarning": "Hidden on this device. Students who open the lesson on it won't see this element.",
+      "outline": {
+        "none": "The lesson has no headings yet."
+      },
+      "insert": {
+        "end": "Inserted {block} at the end of the lesson.",
+        "hint": "Enter inserts the element without dragging: into the selected container, after the selected element, or at the end of the lesson."
+      },
+      "a11y": {
+        "previewTitle": "Lesson preview"
+      },
+      "classes": {
+        "choose": "The lesson's class",
+        "noneLeft": "This element already has all the lesson's classes.",
+        "limit": "The lesson already has {max} classes.",
+        "pageTitle": "The lesson's classes",
+        "pageNone": "The lesson has no classes yet. Create them on an element's Advanced tab."
+      },
+      "customCss": {
+        "page": "Lesson CSS",
+        "pageHint": "Rules for the whole lesson content; body, html and :root mean the lesson content. Elements' styles win over the lesson's CSS. No url(), @import or @font-face.",
+        "problems": "{count, plural, one {# problem} other {# problems}}: these parts will not reach the lesson.",
+        "problem": {
+          "selector": "Line {line}: the selector \"{subject}\" reaches outside the {scope, select, page {lesson} other {element}}."
+        }
+      }
     }
   },
   "media": {
