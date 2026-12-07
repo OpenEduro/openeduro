@@ -50,6 +50,7 @@ import {
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { saleItems } from '../src/catalog';
+import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
 import { paidOrdersCsv, salesRecord, startOfLocalDay } from '../src/sales-records';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
@@ -282,6 +283,44 @@ describe('invoices from orders (PLAN 3 invoicing, ADR 0033)', () => {
       await runJob(tenantId, 'invoice-issuing', event.name, { orderId: randomUUID() });
     }
     expect(emitted).toEqual([]);
+  });
+});
+
+describe('the documents list (PLAN 3 invoicing, ADR 0033)', () => {
+  it('names each document’s order by its number and buyer, newest first, a page at a time', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const first = await buy(tenantId, courseId);
+    await runEmitted(tenantId);
+    const second = await buy(tenantId, courseId, COMPANY, {
+      email: 'ola@example.com',
+      name: 'Ola',
+    });
+    await runEmitted(tenantId);
+
+    const page = await inTenant(tenantId, (ctx) =>
+      invoiceDocuments(ctx, { page: 1, pageSize: 10 }),
+    );
+    expect(page.total).toBe(2);
+    expect(page.documents).toMatchObject([
+      {
+        orderId: second.orderId,
+        kind: 'invoice',
+        status: 'issued',
+        order: { number: 2, buyerName: 'Ola', buyerEmail: 'ola@example.com' },
+      },
+      {
+        orderId: first.orderId,
+        status: 'issued',
+        order: { number: 1, buyerName: BUYER.name, buyerEmail: BUYER.email },
+      },
+    ]);
+    expect(
+      await inTenant(tenantId, (ctx) => invoiceDocuments(ctx, { page: 2, pageSize: 1 })),
+    ).toMatchObject({ total: 2, documents: [{ orderId: first.orderId }] });
+    expect(await inTenant(tenantId, (ctx) => invoiceDocuments(ctx, { status: 'failed' }))).toEqual({
+      documents: [],
+      total: 0,
+    });
   });
 });
 
