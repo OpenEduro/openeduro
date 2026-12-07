@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { createFakturowniaClient } from './fakturownia';
+import { createInfaktClient } from './infakt';
+import type { ProviderClients } from './provider';
+import { createWfirmaClient } from './wfirma';
 
 /**
  * In-memory invoicing services for module and app tests (ADR 0033), like `createFakeBunny`: each answers the HTTP
@@ -395,4 +399,48 @@ export function createFakeWfirma(keys: {
     return status('ACTION NOT FOUND');
   });
   return { ...service, invoices, emailed };
+}
+
+/* --------------------------------------------------------------------- all three */
+
+/** Connections the fakes of {@link createFakeInvoicing} accept, as the settings would send them. */
+export const FAKE_CONNECTIONS = {
+  fakturownia: {
+    provider: 'fakturownia',
+    prefix: 'akademia-anny',
+    apiToken: 'fakturownia-token-1',
+  },
+  infakt: { provider: 'infakt', apiKey: 'infakt-api-key-1', sandbox: false },
+  wfirma: {
+    provider: 'wfirma',
+    companyId: '4711',
+    accessKey: 'wfirma-access-1',
+    secretKey: 'wfirma-secret-1',
+    appKey: 'wfirma-app-key-1',
+  },
+} as const;
+
+export interface FakeInvoicing {
+  fakturownia: FakeFakturownia;
+  infakt: FakeInfakt;
+  wfirma: FakeWfirma;
+  /** The real clients, talking to the fakes. */
+  clients: ProviderClients;
+}
+
+/** The three services in memory, with clients pointed at them (the module's `deps.clients` in tests). */
+export function createFakeInvoicing(): FakeInvoicing {
+  const fakturownia = createFakeFakturownia(FAKE_CONNECTIONS.fakturownia);
+  const infakt = createFakeInfakt(FAKE_CONNECTIONS.infakt);
+  const wfirma = createFakeWfirma(FAKE_CONNECTIONS.wfirma);
+  return {
+    fakturownia,
+    infakt,
+    wfirma,
+    clients: {
+      fakturownia: createFakturowniaClient({ fetch: fakturownia.fetch }),
+      infakt: createInfaktClient({ fetch: infakt.fetch }),
+      wfirma: createWfirmaClient({ fetch: wfirma.fetch }),
+    },
+  };
 }
