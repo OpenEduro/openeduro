@@ -197,6 +197,53 @@ describe('the invoicing service connection', () => {
     });
   });
 
+  it('asks for the keys again when the account changes: saved keys never go to another account', async () => {
+    const tenant = randomUUID();
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    expect(
+      await codeOf(
+        connectInvoicing(transactions(tenant), deps, {
+          ...FAKE_CONNECTIONS.fakturownia,
+          prefix: 'inna-firma',
+          apiToken: '',
+        }),
+      ),
+    ).toEqual({ code: 'credentials-required', fields: ['apiToken'] });
+
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.infakt);
+    expect(
+      await codeOf(
+        connectInvoicing(transactions(tenant), deps, {
+          provider: 'infakt',
+          apiKey: '',
+          sandbox: true,
+        }),
+      ),
+    ).toEqual({ code: 'credentials-required', fields: ['apiKey'] });
+
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.wfirma);
+    expect(
+      await codeOf(
+        connectInvoicing(transactions(tenant), deps, {
+          ...FAKE_CONNECTIONS.wfirma,
+          companyId: '4712',
+          accessKey: '',
+          secretKey: '',
+          appKey: '',
+        }),
+      ),
+    ).toEqual({ code: 'credentials-required', fields: ['accessKey', 'secretKey', 'appKey'] });
+
+    // No saved key was ever sent to another account.
+    expect(
+      services.fakturownia.requests.filter(
+        (request) => request.host !== 'akademia-anny.fakturownia.pl',
+      ),
+    ).toEqual([]);
+    expect(services.infakt.requests.map((request) => request.host)).toEqual(['api.infakt.pl']);
+    expect(services.wfirma.requests.map((request) => request.query.company_id)).toEqual(['4711']);
+  });
+
   it('treats keys that no longer open (another ENCRYPTION_KEY) as missing', async () => {
     const tenant = randomUUID();
     await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);

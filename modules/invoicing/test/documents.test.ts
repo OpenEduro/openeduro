@@ -29,7 +29,12 @@ import {
   type TenantTransactions,
   type InvoicingSeller,
 } from '../src/index';
-import { FAKE_CONNECTIONS, createFakeInvoicing, type FakeInvoicing } from '../src/testing';
+import {
+  FAKE_CONNECTIONS,
+  createFakeFakturownia,
+  createFakeInvoicing,
+  type FakeInvoicing,
+} from '../src/testing';
 
 // ADR 0033: documents for paid orders at the connected service, their corrections, retries and e-mails.
 
@@ -1039,5 +1044,114 @@ describe('each step at the service, outside any transaction', () => {
     expect(one.status).toBe('fulfilled');
     expect(other).toMatchObject({ status: 'rejected', reason: { code: 'not-retryable' } });
     expect(queue).toHaveLength(1);
+  });
+});
+
+describe('the service account each document belongs to', () => {
+  const OTHER = {
+    provider: 'fakturownia',
+    prefix: 'inna-firma',
+    apiToken: 'inna-firma-token-1',
+  } as const;
+
+  /** Fakturownia with a second account, `inna-firma`, beside the platform's `akademia-anny`. */
+  function withOtherAccount() {
+    const other = createFakeFakturownia({ prefix: OTHER.prefix, apiToken: OTHER.apiToken });
+    deps = {
+      box,
+      clients: {
+        ...services.clients,
+        fakturownia: createFakturowniaClient({
+          fetch: (input, init) =>
+            new URL(input).hostname.startsWith(`${OTHER.prefix}.`)
+              ? other.fetch(input, init)
+              : services.fakturownia.fetch(input, init),
+        }),
+      },
+    };
+    return other;
+  }
+
+  const posts = (requests: { method: string }[]) =>
+    requests.filter((request) => request.method === 'POST');
+
+  it('keeps a document with the account it was sent to, and refuses its correction at another one', async () => {
+    const { tenant, order } = await platformWith();
+    const other = withOtherAccount();
+    await invoice(tenant, order);
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'issued',
+      providerAccount: 'fakturownia:akademia-anny',
+    });
+
+    await connectInvoicing(transactions(tenant), deps, OTHER);
+    await correct(tenant, { ...order, refunded: 10_000 });
+    await runJobs(tenant);
+    const [, refused] = await documentsOf(tenant);
+    expect(refused).toMatchObject({
+      kind: 'correction',
+      status: 'failed',
+      errorCode: 'account-changed',
+    });
+    expect(posts(other.requests)).toEqual([]);
+
+    // Connected to the invoice's account again, the correction goes through there.
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, refused?.id ?? ''));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[1]).toMatchObject({
+      status: 'issued',
+      providerAccount: 'fakturownia:akademia-anny',
+    });
+  });
+
+  it('sends a document never sent to the account connected now', async () => {
+    const { tenant, order } = await platformWith();
+    const other = withOtherAccount();
+    await invoice(tenant, order);
+    await connectInvoicing(transactions(tenant), deps, OTHER);
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'issued',
+      providerAccount: 'fakturownia:inna-firma',
+    });
+    expect([other.invoices.size, services.fakturownia.invoices.size]).toEqual([1, 0]);
+  });
+
+  it('never e-mails a document through another account', async () => {
+    const { tenant, order } = await platformWith();
+    const other = withOtherAccount();
+    await invoice(tenant, order);
+    await runJobs(tenant, 1);
+    await connectInvoicing(transactions(tenant), deps, OTHER);
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'issued',
+      emailStatus: 'failed',
+    });
+    expect(posts(other.requests)).toEqual([]);
+  });
+
+  it('stops polling an inFakt task once the connection moved from production to the sandbox', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    services.infakt.processingPolls(2);
+    await invoice(tenant, order);
+    await runJobs(tenant, 1);
+    await connectInvoicing(transactions(tenant), deps, {
+      ...FAKE_CONNECTIONS.infakt,
+      sandbox: true,
+    });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'failed',
+      errorCode: 'account-changed',
+      providerAccount: 'infakt:production',
+    });
+    expect(
+      services.infakt.requests.filter(
+        (request) => request.host === 'api.sandbox-infakt.pl' && request.path.includes('/async/'),
+      ),
+    ).toEqual([]);
   });
 });
