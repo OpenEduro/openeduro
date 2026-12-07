@@ -44,7 +44,13 @@ export function checkoutErrors(
   return errors;
 }
 
-export type CheckoutNotice = 'notForSale' | 'notReady' | 'stripeUnreachable' | 'unexpected';
+export type CheckoutNotice =
+  | 'notForSale'
+  | 'notReady'
+  | 'stripeUnreachable'
+  /** The cart changed on the server (an item is no longer for sale): the page shows it again. */
+  | 'changed'
+  | 'unexpected';
 
 /** Turns what the checkout action caught into its notice. */
 export function checkoutNotice(error: unknown): CheckoutNotice {

@@ -11,6 +11,7 @@ import { getOrm } from '../../../../lib/db';
 import { getPaymentDeps } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
 import { STUDENT_AREA_PATH } from '../../../../lib/platform';
+import { ClearCart } from './clear-cart';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.thankYou');
@@ -19,13 +20,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-/** The courses of an order with their addresses in the student area. */
+/** The items of an order; courses with their addresses in the student area. */
 async function orderCourses(context: TenantContext, order: OrderDetail) {
-  const courses: { id: string; title: string; slug: string | null }[] = [];
+  const courses: { id: string; kind: string; title: string; slug: string | null }[] = [];
   // One query after another: they share the transaction's connection.
-  for (const item of order.items.filter(({ kind }) => kind === 'course')) {
-    const course = await getCourse(context, item.refId);
-    courses.push({ id: item.refId, title: item.title, slug: course?.slug ?? null });
+  for (const item of order.items) {
+    const course = item.kind === 'course' ? await getCourse(context, item.refId) : null;
+    courses.push({
+      id: item.refId,
+      kind: item.kind,
+      title: item.title,
+      slug: course?.slug ?? null,
+    });
   }
   return courses;
 }
@@ -58,7 +64,7 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
   const t = await getTranslations('web.thankYou');
   const paid = order.status === 'paid' || order.status === 'partially-refunded';
   const firstName = order.buyer.name.trim().split(/\s+/)[0] ?? '';
-  const [course] = courses;
+  const course = courses.find((item) => item.kind === 'course');
   return (
     <section
       aria-labelledby="thank-you-title"
@@ -76,9 +82,12 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
       </p>
       <ul className="flex flex-col gap-1 text-sm">
         {courses.map((item) => (
-          <li key={item.id}>{t('courseItem', { title: item.title })}</li>
+          <li key={item.id}>
+            {t(item.kind === 'course' ? 'courseItem' : 'productItem', { title: item.title })}
+          </li>
         ))}
       </ul>
+      {paid ? <ClearCart /> : null}
       {paid && course?.slug ? (
         <Button asChild className="self-start">
           <Link href={`${STUDENT_AREA_PATH}/courses/${course.slug}`}>{t('toCourse')}</Link>

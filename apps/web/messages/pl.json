@@ -2238,7 +2238,28 @@
       "notReady": "Ten kurs nie przyjmuje teraz płatności. Spróbuj później.",
       "stripeUnreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
       "paymentFailed": "Płatność się nie udała. Nic nie zostało pobrane. Spróbuj ponownie albo wybierz inną metodę.",
-      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+      "changed": "Koszyk zmienił się: któraś pozycja nie jest już w sprzedaży. Sprawdź go jeszcze raz."
+    },
+    "repriced": "Cena zmieniła się od dodania do koszyka. Do zapłaty: {total}.",
+    "cart": {
+      "title": "Koszyk",
+      "loading": "Wczytuję koszyk…",
+      "empty": "Koszyk jest pusty",
+      "emptyHint": "Dodaj kurs albo produkt przyciskiem „Kup” na stronie twórcy.",
+      "remove": "Usuń",
+      "removeItem": "Usuń z koszyka: {title}",
+      "free": "W koszyku są tylko darmowe produkty.",
+      "kinds": {
+        "course": "Kurs online",
+        "product": "Produkt cyfrowy"
+      },
+      "notices": {
+        "removed": "Usunęliśmy z koszyka pozycje, których nie ma już w sprzedaży.",
+        "currency": "Ta pozycja ma cenę w innej walucie niż koszyk. Kup ją osobno.",
+        "notFound": "Nie znaleźliśmy tej pozycji. Może nie jest już w sprzedaży.",
+        "unexpected": "Nie udało się wczytać koszyka. Odśwież stronę."
+      }
     }
   },
   "thankYou": {
@@ -2251,6 +2272,7 @@
     "courseItem": "Kurs: {title}",
     "toCourse": "Przejdź do kursu",
     "refresh": "Sprawdź ponownie",
-    "signIn": "Zalogujesz się linkiem z e-maila, bez hasła."
+    "signIn": "Zalogujesz się linkiem z e-maila, bez hasła.",
+    "productItem": "Produkt: {title}"
   }
 }

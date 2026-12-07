@@ -2238,7 +2238,28 @@
       "notReady": "This course is not taking payments right now. Try later.",
       "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
       "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
-      "unexpected": "Something went wrong. Try again."
+      "unexpected": "Something went wrong. Try again.",
+      "changed": "The cart changed: an item is no longer for sale. Check it again."
+    },
+    "repriced": "The price changed since you added it to the cart. Total: {total}.",
+    "cart": {
+      "title": "Cart",
+      "loading": "Loading the cart…",
+      "empty": "Your cart is empty",
+      "emptyHint": "Add a course or a product with the “Buy” button on the creator's page.",
+      "remove": "Remove",
+      "removeItem": "Remove from the cart: {title}",
+      "free": "The cart holds free products only.",
+      "kinds": {
+        "course": "Online course",
+        "product": "Digital product"
+      },
+      "notices": {
+        "removed": "We removed items that are no longer for sale from your cart.",
+        "currency": "This item is priced in another currency than the cart. Buy it separately.",
+        "notFound": "We could not find this item. It may no longer be for sale.",
+        "unexpected": "The cart could not be loaded. Refresh the page."
+      }
     }
   },
   "thankYou": {
@@ -2251,6 +2272,7 @@
     "courseItem": "Course: {title}",
     "toCourse": "Go to the course",
     "refresh": "Check again",
-    "signIn": "You sign in with the link from the email, no password needed."
+    "signIn": "You sign in with the link from the email, no password needed.",
+    "productItem": "Product: {title}"
   }
 }
