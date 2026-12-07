@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { withTenant } from '@openeduro/db';
-import { StoredFile } from '@openeduro/files';
-import { createRegistry, usageGate, type TenantContext } from '@openeduro/platform';
+import { StoredFile, fileDiscarded } from '@openeduro/files';
+import { createRegistry, usageGate, type EventBus, type TenantContext } from '@openeduro/platform';
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
 import { Video, VideoAccount, VideoSettings } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,12 +16,16 @@ import {
   addModule,
   attachLessonImage,
   createCourse,
+  deleteLesson,
+  deleteModule,
+  exportCourses,
+  getCourse,
   getLessonContent,
   isLessonImage,
   saveLessonContent,
 } from '../src/index';
 
-// A lesson's content in the page builder (PLAN 2.3c): one document per lesson with its compiled stylesheet, live as
+// A lesson's content in the page builder (PLAN 2.3c, ADR 0031): one document per lesson with its compiled stylesheet, live as
 // soon as it is saved. The editor saves on its own, so a save carries the revision it loaded.
 
 let db: TestDatabase;
@@ -60,7 +64,7 @@ const image = (id: string, fileId: string) => ({
 });
 const documentWith = (...content: unknown[]) => ({ root: { props: {} }, content });
 
-async function lessonIn(tenantId: string, kind: 'text' | 'video' = 'text') {
+async function courseIn(tenantId: string) {
   return inTenant(tenantId, async (ctx) => {
     const courseId = await createCourse(ctx, usage, {
       title: 'Kurs z treścią',
@@ -69,8 +73,29 @@ async function lessonIn(tenantId: string, kind: 'text' | 'video' = 'text') {
       start: 'empty',
     });
     const moduleId = await addModule(ctx, courseId, { title: 'Start', release: 'immediately' });
-    return addLesson(ctx, moduleId, { title: 'Pierwsza lekcja', kind });
+    const lessonId = await addLesson(ctx, moduleId, { title: 'Pierwsza lekcja', kind: 'text' });
+    return { courseId, moduleId, lessonId };
   });
+}
+
+async function lessonIn(tenantId: string) {
+  return (await courseIn(tenantId)).lessonId;
+}
+
+/** Records discarded files instead of queueing their jobs. */
+function recordingBus(): EventBus & { discarded: () => string[] } {
+  const emitted: { name: string; payload: Record<string, string> }[] = [];
+  return {
+    discarded: () =>
+      emitted
+        .filter(({ name }) => name === fileDiscarded.name)
+        .map(({ payload }) => payload.fileId ?? ''),
+    emit: (_context, event, payload) => {
+      emitted.push({ name: event.name, payload: payload as Record<string, string> });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  };
 }
 
 /** A ready image in the files module's table, as an upload leaves it. */
@@ -268,5 +293,96 @@ describe("a lesson's images (PLAN 2.3c)", () => {
       owner: anna,
       makeData: () => ({ lesson: lessonId, fileId: randomUUID() }),
     });
+  });
+});
+
+describe("a lesson's content and images through the program (PLAN 2.3c)", () => {
+  it("discards a deleted lesson's and module's images once no lesson has them", async () => {
+    const tenant = randomUUID();
+    const { courseId, moduleId, lessonId } = await courseIn(tenant);
+    const own = await storedImage(tenant);
+    const shared = await storedImage(tenant);
+    const bus = recordingBus();
+    const second = await inTenant(tenant, async (ctx) => {
+      const other = await addLesson(ctx, moduleId, { title: 'Druga lekcja', kind: 'text' });
+      await attachLessonImage(ctx, lessonId, own);
+      await attachLessonImage(ctx, lessonId, shared);
+      await attachLessonImage(ctx, other, shared);
+      return other;
+    });
+
+    await inTenant(tenant, (ctx) => deleteLesson(ctx, bus, lessonId));
+    expect(bus.discarded()).toEqual([own]);
+    await inTenant(tenant, (ctx) => deleteModule(ctx, bus, moduleId, { lessons: 'delete' }));
+    expect(bus.discarded()).toEqual([own, shared]);
+    expect(await inTenant(tenant, (ctx) => isLessonImage(ctx, second, shared))).toBe(false);
+    expect((await inTenant(tenant, (ctx) => getCourse(ctx, courseId)))?.modules).toEqual([]);
+  });
+
+  it('copies the content with the course and shares its images; the last lesson that has them releases them', async () => {
+    const tenant = randomUUID();
+    const { courseId, lessonId } = await courseIn(tenant);
+    const fileId = await storedImage(tenant);
+    const bus = recordingBus();
+    await inTenant(tenant, async (ctx) => {
+      await attachLessonImage(ctx, lessonId, fileId);
+      await saveLessonContent(ctx, lessonId, {
+        revision: 0,
+        document: documentWith(heading('H-1', 'Wstęp'), image('I-1', fileId)),
+      });
+    });
+    const source = await inTenant(tenant, (ctx) => getLessonContent(ctx, lessonId));
+
+    const copyId = await inTenant(tenant, (ctx) =>
+      createCourse(ctx, usage, {
+        title: 'Kopia',
+        slug: `kopia-${randomUUID().slice(0, 8)}`,
+        language: 'pl',
+        start: 'copy',
+        sourceId: courseId,
+      }),
+    );
+    const copied = (await inTenant(tenant, (ctx) => getCourse(ctx, copyId)))?.modules[0]?.lessons[0]
+      ?.id;
+    if (!copied) throw new Error('expected a copied lesson');
+
+    const content = await inTenant(tenant, (ctx) => getLessonContent(ctx, copied));
+    expect(content).toMatchObject({ document: source?.document, css: source?.css, revision: 0 });
+    expect(await inTenant(tenant, (ctx) => isLessonImage(ctx, copied, fileId))).toBe(true);
+    await inTenant(tenant, (ctx) => deleteLesson(ctx, bus, lessonId));
+    expect(bus.discarded()).toEqual([]);
+    await inTenant(tenant, (ctx) => deleteLesson(ctx, bus, copied));
+    expect(bus.discarded()).toEqual([fileId]);
+  });
+
+  it("exports each lesson's content and image ids", async () => {
+    const tenant = randomUUID();
+    const { moduleId, lessonId } = await courseIn(tenant);
+    const fileId = await storedImage(tenant);
+    await inTenant(tenant, async (ctx) => {
+      await attachLessonImage(ctx, lessonId, fileId);
+      await saveLessonContent(ctx, lessonId, {
+        revision: 0,
+        document: documentWith(heading('H-1', 'Wstęp')),
+      });
+      await addLesson(ctx, moduleId, { title: 'Bez treści', kind: 'video' });
+    });
+
+    const [course] = await inTenant(tenant, (ctx) => exportCourses(ctx));
+
+    expect(
+      course?.modules[0]?.lessons.map(({ title, content, imageIds }) => ({
+        title,
+        content,
+        imageIds,
+      })),
+    ).toEqual([
+      {
+        title: 'Pierwsza lekcja',
+        content: documentWith({ type: 'Heading', props: heading('H-1', 'Wstęp').props }),
+        imageIds: [fileId],
+      },
+      { title: 'Bez treści', content: null, imageIds: [] },
+    ]);
   });
 });
