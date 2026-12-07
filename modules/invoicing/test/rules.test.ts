@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BILLING_SCHEMA,
   BUILT_IN_VAT_RATES,
@@ -186,6 +186,14 @@ describe('amounts and dates on documents', () => {
     }
   });
 
+  it('splits exactly however large the amounts, where floating point would misorder the remainders', () => {
+    // amount × weight is beyond 2^53 here: the exact largest remainders give the second part 1 less.
+    const weights = [427_001_566, 427_001_568, 427_001_566, 427_001_566, 427_001_566];
+    expect(allocate(2_135_007_800, weights)).toEqual([
+      427_001_560, 427_001_561, 427_001_560, 427_001_560, 427_001_559,
+    ]);
+  });
+
   it('works out the net from a gross amount at a rate in basis points, rounded half up', () => {
     expect(netFromGross(12_300, 2_300)).toBe(10_000);
     expect(netFromGross(49_700, 2_300)).toBe(40_407);
@@ -204,5 +212,16 @@ describe('amounts and dates on documents', () => {
     // 23:30 UTC on 31 December is already New Year's Day in Warsaw.
     expect(localDate(new Date('2026-12-31T23:30:00Z'), 'Europe/Warsaw')).toBe('2027-01-01');
     expect(localDate(new Date('2026-12-31T23:30:00Z'), 'UTC')).toBe('2026-12-31');
+  });
+
+  it('never writes a broken date when the calendar gives no day', () => {
+    const parts = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+      .mockReturnValue([{ type: 'year', value: '2026' }]);
+    try {
+      expect(() => localDate(new Date('2026-12-07T10:00:00Z'), 'Europe/Warsaw')).toThrow();
+    } finally {
+      parts.mockRestore();
+    }
   });
 });
