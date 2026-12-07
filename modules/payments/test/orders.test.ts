@@ -21,6 +21,7 @@ import {
   orderPaid,
   orderRefunded,
   paidAtFor,
+  paidOrders,
   purchasedItems,
   salesCounts,
   receiveStripeEvent,
@@ -648,6 +649,44 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       refunded: 49_700,
     });
     expect(refundedEvents()).toEqual([{ orderId }, { orderId }, { orderId }]);
+  });
+
+  it('lists the orders paid in a period, with their items, for invoicing’s records (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    const second = await paidOrder(tenant, courseId);
+    await checkout(tenant, courseId); // never paid
+    const charge = stripe.refundCharge(second.paid.paymentIntentId ?? '', 7_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    // Paid long ago: outside the period.
+    const old = await paidOrder(tenant, courseId);
+    await inTenant(tenant, async ({ em }) => {
+      const row = await em.findOneOrFail(PaymentOrder, { id: old.orderId });
+      row.paidAt = new Date('2020-01-01T10:00:00Z');
+      await em.flush();
+    });
+
+    const from = new Date(Date.now() - 60 * 60 * 1000);
+    const to = new Date(Date.now() + 60 * 60 * 1000);
+    const orders = await inTenant(tenant, (ctx) => paidOrders(ctx, { from, to }));
+    expect(orders.map((order) => order.id)).toEqual([first.orderId, second.orderId]);
+    expect(orders[1]).toMatchObject({
+      number: second.number,
+      status: 'partially-refunded',
+      currency: 'PLN',
+      total: 49_700,
+      refunded: 7_000,
+      paidAt: expect.any(Date),
+      buyer: BUYER,
+      items: [{ kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 }],
+    });
+    expect(await inTenant(randomUUID(), (ctx) => paidOrders(ctx, { from, to }))).toEqual([]);
+    // The end of the period is not in it.
+    expect(
+      await inTenant(tenant, (ctx) =>
+        paidOrders(ctx, { from: new Date('2019-01-01'), to: new Date('2020-01-01T10:00:00Z') }),
+      ),
+    ).toEqual([]);
   });
 
   it('cancels the platform’s installment plans when its deletion is scheduled', async () => {
