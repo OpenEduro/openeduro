@@ -16,6 +16,7 @@ export { createFakturowniaClient } from './fakturownia';
 export { INFAKT_API_URL, INFAKT_SANDBOX_API_URL, createInfaktClient } from './infakt';
 export {
   ProviderError,
+  accountOf,
   bindClient,
   type BoundClient,
   type ConnectionCheck,

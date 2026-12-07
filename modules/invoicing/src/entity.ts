@@ -115,6 +115,11 @@ export const InvoicingDocument = defineEntity({
     sequence: p.smallint(),
     kind: p.string().length(16),
     provider: p.string().length(16),
+    /**
+     * The service account it was sent to (`accountOf`, e.g. `fakturownia:<prefix>`), kept from its first try: its
+     * tries, polls, e-mails and corrections go to that account only. A correction keeps its invoice's.
+     */
+    providerAccount: p.string().length(80).nullable(),
     status: p.string().length(16),
     providerDocumentId: p.string().length(64).nullable(),
     /** inFakt's task reference, kept before polling so a retry polls instead of creating again. */

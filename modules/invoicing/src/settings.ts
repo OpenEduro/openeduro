@@ -3,7 +3,7 @@ import type { SecretBox, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { InvoicingConnection, InvoicingSettings, InvoicingVatRate } from './entity';
 import { InvoicingError } from './errors';
-import { bindClient, type Credentials, type ProviderClients } from './provider';
+import { accountOf, bindClient, type Credentials, type ProviderClients } from './provider';
 import type { TenantTransactions } from './transactions';
 import {
   BUILT_IN_VAT_RATES,
@@ -152,9 +152,13 @@ export async function connectInvoicing(
   input: ConnectionInput,
 ): Promise<void> {
   const data = CONNECTION_SCHEMA.parse(input);
+  const visible = publicPart(data);
   const saved = await transactions((context) => openConnection(context, deps));
   const given = secretsOf(data, data.provider);
-  const kept = saved?.provider === data.provider ? secretsOf(saved, data.provider) : null;
+  // Saved keys are kept for the same account only: never sent to another one (another prefix, company or sandbox).
+  const sameAccount =
+    saved !== null && accountOf(saved) === accountOf(credentialsOf(data.provider, visible, given));
+  const kept = saved && sameAccount ? secretsOf(saved, data.provider) : null;
   const fields = PROVIDER_SECRETS[data.provider];
   const pick = (field: ProviderSecret) =>
     fields.some((each) => each === field) ? given[field] || kept?.[field] || '' : '';
@@ -168,7 +172,6 @@ export async function connectInvoicing(
   const missing = fields.filter((field) => !secrets[field]);
   if (missing.length > 0) throw new InvoicingError('credentials-required', missing);
 
-  const visible = publicPart(data);
   const check = await bindClient(
     deps.clients,
     credentialsOf(data.provider, visible, secrets),

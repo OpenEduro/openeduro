@@ -13,6 +13,21 @@ export type Credentials =
     };
 export type CredentialsOf<P extends InvoicingProvider> = Extract<Credentials, { provider: P }>;
 
+/**
+ * The service account the credentials reach, as each document keeps it (ADR 0033): Fakturownia's prefix, wFirma's
+ * company id, inFakt's production or sandbox (its key names no account the module could tell apart).
+ */
+export function accountOf(credentials: Credentials): string {
+  switch (credentials.provider) {
+    case 'fakturownia':
+      return `fakturownia:${credentials.prefix}`;
+    case 'infakt':
+      return `infakt:${credentials.sandbox ? 'sandbox' : 'production'}`;
+    case 'wfirma':
+      return `wfirma:${credentials.companyId}`;
+  }
+}
+
 export type ConnectionCheck = 'ok' | 'invalid-credentials' | 'unreachable';
 
 /** The buyer as the document names them: from the checkout's billing data and the order's e-mail. */

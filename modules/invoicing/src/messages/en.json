@@ -22,7 +22,8 @@
     "previous-not-issued": "The invoice (or an earlier correction) has to be issued first.",
     "rate-missing": "The default VAT rate doesn't exist. Choose one in the settings and try again.",
     "exemption-basis-missing": "The VAT exemption basis is missing. Add it to the invoice data and try again.",
-    "unconfirmed": "It's unknown whether the invoicing service created the document. Check in the service whether it was issued before retrying."
+    "unconfirmed": "It's unknown whether the invoicing service created the document. Check in the service whether it was issued before retrying.",
+    "account-changed": "The invoicing service is now connected to another account than the one the document (or its invoice) was issued on. Connect that account again and retry."
   },
   "documents": {
     "correctionReason": "Refund",

@@ -42,6 +42,7 @@ describe('the invoicing module (ADR 0033)', () => {
     expect(module.migrations.map((migration) => migration.name)).toEqual([
       expect.stringMatching(/^Migration\d{14}InvoicingInit$/),
       expect.stringMatching(/^Migration\d{14}DocumentInFlight$/),
+      expect.stringMatching(/^Migration\d{14}DocumentAccount$/),
     ]);
     expect(module.emits).toEqual([documentQueued]);
     expect(module.messages).toEqual({ pl, en });

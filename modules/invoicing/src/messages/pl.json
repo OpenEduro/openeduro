@@ -22,7 +22,8 @@
     "previous-not-issued": "Najpierw musi zostać wystawiona faktura (lub wcześniejsza korekta).",
     "rate-missing": "Domyślna stawka VAT nie istnieje. Wybierz ją w ustawieniach i ponów.",
     "exemption-basis-missing": "Brakuje podstawy zwolnienia z VAT. Uzupełnij ją w danych do faktur i ponów.",
-    "unconfirmed": "Nie wiadomo, czy serwis do faktur utworzył dokument. Sprawdź w serwisie, czy go wystawił, zanim ponowisz."
+    "unconfirmed": "Nie wiadomo, czy serwis do faktur utworzył dokument. Sprawdź w serwisie, czy go wystawił, zanim ponowisz.",
+    "account-changed": "Serwis do faktur jest teraz połączony z innym kontem niż to, na którym wystawiono dokument (lub jego fakturę). Połącz z powrotem tamto konto i ponów."
   },
   "documents": {
     "correctionReason": "Zwrot",

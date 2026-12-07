@@ -11,6 +11,7 @@ import { processDocument } from './jobs';
 import en from './messages/en.json' with { type: 'json' };
 import { Migration20261207140555InvoicingInit } from './migrations/Migration20261207140555InvoicingInit';
 import { Migration20261207211849DocumentInFlight } from './migrations/Migration20261207211849DocumentInFlight';
+import { Migration20261207212408DocumentAccount } from './migrations/Migration20261207212408DocumentAccount';
 import pl from './messages/pl.json' with { type: 'json' };
 import type { InvoicingDeps } from './settings';
 
@@ -46,6 +47,10 @@ export function invoicingModule({
       {
         name: 'Migration20261207211849DocumentInFlight',
         class: Migration20261207211849DocumentInFlight,
+      },
+      {
+        name: 'Migration20261207212408DocumentAccount',
+        class: Migration20261207212408DocumentAccount,
       },
     ],
     emits: [documentQueued],

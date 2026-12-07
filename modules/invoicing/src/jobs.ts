@@ -8,9 +8,11 @@ import { documentQueued } from './events';
 import { lockOrder } from './locks';
 import {
   ProviderError,
+  accountOf,
   bindClient,
   type BoundClient,
   type CorrectionRequest,
+  type Credentials,
   type DocumentVat,
   type IssueRequest,
   type ProviderResult,
@@ -177,6 +179,9 @@ async function creation(context: TenantContext, document: DocumentRow): Promise<
   }
   const content = CORRECTION_CONTENT.parse(document.content);
   const vat = VAT.parse(INVOICE_CONTENT.parse(invoice.content).vat);
+  // A correction goes where its invoice was issued.
+  document.provider = invoice.provider;
+  document.providerAccount = invoice.providerAccount ?? null;
   document.vatRate = vat.code;
   document.vatPercentBasisPoints = vat.percentBasisPoints;
   return {
@@ -194,21 +199,33 @@ async function creation(context: TenantContext, document: DocumentRow): Promise<
   };
 }
 
-/** The client of the platform's service for this document, or null when it cannot be reached any more. */
-async function clientFor(
-  context: TenantContext,
+/** Whether the connection reaches the account the document was sent to (or, for a row from before, its service). */
+function connectedTo(document: DocumentRow, credentials: Credentials): boolean {
+  return document.providerAccount
+    ? document.providerAccount === accountOf(credentials)
+    : document.provider === credentials.provider;
+}
+
+/**
+ * The client of the account a document's step goes to, or why there is none. A document never tried goes to the
+ * account connected now and keeps it from then on; one tried already may exist at its account (an answer can be
+ * lost), and a correction belongs where its invoice is: another account connected since is refused (ADR 0033).
+ */
+function clientFor(
   deps: InvoicingDeps,
   document: DocumentRow,
-): Promise<BoundClient | null> {
-  const credentials = await openConnection(context, deps);
-  if (!credentials) return null;
-  if (credentials.provider !== document.provider) {
-    // A document never tried goes to the service connected now. One tried already may exist at its service (an
-    // answer can be lost), and a correction belongs where its invoice is: they stay.
-    const sent =
-      document.attempts > 0 || Boolean(document.providerTask) || document.kind === 'correction';
-    if (sent) return null;
+  credentials: Credentials,
+): BoundClient | 'account-changed' {
+  const neverSent =
+    document.kind !== 'correction' &&
+    !document.providerAccount &&
+    document.attempts === 0 &&
+    !document.providerTask;
+  if (neverSent) {
     document.provider = credentials.provider;
+    document.providerAccount = accountOf(credentials);
+  } else if (!connectedTo(document, credentials)) {
+    return 'account-changed';
   }
   return bindClient(deps.clients, credentials);
 }
@@ -268,21 +285,16 @@ async function claimIssue(
   events: EventBus,
   document: DocumentRow,
 ): Promise<Claim | null> {
-  const client = await clientFor(context, deps, document);
-  if (!client) {
+  const credentials = await openConnection(context, deps);
+  if (!credentials) {
     fail(document, 'no-connection');
     return null;
   }
   const at = new Date();
-  if (document.providerTask) {
-    document.polls += 1;
-    return {
-      at,
-      client,
-      call: { step: 'poll', task: document.providerTask, kind: kindOf(document) },
-    };
-  }
-  const call = await creation(context, document);
+  const task = document.providerTask;
+  const call: Creation = task
+    ? { step: 'poll', task, kind: kindOf(document) }
+    : await creation(context, document);
   if (typeof call === 'object' && 'error' in call) {
     fail(document, call.error);
     return null;
@@ -290,7 +302,13 @@ async function claimIssue(
   // A correction whose invoice is in progress waits, with no try counted and no job: the invoice's step that issues
   // or fails it queues or fails the correction (settleLater).
   if (call === 'waiting') return null;
-  document.attempts += 1;
+  const client = clientFor(deps, document, credentials);
+  if (client === 'account-changed') {
+    fail(document, client);
+    return null;
+  }
+  if (task) document.polls += 1;
+  else document.attempts += 1;
   return { at, client, call };
 }
 
@@ -303,7 +321,7 @@ async function claimEmail(
   // `sending` without a claim was cut off: it is sent again (an e-mail twice is better than none).
   if (document.emailStatus !== 'pending' && document.emailStatus !== 'sending') return null;
   const credentials = await openConnection(context, deps);
-  if (!credentials || credentials.provider !== document.provider || !document.providerDocumentId) {
+  if (!credentials || !connectedTo(document, credentials) || !document.providerDocumentId) {
     document.emailStatus = 'failed';
     return null;
   }

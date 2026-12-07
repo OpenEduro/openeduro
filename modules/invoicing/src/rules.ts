@@ -39,7 +39,9 @@ export type EmailStatus = (typeof EMAIL_STATUSES)[number];
  * - `rate-missing`: the platform's default VAT rate does not exist (an invoice is never issued as `zw` instead);
  * - `exemption-basis-missing`: a `zw` invoice (a VAT-exempt seller's) without the exemption basis in the settings;
  * - `unconfirmed`: the service may have created the document, but its answer never came (inFakt, which cannot be asked
- *   by our key): the creator checks in the service before retrying, so it is never created twice.
+ *   by our key): the creator checks in the service before retrying, so it is never created twice;
+ * - `account-changed`: the platform is now connected to another account of the service than the document was sent
+ *   to (or its invoice was issued at): it goes on only once that account is connected again.
  */
 export const DOCUMENT_ERRORS = [
   'no-connection',
@@ -52,6 +54,7 @@ export const DOCUMENT_ERRORS = [
   'rate-missing',
   'exemption-basis-missing',
   'unconfirmed',
+  'account-changed',
 ] as const;
 export type DocumentError = (typeof DOCUMENT_ERRORS)[number];
 

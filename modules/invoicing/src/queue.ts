@@ -85,7 +85,8 @@ async function create(
   fields: Pick<
     DocumentRow,
     'orderId' | 'sequence' | 'kind' | 'provider' | 'amount' | 'currency' | 'content'
-  >,
+  > &
+    Partial<Pick<DocumentRow, 'providerAccount'>>,
 ): Promise<QueueResult> {
   const document = context.em.create(InvoicingDocument, {
     tenantId: context.tenantId,
@@ -150,8 +151,9 @@ async function queueCorrection(
     orderId: order.id,
     sequence: (documents.at(-1)?.sequence ?? 0) + 1,
     kind: 'correction',
-    // A correction goes where its invoice is.
+    // A correction goes where its invoice is (its account too, once the invoice was sent).
     provider: invoice.provider,
+    providerAccount: invoice.providerAccount ?? null,
     amount: refund,
     currency: invoice.currency,
     content,
