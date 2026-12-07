@@ -162,6 +162,6 @@ test('widening the window closes an open drawer and gives the page back', async 
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
-  await mainMenu(page).getByRole('link', { name: 'Kursy' }).click();
-  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await mainMenu(page).getByRole('link', { name: 'Produkty' }).click();
+  await expect(page).toHaveURL(/\/admin\/products$/);
 });

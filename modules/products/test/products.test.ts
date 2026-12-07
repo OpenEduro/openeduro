@@ -63,6 +63,7 @@ describe('products (mockups ProductList, ProductEditor; PLAN 3)', () => {
       saleEndsAt: null,
       files: [],
       items: [],
+      createdAt: expect.any(Date),
     });
     expect(
       await codeOf(
@@ -172,6 +173,8 @@ describe('products (mockups ProductList, ProductEditor; PLAN 3)', () => {
     const all = await list({ page: 1, pageSize: 2 });
     expect(all.total).toBe(4);
     expect(all.products.map((row) => row.title)).toEqual(['Archiwum', 'Ćwiczenia']);
+    // When each was created, for the panel's sorting by date.
+    expect(all.products.map((row) => row.createdAt)).toEqual([expect.any(Date), expect.any(Date)]);
     expect((await list({ page: 2, pageSize: 2 })).products.map((row) => row.title)).toEqual([
       'Łagodny start',
       'Pakiet Lider',

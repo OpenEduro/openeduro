@@ -187,12 +187,12 @@ test('asks to confirm the email first and says a new link is on its way', async 
 });
 
 test('brings the user back to the panel page they asked for', async ({ page }) => {
-  await page.goto('/admin/courses');
-  await expect(page).toHaveURL(/\/login\?callbackURL=%2Fadmin%2Fcourses$/);
+  await page.goto('/admin/products');
+  await expect(page).toHaveURL(/\/login\?callbackURL=%2Fadmin%2Fproducts$/);
 
   await signIn(page, ANNA.email, ANNA.password);
 
-  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await expect(page).toHaveURL(/\/admin\/products$/);
 });
 
 test('never sends the user to another site after signing in', async ({ page }) => {

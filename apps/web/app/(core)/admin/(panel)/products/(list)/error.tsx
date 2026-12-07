@@ -4,9 +4,9 @@ import { Button } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
 
-/** Mockup `CourseList`, state "error": the list could not be read; "Spróbuj ponownie" reads it again. */
-export default function CoursesError({ error, retry }: { error: unknown; retry: () => void }) {
-  const t = useTranslations('web.courses');
+/** The panel "Produkty", state "error" (mockup ProductList): the list could not be read; "Spróbuj ponownie" reads it again. */
+export default function ProductsError({ error, retry }: { error: unknown; retry: () => void }) {
+  const t = useTranslations('web.products.list');
   const heading = useRef<HTMLHeadingElement>(null);
   const digest =
     typeof error === 'object' && error !== null && 'digest' in error
@@ -14,7 +14,7 @@ export default function CoursesError({ error, retry }: { error: unknown; retry: 
       : '';
   // Only the kind is logged; the server has the details under the digest.
   useEffect(() => {
-    console.error('The course list failed:', error instanceof Error ? error.name : 'unknown');
+    console.error('The product list failed:', error instanceof Error ? error.name : 'unknown');
   }, [error]);
   return (
     <div className="flex flex-col gap-6">
@@ -26,8 +26,8 @@ export default function CoursesError({ error, retry }: { error: unknown; retry: 
         className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-background p-4 text-sm text-danger-foreground"
       >
         <p>
-          <strong>{t('list.error')}</strong> {t('list.errorDescription')}{' '}
-          {digest ? t('list.errorCode', { code: digest }) : null}
+          <strong>{t('error')}</strong> {t('errorDescription')}{' '}
+          {digest ? t('errorCode', { code: digest }) : null}
         </p>
         <Button
           variant="outline"
@@ -38,7 +38,7 @@ export default function CoursesError({ error, retry }: { error: unknown; retry: 
             retry();
           }}
         >
-          {t('list.retry')}
+          {t('retry')}
         </Button>
       </div>
     </div>

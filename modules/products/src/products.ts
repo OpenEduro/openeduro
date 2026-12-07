@@ -53,6 +53,7 @@ export interface ProductDetail {
   files: ProductFileSummary[];
   /** A bundle's items, in order. */
   items: BundleItem[];
+  createdAt: Date;
 }
 
 export interface ProductSummary {
@@ -63,6 +64,7 @@ export interface ProductSummary {
   status: ProductStatus;
   leadMagnet: boolean;
   price: ProductPrice | null;
+  createdAt: Date;
 }
 
 /** What the catalogue and the checkout read of a product to show and sell it. */
@@ -203,6 +205,7 @@ function summaryOf(row: ProductRow): ProductSummary {
     status: oneOf(PRODUCT_STATUSES, row.status),
     leadMagnet: row.leadMagnet,
     price: priceOf(row),
+    createdAt: row.createdAt,
   };
 }
 

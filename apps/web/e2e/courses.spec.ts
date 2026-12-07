@@ -115,8 +115,13 @@ test('a new course: inline errors, a taken address and a copy of another course'
 }) => {
   const title = `Asertywna komunikacja ${run}`;
   const slug = `asertywna-${run}`;
-  await page.goto('/admin/courses');
-  await page.getByRole('link', { name: '+ Nowy kurs' }).click();
+  // The panel "Produkty" (D4): "+ Nowy" offers a course.
+  await page.goto('/admin/products');
+  const newItem = page.getByRole('button', { name: '+ Nowy' });
+  await hydrated(newItem);
+  await newItem.click();
+  await expect(newItem).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('link', { name: 'Kurs', exact: true }).click();
 
   await expect(page).toHaveURL(/\/admin\/courses\/new$/);
   await expect(page).toHaveTitle('Nowy kurs · OpenEduro');
@@ -612,8 +617,8 @@ test('publishing needs a lesson and shows in the list', async ({ page }) => {
   await expect(page.getByText(/^Kurs online · opublikowany · 1 moduł · 1 lekcja$/)).toBeVisible();
   await expect(alertBox(page)).toHaveCount(0);
 
-  await page.goto(`/admin/courses?q=${encodeURIComponent(title)}`);
-  const row = page.getByRole('listitem').filter({ hasText: title });
+  await page.goto(`/admin/products?type=courses&q=${encodeURIComponent(title)}`);
+  const row = page.getByRole('row').filter({ hasText: title });
   await expect(row).toContainText('Opublikowany');
   await expect(row).toContainText('1 lekcja');
 
@@ -628,22 +633,36 @@ test('the list: search without diacritics, no results and pages', async ({ page 
     await newCourse(page, `Strony ${run} ${n}`, `strony-${run}-${n}`);
   }
   await newCourse(page, `Łagodny start ${run}`, `lagodny-${run}`);
+  // The course list is the courses' tab of the panel "Produkty" (D4); its old address leads there.
   await page.goto('/admin/courses');
-  await expect(page).toHaveTitle('Kursy · OpenEduro');
-  await expect(heading(page)).toHaveText('Kursy');
-  const search = page.getByRole('searchbox', { name: 'Szukaj kursu…' });
+  await expect(page).toHaveURL(/\/admin\/products\?type=courses$/);
+  await expect(page).toHaveTitle('Produkty · OpenEduro');
+  await expect(heading(page)).toHaveText('Produkty');
+  await expect(page.getByRole('button', { name: /^Kursy \(\d+\)$/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const search = page.getByRole('searchbox', { name: 'Szukaj produktu…' });
   await hydrated(search);
 
   await search.fill(`strony ${run}`);
   await expect(page).toHaveURL(new RegExp(`q=strony`));
-  const rows = page.getByRole('main').getByRole('listitem');
+  const rows = page
+    .getByRole('main')
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader') });
+  const pagination = page.getByRole('navigation', { name: 'Paginacja' });
   await expect(rows).toHaveText([1, 2, 3, 4, 5].map((n) => new RegExp(`Strony ${run} ${n}`)));
   await expect(rows.first()).toContainText('Szkic');
   await expect(rows.first()).toContainText('0 lekcji');
-  await expect(page.locator('span', { hasText: /^Strona 1 z 2$/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Następna strona' }).click();
+  await expect(pagination).toContainText('1–5 z 6');
+  await pagination.getByRole('button', { name: 'Następna strona' }).click();
   await expect(rows).toHaveText([new RegExp(`Strony ${run} 6`)]);
-  await expect(page.locator('span', { hasText: /^Strona 2 z 2$/ })).toBeVisible();
+  await expect(pagination).toContainText('6–6 z 6');
+  await expect(pagination.getByRole('button', { name: 'Strona 2' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expectAccessible(page, 'course list');
 
   // Case and Polish letters do not matter.
@@ -651,14 +670,15 @@ test('the list: search without diacritics, no results and pages', async ({ page 
   await expect(rows).toHaveText([new RegExp(`Łagodny start ${run}`)]);
 
   await search.fill(`brak-${run}`);
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText(`Brak wyników dla „brak-${run}”`);
-  await expect(rows).toContainText('Sprawdź pisownię albo wyszukaj po innym polu.');
+  await expect(rows).toHaveCount(0);
+  const main = page.getByRole('main');
+  await expect(main.getByText(`Brak wyników dla „brak-${run}”`)).toBeVisible();
+  await expect(main.getByText('Sprawdź pisownię albo wyszukaj po innym polu.')).toBeVisible();
   await expectAccessible(page, 'course list without results');
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
-  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await expect(page).toHaveURL(/\/admin\/products\?type=courses$/);
   await expect(rows.first()).toBeVisible();
 
   await search.fill(`łagodny start ${run}`);

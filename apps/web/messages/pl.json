@@ -2314,5 +2314,216 @@
       "invalid": "Ten link wygasł albo został już użyty.",
       "toProducts": "Przejdź do swoich produktów"
     }
+  },
+  "products": {
+    "list": {
+      "title": "Produkty",
+      "new": "+ Nowy",
+      "newItems": {
+        "course": "Kurs",
+        "file": "Plik",
+        "bundle": "Pakiet"
+      },
+      "atLimit": "{item} (limit planu)",
+      "types": {
+        "label": "Typ produktu",
+        "all": "Wszystkie ({count})",
+        "courses": "Kursy ({count})",
+        "files": "Ebooki i pliki ({count})",
+        "bundles": "Pakiety ({count})"
+      },
+      "table": "Kursy i produkty",
+      "columns": {
+        "name": "Nazwa",
+        "type": "Typ",
+        "price": "Cena",
+        "sales": "Sprzedaż",
+        "status": "Status",
+        "created": "Dodano"
+      },
+      "typeLabels": {
+        "course": "Kurs",
+        "file": "Plik",
+        "bundle": "Pakiet"
+      },
+      "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
+      "noPrice": "Bez ceny",
+      "status": {
+        "draft": "Szkic",
+        "active": "Aktywny",
+        "retired": "Wycofany"
+      },
+      "leadMagnet": "Lead magnet",
+      "search": "Szukaj produktu…",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "empty": {
+        "all": {
+          "title": "Dodaj pierwszy produkt",
+          "description": "Kursy, ebooki, pliki i pakiety sprzedajesz bez prowizji OpenEduro.",
+          "action": "Dodaj produkt"
+        },
+        "courses": {
+          "title": "Utwórz swój pierwszy kurs",
+          "description": "Kurs składa się z modułów i lekcji. Możesz zacząć od szablonu albo od pustego kursu.",
+          "action": "Utwórz kurs"
+        },
+        "files": {
+          "title": "Dodaj pierwszy ebook lub plik",
+          "description": "Ebooki, PDF-y, nagrania i inne pliki sprzedajesz bez prowizji OpenEduro.",
+          "action": "Dodaj plik"
+        },
+        "bundles": {
+          "title": "Utwórz pierwszy pakiet",
+          "description": "Pakiet łączy kursy i pliki w jednej cenie.",
+          "action": "Utwórz pakiet"
+        }
+      },
+      "pagination": {
+        "label": "Paginacja",
+        "range": "{from}–{to} z {total}",
+        "previous": "Poprzednia strona",
+        "next": "Następna strona",
+        "page": "Strona {page}"
+      },
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}",
+      "retry": "Spróbuj ponownie",
+      "limit": "Osiągnięto limit planu.",
+      "limitCourses": "Twój plan pozwala na {limit, plural, one {# kurs} few {# kursy} many {# kursów} other {# kursu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian.",
+      "limitProducts": "Twój plan pozwala na {limit, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+    },
+    "editor": {
+      "products": "Produkty",
+      "breadcrumbs": "Okruszki",
+      "backToList": "Wróć: Produkty",
+      "counter": "{count}/{max}",
+      "cancel": "Anuluj",
+      "save": "Zapisz produkt",
+      "saved": "✓ Zapisano zmiany",
+      "kinds": {
+        "file": {
+          "title": "Ebook / plik",
+          "description": "PDF, EPUB, ZIP, audio"
+        },
+        "bundle": {
+          "title": "Pakiet",
+          "description": "kursy i pliki razem"
+        }
+      },
+      "statuses": {
+        "draft": "Szkic",
+        "active": "Aktywny",
+        "retired": "Wycofany"
+      },
+      "new": {
+        "title": "Nowy produkt",
+        "section": "Podstawowe",
+        "kind": "Co sprzedajesz?",
+        "submit": "Utwórz produkt",
+        "created": "Utworzono produkt.",
+        "limit": "Wykorzystano {used} z {limit} produktów w planie.",
+        "limitDescription": "Usuń produkt albo zmień plan, aby dodać kolejny."
+      },
+      "tabs": {
+        "label": "Sekcje produktu",
+        "basics": "Podstawowe",
+        "price": "Cena",
+        "content": "Zawartość",
+        "availability": "Dostępność",
+        "errors": "{count, plural, one {(# błąd)} few {(# błędy)} many {(# błędów)} other {(# błędu)}}"
+      },
+      "fields": {
+        "title": "Nazwa",
+        "slug": "Adres",
+        "slugHint": "Małe litery, cyfry i pojedyncze myślniki, np. ebook-30-dni.",
+        "description": "Krótki opis",
+        "descriptionHint": "Widoczny w katalogu i checkoucie.",
+        "price": "Cena",
+        "priceHint": "0 = bezpłatny. Puste = bez ceny (tylko szkic).",
+        "currency": "Waluta",
+        "compareAt": "Cena przekreślona",
+        "compareAtHint": "Opcjonalna; musi być wyższa od ceny.",
+        "installments": "Raty",
+        "installmentsHint": "Puste = brak rat; 2–12, tylko przy cenie wyższej niż 0.",
+        "leadMagnet": "Dostępny za zapis na mailing (lead magnet)",
+        "leadMagnetHint": "Zamiast płatności: formularz zapisu. Wymaga ceny 0.",
+        "requireConfirmation": "Wymagaj potwierdzenia e-mailem (double opt-in)",
+        "requireConfirmationHint": "Bezpłatny produkt trafia do osoby dopiero po kliknięciu linku z e-maila.",
+        "status": "Status",
+        "statusHint": "Szkic widzisz tylko Ty. Aktywny produkt jest w sprzedaży. Wycofany nie sprzedaje się dalej, a kupujący zachowują dostęp.",
+        "saleFrom": "Sprzedaż od",
+        "saleFromHint": "Puste = od razu.",
+        "saleTo": "Sprzedaż do",
+        "saleToHint": "Puste = bez końca."
+      },
+      "files": {
+        "title": "Pliki produktu",
+        "rules": "{types} · maks. {max} · do {count, plural, one {# pliku} other {# plików}}",
+        "drop": "Przeciągnij plik lub <pick>wybierz z dysku</pick>",
+        "file": "{name} · {size}",
+        "unavailable": "{name} · plik niedostępny",
+        "none": "Produkt nie ma jeszcze plików. Aby go aktywować, dodaj co najmniej jeden.",
+        "moveUp": "Przesuń plik {name} wyżej",
+        "moveDown": "Przesuń plik {name} niżej",
+        "rename": "Zmień nazwę",
+        "renameFile": "Zmień nazwę pliku {name}",
+        "renameTitle": "Zmień nazwę pliku",
+        "renameName": "Nazwa pliku",
+        "renameSave": "Zapisz nazwę",
+        "renamed": "Zmieniono nazwę pliku.",
+        "remove": "Usuń",
+        "removeFile": "Usuń plik {name}",
+        "dismiss": "Usuń komunikat o pliku {name}",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "full": "Produkt ma już {max, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}} — usuń któryś, aby dodać kolejny.",
+        "notices": {
+          "tooManyFiles": "Produkt ma już {max, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}} — usuń któryś, aby dodać kolejny.",
+          "lastFile": "Aktywny produkt musi mieć co najmniej jeden plik. Dodaj inny plik albo zmień status na Szkic."
+        }
+      },
+      "items": {
+        "legend": "Produkty w pakiecie (min. {min})",
+        "hint": "Kursy i pliki tej platformy, od {min} do {max} pozycji, w kolejności zaznaczania.",
+        "groups": {
+          "course": "Kursy",
+          "product": "Pliki do pobrania"
+        },
+        "empty": "Nie masz jeszcze kursów ani plików do pobrania, które mogą trafić do pakietu.",
+        "missing": "Usunięta pozycja"
+      },
+      "errors": {
+        "required": "To pole jest wymagane.",
+        "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+        "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+        "slugFormat": "Tylko małe litery, cyfry i pojedyncze myślniki.",
+        "slugTaken": "Ten adres ma już inny produkt.",
+        "price": "Wpisz kwotę, np. 59 albo 59,90.",
+        "number": "Wpisz liczbę.",
+        "integer": "Wpisz liczbę całkowitą.",
+        "valueMin": "Najmniejsza wartość to {min}.",
+        "valueMax": "Największa wartość to {max}.",
+        "compareAtLow": "Musi być wyższa od ceny.",
+        "installmentsFree": "Raty są możliwe tylko przy cenie wyższej niż 0.",
+        "leadMagnetPrice": "Lead magnet musi mieć cenę 0.",
+        "priceRequired": "Wpisz cenę, aby produkt był aktywny. 0 = bezpłatny.",
+        "activateNoFile": "Aby aktywować produkt, dodaj jego plik w zakładce Zawartość.",
+        "notReadyFile": "Produkt nie jest gotowy do sprzedaży: potrzebuje ceny i gotowego pliku.",
+        "notReadyBundle": "Pakiet nie jest gotowy do sprzedaży: potrzebuje ceny i co najmniej 2 pozycji.",
+        "bundleMin": "{min, plural, one {Wybierz co najmniej # pozycję.} few {Wybierz co najmniej # pozycje.} other {Wybierz co najmniej # pozycji.}}",
+        "bundleMax": "Wybierz najwyżej {max} pozycji.",
+        "invalidItem": "Jednej z pozycji nie można dodać do pakietu. Odśwież stronę i wybierz ponownie.",
+        "date": "Wpisz prawdziwą datę.",
+        "saleEndBeforeStart": "Data końca musi być po dacie początku.",
+        "invalid": "Sprawdź tę wartość.",
+        "limitReached": "Osiągnięto limit produktów w planie.",
+        "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+        "notFound": "Tego produktu już nie ma. Odśwież stronę."
+      }
+    }
   }
 }

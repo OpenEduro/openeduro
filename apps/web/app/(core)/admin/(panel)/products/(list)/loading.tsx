@@ -3,17 +3,17 @@ import { getTranslations } from 'next-intl/server';
 
 const SKELETON_ROWS = 5;
 
-/** Mockup `CourseList`, state "loading": the list's rows while the server reads the courses. */
-export default async function CoursesLoading() {
-  const t = await getTranslations('web.courses');
+/** The panel "Produkty", state "loading": the list's rows while the server reads them (mockup ProductList). */
+export default async function ProductsLoading() {
+  const t = await getTranslations('web.products.list');
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
       <div
         aria-busy="true"
         role="status"
-        aria-label={t('list.loading')}
-        className="divide-y divide-border rounded-lg border border-border bg-surface"
+        aria-label={t('loading')}
+        className="divide-y divide-border rounded-xl border border-border bg-surface"
       >
         {Array.from({ length: SKELETON_ROWS }, (_, row) => (
           <div key={row} className="p-4">

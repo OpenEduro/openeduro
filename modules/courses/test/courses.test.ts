@@ -25,6 +25,7 @@ import {
   listCourses,
   publishCourse,
   searchCourses,
+  setCoursePrice,
   unpublishCourse,
   updateCourseSettings,
 } from '../src/index';
@@ -233,6 +234,34 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
     expect(courses).toEqual([
       expect.objectContaining({ slug: 'z-lekcja', moduleCount: 1, lessonCount: 1 }),
     ]);
+  });
+
+  it('gives each listed course its price (null when not sold) and when it was created', async () => {
+    const tenant = randomUUID();
+    const before = new Date();
+    const sold = await courseWithLesson(tenant, 'sprzedawany');
+    await courseWithLesson(tenant, 'bez-ceny');
+    await inTenant(tenant, (ctx) =>
+      setCoursePrice(ctx, sold, { sale: 'on', amount: 49_700, currency: 'PLN', installments: 3 }),
+    );
+
+    const { courses } = await inTenant(tenant, (ctx) =>
+      listCourses(ctx, { page: 1, pageSize: 10 }),
+    );
+
+    // Both courses have the same title: compare them in the order of their addresses.
+    const bySlug = [...courses].sort((a, b) => a.slug.localeCompare(b.slug));
+    expect(bySlug.map(({ slug, price }) => ({ slug, price }))).toEqual([
+      { slug: 'bez-ceny', price: null },
+      {
+        slug: 'sprzedawany',
+        price: { amount: 49_700, currency: 'PLN', compareAt: null, installments: 3 },
+      },
+    ]);
+    for (const course of courses) {
+      expect(course.createdAt).toBeInstanceOf(Date);
+      expect(course.createdAt.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000);
+    }
   });
 
   it('changes the address and visibility, keeping the address unique', async () => {
