@@ -192,11 +192,20 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
 
   // "Dane do faktur": optional; a private person sells without a NIP. Skipped for now.
   await expect(heading(page)).toHaveText('Dane do faktur');
-  await expect(page.getByText('Krok 5 z 5')).toBeVisible();
+  await expect(page.getByText('Krok 5 z 6')).toBeVisible();
   await page.getByRole('radio', { name: 'Osoba prywatna (działalność nierejestrowana)' }).click();
   await expect(page.getByRole('textbox', { name: 'NIP' })).toHaveCount(0);
   await expect(page.getByText(/^Działalność nierejestrowana:/)).toBeVisible();
   await expectAccessible(page, 'invoice');
+  await page.getByRole('button', { name: 'Pomiń na razie' }).click();
+
+  // "Płatności" (PLAN 3): optional; the installation is a Stripe Connect platform (the e2e stub). Skipped for now.
+  await expect(heading(page)).toHaveText('Płatności');
+  await expect(page.getByText('Krok 6 z 6')).toBeVisible();
+  await expect(page.getByText('Nie połączono')).toBeVisible();
+  await expect(page.getByText(/^Pieniądze od kursantów trafiają bezpośrednio/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Połącz Stripe' })).toBeVisible();
+  await expectAccessible(page, 'payments');
   await page.getByRole('button', { name: 'Pomiń na razie' }).click();
 
   // "Gotowe" lists what was skipped.
@@ -213,11 +222,15 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
   const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
-  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 3');
+  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 4');
   await expect(setup.getByRole('link', { name: /Ustaw kolor marki/ })).toHaveCount(0);
   const invoiceTask = setup.getByRole('link', { name: /Dodaj dane do faktur/ });
   await expect(invoiceTask).toHaveAttribute('href', '/admin/onboarding?step=invoice');
-  // The courses module adds its task: a new platform has no course yet (PLAN 2.1).
+  // The payments module adds its task (PLAN 3), the courses module its own: no course yet (PLAN 2.1).
+  await expect(setup.getByRole('link', { name: /Połącz Stripe/ })).toHaveAttribute(
+    'href',
+    '/admin/settings/payments',
+  );
   await expect(setup.getByRole('link', { name: /Utwórz pierwszy kurs/ })).toHaveAttribute(
     'href',
     '/admin/courses/new',
@@ -249,6 +262,17 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await nip.fill('123-456-32-18');
   await expectAccessible(page, 'invoice step on its own');
   await page.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  // "Połącz Stripe" from the payments step on its own (PLAN 3): Stripe's onboarding (the stub's), then back here.
+  await page.goto('/admin/onboarding?step=payments');
+  await expect(heading(page)).toHaveText('Płatności');
+  await page.getByRole('button', { name: 'Połącz Stripe' }).click();
+  await expect(page).toHaveURL(/\/admin\/onboarding\?step=payments$/);
+  await expect(page.getByText('Połączono · wypłaty aktywne')).toBeVisible();
+  await expect(page.getByText('Karty i portfele (Apple Pay, Google Pay)')).toBeVisible();
+  await expectAccessible(page, 'payments step on its own');
+  await page.getByRole('button', { name: 'Dalej' }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
   // A finished setup does not show the wizard again.

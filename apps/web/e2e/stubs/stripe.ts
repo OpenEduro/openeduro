@@ -81,7 +81,16 @@ const events = new Map<string, StoredEvent>();
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const seconds = () => Math.floor(Date.now() / 1000);
-const originOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).origin : null);
+/**
+ * The app's address for webhooks, from a return address: `localhost` with its port, also for a platform's
+ * `<address>.localhost` (Node does not resolve those, and the webhook's route does not depend on the host).
+ */
+const originOf = (url: string): string | null => {
+  if (!URL.canParse(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.hostname.endsWith('.localhost')) parsed.hostname = 'localhost';
+  return parsed.origin;
+};
 
 class Refusal extends Error {
   constructor(
