@@ -9,6 +9,7 @@ import {
   type FileStorage,
 } from '@openeduro/files';
 import { i18nModule } from '@openeduro/i18n';
+import { invoicingClientsFromEnv, invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule } from '@openeduro/pages';
 import { paymentsModule, stripeGatewayFromEnv, type PaymentDeps } from '@openeduro/payments';
@@ -47,6 +48,9 @@ const eventBus = () => {
   });
   return bus;
 };
+let invoicing: InvoicingDeps | undefined;
+const invoicingDeps = () =>
+  (invoicing ??= { box: secretBoxFromEnv(), clients: invoicingClientsFromEnv() });
 const videoDeps = () =>
   (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
 
@@ -69,6 +73,7 @@ export const installedModules: ModuleDefinition[] = [
   productWelcomeModule({ auth: authInstance }),
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
+  invoicingModule({ deps: invoicingDeps, events: eventBus }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

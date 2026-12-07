@@ -52,3 +52,4 @@ export {
   type InvoicingDeps,
   type InvoicingSettingsView,
 } from './settings';
+export { invoicingModule } from './module';

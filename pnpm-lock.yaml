@@ -790,6 +790,9 @@ importers:
       '@openeduro/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@openeduro/invoicing':
+        specifier: workspace:*
+        version: link:../../modules/invoicing
       '@openeduro/organization':
         specifier: workspace:*
         version: link:../../modules/organization
