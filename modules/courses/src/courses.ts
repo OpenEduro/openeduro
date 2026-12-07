@@ -12,8 +12,11 @@ import {
   LESSON_COMPLETIONS,
   LESSON_KINDS,
   VIDEO_TEMPLATE,
+  PLAIN_COURSE_SLUG,
   completionsFor,
+  courseSlug,
   hasLessonContent,
+  numberedCourseSlug,
   searchKey,
   type CourseLanguage,
   type CourseStatus,
@@ -185,6 +188,20 @@ async function assertSlugFree(
 ): Promise<void> {
   const taken = await em.count(Course, { slug, ...(exceptId ? { id: { $ne: exceptId } } : {}) });
   if (taken > 0) throw new CourseError('slug-taken');
+}
+
+/**
+ * The address a new course named `title` gets when the creator does not choose one (the onboarding's first course):
+ * the name's address (`courseSlug`, or `course` for a name without letters or digits), numbered `-2`, `-3`, … past
+ * the addresses the platform's courses have.
+ */
+export async function freeCourseSlug({ em }: TenantContext, title: string): Promise<string> {
+  const slug = courseSlug(title) || PLAIN_COURSE_SLUG;
+  let candidate = slug;
+  for (let number = 2; (await em.count(Course, { slug: candidate })) > 0; number += 1) {
+    candidate = numberedCourseSlug(slug, number);
+  }
+  return candidate;
 }
 
 /** Flushes, turning a lost race for the same address into `slug-taken`. */

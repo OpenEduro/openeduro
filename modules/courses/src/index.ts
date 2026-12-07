@@ -8,6 +8,7 @@ export {
 export {
   createCourse,
   exportCourses,
+  freeCourseSlug,
   getCourse,
   hasCourses,
   listCourses,

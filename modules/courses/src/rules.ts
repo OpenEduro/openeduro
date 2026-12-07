@@ -110,6 +110,15 @@ export function courseSlug(title: string): string {
     .replace(/-$/, '');
 }
 
+/** The address of a course whose name gives none (no letters or digits) when the module picks it. */
+export const PLAIN_COURSE_SLUG = 'course';
+
+/** `slug` numbered `-2`, `-3`, …, cut so the whole stays within the longest address. */
+export function numberedCourseSlug(slug: string, number: number): string {
+  const suffix = `-${number}`;
+  return `${slug.slice(0, COURSE_SLUG_MAX_LENGTH - suffix.length).replace(/-$/, '')}${suffix}`;
+}
+
 /** Most files to download from one lesson. */
 export const LESSON_FILES_MAX = 20;
 
