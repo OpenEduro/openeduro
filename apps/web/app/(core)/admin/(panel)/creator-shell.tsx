@@ -123,8 +123,8 @@ export function CreatorShell({
               {
                 label: t('groups.content'),
                 items: [
-                  { label: t('nav.courses'), href: '/admin/courses' },
-                  { label: t('nav.products'), href: '/admin/products' },
+                  // One panel for courses and products (D4): the course screens belong to it.
+                  { label: t('nav.products'), href: '/admin/products', also: ['/admin/courses'] },
                   { label: t('nav.communities'), href: '/admin/communities' },
                 ],
               },

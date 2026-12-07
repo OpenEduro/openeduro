@@ -31,6 +31,25 @@ describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0025)', (
     expect(fileTypeFor('lesson-image', 'schemat.svg')).toBeNull();
   });
 
+  it("knows a downloadable product's formats: PDF, EPUB, ZIP and MP3, up to 2 GB, sent in parts (PLAN 3)", () => {
+    expect(FILE_RULES.product.types).toEqual({
+      pdf: 'application/pdf',
+      epub: 'application/epub+zip',
+      zip: 'application/zip',
+      mp3: 'audio/mpeg',
+    });
+    expect(FILE_RULES.product.maxBytes).toBe(2 * 1024 * MB);
+    expect(FILE_RULES.product.multipart).toBe(true);
+    expect(fileTypeFor('product', 'Poradnik.EPUB')).toEqual({
+      extension: 'epub',
+      contentType: 'application/epub+zip',
+    });
+    expect(fileTypeFor('product', 'nagranie.mp3')?.contentType).toBe('audio/mpeg');
+    expect(fileTypeFor('product', 'karta.docx')).toBeNull();
+    expect(fileTypeFor('product', 'lekcja.mp4')).toBeNull();
+    expect(fileTypeFor('product', 'poradnik.epub.exe')).toBeNull();
+  });
+
   it('takes the type from the extension, whatever its case, never from the browser', () => {
     expect(fileTypeFor('attachment', 'Karta pracy.PDF')).toEqual({
       extension: 'pdf',

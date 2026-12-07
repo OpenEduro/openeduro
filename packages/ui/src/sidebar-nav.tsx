@@ -6,6 +6,8 @@ import { Link } from './link';
 export interface NavItem {
   label: string;
   href: string;
+  /** Other sections whose pages belong to this item (e.g. the course screens under "Produkty"). */
+  also?: readonly string[];
 }
 
 export interface NavGroup {
@@ -42,8 +44,11 @@ function isWithin(path: string, href: string): boolean {
  */
 function activeHref(items: readonly NavItem[], path: string): string | undefined {
   const isRoot = (item: NavItem) => items.some((other) => other.href.startsWith(`${item.href}/`));
-  return items.find((item) => (isRoot(item) ? path === item.href : isWithin(path, item.href)))
-    ?.href;
+  return items.find((item) =>
+    isRoot(item)
+      ? path === item.href
+      : [item.href, ...(item.also ?? [])].some((href) => isWithin(path, href)),
+  )?.href;
 }
 
 function NavList({

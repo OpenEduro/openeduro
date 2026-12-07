@@ -79,14 +79,14 @@ test('menu links navigate inside the shell; unbuilt sections show the 404 page t
     (window as { sameDocument?: boolean }).sameDocument = true;
   });
 
-  // Courses exist since PLAN 2.1 (e2e/courses.spec.ts); products do not yet.
-  await mainMenu(page).getByRole('link', { name: 'Produkty' }).click();
+  // Courses and products exist (PLAN 2.1, 3); communities do not yet.
+  await mainMenu(page).getByRole('link', { name: 'Społeczności' }).click();
 
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL(/\/admin\/communities$/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nie znaleźliśmy tej strony' }),
   ).toBeVisible();
-  await expect(mainMenu(page).getByRole('link', { name: 'Produkty' })).toHaveAttribute(
+  await expect(mainMenu(page).getByRole('link', { name: 'Społeczności' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -162,6 +162,6 @@ test('widening the window closes an open drawer and gives the page back', async 
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeHidden();
-  await mainMenu(page).getByRole('link', { name: 'Kursy' }).click();
-  await expect(page).toHaveURL(/\/admin\/courses$/);
+  await mainMenu(page).getByRole('link', { name: 'Produkty' }).click();
+  await expect(page).toHaveURL(/\/admin\/products$/);
 });

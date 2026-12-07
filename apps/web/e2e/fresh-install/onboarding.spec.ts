@@ -317,13 +317,23 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
     '/admin/courses/new',
   );
 
-  // Mockup CourseList, state "empty".
+  // Mockup ProductList, state "empty": one panel for courses and products (D4).
   await page
     .getByRole('navigation', { name: 'Menu główne' })
-    .getByRole('link', { name: 'Kursy' })
+    .getByRole('link', { name: 'Produkty' })
     .click();
-  await expect(page).toHaveURL(/\/admin\/courses$/);
-  await expect(heading(page)).toHaveText('Kursy');
+  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(heading(page)).toHaveText('Produkty');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Dodaj pierwszy produkt');
+  await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
+  await expectAccessible(page, 'empty product list');
+
+  // Mockup CourseList, state "empty": the courses' tab.
+  const coursesTab = page.getByRole('button', { name: 'Kursy (0)' });
+  await hydrated(coursesTab);
+  await coursesTab.click();
+  await expect(page).toHaveURL(/\/admin\/products\?type=courses$/);
+  await expect(coursesTab).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Utwórz swój pierwszy kurs');
   await expect(
     page.getByText(
@@ -331,10 +341,7 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
     ),
   ).toBeVisible();
   await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '+ Nowy kurs' })).not.toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  await expect(page.getByRole('button', { name: '+ Nowy' })).toBeEnabled();
   await expectAccessible(page, 'empty course list');
   await page.getByRole('link', { name: 'Utwórz kurs' }).click();
   await expect(page).toHaveURL(/\/admin\/courses\/new$/);

@@ -206,7 +206,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
   - Refunds, plus subscriptions and installments with card.
   - Developer's decisions (ADR 0030): full-dashboard Stripe accounts through Connect, or a platform's own keys on an installation without a Connect platform; the course's price is what is sold until the products module; our own checkout page with Stripe's Payment Element (no own BLIK field or bank picker); installments by card as a subscription that ends; the refund dialog comes with the creator screens.
-- [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).
+- [x] **Products module** (ADR 0032). Ebook/file and bundle; free products with a lead-magnet flag (price 0).
+  - Developer's decisions (ADR 0032): subscription products come with the community module (Phase 6) and consultation packages with bookings (Phase 5); one creator panel "Produkty" for courses and products; one cart for everything, kept in the browser and priced by the server; no minimum or maximum price of the app's own, installments for products too; free products with an optional email confirmation (double opt-in).
 - [ ] **Coupons**, and the **"Dodaj do koszyka teraz"** offers under the checkout summary: at most 2 offers, added to the same payment.
 - [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
   - A private seller (unregistered activity, 1.6b) issues receipts (rachunki) instead of invoices and keeps a simple sales record; the panel warns before the revenue limit is reached.
@@ -256,6 +257,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [ ] **Bookings.**
   - Availability, meeting types, buffers, notice period and cancellation policy.
   - Google Calendar busy-time sync, Meet and Zoom links. Paid bookings go through checkout.
+  - Consultation packages as products (X meetings 1:1, moved from PLAN 3 products, ADR 0032).
   - No health data.
 - [ ] **Creator screens.** `AssignmentEditor`, `QuizEditor`, `Grading`, `CertificateEditor`, `CertificatesIssued`, `Bookings`, `Availability`.
 - [ ] **Student and public screens.** `StudentQuiz`, `StudentAssignment`, `StudentCertificate`, `StudentBookings`, `BookingPage`, `CertificateVerify`. Emails `EmailBooking`, `EmailGraded`, `EmailCertificate`.
@@ -264,6 +266,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 - [ ] **Community module.**
   - Access types: course-linked, paid (subscription) or private.
+  - Subscription products (moved from PLAN 3 products, ADR 0032): monthly or yearly, an optional trial, access while active or past due, cancellation at the end of the period.
   - Posts and comments, link policy, pre-approval option, banned words.
   - Reports and a moderation queue.
 - [ ] **Screens.** `Communities`, `CommunitySettings` (Settings / Moderation tabs), `Community`.

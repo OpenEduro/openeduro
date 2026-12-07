@@ -22,7 +22,6 @@ import {
   PRICE_INSTALLMENTS_MAX,
   PRICE_INSTALLMENTS_MIN,
   PRICE_MAX,
-  PRICE_MIN,
   RELEASE_DAYS_MAX,
   RELEASE_DAYS_MIN,
   completionsFor,
@@ -131,15 +130,15 @@ export const LESSON_PLACE_SCHEMA = z.object({ moduleId: z.uuid(), index: z.numbe
 export type LessonPlace = z.input<typeof LESSON_PLACE_SCHEMA>;
 
 /**
- * Whether and at what price a course is sold (PLAN 3): an amount in minor units at least the currency's smallest
- * charge, a compare-at price above it, and installments each at least that smallest charge.
+ * Whether and at what price a course is sold (PLAN 3): an amount in minor units, a compare-at price above it, and
+ * 2–12 installments. No minimum or maximum of the app's own: the payment provider sets its limits (ADR 0032).
  */
 export const COURSE_PRICE_SCHEMA = z.discriminatedUnion('sale', [
   z.object({ sale: z.literal('off') }),
   z
     .object({
       sale: z.literal('on'),
-      amount: z.number().int().max(PRICE_MAX),
+      amount: z.number().int().min(1).max(PRICE_MAX),
       currency: z.enum(COURSE_CURRENCIES),
       compareAt: z.number().int().max(PRICE_MAX).nullable().optional(),
       installments: z
@@ -150,16 +149,9 @@ export const COURSE_PRICE_SCHEMA = z.discriminatedUnion('sale', [
         .nullable()
         .optional(),
     })
-    .refine((price) => price.amount >= PRICE_MIN[price.currency], { path: ['amount'] })
     .refine((price) => price.compareAt == null || price.compareAt > price.amount, {
       path: ['compareAt'],
-    })
-    .refine(
-      (price) =>
-        price.installments == null ||
-        Math.floor(price.amount / price.installments) >= PRICE_MIN[price.currency],
-      { path: ['installments'] },
-    ),
+    }),
 ]);
 export type CoursePriceInput = z.input<typeof COURSE_PRICE_SCHEMA>;
 

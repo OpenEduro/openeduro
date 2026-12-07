@@ -11,6 +11,7 @@ import {
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { cancelPlatformSubscriptions, limitOrderInstallments } from './orders';
 import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
+import { Migration20261207093430OrderItemPosition } from './migrations/Migration20261207093430OrderItemPosition';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -29,11 +30,15 @@ export function paymentsModule({
   return defineModule({
     id: 'payments',
     version: '1.0.0',
-    dependsOn: ['courses', 'organization'],
+    dependsOn: ['organization'],
     // Parents first: a platform's deletion removes children first.
     entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
     migrations: [
       { name: 'Migration20261204152425PaymentInit', class: Migration20261204152425PaymentInit },
+      {
+        name: 'Migration20261207093430OrderItemPosition',
+        class: Migration20261207093430OrderItemPosition,
+      },
     ],
     emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
     listens: [

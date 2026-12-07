@@ -67,7 +67,7 @@ describe('course prices (PLAN 3, ADR 0030)', () => {
     expect((await inTenant(tenant, (ctx) => coursePrice(ctx, id)))?.price).toBeNull();
   });
 
-  it('refuses a price below what payments take, a compare-at price not above it, and too small installments', async () => {
+  it('takes any amount the column holds (the payment provider sets its own limits), refusing a compare-at price not above it', async () => {
     const tenant = randomUUID();
     const id = await newCourse(tenant, 'kurs');
     const price = (fields: Record<string, unknown>) =>
@@ -80,18 +80,24 @@ describe('course prices (PLAN 3, ADR 0030)', () => {
         } as never),
       );
     for (const fields of [
-      { amount: 199 },
-      { amount: 49, currency: 'EUR' },
-      { amount: 100_000_001 },
+      { amount: 0 },
+      { amount: 2_147_483_648 },
       { compareAt: 10_000 },
       { installments: 1 },
       { installments: 13 },
-      { amount: 1000, installments: 6 },
       { currency: 'USD' },
     ]) {
       await expect(price(fields)).rejects.toBeInstanceOf(ZodError);
     }
-    await expect(price({ amount: 50, currency: 'EUR' })).resolves.toBeUndefined();
+    // No minimum or maximum of the app's own (ADR 0032).
+    for (const fields of [
+      { amount: 1 },
+      { amount: 1, currency: 'EUR' },
+      { amount: 2_147_483_647 },
+      { amount: 1000, installments: 12 },
+    ]) {
+      await expect(price(fields)).resolves.toBeUndefined();
+    }
   });
 
   it('answers null for another platform’s course or an id that is none', async () => {

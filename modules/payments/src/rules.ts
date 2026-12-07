@@ -21,6 +21,12 @@ export const CURRENCIES = ['PLN', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 /** A course may be paid in 2 to 12 monthly installments, by card only. */
+/**
+ * The largest amount an order can hold, in minor units: the integer column's ceiling (21,474,836.47). No other limit:
+ * the payment provider sets its own (ADR 0032).
+ */
+export const AMOUNT_MAX = 2_147_483_647;
+
 export const INSTALLMENTS_MIN = 2;
 export const INSTALLMENTS_MAX = 12;
 

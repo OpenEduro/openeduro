@@ -326,7 +326,7 @@ test('a student who opens the panel is sent to the student area; the creator kee
   // The panel sends him to his platform's address, where his session from the app's address does not reach.
   const area = demoStudentArea(baseURL);
   await expect(learner).toHaveURL(`${area}/learn/login`);
-  await learner.goto('/admin/courses');
+  await learner.goto('/admin/products');
   await expect(learner).toHaveURL(`${area}/learn/login`);
   await learner.context().close();
 

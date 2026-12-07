@@ -25,6 +25,7 @@ import {
 } from '../../../lib/learning-view';
 import { formatDuration } from '../../../lib/media-forms';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
+import { MyProducts } from './my-products';
 import { PlatformClosed, PlatformNoAccess } from './platform-frame';
 import { StudentShell } from './student-shell';
 
@@ -197,6 +198,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
           </ul>
         )}
       </section>
+      <MyProducts tenantId={area.platform.id} userId={user.id} />
     </StudentShell>
   );
 }

@@ -46,10 +46,11 @@ async function courseForSale(page: Page, title: string, slug: string): Promise<s
   const installments = page.getByRole('textbox', { name: 'Raty' });
   const compareAt = page.getByRole('textbox', { name: 'Cena przekreślona (opcjonalnie)' });
   await expect(price).toHaveAccessibleDescription('Pusta albo 0 = kurs nie jest sprzedawany.');
-  await price.fill('1,99');
+  // No minimum or maximum of the app's own (ADR 0032): only what is no amount is refused.
+  await price.fill('dużo');
   await installments.fill('13');
   await save.click();
-  await expect(price).toHaveAccessibleDescription('Najniższa cena to 2.');
+  await expect(price).toHaveAccessibleDescription('Wpisz kwotę, np. 497 albo 497,50.');
   await expect(price).toBeFocused();
   await price.fill('497');
   await expect(installments).toHaveAccessibleDescription('Największa wartość to 12.');
@@ -67,10 +68,11 @@ async function courseForSale(page: Page, title: string, slug: string): Promise<s
   return courseId;
 }
 
-/** A buyer of their own on the platform's address, on the course's checkout. */
+/** A buyer of their own on the platform's address, with the course in the cart (its old checkout address). */
 async function checkoutPage(browser: Browser, baseURL: string | undefined, slug: string) {
   const buyer = await newBrowser(browser, baseURL);
   const response = await buyer.goto(`${demoStudentArea(baseURL)}/checkout/${slug}`);
+  await expect(buyer).toHaveURL(/\/checkout$/);
   // No other site frames the payment page, and search engines skip it.
   expect(response?.headers()['x-frame-options']).toBe('DENY');
   expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
@@ -102,14 +104,15 @@ test('a creator links Stripe and sells a course; a buyer pays and the course ope
 
   // Checkout: the summary, then the buyer's details, checked before anything is sent.
   const buyer = await checkoutPage(browser, baseURL, slug);
-  await expect(buyer).toHaveTitle(`Zakup: ${title} · Akademia Anny`);
+  await expect(buyer).toHaveTitle('Koszyk · Akademia Anny');
   await expect(heading(buyer)).toHaveText('Zamówienie');
   await expect(buyer.getByRole('banner')).toContainText('Bezpieczna płatność');
   const summary = buyer.getByRole('region', { name: 'Podsumowanie' });
-  await expect(summary).toContainText(title);
-  await expect(summary).toContainText('Kurs online · dostęp bez limitu czasu');
-  await expect(summary.locator('s')).toHaveText(/^Cena przed obniżką:\s*697,00\szł$/);
+  await expect(summary.getByRole('listitem')).toHaveCount(1);
+  await expect(summary.getByRole('listitem')).toContainText(title);
+  await expect(summary.getByRole('listitem')).toContainText('Kurs online');
   await expect(summary).toContainText(/Do zapłaty\s*497,00\szł/);
+  await expect(summary.getByRole('button', { name: `Usuń z koszyka: ${title}` })).toBeVisible();
   await buyer.getByRole('button', { name: 'Dalej' }).click();
   const email = buyer.getByRole('textbox', { name: 'E-mail' });
   await expect(email).toHaveAccessibleDescription('To pole jest wymagane.');
@@ -176,7 +179,7 @@ test('a buyer pays a course in installments by card', async ({ page, browser, ba
   await expect(heading(buyer)).toHaveText('Dziękujemy, Ola!');
 });
 
-test('only a course for sale has a checkout, and Stripe’s webhook takes only signed events', async ({
+test('only a course for sale goes into the cart, and Stripe’s webhook takes only signed events', async ({
   page,
   browser,
   baseURL,
@@ -189,13 +192,16 @@ test('only a course for sale has a checkout, and Stripe’s webhook takes only s
   await publishCourse(page);
   const area = demoStudentArea(baseURL);
   const visitor = await newBrowser(browser, baseURL);
-  for (const path of [
-    `/checkout/${slug}`,
-    `/checkout/nie-ma-takiego-${run}`,
-    '/thank-you?session_id=cs_nieznana',
-  ]) {
-    expect((await visitor.goto(`${area}${path}`))?.status(), path).toBe(404);
+  // Not in the cart: the cart says so and stays empty.
+  for (const add of [`course:${slug}`, `course:nie-ma-takiego-${run}`, 'coupon:x']) {
+    await visitor.goto(`${area}/checkout?add=${add}`);
+    await expect(
+      visitor.getByText('Nie znaleźliśmy tej pozycji. Może nie jest już w sprzedaży.'),
+    ).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Koszyk jest pusty' })).toBeVisible();
+    await expect(visitor).toHaveURL(/\/checkout$/);
   }
+  expect((await visitor.goto(`${area}/thank-you?session_id=cs_nieznana`))?.status()).toBe(404);
 
   const event = JSON.stringify({ id: 'evt_forged', type: 'account.updated', account: 'acct_x' });
   const forged = await request.post('/api/webhooks/stripe', {

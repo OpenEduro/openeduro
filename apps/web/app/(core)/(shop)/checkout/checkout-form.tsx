@@ -20,8 +20,11 @@ import {
   type CheckoutField,
   type CheckoutNotice,
   type CheckoutValues,
-} from '../../../../../lib/checkout-forms';
-import { RequiredLabel } from '../../../(auth)/form-kit';
+} from '../../../../lib/checkout-forms';
+import { installmentAmounts } from '@openeduro/payments/rules';
+import type { CartRef } from '../../../../lib/cart';
+import { formatMoney } from '../../../../lib/price-forms';
+import { RequiredLabel } from '../../(auth)/form-kit';
 import { startCheckoutAction, type PaymentStart } from './actions';
 
 const INITIAL: CheckoutValues = { email: '', name: '', plan: 'once', waiver: false };
@@ -39,13 +42,20 @@ interface InstallmentsView {
  * Stripe's form replaces the mockup's own BLIK and bank fields (D4): Stripe shows the methods the account takes.
  */
 export function CheckoutForm({
-  slug,
+  cart,
   installments,
   total,
+  quotedTotal,
+  onPayingChange,
 }: {
-  slug: string;
+  /** The cart as the browser keeps it: the server prices it again. */
+  cart: readonly CartRef[];
   installments: InstallmentsView | null;
   total: string;
+  /** The total of the quote the buyer saw, in minor units, to tell them when the server's price differs. */
+  quotedTotal: number;
+  /** Told when the payment step opens or closes: the cart stays as it is while it is open. */
+  onPayingChange?: (paying: boolean) => void;
 }) {
   const t = useTranslations('web.checkout');
   const ids = useId();
@@ -58,6 +68,13 @@ export function CheckoutForm({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+
+  // Installments gone from the cart (an item removed): the plan goes back to paying at once.
+  useEffect(() => {
+    if (!installments && values.plan === 'installments') {
+      setValues((current) => ({ ...current, plan: 'once' }));
+    }
+  }, [installments, values.plan]);
 
   // Back from the payment step ("Zmień dane"): the focus goes to the details' first field, not the page's start.
   useEffect(() => {
@@ -91,11 +108,12 @@ export function CheckoutForm({
     }
     pendingRef.current = true;
     setPending(true);
-    const result = await startCheckoutAction(slug, values).catch(() => null);
+    const result = await startCheckoutAction(cart, values).catch(() => null);
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
       setPayment(result.payment);
+      onPayingChange?.(true);
       return;
     }
     if (result && 'fields' in result) {
@@ -110,10 +128,11 @@ export function CheckoutForm({
     return (
       <PaymentStep
         payment={payment}
-        due={payment.installments > 1 && installments ? installments.first : total}
+        quotedTotal={quotedTotal}
         buyer={values}
         onChange={() => {
           setPayment(null);
+          onPayingChange?.(false);
           setBackFromPayment(true);
         }}
       />
@@ -229,12 +248,12 @@ export function CheckoutForm({
  */
 function PaymentStep({
   payment,
-  due,
+  quotedTotal,
   buyer,
   onChange,
 }: {
   payment: PaymentStart;
-  due: string;
+  quotedTotal: number;
   buyer: CheckoutValues;
   onChange: () => void;
 }) {
@@ -247,6 +266,12 @@ function PaymentStep({
   const [ready, setReady] = useState(payment.stubUrl !== null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // What is paid now, as the server priced the order: at once, or the first installment.
+  const money = (minor: number) => formatMoney(minor, payment.currency, locale);
+  const [first = payment.total] =
+    payment.installments > 1 ? installmentAmounts(payment.total, payment.installments) : [];
+  const due = money(first);
+  const repriced = payment.total !== quotedTotal;
 
   // The details' form is gone: the focus moves to this step's heading, so screen readers announce it.
   useEffect(() => {
@@ -322,6 +347,9 @@ function PaymentStep({
           {t('changeDetails')}
         </Button>
       </div>
+      {repriced ? (
+        <Alert tone="info">{t('repriced', { total: money(payment.total) })}</Alert>
+      ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {payment.stubUrl ? (
         <p className="text-sm text-text-secondary">{t('testPayment')}</p>

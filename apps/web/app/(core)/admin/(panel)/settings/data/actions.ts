@@ -3,6 +3,8 @@
 import type { Auth } from '@openeduro/auth';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
 import { exportCourses } from '@openeduro/courses';
+import { exportOrders } from '@openeduro/payments';
+import { exportProducts } from '@openeduro/products';
 import { withTenant } from '@openeduro/db';
 import { exportEnrolments, type ExportedEnrolment } from '@openeduro/enrolments';
 import { exportFiles } from '@openeduro/files';
@@ -178,6 +180,9 @@ export async function exportData(): Promise<ExportResult> {
       videos: await exportVideos(context),
       enrolments: await exportEnrolments(context),
       comments: await exportComments(context),
+      // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
+      products: await exportProducts(context),
+      orders: await exportOrders(context),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);

@@ -217,12 +217,17 @@ export function createStripeGateway({
               {
                 ...base,
                 mode: 'payment',
-                line_items: [
-                  {
-                    price_data: { currency, unit_amount: request.amount, product_data: product },
+                // Free items stay in the order only: Stripe charges the lines that cost something.
+                line_items: request.items
+                  .filter((item) => item.amount > 0)
+                  .map((item) => ({
+                    price_data: {
+                      currency,
+                      unit_amount: item.amount,
+                      product_data: { name: item.name },
+                    },
                     quantity: 1,
-                  },
-                ],
+                  })),
                 payment_intent_data: { metadata },
               },
               options,

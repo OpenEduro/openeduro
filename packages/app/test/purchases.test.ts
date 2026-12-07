@@ -13,6 +13,13 @@ import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
 import { organizationModule } from '@openeduro/organization';
 import {
+  ProductAccess,
+  createProduct,
+  productsModule,
+  setBundleItems,
+  setProductStatus,
+} from '@openeduro/products';
+import {
   connectStripe,
   handleStripeEvent,
   orderCanceled,
@@ -22,7 +29,7 @@ import {
   receiveStripeEvent,
   refreshPaymentAccount,
   refundOrder,
-  startCourseCheckout,
+  startCheckout,
   type PaymentDeps,
 } from '@openeduro/payments';
 import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
@@ -35,6 +42,7 @@ import {
 } from '@openeduro/platform';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { saleItems } from '../src/catalog';
 import { purchaseAccessModule } from '../src/purchases';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
@@ -57,6 +65,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
+    productsModule,
     purchaseAccessModule({ events: () => Promise.resolve(bus) }),
   ]);
 });
@@ -131,8 +140,13 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
   it('opens the course to its buyer when the order is paid, and closes it when refunded', async () => {
     const { tenantId, courseId } = await sellingPlatform();
     const buyer = { userId: randomUUID(), email: 'marta@example.com', name: 'Marta Nowak' };
-    const started = await inTenant(tenantId, (ctx) =>
-      startCourseCheckout(ctx, deps, { courseId, buyer, installments: 1, returnUrl: RETURN }),
+    const started = await inTenant(tenantId, async (ctx) =>
+      startCheckout(ctx, deps, {
+        items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
+        buyer,
+        installments: 1,
+        returnUrl: RETURN,
+      }),
     );
     const [checkoutId = ''] = [...stripe.checkouts.keys()];
     stripe.pay(checkoutId);
@@ -160,6 +174,72 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     await follow(tenantId, orderRefunded.name, started.orderId);
     const [closed] = await enrolmentsOf(tenantId, buyer.userId);
     expect(closed?.accessUntil?.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('opens a bundle and its courses; a refund closes them, but not a course another order pays for', async () => {
+    const { tenantId, courseId } = await sellingPlatform();
+    const second = await inTenant(tenantId, async (ctx) => {
+      const id = await createCourse(ctx, usage, {
+        title: 'Drugi kurs',
+        slug: 'drugi',
+        language: 'pl',
+        start: 'empty',
+      });
+      const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+      await addLesson(ctx, moduleId, { title: 'Powitanie', kind: 'video' });
+      await publishCourse(ctx, id);
+      return id;
+    });
+    const bundle = await inTenant(tenantId, async (ctx) => {
+      const id = await createProduct(ctx, usage, {
+        kind: 'bundle',
+        title: 'Pakiet',
+        slug: 'pakiet',
+        price: { amount: 79_700, currency: 'PLN' },
+      });
+      await setBundleItems(ctx, id, [
+        { kind: 'course', refId: courseId },
+        { kind: 'course', refId: second },
+      ]);
+      await setProductStatus(ctx, id, 'active');
+      return id;
+    });
+    const buyer = { userId: randomUUID(), email: 'ola@example.com', name: 'Ola Nowak' };
+    const buy = async (refs: { kind: 'course' | 'product'; id: string }[]) => {
+      const started = await inTenant(tenantId, async (ctx) =>
+        startCheckout(ctx, deps, {
+          items: (await saleItems(ctx, refs)).items,
+          buyer,
+          installments: 1,
+          returnUrl: RETURN,
+        }),
+      );
+      const paid = stripe.pay(started.checkoutSessionId);
+      await deliver(tenantId, 'checkout.session.completed', started.checkoutSessionId);
+      await follow(tenantId, orderPaid.name, started.orderId);
+      return { ...started, paid };
+    };
+
+    const bundleOrder = await buy([{ kind: 'product', id: bundle }]);
+    await buy([{ kind: 'course', id: courseId }]);
+    const open = async () =>
+      (await enrolmentsOf(tenantId, buyer.userId))
+        .filter((row) => !row.accessUntil || row.accessUntil > new Date())
+        .map((row) => row.courseId)
+        .sort();
+    expect(await open()).toEqual([courseId, second].sort());
+    expect(
+      await inTenant(tenantId, ({ em }) => em.count(ProductAccess, { userId: buyer.userId })),
+    ).toBe(1);
+
+    await inTenant(tenantId, (ctx) => refundOrder(ctx, deps, bundleOrder.orderId));
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === bundleOrder.paid.paymentIntentId,
+    );
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    await follow(tenantId, orderRefunded.name, bundleOrder.orderId);
+    // The course bought on its own stays open; the bundle's other course closes.
+    expect(await open()).toEqual([courseId]);
   });
 
   it('follows every order event, and an order the platform does not have opens nothing', async () => {

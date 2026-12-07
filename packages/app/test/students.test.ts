@@ -10,7 +10,13 @@ import { testStorage } from '@openeduro/files/testing';
 import { organizationModule, saveLocaleSettings } from '@openeduro/organization';
 import { createRegistry, usageGate, type EventBus } from '@openeduro/platform';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addStudentToCourse, studentWelcomeModule } from '../src/students';
+import {
+  createProduct,
+  grantProductAccess,
+  productAccessGranted,
+  productsModule,
+} from '@openeduro/products';
+import { addStudentToCourse, productWelcomeModule, studentWelcomeModule } from '../src/students';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // PLAN 2.3a (mockup CourseStudents, "Dodaj kursanta"; ADR 0028): the creator adds a student by email; the student
@@ -30,6 +36,8 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     studentWelcomeModule({ auth: () => auth }),
+    productsModule,
+    productWelcomeModule({ auth: () => auth }),
   ]);
   auth = createAuth({
     databaseUrl: withDatabase(testAppUrl(), db.dbName),
@@ -156,5 +164,38 @@ describe('the welcome email job', () => {
     expect(sent[0]?.text).toMatch(
       /http:\/\/s[0-9a-f]{8}\.localhost:3000\/api\/auth\/magic-link\/verify/,
     );
+  });
+});
+
+describe('the product access email job (PLAN 3 products)', () => {
+  it('emails the student the product and a sign-in link to download it', async () => {
+    const { tenantId } = await platformWithCourse();
+    const email = `ola-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(tenantId, email);
+    const bus = recordingBus();
+    await withTenant(db.orm, tenantId, async (em) => {
+      const ctx = { em, tenantId };
+      const productId = await createProduct(ctx, usageGate(createRegistry([])), {
+        kind: 'file',
+        title: 'Ebook 30 dni',
+        slug: `ebook-${randomUUID().slice(0, 8)}`,
+      });
+      await grantProductAccess(ctx, bus, { productId, userId });
+    });
+    const job = db.registry
+      .listenersOf(productAccessGranted.name)
+      .find((entry) => entry.moduleId === 'product-welcome');
+    if (!job) throw new Error('No product welcome job');
+    expect(job.listener.delivery).toBe('job');
+    const granted = bus.emitted.find(({ name }) => name === productAccessGranted.name);
+
+    await withTenant(db.orm, tenantId, (em) =>
+      job.listener.handle(granted?.payload, { em, tenantId }),
+    );
+
+    const sent = outbox.filter((message) => message.to === email);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subject).toBe('Masz dostęp: Ebook 30 dni');
+    expect(sent[0]?.text).toContain('pobierz pliki');
   });
 });

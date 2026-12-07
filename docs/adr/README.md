@@ -35,6 +35,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0029](0029-learning-progress-and-lesson-comments.md)    | Learning progress and lesson comments                                 | Accepted                                              |
 | [0030](0030-payments-stripe-connect.md)                  | Payments: Stripe Connect, own keys and course sales                   | Accepted                                              |
 | [0031](0031-lesson-content-in-the-page-builder.md)       | Lesson content in the page builder                                    | Accepted                                              |
+| [0032](0032-products-and-cart.md)                        | Products, one cart and one creator panel                              | Accepted                                              |
 
 ## Writing a new ADR
 

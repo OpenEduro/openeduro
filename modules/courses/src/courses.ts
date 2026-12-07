@@ -84,6 +84,9 @@ export interface CourseSummary {
   visibility: CourseVisibility;
   moduleCount: number;
   lessonCount: number;
+  /** Null when the course is not sold. */
+  price: CoursePrice | null;
+  createdAt: Date;
 }
 
 /** A stored value if it is one of `allowed`; rows are only written through the schemas, so the fallback is moot. */
@@ -396,6 +399,8 @@ export async function listCourses(
         lessons.map((lesson) => courseOfModule.get(lesson.module.id)),
         row.id,
       ),
+      price: priceOf(row),
+      createdAt: row.createdAt,
     })),
   };
 }
@@ -612,7 +617,6 @@ export async function coursePrice(context: TenantContext, id: string): Promise<C
     throw error;
   });
   if (!course) return null;
-  const currency = COURSE_CURRENCIES.find((code) => code === course.priceCurrency);
   return {
     courseId: course.id,
     title: course.title,
@@ -620,14 +624,18 @@ export async function coursePrice(context: TenantContext, id: string): Promise<C
     status: oneOf(COURSE_STATUSES, course.status),
     visibility: oneOf(COURSE_VISIBILITIES, course.visibility),
     accessDays: course.accessDays ?? null,
-    price:
-      course.priceAmount != null && currency
-        ? {
-            amount: course.priceAmount,
-            currency,
-            compareAt: course.compareAtAmount ?? null,
-            installments: course.installments ?? null,
-          }
-        : null,
+    price: priceOf(course),
+  };
+}
+
+/** The course's price, or null when it is not sold. */
+function priceOf(course: CourseRow): CoursePrice | null {
+  const currency = COURSE_CURRENCIES.find((code) => code === course.priceCurrency);
+  if (course.priceAmount == null || !currency) return null;
+  return {
+    amount: course.priceAmount,
+    currency,
+    compareAt: course.compareAtAmount ?? null,
+    installments: course.installments ?? null,
   };
 }

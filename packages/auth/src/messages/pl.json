@@ -42,5 +42,13 @@
   "studentVerifyEmail": {
     "subject": "Potwierdź adres e-mail",
     "text": "Cześć {name},\n\npotwierdź adres e-mail swojego konta na platformie {platform}:\n{url}\n\nJeśli to nie Ty, zignoruj tę wiadomość."
+  },
+  "productWelcome": {
+    "subject": "Masz dostęp: {course}",
+    "text": "Cześć {name},\n\nmasz dostęp do „{course}” na platformie {platform}. {access}\n\nZaloguj się i pobierz pliki:\n{url}\n\n{linkNote}",
+    "accessLifetime": "Dostęp jest bez limitu czasu.",
+    "accessUntil": "Dostęp masz do {date}.",
+    "magicLinkNote": "Link działa 15 minut. Potem możesz logować się linkiem wysyłanym na ten adres albo ustawić hasło.",
+    "loginNote": "Zaloguj się tym samym adresem e-mail co zwykle."
   }
 }

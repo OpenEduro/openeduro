@@ -1,24 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  Course,
-  CourseLesson,
-  CourseLessonFile,
-  CourseModule,
-  addLesson,
-  addModule,
-  createCourse,
-  publishCourse,
-  setCoursePrice,
-  updateCourseSettings,
-} from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import {
-  createRegistry,
-  createSecretBox,
-  usageGate,
-  type EventBus,
-  type TenantContext,
-} from '@openeduro/platform';
+import { createSecretBox, type EventBus, type TenantContext } from '@openeduro/platform';
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -29,6 +11,7 @@ import {
   PaymentOrderItem,
   cancelPlatformSubscriptions,
   checkoutOrder,
+  exportOrders,
   confirmCheckout,
   connectStripe,
   getOrder,
@@ -37,16 +20,19 @@ import {
   orderCanceled,
   orderPaid,
   orderRefunded,
-  purchasedCourses,
+  paidAtFor,
+  purchasedItems,
+  salesCounts,
   receiveStripeEvent,
   refreshPaymentAccount,
   refundOrder,
-  startCourseCheckout,
+  startCheckout,
   stripeEventReceived,
   StripeRefused,
   StripeUnreachable,
   tenantOfStripeAccount,
   type PaymentDeps,
+  type SaleItem,
 } from '../src/index';
 import { fakeStripe, type FakeStripe } from '../src/testing';
 
@@ -55,21 +41,10 @@ let stripe: FakeStripe;
 let deps: PaymentDeps;
 let bus: EventBus & { emitted: { name: string; payload: unknown }[] };
 const box = createSecretBox(randomBytes(32));
-const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [
-      Course,
-      CourseModule,
-      CourseLesson,
-      CourseLessonFile,
-      PaymentAccount,
-      PaymentOrder,
-      PaymentOrderItem,
-      PaymentCharge,
-      PaymentEvent,
-    ],
+    entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
   });
 });
 
@@ -97,37 +72,41 @@ const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>)
 const BUYER = { userId: 'user-marta', email: 'marta@example.com', name: 'Marta Nowak' };
 const RETURN = 'https://anna.test/checkout/done';
 
-/** A platform whose Stripe account takes payments, and a published course sold at a price. */
-async function sellingPlatform(price: Record<string, unknown> = {}) {
+/** What each test platform sells: a course, as the app's catalog would give it (ADR 0032). */
+const sales = new Map<string, SaleItem>();
+
+const courseItem = (fields: Partial<SaleItem> = {}): SaleItem => ({
+  kind: 'course',
+  refId: randomUUID(),
+  title: 'Pewność siebie',
+  amount: 49_700,
+  currency: 'PLN',
+  installments: null,
+  ...fields,
+});
+
+/** A platform whose Stripe account takes payments, and a course it sells at a price. */
+async function sellingPlatform(price: Partial<SaleItem> = {}) {
   const tenant = randomUUID();
-  const courseId = await inTenant(tenant, async (ctx) => {
-    const id = await createCourse(ctx, usage, {
-      title: 'Pewność siebie',
-      slug: 'pewnosc',
-      language: 'pl',
-      start: 'empty',
-    });
-    const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
-    await addLesson(ctx, moduleId, { title: 'Powitanie', kind: 'video' });
-    await publishCourse(ctx, id);
-    await setCoursePrice(ctx, id, {
-      sale: 'on',
-      amount: 49_700,
-      currency: 'PLN',
-      ...price,
-    } as never);
-    await connectStripe(ctx, deps, { email: null, returnUrl: RETURN, refreshUrl: RETURN });
-    return id;
-  });
+  const item = courseItem(price);
+  sales.set(tenant, item);
+  await inTenant(tenant, (ctx) =>
+    connectStripe(ctx, deps, { email: null, returnUrl: RETURN, refreshUrl: RETURN }),
+  );
   const [account] = [...stripe.accounts.keys()];
   stripe.setAccount(account ?? '');
   await inTenant(tenant, (ctx) => refreshPaymentAccount(ctx, deps));
-  return { tenant, courseId, account: account ?? '' };
+  return { tenant, courseId: item.refId, account: account ?? '' };
 }
 
-const checkout = (tenant: string, courseId: string, installments = 1) =>
+const checkout = (
+  tenant: string,
+  _courseId: string,
+  installments = 1,
+  items: SaleItem[] = [sales.get(tenant) ?? courseItem()],
+) =>
   inTenant(tenant, (ctx) =>
-    startCourseCheckout(ctx, deps, { courseId, buyer: BUYER, installments, returnUrl: RETURN }),
+    startCheckout(ctx, deps, { items, buyer: BUYER, installments, returnUrl: RETURN }),
   );
 
 /** Stripe delivers an event: it is received, then handled in the background, as the webhook and the job do. */
@@ -143,7 +122,7 @@ async function deliver(tenant: string, type: string, objectId: string) {
 const emittedNames = () => bus.emitted.map(({ name }) => name);
 
 const purchased = (tenant: string, orderId: string) =>
-  inTenant(tenant, (ctx) => purchasedCourses(ctx, orderId));
+  inTenant(tenant, (ctx) => purchasedItems(ctx, orderId));
 
 /** A checkout of the course, paid and confirmed by Stripe's event; the charge's payment intent. */
 async function paidOrder(tenant: string, courseId: string, installments = 1) {
@@ -172,6 +151,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       installments: null,
       methods: ['card', 'blik', 'p24'],
       name: 'Pewność siebie',
+      items: [{ name: 'Pewność siebie', amount: 49_700 }],
       email: BUYER.email,
     });
     expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
@@ -182,38 +162,143 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     expect((await checkout(tenant, courseId)).number).toBe(2);
   });
 
-  it('refuses a checkout when the platform cannot take payments or the course is not for sale', async () => {
+  it('refuses a checkout the platform cannot take, or a cart that cannot be paid', async () => {
     const { tenant, courseId, account } = await sellingPlatform();
-    await inTenant(tenant, (ctx) => setCoursePrice(ctx, courseId, { sale: 'off' }));
-    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-for-sale' });
-    await inTenant(tenant, (ctx) =>
-      setCoursePrice(ctx, courseId, { sale: 'on', amount: 49_700, currency: 'PLN' }),
+    const course = sales.get(tenant) ?? courseItem();
+    const refuse = (items: SaleItem[], installments = 1) =>
+      expect(checkout(tenant, courseId, installments, items)).rejects.toMatchObject({
+        code: 'not-for-sale',
+      });
+    await refuse([]);
+    // Nothing to pay (free items go without Stripe), one currency per cart, each item once.
+    await refuse([courseItem({ amount: 0 })]);
+    await refuse([course, courseItem({ kind: 'product', currency: 'EUR' })]);
+    await refuse([course, course]);
+    // Installments only as the cart allows them.
+    await refuse([course], 3);
+    await refuse([courseItem({ installments: 3 }), courseItem({ kind: 'product' })], 3);
+    await refuse(
+      [courseItem({ installments: 3 }), courseItem({ kind: 'product', installments: 6 })],
+      6,
     );
-    await expect(checkout(tenant, courseId, 3)).rejects.toMatchObject({ code: 'not-for-sale' });
-    // A private course is only for students added by hand.
-    await inTenant(tenant, (ctx) =>
-      updateCourseSettings(ctx, courseId, {
-        slug: 'pewnosc',
-        visibility: 'private',
-        access: 'lifetime',
-        prerequisiteCourseId: null,
-        capacity: null,
-      }),
-    );
-    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-for-sale' });
-    await inTenant(tenant, (ctx) =>
-      updateCourseSettings(ctx, courseId, {
-        slug: 'pewnosc',
-        visibility: 'hidden',
-        access: 'lifetime',
-        prerequisiteCourseId: null,
-        capacity: null,
-      }),
-    );
+    expect(await inTenant(tenant, ({ em }) => em.count(PaymentOrder, {}))).toBe(0);
+
     stripe.setAccount(account, { chargesEnabled: false, currentlyDue: ['individual.id_number'] });
     await inTenant(tenant, (ctx) => refreshPaymentAccount(ctx, deps));
     await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-ready' });
     await expect(checkout(randomUUID(), courseId)).rejects.toMatchObject({ code: 'not-ready' });
+  });
+
+  it('sells a cart of several items in one payment, in installments when every item has them', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem({ installments: 6 });
+    const ebook = courseItem({ kind: 'product', title: 'Ebook', amount: 2_900, installments: 3 });
+    const freebie = courseItem({ kind: 'product', title: 'Checklista', amount: 0 });
+
+    const started = await checkout(tenant, '', 1, [course, ebook, freebie]);
+    expect(started).toMatchObject({ total: 52_600, currency: 'PLN' });
+    const [session] = [...stripe.checkouts.values()];
+    expect(session?.request).toMatchObject({
+      amount: 52_600,
+      installments: null,
+      items: [
+        { name: 'Pewność siebie', amount: 49_700 },
+        { name: 'Ebook', amount: 2_900 },
+        { name: 'Checklista', amount: 0 },
+      ],
+    });
+    expect(
+      (await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId)))?.items.map(
+        ({ kind, refId, amount }) => ({ kind, refId, amount }),
+      ),
+    ).toEqual([
+      { kind: 'course', refId: course.refId, amount: 49_700 },
+      { kind: 'product', refId: ebook.refId, amount: 2_900 },
+      { kind: 'product', refId: freebie.refId, amount: 0 },
+    ]);
+
+    // The smallest count of the cart's items: 3; the free item is paid in none of them.
+    const plan = await checkout(tenant, '', 3, [course, ebook]);
+    expect([...stripe.checkouts.values()].at(-1)?.request).toMatchObject({
+      amount: 52_600,
+      installments: { count: 3, first: 17_534, rest: 17_533 },
+      methods: ['card'],
+    });
+    expect(plan.total).toBe(52_600);
+    // A free item rides along: it does not take the installments away.
+    const withFree = await checkout(tenant, '', 6, [course, freebie]);
+    expect(withFree.total).toBe(49_700);
+  });
+
+  it('says when the buyer last paid for any of some items, counting only orders that still pay', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const bundle = courseItem({ kind: 'product', title: 'Pakiet', amount: 79_700 });
+    const paidAt = (refs: { kind: string; refId: string }[]) =>
+      inTenant(tenant, (ctx) => paidAtFor(ctx, BUYER.userId, refs));
+    expect(await paidAt([{ kind: 'course', refId: course.refId }])).toBeNull();
+
+    const started = await checkout(tenant, '', 1, [bundle]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    const refs = [
+      { kind: 'course', refId: course.refId },
+      { kind: 'product', refId: bundle.refId },
+    ];
+    expect(await paidAt(refs)).toEqual(expect.any(Date));
+    expect(await paidAt([{ kind: 'course', refId: course.refId }])).toBeNull();
+    expect(await inTenant(tenant, (ctx) => paidAtFor(ctx, 'someone-else', refs))).toBeNull();
+
+    await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
+    const [charge] = [...stripe.charges.values()];
+    await deliver(tenant, 'charge.refunded', charge?.id ?? '');
+    expect(await paidAt(refs)).toBeNull();
+  });
+
+  it('exports the platform’s orders with their items and payments, and nothing of another platform (ADR 0015)', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const started = await checkout(tenant, '', 1, [course]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+
+    expect(await inTenant(tenant, exportOrders)).toEqual([
+      expect.objectContaining({
+        id: started.orderId,
+        number: 1,
+        status: 'paid',
+        currency: 'PLN',
+        total: 49_700,
+        buyer: BUYER,
+        items: [{ kind: 'course', refId: course.refId, title: 'Pewność siebie', amount: 49_700 }],
+        charges: [expect.objectContaining({ amount: 49_700, refunded: 0 })],
+      }),
+    ]);
+    expect(await inTenant(randomUUID(), exportOrders)).toEqual([]);
+  });
+
+  it('says which items of an order are paid for, and counts each item’s sales', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const ebook = courseItem({ kind: 'product', title: 'Ebook', amount: 2_900 });
+    const started = await checkout(tenant, '', 1, [course, ebook]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    await checkout(tenant, '', 1, [ebook]);
+
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { kind: 'course', refId: course.refId, userId: BUYER.userId, paidAt: expect.any(Date) },
+      { kind: 'product', refId: ebook.refId, userId: BUYER.userId, paidAt: expect.any(Date) },
+    ]);
+    const counts = await inTenant(tenant, (ctx) =>
+      salesCounts(ctx, [
+        { kind: 'course', refId: course.refId },
+        { kind: 'product', refId: ebook.refId },
+        { kind: 'product', refId: randomUUID() },
+      ]),
+    );
+    // Only paid orders count: the second checkout is not paid.
+    expect(counts).toEqual([1, 1, 0]);
   });
 
   it('marks an order paid once, whatever Stripe delivers again, and says so to enrolments', async () => {
@@ -241,7 +326,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     expect(emittedNames().filter((name) => name === orderPaid.name)).toHaveLength(1);
     expect(emittedNames().filter((name) => name === stripeEventReceived.name)).toHaveLength(2);
     expect(await purchased(tenant, started.orderId)).toEqual([
-      { courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
+      { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
   });
 
@@ -383,7 +468,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       payload: { orderId: started.orderId },
     });
     expect(await purchased(tenant, started.orderId)).toEqual([
-      { courseId, userId: BUYER.userId, paidAt: null },
+      { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: null },
     ]);
 
     // What was paid can still be refunded.
@@ -436,7 +521,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
         refunded: 16_568,
       });
       expect(await purchased(tenant, started.orderId)).toEqual([
-        { courseId, userId: BUYER.userId, paidAt: null },
+        { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: null },
       ]);
     }
   });
@@ -491,7 +576,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
     ).rejects.toMatchObject({ code: 'not-refundable' });
     expect(await purchased(tenant, started.orderId)).toEqual([
-      { courseId, userId: BUYER.userId, paidAt: null },
+      { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: null },
     ]);
   });
 
@@ -507,7 +592,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     await deliver(tenant, 'charge.refunded', charge?.id ?? '');
     const order = await inTenant(tenant, (ctx) => getOrder(ctx, second.orderId));
     expect(await purchased(tenant, first.orderId)).toEqual([
-      { courseId, userId: BUYER.userId, paidAt: order?.paidAt },
+      { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: order?.paidAt },
     ]);
   });
 
@@ -526,7 +611,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     });
     expect(emittedNames()).not.toContain(orderRefunded.name);
     expect(await purchased(tenant, started.orderId)).toEqual([
-      { courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
+      { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
   });
 

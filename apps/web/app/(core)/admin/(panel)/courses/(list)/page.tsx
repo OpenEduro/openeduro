@@ -1,88 +1,21 @@
-import { listCourses } from '@openeduro/courses';
-import { withTenant } from '@openeduro/db';
-import { usageGate, type TenantContext } from '@openeduro/platform';
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import {
-  COURSE_LIST_PAGE_SIZE,
-  listLimit,
-  pageCount,
-  searchTerm,
-} from '../../../../../../lib/course-forms';
-import { getOrm, registry } from '../../../../../../lib/db';
+import { redirect } from 'next/navigation';
 import { requirePlatform } from '../../../../../../lib/platform';
-import { CourseList } from './course-list';
-
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('web.courses');
-  return { title: t('title') };
-}
-
-function single(value: string | string[] | undefined): string {
-  return typeof value === 'string' ? value : '';
-}
+import {
+  PRODUCT_LIST_DEFAULTS,
+  productListHref,
+  productListParams,
+} from '../../../../../../lib/product-list';
 
 /**
- * Whether one more course can be created, for the list's limit notice. Read-only, in its own transaction: a hosted
- * edition's failing limit provider leaves the list without a notice, never without the list (CLAUDE.md invariant 9).
- */
-async function creationLimit(tenantId: string) {
-  try {
-    return listLimit(
-      await withTenant(await getOrm(), tenantId, (em) =>
-        usageGate(registry).canCreate({ em, tenantId }, 'course'),
-      ),
-    );
-  } catch (error) {
-    console.error(
-      'Reading the course limit failed:',
-      error instanceof Error ? error.name : 'unknown',
-    );
-    return null;
-  }
-}
-
-/** The requested page of the list; a page past the end (an old link) shows the last one. */
-async function coursePage(context: TenantContext, query: string, requested: number) {
-  const pageSize = COURSE_LIST_PAGE_SIZE;
-  const first = await listCourses(context, { query, page: requested, pageSize });
-  const last = pageCount(first.total);
-  if (requested <= last) return { ...first, page: requested };
-  return { ...(await listCourses(context, { query, page: last, pageSize })), page: last };
-}
-
-/**
- * Mockup `CourseList` (PLAN 2.1): the platform's courses with search and pages, read on the server (search ignores
- * case and Polish letters). A hosted edition's limit shows above the list; the open-source app has none.
+ * The course list moved into the panel "Produkty" (D4): its old address, with a search, opens the courses' tab there.
+ * The panel's checks run first, so a visitor without a session still goes to the login page with this address.
  */
 export default async function CoursesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { tenantId } = await requirePlatform();
-  const params = await searchParams;
-  const query = searchTerm(single(params.q));
-  const page = Number.parseInt(single(params.page), 10);
-  const list = await withTenant(await getOrm(), tenantId, async (em) => {
-    const context = { em, tenantId };
-    const found = await coursePage(
-      context,
-      query,
-      Number.isSafeInteger(page) && page > 1 ? page : 1,
-    );
-    // Without a search the list itself tells whether the platform has courses (the empty state).
-    const all = query ? await listCourses(context, { page: 1, pageSize: 1 }) : found;
-    return { ...found, courseCount: all.total };
-  });
-  return (
-    <CourseList
-      courses={list.courses}
-      total={list.total}
-      courseCount={list.courseCount}
-      page={list.page}
-      query={query}
-      limit={await creationLimit(tenantId)}
-    />
-  );
+}): Promise<never> {
+  await requirePlatform();
+  const { query } = productListParams(await searchParams);
+  redirect(productListHref({ ...PRODUCT_LIST_DEFAULTS, type: 'courses', query }));
 }

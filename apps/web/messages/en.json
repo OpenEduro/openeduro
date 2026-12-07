@@ -1058,9 +1058,7 @@
       "notFound": "This item no longer exists. Refresh the page.",
       "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
       "price": "Enter an amount, e.g. 497 or 497.50.",
-      "priceMin": "The lowest price is {min, number}.",
-      "compareAtLow": "The compare-at price must be higher than the price.",
-      "installmentTooSmall": "An installment cannot be less than {min, number}."
+      "compareAtLow": "The compare-at price must be higher than the price."
     }
   },
   "students": {
@@ -2148,6 +2146,10 @@
       "older": "Show older",
       "olderFailed": "Older comments could not be loaded. Please try again.",
       "loaded": "{count, plural, one {Loaded # comment} other {Loaded # comments}}"
+    },
+    "products": {
+      "title": "Your products",
+      "download": "Download the file {file}"
     }
   },
   "pages": {
@@ -2326,7 +2328,28 @@
       "notReady": "This course is not taking payments right now. Try later.",
       "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
       "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
-      "unexpected": "Something went wrong. Try again."
+      "unexpected": "Something went wrong. Try again.",
+      "changed": "The cart changed: an item is no longer for sale. Check it again."
+    },
+    "repriced": "The price changed since you added it to the cart. Total: {total}.",
+    "cart": {
+      "title": "Cart",
+      "loading": "Loading the cart…",
+      "empty": "Your cart is empty",
+      "emptyHint": "Add a course or a product with the “Buy” button on the creator's page.",
+      "remove": "Remove",
+      "removeItem": "Remove from the cart: {title}",
+      "free": "The cart holds free products only.",
+      "kinds": {
+        "course": "Online course",
+        "product": "Digital product"
+      },
+      "notices": {
+        "removed": "We removed items that are no longer for sale from your cart.",
+        "currency": "This item is priced in another currency than the cart. Buy it separately.",
+        "notFound": "We could not find this item. It may no longer be for sale.",
+        "unexpected": "The cart could not be loaded. Refresh the page."
+      }
     }
   },
   "thankYou": {
@@ -2339,6 +2362,256 @@
     "courseItem": "Course: {title}",
     "toCourse": "Go to the course",
     "refresh": "Check again",
-    "signIn": "You sign in with the link from the email, no password needed."
+    "signIn": "You sign in with the link from the email, no password needed.",
+    "productItem": "Product: {title}",
+    "toProducts": "Go to your products"
+  },
+  "freeClaim": {
+    "title": "Get it for free",
+    "emailHint": "We send the access to the files here.",
+    "submit": "Get it",
+    "done": {
+      "confirm": {
+        "title": "Check your inbox",
+        "text": "We sent a link to {email}. Click it and confirm to get the files."
+      },
+      "granted": {
+        "title": "Done!",
+        "text": "We sent the access to the files to {email}."
+      }
+    },
+    "notices": {
+      "tooMany": "Too many attempts. Try again in an hour.",
+      "changed": "The cart changed: an item is no longer available. Check it again.",
+      "notForSale": "These products cannot be claimed right now.",
+      "notReady": "These products cannot be claimed right now.",
+      "stripeUnreachable": "Something went wrong. Try again.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "email": {
+      "subject": "Confirm: {platform}",
+      "text": "Hi {name},\n\nsomeone (hopefully you) wants to get free materials on {platform}. Confirm here:\n\n{links}\n\nThe links work for 24 hours. If it was not you, ignore this message.",
+      "item": "“{product}”:\n{url}"
+    },
+    "confirm": {
+      "title": "Confirm",
+      "text": "Press the button and we will send the access to the files to your email.",
+      "button": "Confirm",
+      "granted": "Done!",
+      "grantedText": "We sent the access to the files to your email. You also find them in “Your products”.",
+      "invalid": "This link has expired or was already used.",
+      "toProducts": "Go to your products"
+    }
+  },
+  "products": {
+    "list": {
+      "title": "Products",
+      "new": "+ New",
+      "newItems": {
+        "course": "Course",
+        "file": "File",
+        "bundle": "Bundle"
+      },
+      "atLimit": "{item} (plan limit)",
+      "types": {
+        "label": "Product type",
+        "all": "All ({count})",
+        "courses": "Courses ({count})",
+        "files": "Ebooks and files ({count})",
+        "bundles": "Bundles ({count})"
+      },
+      "table": "Courses and products",
+      "columns": {
+        "name": "Name",
+        "type": "Type",
+        "price": "Price",
+        "sales": "Sales",
+        "status": "Status",
+        "created": "Added"
+      },
+      "typeLabels": {
+        "course": "Course",
+        "file": "File",
+        "bundle": "Bundle"
+      },
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "noPrice": "No price",
+      "status": {
+        "draft": "Draft",
+        "active": "Active",
+        "retired": "Retired"
+      },
+      "leadMagnet": "Lead magnet",
+      "search": "Search products…",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search for something else.",
+      "clearSearch": "Clear search",
+      "empty": {
+        "all": {
+          "title": "Add your first product",
+          "description": "Sell courses, ebooks, files and bundles with no OpenEduro commission.",
+          "action": "Add a product"
+        },
+        "courses": {
+          "title": "Create your first course",
+          "description": "A course is made of modules and lessons. You can start from a template or from an empty course.",
+          "action": "Create course"
+        },
+        "files": {
+          "title": "Add your first ebook or file",
+          "description": "Sell ebooks, PDFs, recordings and other files with no OpenEduro commission.",
+          "action": "Add a file"
+        },
+        "bundles": {
+          "title": "Create your first bundle",
+          "description": "A bundle sells courses and files together at one price.",
+          "action": "Create a bundle"
+        }
+      },
+      "pagination": {
+        "label": "Pagination",
+        "range": "{from}–{to} of {total}",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page {page}"
+      },
+      "error": "We could not load the data.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}",
+      "retry": "Try again",
+      "limit": "Plan limit reached.",
+      "limitCourses": "Your plan allows {limit, plural, one {# course} other {# courses}} (you have {used}/{limit}). Everything you already have keeps working.",
+      "limitProducts": "Your plan allows {limit, plural, one {# product} other {# products}} (you have {used}/{limit}). Everything you already have keeps working."
+    },
+    "editor": {
+      "products": "Products",
+      "breadcrumbs": "Breadcrumbs",
+      "backToList": "Back: Products",
+      "counter": "{count}/{max}",
+      "cancel": "Cancel",
+      "save": "Save product",
+      "saved": "✓ Changes saved",
+      "kinds": {
+        "file": {
+          "title": "Ebook / file",
+          "description": "PDF, EPUB, ZIP, audio"
+        },
+        "bundle": {
+          "title": "Bundle",
+          "description": "courses and files together"
+        }
+      },
+      "statuses": {
+        "draft": "Draft",
+        "active": "Active",
+        "retired": "Retired"
+      },
+      "new": {
+        "title": "New product",
+        "section": "Basics",
+        "kind": "What are you selling?",
+        "submit": "Create product",
+        "created": "Product created.",
+        "limit": "{used} of {limit} products in your plan used.",
+        "limitDescription": "Delete a product or change your plan to add another one."
+      },
+      "tabs": {
+        "label": "Product sections",
+        "basics": "Basics",
+        "price": "Price",
+        "content": "Content",
+        "availability": "Availability",
+        "errors": "{count, plural, one {(# error)} other {(# errors)}}"
+      },
+      "fields": {
+        "title": "Name",
+        "slug": "Address",
+        "slugHint": "Lowercase letters, digits and single hyphens, e.g. ebook-30-days.",
+        "description": "Short description",
+        "descriptionHint": "Shown in the catalogue and at checkout.",
+        "price": "Price",
+        "priceHint": "0 = free. Empty = no price (draft only).",
+        "currency": "Currency",
+        "compareAt": "Compare-at price",
+        "compareAtHint": "Optional; must be higher than the price.",
+        "installments": "Installments",
+        "installmentsHint": "Empty = none; 2–12, only for a price above 0.",
+        "leadMagnet": "Available for a mailing sign-up (lead magnet)",
+        "leadMagnetHint": "A sign-up form instead of a payment. Requires a price of 0.",
+        "requireConfirmation": "Require email confirmation (double opt-in)",
+        "requireConfirmationHint": "A free product reaches the person only after they click the link in the email.",
+        "status": "Status",
+        "statusHint": "Only you see a draft. An active product is on sale. A retired one is no longer sold, and buyers keep their access.",
+        "saleFrom": "On sale from",
+        "saleFromHint": "Empty = right away.",
+        "saleTo": "On sale until",
+        "saleToHint": "Empty = no end."
+      },
+      "files": {
+        "title": "Product files",
+        "rules": "{types} · max. {max} · up to {count, plural, one {# file} other {# files}}",
+        "drop": "Drag a file here or <pick>choose from your device</pick>",
+        "file": "{name} · {size}",
+        "unavailable": "{name} · file unavailable",
+        "none": "The product has no files yet. Add at least one to activate it.",
+        "moveUp": "Move file {name} up",
+        "moveDown": "Move file {name} down",
+        "rename": "Rename",
+        "renameFile": "Rename file {name}",
+        "renameTitle": "Rename file",
+        "renameName": "File name",
+        "renameSave": "Save name",
+        "renamed": "File renamed.",
+        "remove": "Remove",
+        "removeFile": "Remove file {name}",
+        "dismiss": "Dismiss the message about file {name}",
+        "cancel": "Cancel",
+        "close": "Close",
+        "full": "The product already has {max, plural, one {# file} other {# files}} — remove one to add another.",
+        "notices": {
+          "tooManyFiles": "The product already has {max, plural, one {# file} other {# files}} — remove one to add another.",
+          "lastFile": "An active product needs at least one file. Add another file or change its status to Draft."
+        }
+      },
+      "items": {
+        "legend": "Products in the bundle (min. {min})",
+        "hint": "Courses and files of this platform, {min} to {max} items, in the order you tick them.",
+        "groups": {
+          "course": "Courses",
+          "product": "Downloadable files"
+        },
+        "empty": "You have no courses or downloadable files to put in a bundle yet.",
+        "missing": "Deleted item"
+      },
+      "errors": {
+        "required": "This field is required.",
+        "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+        "maxLength": "At most {max} characters (now {count}).",
+        "slugFormat": "Only lowercase letters, digits and single hyphens.",
+        "slugTaken": "Another product already has this address.",
+        "price": "Enter an amount, e.g. 59 or 59.90.",
+        "number": "Enter a number.",
+        "integer": "Enter a whole number.",
+        "valueMin": "The smallest value is {min}.",
+        "valueMax": "The largest value is {max}.",
+        "compareAtLow": "Must be higher than the price.",
+        "installmentsFree": "Installments are only possible for a price above 0.",
+        "leadMagnetPrice": "A lead magnet must have a price of 0.",
+        "priceRequired": "Enter a price for the product to be active. 0 = free.",
+        "activateNoFile": "To activate the product, add its file in the Content tab.",
+        "notReadyFile": "The product is not ready for sale: it needs a price and a ready file.",
+        "notReadyBundle": "The bundle is not ready for sale: it needs a price and at least 2 items.",
+        "bundleMin": "{min, plural, one {Choose at least # item.} other {Choose at least # items.}}",
+        "bundleMax": "Choose at most {max} items.",
+        "invalidItem": "One of the items cannot be added to the bundle. Refresh the page and choose again.",
+        "date": "Enter a real date.",
+        "saleEndBeforeStart": "The end date must be after the start date.",
+        "invalid": "Check this value.",
+        "limitReached": "Your plan's product limit has been reached.",
+        "unexpected": "Could not save. Check your connection and try again.",
+        "notFound": "This product no longer exists. Refresh the page."
+      }
+    }
   }
 }

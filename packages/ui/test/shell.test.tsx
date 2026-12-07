@@ -49,6 +49,30 @@ describe('SidebarNav', () => {
     expect(screen.getByRole('link', { name: 'Create' }).getAttribute('aria-current')).toBeNull();
   });
 
+  it('marks an item for the other sections it lists as its own', () => {
+    const groups = [
+      {
+        label: 'Content',
+        items: [{ label: 'Products', href: '/admin/products', also: ['/admin/courses'] }],
+      },
+    ];
+    const { rerender } = render(
+      <SidebarNav {...nav} groups={groups} currentPath="/admin/courses/42" />,
+    );
+    expect(screen.getByRole('link', { name: 'Products' }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+
+    rerender(<SidebarNav {...nav} groups={groups} currentPath="/admin/products" />);
+    expect(screen.getByRole('link', { name: 'Products' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+
+    // A path that only starts the same is another section.
+    rerender(<SidebarNav {...nav} groups={groups} currentPath="/admin/courses-archive" />);
+    expect(screen.getByRole('link', { name: 'Products' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('does not mark the dashboard on panel pages that have no menu item', () => {
     render(<SidebarNav {...nav} currentPath="/admin/account" />);
 

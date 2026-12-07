@@ -1,0 +1,180 @@
+import { getCourse } from '@openeduro/courses';
+import { FileError, discardFile, requireReadyFile } from '@openeduro/files';
+import type { EventBus, TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
+import { Product, ProductBundleItem, ProductFile } from './entity';
+import { ProductError, isId } from './errors';
+import { PRODUCT_FILES_MAX } from './rules';
+import { productFiles, requireProduct, type ProductRow } from './rows';
+import {
+  BUNDLE_ITEMS_SCHEMA,
+  PRODUCT_FILE_NAME_SCHEMA,
+  PRODUCT_FILE_SCHEMA,
+  type BundleItemsInput,
+  type ProductFileInput,
+} from './schemas';
+
+/**
+ * File changes of one platform run one after another until their transactions end: counting a file's products
+ * before discarding it, and attaching it to a product, must never interleave.
+ */
+async function lockFiles({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `products-files:${tenantId}`,
+  ]);
+}
+
+/** The file product, locked; files belong to file products only (`wrong-kind`). */
+async function requireFileProduct(context: TenantContext, id: string): Promise<ProductRow> {
+  const product = await requireProduct(context, id, { lock: true });
+  if (product.kind !== 'file') throw new ProductError('wrong-kind');
+  return product;
+}
+
+/** The product's files in order, and the one with `fileId` (`not-found` when it has none). */
+async function filesWith(context: TenantContext, productId: string, fileId: string) {
+  const files = await productFiles(context, [productId]);
+  const file = isId(fileId) ? files.find((item) => item.fileId === fileId) : undefined;
+  if (!file) throw new ProductError('not-found');
+  return { files, file };
+}
+
+/**
+ * Adds a ready file uploaded for products at the end of the product's files, under its stored name unless named;
+ * adding it twice changes nothing.
+ */
+export async function addProductFile(
+  context: TenantContext,
+  productId: string,
+  input: ProductFileInput,
+): Promise<void> {
+  const data = PRODUCT_FILE_SCHEMA.parse(input);
+  await lockFiles(context);
+  const product = await requireFileProduct(context, productId);
+  const stored = await requireReadyFile(context, data.fileId, 'product').catch((error: unknown) => {
+    if (error instanceof FileError) throw new ProductError('invalid-file');
+    throw error;
+  });
+  const files = await productFiles(context, [product.id]);
+  if (files.some((file) => file.fileId === stored.id)) return;
+  if (files.length >= PRODUCT_FILES_MAX) throw new ProductError('too-many-files');
+  context.em.create(ProductFile, {
+    tenantId: context.tenantId,
+    product,
+    fileId: stored.id,
+    name: data.name ?? stored.name,
+    position: (files.at(-1)?.position ?? -1) + 1,
+  });
+  await context.em.flush();
+}
+
+/** Shows a product's file under another name. */
+export async function renameProductFile(
+  context: TenantContext,
+  productId: string,
+  fileId: string,
+  name: string,
+): Promise<void> {
+  const clean = PRODUCT_FILE_NAME_SCHEMA.parse(name);
+  const product = await requireFileProduct(context, productId);
+  const { file } = await filesWith(context, product.id, fileId);
+  file.name = clean;
+  await context.em.flush();
+}
+
+/** Moves a product's file to `index` in its order, clamped to the ends (the non-drag alternative of the list). */
+export async function moveProductFile(
+  context: TenantContext,
+  productId: string,
+  fileId: string,
+  index: number,
+): Promise<void> {
+  const target = z.number().int().parse(index);
+  const product = await requireFileProduct(context, productId);
+  const { files, file } = await filesWith(context, product.id, fileId);
+  const rest = files.filter((item) => item !== file);
+  const at = Math.min(Math.max(target, 0), rest.length);
+  [...rest.slice(0, at), file, ...rest.slice(at)].forEach((item, position) => {
+    item.position = position;
+  });
+  await context.em.flush();
+}
+
+/**
+ * Removes a file from the product; it is discarded when no other product uses it. An active product keeps at least
+ * one file (`not-ready`).
+ */
+export async function removeProductFile(
+  context: TenantContext,
+  events: EventBus,
+  productId: string,
+  fileId: string,
+): Promise<void> {
+  await lockFiles(context);
+  const product = await requireFileProduct(context, productId);
+  const files = await productFiles(context, [product.id]);
+  const removed = isId(fileId) ? files.find((file) => file.fileId === fileId) : undefined;
+  if (!removed) return;
+  if (product.status === 'active' && files.length === 1) throw new ProductError('not-ready');
+  const { em } = context;
+  em.remove(removed);
+  files
+    .filter((file) => file !== removed)
+    .forEach((file, position) => {
+      file.position = position;
+    });
+  await em.flush();
+  if ((await em.count(ProductFile, { fileId })) > 0) return;
+  await discardFile(context, events, fileId).catch((error: unknown) => {
+    // Already discarded or never there: nothing left to release.
+    if (!(error instanceof FileError && error.code === 'not-found')) throw error;
+  });
+}
+
+/** Whether `item` may be in `bundle`: a course of the platform, or a file product of it other than the bundle. */
+async function validItem(
+  context: TenantContext,
+  bundle: ProductRow,
+  { kind, refId }: { kind: 'course' | 'product'; refId: string },
+): Promise<boolean> {
+  if (kind === 'course') return (await getCourse(context, refId)) !== null;
+  if (refId === bundle.id) return false;
+  const product = await context.em.findOne(Product, { id: refId });
+  return product?.kind === 'file';
+}
+
+/** Replaces a bundle's items with 2–20 courses and file products of the platform, in order (`invalid-item`). */
+export async function setBundleItems(
+  context: TenantContext,
+  bundleId: string,
+  input: BundleItemsInput,
+): Promise<void> {
+  const items = BUNDLE_ITEMS_SCHEMA.parse(input);
+  const bundle = await requireProduct(context, bundleId, { lock: true });
+  if (bundle.kind !== 'bundle') throw new ProductError('wrong-kind');
+  for (const item of items) {
+    if (!(await validItem(context, bundle, item))) throw new ProductError('invalid-item');
+  }
+  const { em, tenantId } = context;
+  // Removed first: an item kept in the new list would otherwise meet itself in the unique key.
+  em.remove(await em.find(ProductBundleItem, { bundle: bundle.id }));
+  await em.flush();
+  items.forEach(({ kind, refId }, position) => {
+    em.create(ProductBundleItem, { tenantId, bundle, kind, refId, position });
+  });
+  await em.flush();
+}
+
+/** The bundles that hold a course or a product (for access through a bundle, ADR 0032). */
+export async function bundlesContaining(
+  { em }: TenantContext,
+  item: { kind: 'course' | 'product'; refId: string },
+): Promise<string[]> {
+  if (!isId(item.refId)) return [];
+  const rows = await em.find(
+    ProductBundleItem,
+    { kind: item.kind, refId: item.refId },
+    { fields: ['bundle'], orderBy: { bundle: 'asc' } },
+  );
+  return rows.map((row) => row.bundle.id);
+}

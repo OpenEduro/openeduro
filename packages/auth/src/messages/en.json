@@ -42,5 +42,13 @@
   "studentVerifyEmail": {
     "subject": "Confirm your email address",
     "text": "Hi {name},\n\nconfirm the email address of your account on {platform}:\n{url}\n\nIf it wasn't you, ignore this email."
+  },
+  "productWelcome": {
+    "subject": "You have access: {course}",
+    "text": "Hi {name},\n\nyou have access to “{course}” on {platform}. {access}\n\nSign in and download the files:\n{url}\n\n{linkNote}",
+    "accessLifetime": "Your access has no time limit.",
+    "accessUntil": "Your access lasts until {date}.",
+    "magicLinkNote": "The link works for 15 minutes. After that you can sign in with a link sent to this address or set a password.",
+    "loginNote": "Sign in with the same email address as usual."
   }
 }

@@ -92,6 +92,8 @@ export const PaymentOrderItem = defineEntity({
     refId: p.uuid(),
     title: p.string().length(200),
     amount: p.integer(),
+    /** Its place in the cart (ADR 0032). */
+    position: p.smallint().default(0),
   },
 });
 

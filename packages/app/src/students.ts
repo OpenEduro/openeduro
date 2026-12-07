@@ -5,6 +5,7 @@ import { withTenant } from '@openeduro/db';
 import { enrolStudent, getEnrolment, studentEnrolled } from '@openeduro/enrolments';
 import { getProfile } from '@openeduro/organization';
 import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
+import { productAccess, productAccessGranted } from '@openeduro/products';
 
 export interface StudentServices {
   auth: Auth;
@@ -66,6 +67,33 @@ export function studentWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefi
           courseTitle: course.title,
           accessUntil: enrolment.accessUntil,
           timeZone: timeZone ?? 'UTC',
+        });
+      }),
+    ],
+  });
+}
+
+/**
+ * Emails a student who got a product (PLAN 3 products: bought, given by hand or claimed free): its title and a sign-in
+ * link on the platform's address, where "Twoje produkty" has its files. Runs in the worker; a failed send is retried.
+ */
+export function productWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefinition {
+  return defineModule({
+    id: 'product-welcome',
+    version: '1.0.0',
+    dependsOn: ['organization', 'products'],
+    listens: [
+      on(productAccessGranted, 'job', async ({ accessId }, context) => {
+        const access = await productAccess(context, accessId);
+        if (!access) return;
+        const { timeZone } = await getProfile(context);
+        await auth().sendStudentWelcome({
+          organizationId: context.tenantId,
+          userId: access.userId,
+          courseTitle: access.title,
+          accessUntil: access.accessUntil,
+          timeZone: timeZone ?? 'UTC',
+          item: 'product',
         });
       }),
     ],
