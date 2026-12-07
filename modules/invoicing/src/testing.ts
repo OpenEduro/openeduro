@@ -20,8 +20,23 @@ export interface FakeRequest {
   body: unknown;
 }
 
-/** A forced answer for the next request: an HTTP status with a body, or no answer at all. */
-export type FakeFailure = { status: number; body?: unknown } | 'network';
+/**
+ * A forced answer for the next request: an HTTP status with a body, or no answer at all:
+ * - `refused`: the connection was refused, so the request never reached the service;
+ * - `network`: the connection failed for a reason fetch does not tell (it may have reached the service);
+ * - `lost`: the service handled the request, but its answer was lost (the connection was reset);
+ * - `timeout`: no answer in time (the service may have handled it).
+ */
+export type FakeFailure =
+  { status: number; body?: unknown } | 'network' | 'refused' | 'lost' | 'timeout';
+
+/** fetch's own errors: a TypeError whose cause carries the socket's code, or the timeout signal's DOMException. */
+function fetchFailure(code: string | null): Error {
+  return new TypeError(
+    'fetch failed',
+    code ? { cause: Object.assign(new Error(code), { code }) } : undefined,
+  );
+}
 
 interface FakeService {
   fetch(input: string, init?: RequestInit): Promise<Response>;
@@ -64,7 +79,15 @@ function fakeService(
     };
     requests.push(recorded);
     const failure = failures.shift();
-    if (failure === 'network') throw new TypeError('fetch failed');
+    if (failure === 'network') throw fetchFailure(null);
+    if (failure === 'refused') throw fetchFailure('ECONNREFUSED');
+    if (failure === 'timeout') {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    }
+    if (failure === 'lost') {
+      await route(recorded, url);
+      throw fetchFailure('ECONNRESET');
+    }
     if (failure) return json(failure.body ?? {}, failure.status);
     return route(recorded, url);
   }

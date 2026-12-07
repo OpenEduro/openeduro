@@ -64,6 +64,51 @@ const rejection = (promise: Promise<unknown>) =>
       error instanceof ProviderError ? { code: error.code, retryable: error.retryable } : error,
   );
 
+/** A refusal with whether the service may have handled the request all the same. */
+const doubt = (promise: Promise<unknown>) =>
+  promise.then(
+    () => null,
+    (error: unknown) =>
+      error instanceof ProviderError
+        ? { code: error.code, retryable: error.retryable, ambiguous: error.ambiguous }
+        : error,
+  );
+
+describe('an answer that never came', () => {
+  const credentials = { provider: 'infakt' as const, apiKey: 'infakt-key-123', sandbox: false };
+
+  it('tells a request that never left from one the service may have handled', async () => {
+    const fake = createFakeInfakt({ apiKey: 'infakt-key-123' });
+    const client = createInfaktClient({ fetch: fake.fetch });
+    const issue = () => doubt(client.issue(credentials, invoiceOf()));
+
+    // The connection was refused, or the service said it is busy: nothing was created.
+    fake.failNext('refused');
+    expect(await issue()).toEqual({ code: 'unreachable', retryable: true, ambiguous: false });
+    for (const status of [503, 429, 408]) {
+      fake.failNext({ status });
+      expect(await issue()).toEqual({ code: 'unreachable', retryable: true, ambiguous: false });
+    }
+    // The request may have reached the service: no answer in time, a reset, an unknown network failure, an error
+    // after it was handled.
+    for (const failure of ['lost', 'timeout', 'network'] as const) {
+      fake.failNext(failure);
+      expect(await issue()).toEqual({ code: 'unreachable', retryable: true, ambiguous: true });
+    }
+    for (const status of [500, 502, 504]) {
+      fake.failNext({ status });
+      expect(await issue()).toEqual({ code: 'unreachable', retryable: true, ambiguous: true });
+    }
+    // A read creates nothing: it is never in doubt.
+    fake.failNext('timeout');
+    expect(await doubt(client.poll(credentials, 'task-1', 'invoice'))).toEqual({
+      code: 'unreachable',
+      retryable: true,
+      ambiguous: false,
+    });
+  });
+});
+
 describe('Fakturownia', () => {
   const credentials = {
     provider: 'fakturownia' as const,
@@ -178,6 +223,18 @@ describe('Fakturownia', () => {
 
     expect(again).toEqual(first);
     expect(fake.invoices.size).toBe(1);
+  });
+
+  it('tries again later when the key is taken but its document is not found yet', async () => {
+    const { fake, client } = setup();
+    fake.failNext(
+      { status: 422, body: { code: 'error', message: { oid: ['- jest już zajęte'] } } },
+      { status: 200, body: [] },
+    );
+    expect(await rejection(client.issue(credentials, invoiceOf()))).toEqual({
+      code: 'unreachable',
+      retryable: true,
+    });
   });
 
   it('corrects an invoice line by line: gross before, after and the difference', async () => {

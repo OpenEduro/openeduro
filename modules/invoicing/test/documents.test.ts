@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { LockMode, type InferEntity } from '@mikro-orm/core';
 import { withTenant } from '@openeduro/db';
 import { createSecretBox, type EventBus, type TenantContext } from '@openeduro/platform';
 import { createTestDatabase, type TestDatabase } from '@openeduro/testing';
@@ -11,6 +12,7 @@ import {
   InvoicingVatRate,
   addVatRate,
   connectInvoicing,
+  createFakturowniaClient,
   disconnectInvoicing,
   documentQueued,
   exportInvoicing,
@@ -24,6 +26,7 @@ import {
   saveOrderBilling,
   type InvoicedOrder,
   type InvoicingDeps,
+  type TenantTransactions,
   type InvoicingSeller,
 } from '../src/index';
 import { FAKE_CONNECTIONS, createFakeInvoicing, type FakeInvoicing } from '../src/testing';
@@ -69,6 +72,11 @@ afterAll(async () => {
 
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
   withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+/** The platform's transactions, as the web opens them: a new one each time. */
+const transactions =
+  (tenantId: string): TenantTransactions =>
+  (work) =>
+    inTenant(tenantId, work);
 
 /** Runs the queued document jobs one by one, as the worker would (each in its own transaction). */
 async function runJobs(tenant: string, limit = 60): Promise<number> {
@@ -118,7 +126,7 @@ async function platformWith(
   order: InvoicedOrder = orderOf(),
 ) {
   const tenant = randomUUID();
-  await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS[connection]));
+  await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS[connection]);
   await inTenant(tenant, (ctx) => saveOrderBilling(ctx, order.id, COMPANY));
   return { tenant, order };
 }
@@ -211,7 +219,7 @@ describe('issuing a paid order’s document', () => {
       reason: 'no-connection',
     });
 
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.fakturownia));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
     const free = orderOf({ total: 0, items: [{ title: 'Lead magnet', amount: 0 }] });
     await inTenant(tenant, (ctx) => saveOrderBilling(ctx, free.id, COMPANY));
     expect(await invoice(tenant, free)).toEqual({ status: 'skipped', reason: 'free' });
@@ -322,7 +330,7 @@ describe('issuing a paid order’s document', () => {
   it('goes to the service connected when it is sent, if the platform switched meanwhile', async () => {
     const { tenant, order } = await platformWith();
     await invoice(tenant, order);
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.wfirma));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.wfirma);
     await runJobs(tenant, 1);
     expect((await documentsOf(tenant))[0]).toMatchObject({
       provider: 'wfirma',
@@ -757,5 +765,232 @@ describe('documents for the panel and the data export', () => {
       ],
     });
     expect(JSON.stringify(exported)).not.toContain(FAKE_CONNECTIONS.fakturownia.apiToken);
+  });
+});
+
+describe('each step at the service, outside any transaction', () => {
+  const MINUTE = 60_000;
+
+  /** Reads a document in a transaction of its own, which fails at once if another transaction holds its row. */
+  const unlocked = (tenant: string, id: string) =>
+    inTenant(tenant, ({ em }) =>
+      em.findOneOrFail(
+        InvoicingDocument,
+        { id },
+        { lockMode: LockMode.PESSIMISTIC_WRITE_OR_FAIL, refresh: true },
+      ),
+    );
+
+  /** Fakturownia, looking at the document whenever one of its requests matches. */
+  function watchFakturownia(tenant: string, id: string, matches: (path: string) => boolean) {
+    const seen: unknown[] = [];
+    deps = {
+      box,
+      clients: {
+        ...services.clients,
+        fakturownia: createFakturowniaClient({
+          fetch: async (input, init) => {
+            if (matches(new URL(input).pathname)) seen.push(await unlocked(tenant, id));
+            return services.fakturownia.fetch(input, init);
+          },
+        }),
+      },
+    };
+    return seen;
+  }
+
+  /** Changes a document as a cut-off or a parallel job would have left it. */
+  const leave = (
+    tenant: string,
+    id: string,
+    fields: Partial<InferEntity<typeof InvoicingDocument>>,
+  ) =>
+    inTenant(tenant, async ({ em }) => {
+      Object.assign(await em.findOneOrFail(InvoicingDocument, { id }), fields);
+      await em.flush();
+    });
+
+  const posts = (requests: { method: string; path: string }[], path: string) =>
+    requests.filter((request) => request.method === 'POST' && request.path === path).length;
+
+  it('claims the step before calling the service, and keeps the answer whatever the job’s own transaction does', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+    const seen = watchFakturownia(tenant, id, (path) => path === '/invoices.json');
+    queue = [];
+
+    // The worker's own transaction of the job rolls back after the step (e.g. the worker is cut off).
+    await expect(
+      inTenant(tenant, async (ctx) => {
+        await processDocument(ctx, deps, bus, id);
+        throw new Error('the worker was cut off');
+      }),
+    ).rejects.toThrow('cut off');
+
+    // The claim was committed before the request, and no transaction held the row meanwhile.
+    expect(seen).toEqual([
+      expect.objectContaining({ status: 'pending', attempts: 1, inFlightAt: expect.any(Date) }),
+    ]);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'issued',
+      number: '1/12/2026',
+      inFlightAt: null,
+    });
+  });
+
+  it('never creates an inFakt document twice: an answer in doubt asks the creator to check first', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    await invoice(tenant, order);
+    services.infakt.failNext('lost');
+    await runJobs(tenant);
+    const [doubtful] = await documentsOf(tenant);
+    expect(doubtful).toMatchObject({
+      status: 'failed',
+      errorCode: 'unconfirmed',
+      attempts: 1,
+      inFlightAt: null,
+      providerTask: null,
+    });
+    // inFakt did get it, but its answer was lost: it is not sent again on its own.
+    expect(services.infakt.tasks.size).toBe(1);
+    expect(posts(services.infakt.requests, '/api/v3/async/invoices.json')).toBe(1);
+
+    const id = doubtful?.id ?? '';
+    await expect(inTenant(tenant, (ctx) => retryDocument(ctx, bus, id))).rejects.toMatchObject({
+      code: 'confirmation-required',
+    });
+    expect(queue).toEqual([]);
+    // The creator checked inFakt and confirms: it is created again.
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, id, { confirmed: true }));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'issued', errorCode: null });
+    expect(posts(services.infakt.requests, '/api/v3/async/invoices.json')).toBe(2);
+  });
+
+  it('tries inFakt again on its own when the request never left', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    await invoice(tenant, order);
+    services.infakt.failNext('refused');
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'issued', attempts: 2 });
+    expect(services.infakt.tasks.size).toBe(1);
+  });
+
+  it('fails an inFakt document whose earlier try was cut off at the service, instead of creating it again', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    await invoice(tenant, order);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+    await leave(tenant, id, { attempts: 1, inFlightAt: new Date(Date.now() - 10 * MINUTE) });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'failed',
+      errorCode: 'unconfirmed',
+      inFlightAt: null,
+    });
+    expect(services.infakt.requests.filter((request) => request.method === 'POST')).toEqual([]);
+  });
+
+  it('sends a Fakturownia or wFirma document again after an answer in doubt, finding the one created', async () => {
+    const fakturownia = await platformWith('fakturownia');
+    await invoice(fakturownia.tenant, fakturownia.order);
+    services.fakturownia.failNext('lost');
+    await runJobs(fakturownia.tenant);
+    expect((await documentsOf(fakturownia.tenant))[0]).toMatchObject({
+      status: 'issued',
+      attempts: 2,
+    });
+    expect(services.fakturownia.invoices.size).toBe(1);
+
+    // A wFirma try cut off after the service created the document: the next job finds it by its key.
+    const wfirma = await platformWith('wfirma');
+    await invoice(wfirma.tenant, wfirma.order);
+    const [pending] = await documentsOf(wfirma.tenant);
+    await services.clients.wfirma.issue(FAKE_CONNECTIONS.wfirma, {
+      key: pending?.id ?? '',
+      kind: 'invoice',
+      currency: 'PLN',
+      sellDate: '2026-12-07',
+      buyer: { ...COMPANY, country: 'PL', email: 'marta@example.com' },
+      lines: [{ title: 'Pewność siebie', gross: 79_700 }],
+      vat: { code: '23', percentBasisPoints: 2_300, exemption: null },
+    });
+    await leave(wfirma.tenant, pending?.id ?? '', {
+      attempts: 1,
+      inFlightAt: new Date(Date.now() - 10 * MINUTE),
+    });
+    await runJobs(wfirma.tenant);
+    expect((await documentsOf(wfirma.tenant))[0]).toMatchObject({
+      status: 'issued',
+      number: 'FV 1/2026',
+    });
+    expect(services.wfirma.invoices.size).toBe(1);
+  });
+
+  it('leaves a step another job is doing at the service alone, and looks again later', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+    await leave(tenant, id, { attempts: 1, inFlightAt: new Date() });
+    const before = Date.now();
+    await runJobs(tenant, 1);
+    expect(posts(services.fakturownia.requests, '/invoices.json')).toBe(0);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(queue).toEqual([{ documentId: id, startAfter: expect.any(Date) }]);
+    expect(queue[0]?.startAfter?.getTime()).toBeGreaterThan(before + MINUTE);
+  });
+
+  it('marks the e-mail as sending before asking the service, so a parallel job never e-mails it twice', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await runJobs(tenant, 1);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+    const seen = watchFakturownia(tenant, id, (path) => path.endsWith('/send_by_email.json'));
+    await runJobs(tenant);
+    expect(seen).toEqual([
+      expect.objectContaining({
+        emailStatus: 'sending',
+        emailAttempts: 1,
+        inFlightAt: expect.any(Date),
+      }),
+    ]);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ emailStatus: 'sent', inFlightAt: null });
+
+    // Another job is sending it right now: nothing more is sent.
+    await leave(tenant, id, { emailStatus: 'sending', inFlightAt: new Date() });
+    queue = [{ documentId: id, startAfter: undefined }];
+    await runJobs(tenant, 1);
+    expect(services.fakturownia.emailed).toEqual([1]);
+    // A send cut off long ago is sent again.
+    await leave(tenant, id, { inFlightAt: new Date(Date.now() - 10 * MINUTE) });
+    queue = [{ documentId: id, startAfter: undefined }];
+    await runJobs(tenant);
+    expect(services.fakturownia.emailed).toEqual([1, 1]);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ emailStatus: 'sent', inFlightAt: null });
+  });
+
+  it('queues a failed document once however often “Ponów” is clicked at the same time', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    services.fakturownia.failNext({ status: 400 });
+    await runJobs(tenant);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = inTenant(tenant, async (ctx) => {
+      await retryDocument(ctx, bus, id);
+      await held;
+    });
+    while (queue.length === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+    const second = inTenant(tenant, (ctx) => retryDocument(ctx, bus, id));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    const [one, other] = await Promise.allSettled([first, second]);
+    expect(one.status).toBe('fulfilled');
+    expect(other).toMatchObject({ status: 'rejected', reason: { code: 'not-retryable' } });
+    expect(queue).toHaveLength(1);
   });
 });

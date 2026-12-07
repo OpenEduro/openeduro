@@ -12,6 +12,7 @@ import {
   InvoicingVatRate,
   addVatRate,
   connectInvoicing,
+  createFakturowniaClient,
   deleteVatRate,
   disconnectInvoicing,
   getInvoicingSettings,
@@ -20,6 +21,7 @@ import {
   saveInvoicingSettings,
   saveOrderBilling,
   type InvoicingDeps,
+  type TenantTransactions,
 } from '../src/index';
 import { FAKE_CONNECTIONS, createFakeInvoicing, type FakeInvoicing } from '../src/testing';
 
@@ -53,6 +55,11 @@ afterAll(async () => {
 
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
   withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+/** The platform's transactions, as the web opens them: a new one each time. */
+const transactions =
+  (tenantId: string): TenantTransactions =>
+  (work) =>
+    inTenant(tenantId, work);
 
 const codeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -75,7 +82,7 @@ describe('the invoicing service connection', () => {
 
   it('checks the keys with the service, then keeps them sealed and never shows them', async () => {
     const tenant = randomUUID();
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.fakturownia));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
 
     const settings = await inTenant(tenant, (ctx) => getInvoicingSettings(ctx));
     expect(settings.connection).toEqual({
@@ -99,21 +106,47 @@ describe('the invoicing service connection', () => {
     ).toEqual({ apiToken: FAKE_CONNECTIONS.fakturownia.apiToken });
   });
 
+  it('checks the keys with the service before any transaction is open, then saves them in a short one', async () => {
+    const tenant = randomUUID();
+    let open = 0;
+    const counted: TenantTransactions = async (work) => {
+      open += 1;
+      try {
+        return await inTenant(tenant, work);
+      } finally {
+        open -= 1;
+      }
+    };
+    const during: number[] = [];
+    const clients = {
+      ...services.clients,
+      fakturownia: createFakturowniaClient({
+        fetch: (input, init) => {
+          during.push(open);
+          return services.fakturownia.fetch(input, init);
+        },
+      }),
+    };
+    await connectInvoicing(counted, { box, clients }, FAKE_CONNECTIONS.fakturownia);
+    expect(during).toEqual([0]);
+    expect((await inTenant(tenant, (ctx) => getInvoicingSettings(ctx))).connection).toMatchObject({
+      provider: 'fakturownia',
+    });
+  });
+
   it('refuses keys the service does not accept, or when it does not answer, and keeps nothing', async () => {
     const tenant = randomUUID();
     expect(
       await codeOf(
-        inTenant(tenant, (ctx) =>
-          connectInvoicing(ctx, deps, {
-            ...FAKE_CONNECTIONS.fakturownia,
-            apiToken: 'wrong-token-1',
-          }),
-        ),
+        connectInvoicing(transactions(tenant), deps, {
+          ...FAKE_CONNECTIONS.fakturownia,
+          apiToken: 'wrong-token-1',
+        }),
       ),
     ).toEqual({ code: 'invalid-credentials', fields: [] });
     services.infakt.failNext('network');
     expect(
-      await codeOf(inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.infakt))),
+      await codeOf(connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.infakt)),
     ).toEqual({ code: 'unreachable', fields: [] });
     expect(await inTenant(tenant, ({ em }) => em.count(InvoicingConnection, {}))).toBe(0);
   });
@@ -122,21 +155,21 @@ describe('the invoicing service connection', () => {
     const tenant = randomUUID();
     expect(
       await codeOf(
-        inTenant(tenant, (ctx) =>
-          connectInvoicing(ctx, deps, { ...FAKE_CONNECTIONS.wfirma, secretKey: '', appKey: '' }),
-        ),
+        connectInvoicing(transactions(tenant), deps, {
+          ...FAKE_CONNECTIONS.wfirma,
+          secretKey: '',
+          appKey: '',
+        }),
       ),
     ).toEqual({ code: 'credentials-required', fields: ['secretKey', 'appKey'] });
 
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.wfirma));
-    await inTenant(tenant, (ctx) =>
-      connectInvoicing(ctx, deps, {
-        ...FAKE_CONNECTIONS.wfirma,
-        accessKey: '',
-        secretKey: '',
-        appKey: '',
-      }),
-    );
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.wfirma);
+    await connectInvoicing(transactions(tenant), deps, {
+      ...FAKE_CONNECTIONS.wfirma,
+      accessKey: '',
+      secretKey: '',
+      appKey: '',
+    });
     expect(services.wfirma.requests.at(-1)?.headers).toMatchObject({
       accesskey: FAKE_CONNECTIONS.wfirma.accessKey,
       secretkey: FAKE_CONNECTIONS.wfirma.secretKey,
@@ -146,14 +179,17 @@ describe('the invoicing service connection', () => {
     // Another service needs its own keys.
     expect(
       await codeOf(
-        inTenant(tenant, (ctx) =>
-          connectInvoicing(ctx, deps, { provider: 'infakt', apiKey: '', sandbox: true }),
-        ),
+        connectInvoicing(transactions(tenant), deps, {
+          provider: 'infakt',
+          apiKey: '',
+          sandbox: true,
+        }),
       ),
     ).toEqual({ code: 'credentials-required', fields: ['apiKey'] });
-    await inTenant(tenant, (ctx) =>
-      connectInvoicing(ctx, deps, { ...FAKE_CONNECTIONS.infakt, sandbox: true }),
-    );
+    await connectInvoicing(transactions(tenant), deps, {
+      ...FAKE_CONNECTIONS.infakt,
+      sandbox: true,
+    });
     expect((await inTenant(tenant, (ctx) => getInvoicingSettings(ctx))).connection).toMatchObject({
       provider: 'infakt',
       account: null,
@@ -163,20 +199,21 @@ describe('the invoicing service connection', () => {
 
   it('treats keys that no longer open (another ENCRYPTION_KEY) as missing', async () => {
     const tenant = randomUUID();
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.fakturownia));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
     const rotated = { ...deps, box: createSecretBox(randomBytes(32)) };
     expect(
       await codeOf(
-        inTenant(tenant, (ctx) =>
-          connectInvoicing(ctx, rotated, { ...FAKE_CONNECTIONS.fakturownia, apiToken: '' }),
-        ),
+        connectInvoicing(transactions(tenant), rotated, {
+          ...FAKE_CONNECTIONS.fakturownia,
+          apiToken: '',
+        }),
       ),
     ).toEqual({ code: 'credentials-required', fields: ['apiToken'] });
   });
 
   it('disconnects the service: its keys are deleted', async () => {
     const tenant = randomUUID();
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.infakt));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.infakt);
     await inTenant(tenant, (ctx) => disconnectInvoicing(ctx));
     expect((await inTenant(tenant, (ctx) => getInvoicingSettings(ctx))).connection).toBeNull();
     expect(await inTenant(tenant, ({ em }) => em.count(InvoicingConnection, {}))).toBe(0);
@@ -318,7 +355,7 @@ describe('the buyer’s billing data per order', () => {
 describe('tenant isolation', () => {
   it('never shows one platform’s invoicing data to another', async () => {
     const tenant = randomUUID();
-    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.fakturownia));
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
     expect(
       (await inTenant(randomUUID(), (ctx) => getInvoicingSettings(ctx))).connection,
     ).toBeNull();
