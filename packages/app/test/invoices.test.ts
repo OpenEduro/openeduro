@@ -16,7 +16,6 @@ import {
   connectInvoicing,
   documentQueued,
   invoicingModule,
-  saveOrderBilling,
   type BillingInput,
   type InvoicingDeps,
 } from '@openeduro/invoicing';
@@ -50,6 +49,7 @@ import {
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { saleItems } from '../src/catalog';
+import { checkoutBillingOffer, saveCheckoutBilling } from '../src/checkout-billing';
 import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
 import { paidOrdersCsv, salesRecord, startOfLocalDay } from '../src/sales-records';
@@ -182,7 +182,7 @@ async function buy(
       installments: 1,
       returnUrl: RETURN,
     });
-    if (billing) await saveOrderBilling(ctx, checkout.orderId, billing);
+    if (billing) await saveCheckoutBilling(ctx, checkout.orderId, billing);
     return checkout;
   });
   const paid = stripe.pay(started.checkoutSessionId);
@@ -289,6 +289,38 @@ describe('invoices from orders (PLAN 3 invoicing, ADR 0033)', () => {
       await runJob(tenantId, 'invoice-issuing', event.name, { orderId: randomUUID() });
     }
     expect(emitted).toEqual([]);
+  });
+});
+
+describe('the checkout’s billing data (PLAN 3 invoicing, ADR 0033)', () => {
+  it('offers and keeps billing data as invoicing decides for the platform’s seller', async () => {
+    const { tenantId } = await invoicingPlatform();
+    const offer = (tenant: string) => inTenant(tenant, (ctx) => checkoutBillingOffer(ctx));
+    const save = (tenant: string, billing: BillingInput) =>
+      inTenant(tenant, (ctx) => saveCheckoutBilling(ctx, randomUUID(), billing));
+    expect(await offer(tenantId)).toEqual({ documents: 'invoice', vatPercent: 23 });
+    expect(await save(tenantId, COMPANY)).toEqual({ status: 'saved' });
+
+    // An unregistered seller issues bills, to persons only.
+    await inTenant(tenantId, (ctx) =>
+      saveSeller(ctx, {
+        kind: 'private',
+        name: 'Anna Nowak',
+        street: 'Długa 1',
+        postalCode: '00-950',
+        city: 'Warszawa',
+      }),
+    );
+    expect(await offer(tenantId)).toEqual({ documents: 'bill', vatPercent: null });
+    await expect(save(tenantId, COMPANY)).rejects.toMatchObject({ code: 'person-only' });
+
+    // No service connected: nothing is offered, nothing kept.
+    const unconnected = await invoicingPlatform({ connect: false });
+    expect(await offer(unconnected.tenantId)).toEqual({ documents: null, vatPercent: 23 });
+    expect(await save(unconnected.tenantId, COMPANY)).toEqual({
+      status: 'skipped',
+      reason: 'no-connection',
+    });
   });
 });
 
