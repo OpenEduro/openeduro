@@ -339,7 +339,9 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
     await paidAt(tenantId, nextQuarter.orderId, '2026-12-31T23:30:00Z');
     const euro = await buy(tenantId, euroCourse);
     await paidAt(tenantId, euro.orderId, '2026-12-01T10:00:00Z');
-    await buy(tenantId, courseId).then(() => undefined); // paid now, in another quarter
+    // The quarter before.
+    const earlier = await buy(tenantId, courseId);
+    await paidAt(tenantId, earlier.orderId, '2026-09-15T10:00:00Z');
 
     expect(await inTenant(tenantId, (ctx) => salesRecord(ctx, { year: 2026, quarter: 4 }))).toEqual(
       {
