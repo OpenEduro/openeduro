@@ -34,6 +34,7 @@ Manual checks for PLAN item 3 "Invoicing" (ADR 0033): the invoice data, VAT rate
 4. Repeat with inFakt (sandbox) and with wFirma (all four keys); for wFirma try a wrong application key.
 5. Press "Odłącz" and confirm.
 6. Look at the dashboard's setup list before and after connecting.
+7. With the keyboard only: press "Połącz" with no service chosen; connect a service; then disconnect it. Type a key for wFirma, switch to Fakturownia and back.
 
 **Expected result:**
 
@@ -43,6 +44,7 @@ Manual checks for PLAN item 3 "Invoicing" (ADR 0033): the invoice data, VAT rate
 - (4) Each service connects with its real keys; wrong keys are refused.
 - (5) The section shows no service; nothing is issued for new orders.
 - (6) "Podłącz program do faktur" is listed until a service is connected.
+- (7) The focus goes to the first service's card and a screen reader reads "Wybierz program do faktur." with it; after connecting it is on "Zmień dane dostępu"; after disconnecting on the heading "Program do faktur". The form's "Połącz" sits in the sticky save bar with "Anuluj". Keys typed for wFirma are gone after switching; the browser offers no saved password for a key field.
 
 ## TC-3-INV-03 — An invoice for a company
 
@@ -133,9 +135,10 @@ Manual checks for PLAN item 3 "Invoicing" (ADR 0033): the invoice data, VAT rate
 
 **Expected result:**
 
-- (1) Every paid order with its date, buyer, billing data, items, total, refunds, currency and document number; a buyer name starting with `=` is shown as text.
+- (1) Every paid order with its date, buyer, billing data, items, total, refunds, currency and document number; a buyer name starting with `=` is shown as text. The page stays where it is and "Pobieranie rozpoczęte." is announced.
 - (2) The range is refused under its fields.
 - (3) The export has an `invoicing` part with documents and billing data, and no service keys.
+- A period with more than 10 000 paid orders (a large test platform) is refused under "Do" with the most one file takes; without the owner's or an admin's role the route refuses the file and the form says so above it.
 
 ## TC-3-INV-09 — EN and screen readers
 
@@ -147,4 +150,24 @@ Manual checks for PLAN item 3 "Invoicing" (ADR 0033): the invoice data, VAT rate
 **Expected result:**
 
 - (1) All labels, hints and errors are in English.
-- (2) Radio groups announce their names and choices; table headers are read with their cells; status changes ("Wystawiona", "Nie wystawiono") are readable.
+- (2) Radio groups announce their names and choices; the documents table is announced by its caption, each row by its order number; status changes ("Wystawiona", "Nie wystawiono") are readable. Changing the status filter keeps the chosen status while the list loads.
+
+## TC-3-INV-10 — A document the service may have created (inFakt)
+
+**Mockup:** none (deviation, ADR 0033)
+
+**Preconditions:** inFakt (sandbox) connected; a way to cut the connection while a document is created (e.g. a firewall rule or a proxy that drops inFakt's answer).
+
+**Steps:**
+
+1. Buy as a company and cut the connection while the invoice is created; filter the documents by "Nie wystawiono".
+2. Press "Ponów"; press "Ponów" in the dialog without ticking the box; then "Anuluj".
+3. Check in inFakt that the invoice is not there; press "Ponów", tick "Sprawdzono w inFakt: tego dokumentu tam nie ma", press "Ponów".
+4. Connect another inFakt account (or switch sandbox off) and retry a document sent to the first one.
+
+**Expected result:**
+
+- (1) "Nie wystawiono" with "Nie wiadomo, czy serwis do faktur utworzył dokument…"; nothing is sent again on its own.
+- (2) A dialog asks to check in inFakt first; the box is refused with its error and gets the focus; "Anuluj" returns the focus to the row's "Ponów".
+- (3) A snackbar "Ponowiono…", the focus on the heading "Dokumenty"; the invoice is issued once.
+- (4) The reason says the service is connected to another account; for Fakturownia and wFirma the document's account is named.
