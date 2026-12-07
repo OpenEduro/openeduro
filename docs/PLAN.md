@@ -209,8 +209,9 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [x] **Products module** (ADR 0032). Ebook/file and bundle; free products with a lead-magnet flag (price 0).
   - Developer's decisions (ADR 0032): subscription products come with the community module (Phase 6) and consultation packages with bookings (Phase 5); one creator panel "Produkty" for courses and products; one cart for everything, kept in the browser and priced by the server; no minimum or maximum price of the app's own, installments for products too; free products with an optional email confirmation (double opt-in).
 - [ ] **Coupons**, and the **"Dodaj do koszyka teraz"** offers under the checkout summary: at most 2 offers, added to the same payment.
-- [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
+- [x] **Invoicing** (ADR 0033). Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
   - A private seller (unregistered activity, 1.6b) issues receipts (rachunki) instead of invoices and keeps a simple sales record; the panel warns before the revenue limit is reached.
+  - Developer's decisions (ADR 0033): documents are issued by the creator's own invoicing service (Fakturownia, inFakt or wFirma; it numbers them and sends them to KSeF), never by OpenEduro; nothing is issued without a connected service (a CSV of paid orders instead); VAT rates 23/8/5/0/zw plus the platform's own; corrections on every refund; the sales record without a revenue-limit warning (the limit changes every year).
 - [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
 - [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail` (with students in the panel search and the CSV student import, from 2.3).
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
