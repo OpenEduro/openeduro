@@ -31,7 +31,7 @@ PLAN 2.3c gives lessons their content: text lessons consist of it, video and aud
 
 **Isolation in the student area** (ADR 0026's condition for custom CSS): the content's `div.oe-page` sits in a wrapper with `contain: paint`, which the creator's CSS cannot reach (it is scoped inside `.oe-page`), so the creator's `position: fixed` cannot cover the student area, and the student header is drawn above it. The wrapper's few pixels of padding keep focus rings at the content's edge visible. The content's headings default to a scale below the lesson's title (h2 20px down to 16px), set only through the variable the base look sizes headings with, so the creator's own sizes win; the lesson editor's preview uses the same scale.
 
-**Onboarding** (ADR 0014): an optional step "Pierwszy kurs" after the invoice data offers a video course (the video template) or an empty course, with a name of 3–120 characters; the course address comes from the name. The end screen opens the created course. The certificate course and the student import wait for their phases.
+**Onboarding** (ADR 0014): an optional step "Pierwszy kurs" after the invoice data and "Płatności" (ADR 0030) offers a video course (the video template) or an empty course, with a name of 3–120 characters; the course address comes from the name. The end screen opens the created course. The certificate course and the student import wait for their phases.
 
 ## Alternatives considered
 
