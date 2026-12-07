@@ -64,6 +64,15 @@ async function inContent<T>(
   }
 }
 
+/**
+ * A save of another shape than the schema's is refused like a document the module refuses: the autosave would only
+ * send the same again, so it keeps it no more (`builder-autosave`), unlike a generic failure it retries.
+ */
+const INVALID_SAVE: ContentActionResult<never> = {
+  ok: false,
+  failure: { kind: 'refused', refusal: 'invalidDocument' },
+};
+
 /** The editor's autosave: the document with the revision the editor loaded, checked by the courses module. */
 export async function saveLessonContentAction(
   lessonId: unknown,
@@ -72,8 +81,9 @@ export async function saveLessonContentAction(
 ): Promise<ContentActionResult<{ revision: number; savedAt: string }>> {
   const tenantId = await managedPlatform();
   const id = ID.safeParse(lessonId);
+  if (!tenantId || !id.success) return UNEXPECTED;
   const input = SAVE_LESSON_CONTENT_SCHEMA.safeParse({ revision, document });
-  if (!tenantId || !id.success || !input.success) return UNEXPECTED;
+  if (!input.success) return INVALID_SAVE;
   return inContent(tenantId, async (context) => {
     const saved = await saveLessonContent(context, id.data, input.data);
     return { revision: saved.revision, savedAt: saved.savedAt.toISOString() };
