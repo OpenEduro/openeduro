@@ -57,6 +57,7 @@ import {
   paidOrdersCsv,
   salesRecord,
   salesRecordCsv,
+  sellerSalesRecord,
   startOfLocalDay,
   type PaidOrdersCsv,
 } from '../src/sales-records';
@@ -467,7 +468,7 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
     ).rejects.toThrow();
   });
 
-  it('writes the sales record as CSV for a seller outside VAT registration only, safe for spreadsheets', async () => {
+  it('reads and writes the sales record as CSV for a seller outside VAT registration only, safe for spreadsheets', async () => {
     const { tenantId, courseId } = await invoicingPlatform({ connect: false });
     const headers = {
       currency: 'Waluta',
@@ -477,8 +478,10 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
     };
     const quarter = { year: 2026, quarter: 4 };
     const csvOf = () => inTenant(tenantId, (ctx) => salesRecordCsv(ctx, quarter, { headers }));
+    const recordOf = () => inTenant(tenantId, (ctx) => sellerSalesRecord(ctx, quarter));
     // A company does its books in its invoicing service: it keeps no sales record.
     expect(await csvOf()).toEqual({ status: 'not-available' });
+    expect(await recordOf()).toBeNull();
 
     await inTenant(tenantId, (ctx) =>
       saveSeller(ctx, {
@@ -502,6 +505,17 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
         '',
       ].join('\r\n')}`,
     });
+    // The settings show the same record, read for this seller only.
+    expect((await recordOf())?.currencies).toEqual([
+      {
+        currency: 'PLN',
+        days: [
+          { date: '2026-10-01', amount: 49_700, total: 49_700 },
+          { date: '2026-11-15', amount: 49_700, total: 99_400 },
+        ],
+        total: 99_400,
+      },
+    ]);
   });
 
   it('exports the paid orders of a period as CSV, with billing data and documents, safe for spreadsheets', async () => {
