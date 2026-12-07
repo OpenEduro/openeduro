@@ -2,7 +2,7 @@ import { FileError, discardFile, requireReadyFile } from '@openeduro/files';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { VideoError, discardVideo, requireVideo } from '@openeduro/video';
 import type { LessonRow } from './courses';
-import { CourseLesson, CourseLessonFile } from './entity';
+import { CourseLesson, CourseLessonFile, CourseLessonImage } from './entity';
 import { CourseError, assertId } from './errors';
 import { LESSON_FILES_MAX } from './rules';
 
@@ -66,27 +66,33 @@ export async function lessonMedia(context: TenantContext, lesson: LessonRow): Pr
   };
 }
 
-/** The media of `lessons`, collected before they are deleted (their files' rows go with them). */
+/** The images of the lessons' content (ADR 0031). */
+export const imagesOf = ({ em }: TenantContext, lessonIds: readonly string[]) =>
+  lessonIds.length === 0
+    ? Promise.resolve([])
+    : em.find(CourseLessonImage, { lesson: { $in: [...lessonIds] } }, { orderBy: { id: 'asc' } });
+
+/** The media of `lessons`, collected before they are deleted (their files' and images' rows go with them). */
 export async function mediaOf(
   context: TenantContext,
   lessons: readonly LessonRow[],
 ): Promise<Released> {
-  const files = await filesOf(
-    context,
-    lessons.map((lesson) => lesson.id),
-  );
+  const ids = lessons.map((lesson) => lesson.id);
+  const files = await filesOf(context, ids);
+  const images = await imagesOf(context, ids);
   return {
     videoIds: lessons.flatMap((lesson) => (lesson.videoId ? [lesson.videoId] : [])),
     fileIds: [
       ...lessons.flatMap((lesson) => (lesson.audioFileId ? [lesson.audioFileId] : [])),
       ...files.map((file) => file.fileId),
+      ...images.map((image) => image.fileId),
     ],
   };
 }
 
 /**
  * Discards the media no lesson uses any more. A copy of a course shares its media, so the last lesson that uses a
- * video or file takes it with it. Call it after the lessons' changes are flushed.
+ * video, file or image takes it with it. Call it after the lessons' changes are flushed.
  */
 export async function releaseMedia(
   context: TenantContext,
@@ -106,7 +112,8 @@ export async function releaseMedia(
   for (const fileId of new Set(fileIds)) {
     const used =
       (await em.count(CourseLesson, { audioFileId: fileId })) +
-      (await em.count(CourseLessonFile, { fileId }));
+      (await em.count(CourseLessonFile, { fileId })) +
+      (await em.count(CourseLessonImage, { fileId }));
     if (used > 0) continue;
     await discardFile(context, events, fileId).catch((error: unknown) => {
       if (!(error instanceof FileError && error.code === 'not-found')) throw error;

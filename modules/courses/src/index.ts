@@ -12,6 +12,7 @@ export {
   updateCourseSettings,
   type CourseDetail,
   type ExportedCourse,
+  type ExportedLesson,
   type CourseSummary,
   type LessonSummary,
   type ModuleDetail,
