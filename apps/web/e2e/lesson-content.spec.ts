@@ -237,3 +237,41 @@ test('stops saving when the content changed in another tab, and loads it again',
     'Z pierwszej karty',
   );
 });
+
+test('asks before leaving a change it cannot save, and leaves without it', async ({ page }) => {
+  const courseId = await newCourse(page, `Odmowa ${run}`, `odmowa-${run}`);
+  await addModule(page, 'Moduł');
+  const lessonId = await addLesson(page, 'Moduł', 'Lekcja z odmową', 'Tekst');
+  const url = `/admin/courses/${courseId}/lessons/${lessonId}/content`;
+  await page.goto(url);
+  await hydrated(page.getByTestId('drawer-item:Heading').getByTitle('Wstaw: Nagłówek'));
+  await insert(page, 'Heading', 'Nagłówek');
+  const text = page
+    .getByRole('tabpanel', { name: 'Treść' })
+    .getByRole('textbox', { name: 'Tekst' });
+  await text.fill('Zapisany nagłówek');
+  await expect(contentSaveState(page)).toHaveText(/^Zapisano/);
+
+  // A heading longer than a document allows is refused, and says why.
+  await text.fill('x'.repeat(2001));
+  await expect(page.getByText(/^Tej zmiany nie da się zapisać/)).toBeVisible();
+
+  const close = page.getByRole('button', { name: 'Zamknij i wróć: Lekcja' });
+  await close.click();
+  const ask = page.getByRole('dialog', { name: 'Wyjść bez zapisu?' });
+  await expect(ask).toContainText('Ostatniej zmiany nie da się zapisać, więc nie trafi do lekcji.');
+  const stay = ask.getByRole('button', { name: 'Zostań w edytorze' }).first();
+  await expect(stay).toBeFocused();
+  await stay.click();
+  await expect(ask).toHaveCount(0);
+  await expect(page).toHaveURL(CONTENT_URL);
+
+  await close.click();
+  await ask.getByRole('button', { name: 'Wyjdź bez zapisu' }).click();
+  await expect(page).toHaveURL(LESSON_EDITOR_URL);
+  // The content saved before the refused change stays.
+  await page.goto(url);
+  await expect(builderPreview(page).getByRole('heading', { level: 2 })).toHaveText(
+    'Zapisany nagłówek',
+  );
+});

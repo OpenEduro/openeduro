@@ -892,6 +892,12 @@
         "title": "The lesson content changed elsewhere",
         "short": "Changed elsewhere",
         "reload": "Load again"
+      },
+      "leaveUnsaved": {
+        "title": "Leave without saving?",
+        "description": "The last change can't be saved, so it won't reach the lesson. The content saved before stays.",
+        "leave": "Leave without saving",
+        "stay": "Stay in the editor"
       }
     },
     "settings": {

@@ -25,7 +25,7 @@ export interface Autosave<D> {
   /** The document as it is cannot be saved: leaving loses only what the server refuses anyway. */
   refused: () => boolean;
   change: (data: D) => void;
-  /** Saves at once what is not saved yet; true when nothing is left unsaved. */
+  /** Saves at once what is not saved yet, and what changes meanwhile; true when nothing is left unsaved. */
   flush: () => Promise<boolean>;
   /** The editor is left on purpose (loaded again): the browser does not ask first. */
   leave: () => void;
@@ -111,6 +111,7 @@ export function useAutosave<D>({
     [send, arrived, setRefusal],
   );
 
+  /** Sends the latest change once the save on its way has answered; true when it (or nothing to send) succeeded. */
   const save = useCallback(async (): Promise<boolean> => {
     if (stopped.current) return false;
     if (running.current) {
@@ -130,8 +131,7 @@ export function useAutosave<D>({
         running.current = null;
       });
     running.current = request;
-    const saved = await request;
-    return saved && latest.current === null;
+    return request;
   }, [sendOnce]);
 
   const change = useCallback(
@@ -148,7 +148,11 @@ export function useAutosave<D>({
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current);
-    return save();
+    // A change made while a save is on its way is sent right after it, until nothing is left or a save fails.
+    while (await save()) {
+      if (latest.current === null) return true;
+    }
+    return false;
   }, [save]);
 
   // Leaving with changes not saved yet: the browser asks first.
@@ -174,4 +178,24 @@ export function useAutosave<D>({
       leaving.current = true;
     },
   };
+}
+
+/** What the editor's X does once the autosave sent what it could. */
+export type CloseChoice = 'leave' | 'confirm' | 'stay';
+
+/**
+ * X leaves once everything is saved and nothing waits. While a save failed or a change waits, the editor stays, as
+ * leaving would lose it. When the last change was refused, leaving drops it: the creator is asked first.
+ */
+export function closeChoice({
+  saved,
+  pending,
+  refused,
+}: {
+  saved: boolean;
+  pending: boolean;
+  refused: boolean;
+}): CloseChoice {
+  if (refused) return 'confirm';
+  return saved && !pending ? 'leave' : 'stay';
 }

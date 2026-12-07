@@ -892,6 +892,12 @@
         "title": "Treść lekcji zmieniła się w innym miejscu",
         "short": "Zmieniona gdzie indziej",
         "reload": "Wczytaj ponownie"
+      },
+      "leaveUnsaved": {
+        "title": "Wyjść bez zapisu?",
+        "description": "Ostatniej zmiany nie da się zapisać, więc nie trafi do lekcji. Treść zapisana wcześniej zostaje.",
+        "leave": "Wyjdź bez zapisu",
+        "stay": "Zostań w edytorze"
       }
     },
     "settings": {

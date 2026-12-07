@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { validateDocument } from '@openeduro/page-document/document';
 import {
+  closeChoice,
   useAutosave,
   type Autosave,
   type SaveAnswer,
@@ -71,15 +72,26 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
     if (autosave.state === 'refused' && autosave.refusal) announce(refusals(autosave.refusal));
   }, [autosave.state, autosave.refusal, announce, t, refusals]);
 
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+
+  function leave() {
+    autosave.leave();
+    router.push(closePath);
+    router.refresh();
+  }
+
   async function close() {
-    // Unsaved changes keep the editor open: leaving would lose them. A refused document cannot be saved as it is,
-    // and says why: leaving is then the creator's choice.
-    if ((await autosave.flush()) || autosave.refused()) {
-      router.push(closePath);
-      router.refresh();
-    } else {
-      announce(t('closeFailed'));
-    }
+    // Unsaved changes keep the editor open: leaving would lose them. A refused change cannot be saved as it is, and
+    // says why: leaving without it is the creator's choice, asked first.
+    const saved = await autosave.flush();
+    const choice = closeChoice({
+      saved,
+      pending: autosave.pending(),
+      refused: autosave.refused(),
+    });
+    if (choice === 'leave') leave();
+    else if (choice === 'confirm') setConfirmingLeave(true);
+    else announce(t('closeFailed'));
   }
 
   const troubled =
@@ -111,6 +123,23 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
       <Button size="icon" variant="ghost" aria-label={t('close')} onClick={() => void close()}>
         <X aria-hidden="true" />
       </Button>
+      <Dialog
+        open={confirmingLeave}
+        onOpenChange={setConfirmingLeave}
+        title={t('leaveUnsaved.title')}
+        description={t('leaveUnsaved.description')}
+        closeLabel={t('leaveUnsaved.stay')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmingLeave(false)}>
+              {t('leaveUnsaved.stay')}
+            </Button>
+            <Button variant="destructive" onClick={leave}>
+              {t('leaveUnsaved.leave')}
+            </Button>
+          </>
+        }
+      />
       <Dialog
         open={autosave.state === 'conflict'}
         onOpenChange={() => undefined}
