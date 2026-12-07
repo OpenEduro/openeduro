@@ -6,6 +6,13 @@ const freshPort = Number(process.env.E2E_FRESH_PORT ?? 3101);
 const bunnyPort = Number(process.env.E2E_BUNNY_PORT ?? 3102);
 // Stripe's API for payments (e2e/stubs/stripe.ts); local.sh points STRIPE_API_URL at it, with test keys only.
 const stripePort = Number(process.env.E2E_STRIPE_PORT ?? 3103);
+// The invoicing services' APIs (e2e/stubs/invoicing.ts, ADR 0033); local.sh points FAKTUROWNIA_API_URL,
+// INFAKT_API_URL and WFIRMA_API_URL at them.
+const invoicingPorts = {
+  fakturownia: Number(process.env.E2E_FAKTUROWNIA_PORT ?? 3104),
+  infakt: Number(process.env.E2E_INFAKT_PORT ?? 3105),
+  wfirma: Number(process.env.E2E_WFIRMA_PORT ?? 3106),
+};
 // Set by scripts/ci/local.sh: an empty database for the specs in e2e/fresh-install (ADR 0014).
 const freshDatabaseUrl = process.env.E2E_FRESH_DATABASE_URL;
 
@@ -35,5 +42,9 @@ export default definePlaywrightConfig({
   extraServers: [
     { command: 'pnpm exec tsx e2e/stubs/bunny.ts', url: `http://localhost:${bunnyPort}/health` },
     { command: 'pnpm exec tsx e2e/stubs/stripe.ts', url: `http://localhost:${stripePort}/health` },
+    ...Object.entries(invoicingPorts).map(([service, servicePort]) => ({
+      command: `pnpm exec tsx e2e/stubs/invoicing.ts ${service}`,
+      url: `http://localhost:${servicePort}/health`,
+    })),
   ],
 });

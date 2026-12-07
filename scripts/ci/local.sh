@@ -74,6 +74,10 @@ export STRIPE_API_URL="http://localhost:${E2E_STRIPE_PORT:-3103}"
 export STRIPE_SECRET_KEY="sk_test_e2e"
 export STRIPE_PUBLISHABLE_KEY="pk_test_e2e"
 export STRIPE_WEBHOOK_SECRET="whsec_e2e"
+# The invoicing services' APIs are the e2e stubs (apps/web/e2e/stubs/invoicing.ts), started by Playwright (ADR 0033).
+export FAKTUROWNIA_API_URL="http://localhost:${E2E_FAKTUROWNIA_PORT:-3104}"
+export INFAKT_API_URL="http://localhost:${E2E_INFAKT_PORT:-3105}"
+export WFIRMA_API_URL="http://localhost:${E2E_WFIRMA_PORT:-3106}"
 # Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.
 export S3_ENDPOINT="http://localhost:${S3_PORT:-8333}"
 export S3_REGION="us-east-1"
