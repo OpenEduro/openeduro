@@ -18,6 +18,7 @@ import {
   multipartPartCount,
   type FilePurpose,
   type FileStatus,
+  type ImagePurpose,
 } from './rules';
 import type { FileStorage, StoredPart, UploadTarget } from './storage';
 
@@ -187,16 +188,18 @@ async function refuse(context: TenantContext, storage: FileStorage, file: FileRo
 /** An image's size is in its first bytes; a JPEG's frame can follow large EXIF and colour profile segments. */
 const IMAGE_HEADER_BYTES = 1024 * 1024;
 
-/** A logo is at least 256 px a side; a page's image at most 20,000 px a side and 50 million pixels. */
+/** A logo is at least 256 px a side; a page's or lesson's image at most 20,000 px a side and 50 million pixels. */
 const fitsPurpose = (purpose: string, { width, height }: { width: number; height: number }) =>
   purpose === 'logo'
     ? Math.min(width, height) >= LOGO_MIN_PIXELS
     : Math.max(width, height) <= IMAGE_MAX_PIXELS && width * height <= IMAGE_MAX_AREA;
 
+const IMAGE_PURPOSES: readonly string[] = ['image', 'lesson-image'] satisfies ImagePurpose[];
+
 /**
  * Completes an upload: joins the parts of a multipart upload, checks that storage has the announced size and, for a
- * logo, that it is a PNG or a safe SVG of at least 256×256 px; for a page's image, a JPEG, PNG or WebP of at most
- * 20,000 px a side. Images keep their size. A refused file is deleted.
+ * logo, that it is a PNG or a safe SVG of at least 256×256 px; for a page's or lesson's image, a JPEG, PNG or WebP of
+ * at most 20,000 px a side. Images keep their size. A refused file is deleted.
  */
 export async function completeUpload(
   context: TenantContext,
@@ -221,8 +224,8 @@ export async function completeUpload(
   const stored = await storage.stat(checkedKey);
   if (!stored) throw new FileError('not-uploaded');
   if (stored.size !== file.size) return refuse(context, storage, file);
-  if (file.purpose === 'logo' || file.purpose === 'image') {
-    // A logo may be an SVG, checked for scripts in all of it; a page image's size is in its first bytes.
+  if (file.purpose === 'logo' || IMAGE_PURPOSES.includes(file.purpose)) {
+    // A logo may be an SVG, checked for scripts in all of it; an image's size is in its first bytes.
     const read = file.purpose === 'logo' ? file.size : Math.min(file.size, IMAGE_HEADER_BYTES);
     const image = inspectImage(file.contentType, await storage.readStart(checkedKey, read));
     if (!image || !fitsPurpose(file.purpose, image)) return refuse(context, storage, file);
@@ -313,18 +316,20 @@ export async function requireReadyFile(
 }
 
 /**
- * The ready page images among `ids`, with their sizes; any other id (another purpose, not ready, not a UUID, another
- * platform's) is left out. For the pages module, which shows them (ADR 0027).
+ * The ready images of `purpose` among `ids`, with their sizes; any other id (another purpose, not ready, not a UUID,
+ * another platform's) is left out. For the modules that show them: pages (`image`, ADR 0027) and lessons
+ * (`lesson-image`, PLAN 2.3c).
  */
 export async function readyImages(
   context: TenantContext,
   ids: readonly string[],
+  purpose: ImagePurpose = 'image',
 ): Promise<FileSummary[]> {
   const valid = [...new Set(ids)].filter((id) => z.uuid().safeParse(id).success);
   if (valid.length === 0) return [];
   const files = await context.em.find(
     StoredFile,
-    { id: { $in: valid }, purpose: 'image', status: 'ready' },
+    { id: { $in: valid }, purpose, status: 'ready' },
     { orderBy: { id: 'asc' } },
   );
   return files.map(summary);
@@ -332,7 +337,8 @@ export async function readyImages(
 
 /**
  * A ready page image's content, to serve on public pages (ADR 0027): its bytes from storage, size and type. Null for
- * any other file. Page images are public by design: whoever has the page has their ids.
+ * any other file, a lesson's image included (PLAN 2.3c). Page images are public by design: whoever has the page has
+ * their ids.
  */
 export async function openImage(
   context: TenantContext,
