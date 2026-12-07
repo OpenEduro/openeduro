@@ -55,6 +55,7 @@ export { coursesModule } from './module';
 export {
   COURSE_SETTINGS_SCHEMA,
   DELETE_MODULE_SCHEMA,
+  FIRST_COURSE_SCHEMA,
   LESSON_SCHEMA,
   MODULE_SCHEMA,
   NEW_COURSE_SCHEMA,
@@ -62,6 +63,7 @@ export {
   SAVE_LESSON_CONTENT_SCHEMA,
   type CourseSettingsInput,
   type DeleteModuleInput,
+  type FirstCourseInput,
   type LessonInput,
   type LessonPlace,
   type ModuleInput,

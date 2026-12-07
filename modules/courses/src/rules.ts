@@ -119,6 +119,13 @@ export function numberedCourseSlug(slug: string, number: number): string {
   return `${slug.slice(0, COURSE_SLUG_MAX_LENGTH - suffix.length).replace(/-$/, '')}${suffix}`;
 }
 
+/**
+ * How the onboarding's "Pierwszy kurs" step starts a course (ADR 0014, 0031): from the "Kurs wideo" template or
+ * empty. A copy needs a course to copy, and the import comes with `Students` (Phase 3).
+ */
+export const FIRST_COURSE_STARTS = ['video', 'empty'] as const satisfies readonly CourseStart[];
+export type FirstCourseStart = (typeof FIRST_COURSE_STARTS)[number];
+
 /** Most files to download from one lesson. */
 export const LESSON_FILES_MAX = 20;
 

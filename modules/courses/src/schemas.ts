@@ -10,6 +10,7 @@ import {
   COURSE_TITLE_MAX_LENGTH,
   COURSE_TITLE_MIN_LENGTH,
   COURSE_VISIBILITIES,
+  FIRST_COURSE_STARTS,
   LESSON_COMPLETIONS,
   LESSON_KINDS,
   LESSON_TITLE_MAX_LENGTH,
@@ -37,6 +38,16 @@ export const NEW_COURSE_SCHEMA = z.discriminatedUnion('start', [
   z.object({ start: z.literal('copy'), title: courseTitle, slug, language, sourceId: z.uuid() }),
 ]);
 export type NewCourseInput = z.input<typeof NEW_COURSE_SCHEMA>;
+
+/**
+ * The onboarding's "Pierwszy kurs" step (ADR 0014, 0031): a name and how the course starts. Its address comes from the
+ * name (`freeCourseSlug`) and its language from the platform's.
+ */
+export const FIRST_COURSE_SCHEMA = z.object({
+  start: z.enum(FIRST_COURSE_STARTS),
+  title: courseTitle,
+});
+export type FirstCourseInput = z.input<typeof FIRST_COURSE_SCHEMA>;
 
 const settingsFields = {
   slug,
