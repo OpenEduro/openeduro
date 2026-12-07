@@ -28,6 +28,7 @@
     "@openeduro/organization": "workspace:*",
     "@openeduro/page-document": "workspace:*",
     "@openeduro/pages": "workspace:*",
+    "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/ui": "workspace:*",
     "@openeduro/video": "workspace:*",

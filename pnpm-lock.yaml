@@ -232,6 +232,9 @@ importers:
       '@openeduro/pages':
         specifier: workspace:*
         version: link:../../modules/pages
+      '@openeduro/payments':
+        specifier: workspace:*
+        version: link:../../modules/payments
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform
