@@ -18,7 +18,9 @@
     "unreachable": "Serwis do faktur nie odpowiadał.",
     "bill-not-supported": "Ten serwis nie wystawia rachunków. Połącz Fakturownię lub wFirmę.",
     "timeout": "Serwis do faktur nie dokończył dokumentu.",
-    "previous-not-issued": "Najpierw musi zostać wystawiona faktura (lub wcześniejsza korekta)."
+    "previous-not-issued": "Najpierw musi zostać wystawiona faktura (lub wcześniejsza korekta).",
+    "rate-missing": "Domyślna stawka VAT nie istnieje. Wybierz ją w ustawieniach i ponów.",
+    "exemption-basis-missing": "Brakuje podstawy zwolnienia z VAT. Uzupełnij ją w danych do faktur i ponów."
   },
   "documents": {
     "correctionReason": "Zwrot",

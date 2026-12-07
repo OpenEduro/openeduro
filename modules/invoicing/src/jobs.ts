@@ -63,11 +63,19 @@ const ERROR_OF: Readonly<Record<ProviderError['code'], DocumentError>> = {
   'not-ready': 'unreachable',
 };
 
-/** The VAT of an invoice when it is sent: the platform's default rate, or `zw` with its basis for an exempt seller. */
-async function invoiceVat(context: TenantContext, exempt: boolean): Promise<DocumentVat> {
+/**
+ * The VAT of an invoice when it is sent: the platform's default rate, or `zw` with its basis for an exempt seller. A
+ * default rate that no longer exists, or `zw` without its basis, fails the document: it is never issued as `zw` instead.
+ */
+async function invoiceVat(
+  context: TenantContext,
+  exempt: boolean,
+): Promise<DocumentVat | { error: DocumentError }> {
   const { defaultRate, exemptionBasis } = await vatSettings(context);
   const rate = exempt ? null : await vatRate(context, defaultRate);
+  if (!exempt && !rate) return { error: 'rate-missing' };
   const code = rate?.code ?? EXEMPT_RATE;
+  if (code === EXEMPT_RATE && !exemptionBasis) return { error: 'exemption-basis-missing' };
   const percent = rate?.percent ?? null;
   return {
     code,
@@ -88,8 +96,8 @@ async function predecessors({ em }: TenantContext, document: DocumentRow): Promi
   );
 }
 
-/** A correction's invoice (or an earlier correction) is still being issued, or failed. */
-type Created = ProviderResult | 'waiting' | 'previous-failed';
+/** A correction's invoice (or an earlier correction) is still being issued; or why the document cannot be sent. */
+type Created = ProviderResult | 'waiting' | { error: DocumentError };
 
 /** Creates the document at the service, or says why a correction cannot be created yet. */
 async function create(
@@ -101,6 +109,7 @@ async function create(
     const content = INVOICE_CONTENT.parse(document.content);
     const bill = document.kind === 'bill';
     const vat = bill ? BILL_VAT : await invoiceVat(context, content.vatExempt);
+    if ('error' in vat) return vat;
     document.content = { ...content, vat: bill ? null : vat };
     document.vatRate = bill ? null : vat.code;
     document.vatPercentBasisPoints = bill ? null : vat.percentBasisPoints;
@@ -117,7 +126,7 @@ async function create(
   const earlier = await predecessors(context, document);
   const [invoice] = earlier;
   const last = earlier.at(-1);
-  if (earlier.some((each) => each.status === 'failed')) return 'previous-failed';
+  if (earlier.some((each) => each.status === 'failed')) return { error: 'previous-not-issued' };
   if (
     !invoice?.providerDocumentId ||
     !last?.providerDocumentId ||
@@ -204,8 +213,8 @@ async function issueStep(
     const result = polling
       ? await client.poll(document.providerTask ?? '', document.kind as DocumentKind)
       : await create(context, client, document);
-    if (result === 'previous-failed') {
-      fail(document, 'previous-not-issued');
+    if (typeof result === 'object' && 'error' in result) {
+      fail(document, result.error);
       return;
     }
     if (result === 'waiting') {

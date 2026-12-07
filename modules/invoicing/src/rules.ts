@@ -35,7 +35,9 @@ export type EmailStatus = (typeof EMAIL_STATUSES)[number];
  * - `unreachable`: the service did not answer, after every try;
  * - `bill-not-supported`: the service issues no bills (inFakt) for a seller outside VAT registration;
  * - `timeout`: the service never finished the document it accepted;
- * - `previous-not-issued`: a correction whose invoice (or earlier correction) was not issued.
+ * - `previous-not-issued`: a correction whose invoice (or earlier correction) was not issued;
+ * - `rate-missing`: the platform's default VAT rate does not exist (an invoice is never issued as `zw` instead);
+ * - `exemption-basis-missing`: a `zw` invoice (a VAT-exempt seller's) without the exemption basis in the settings.
  */
 export const DOCUMENT_ERRORS = [
   'no-connection',
@@ -45,6 +47,8 @@ export const DOCUMENT_ERRORS = [
   'bill-not-supported',
   'timeout',
   'previous-not-issued',
+  'rate-missing',
+  'exemption-basis-missing',
 ] as const;
 export type DocumentError = (typeof DOCUMENT_ERRORS)[number];
 

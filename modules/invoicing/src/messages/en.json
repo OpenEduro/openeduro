@@ -18,7 +18,9 @@
     "unreachable": "The invoicing service didn't answer.",
     "bill-not-supported": "This service doesn't issue bills. Connect Fakturownia or wFirma.",
     "timeout": "The invoicing service didn't finish the document.",
-    "previous-not-issued": "The invoice (or an earlier correction) has to be issued first."
+    "previous-not-issued": "The invoice (or an earlier correction) has to be issued first.",
+    "rate-missing": "The default VAT rate doesn't exist. Choose one in the settings and try again.",
+    "exemption-basis-missing": "The VAT exemption basis is missing. Add it to the invoice data and try again."
   },
   "documents": {
     "correctionReason": "Refund",
