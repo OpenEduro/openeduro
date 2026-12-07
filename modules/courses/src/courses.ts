@@ -450,7 +450,7 @@ export async function updateCourseSettings(
   await flushCourse(context);
 }
 
-/** The course's text lessons without content (no document, or one without blocks), in program order. */
+/** The course's text lessons without content (`hasLessonContent`), in program order. */
 async function emptyTextLessons(context: TenantContext, courseId: string): Promise<NamedLesson[]> {
   const { modules, lessons } = await outlineOf(context, courseId);
   const textLessons = modules

@@ -20,7 +20,7 @@ PLAN 2.3c gives lessons their content: text lessons consist of it, video and aud
 - A lesson stores one document, its stylesheet compiled at save time, a revision and when it was saved. The content is live as soon as it is saved, like the lesson's other fields: whether students see it is decided by the course's publishing. Lessons have no drafts, versions or history (pages do).
 - The full-screen editor saves on every change (autosave). A save names the revision it started from; a stale one is refused, so two open tabs cannot overwrite each other silently.
 - Root fields outside the lesson's list are dropped before validation (as the validator drops unknown props); an h1 heading or a block outside the list is refused with its path.
-- A course with a text lesson that has no content (no document, or one without blocks) is not published; the refusal names the lessons to fill. The document's own limits apply, not the 20,000 characters of the mockup's text field.
+- A course with a text lesson that has no content (no document, or one whose blocks show nothing: only containers, dividers or blank text) is not published; the refusal names the lessons to fill. The document's own limits apply, not the 20,000 characters of the mockup's text field.
 - Copying a course copies the content (revision reset) and shares its images; the data export carries each lesson's document and image ids (the stylesheet is derived from the document).
 
 **Images:**

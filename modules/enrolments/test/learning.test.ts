@@ -141,7 +141,10 @@ async function courseWith(
         if (kind === 'text') {
           await saveLessonContent(ctx, id, {
             revision: 0,
-            document: { root: { props: {} }, content: [{ type: 'Text', props: { id: 'T-1' } }] },
+            document: {
+              root: { props: {} },
+              content: [{ type: 'Text', props: { id: 'T-1', text: '<p>Krok 1</p>' } }],
+            },
           });
         }
         lessons.push(id);

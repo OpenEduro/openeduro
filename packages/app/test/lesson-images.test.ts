@@ -74,7 +74,10 @@ async function lessonImage(ctx: TenantContext, lessonId: string): Promise<string
   return file.id;
 }
 
-const content = { root: { props: {} }, content: [{ type: 'Text', props: { id: 'T-1' } }] };
+const content = {
+  root: { props: {} },
+  content: [{ type: 'Text', props: { id: 'T-1', text: '<p>Krok 1</p>' } }],
+};
 
 /** A published course of two text lessons with an image each; the second opens after `days`. */
 async function course(tenantId: string, { days = 0, prerequisite = null as string | null } = {}) {

@@ -3,6 +3,7 @@
 
 import type { HeadingLevel } from '@openeduro/page-document/content';
 import type { BlockType, PageDocument, RootSettings } from '@openeduro/page-document/document';
+import { walkBlocks } from '@openeduro/page-document/walk';
 
 export const COURSE_TITLE_MIN_LENGTH = 3;
 export const COURSE_TITLE_MAX_LENGTH = 120;
@@ -166,9 +167,57 @@ export const LESSON_HEADING_LEVELS = [
   'h6',
 ] as const satisfies readonly HeadingLevel[];
 
-/** Whether a lesson has content for students: a document with at least one block. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Text with something to read, not empty or spaces only. */
+const filled = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+
+/**
+ * Rich text with something to read once its markup is left out (`&nbsp;` is a space too). Only tells empty from not
+ * empty: the render cleans the text itself.
+ */
+const filledHtml = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  filled(value.replace(/<[^>]*>/g, ' ').replace(/&(?:nbsp|#160|#xa0);/gi, ' '));
+
+const anyItem = (value: unknown, shows: (item: Record<string, unknown>) => boolean): boolean =>
+  Array.isArray(value) && value.some((item) => isRecord(item) && shows(item));
+
+/**
+ * Whether a block shows students something, by its props: containers and dividers only arrange the content (the
+ * blocks inside a container count on their own), and a heading, text or image needs its text or image.
+ */
+const SHOWS: Readonly<Record<LessonBlockType, (props: Record<string, unknown>) => boolean>> = {
+  Container: () => false,
+  Divider: () => false,
+  Heading: (props) => filled(props.text),
+  Text: (props) => filledHtml(props.text),
+  Quote: (props) => filledHtml(props.quote) || filled(props.source),
+  DefinitionList: (props) =>
+    anyItem(props.items, (item) => filled(item.term) || filled(item.description)),
+  Table: (props) =>
+    filled(props.caption) ||
+    anyItem(props.rows, (row) => anyItem(row.cells, (cell) => filled(cell.text))),
+  Details: (props) => filled(props.summary),
+  Icon: (props) => filled(props.icon),
+  Button: (props) => filled(props.label),
+  Image: (props) => isRecord(props.image),
+};
+
+/**
+ * Whether a lesson has content for students: at least one block, at any depth, that shows something. A document of
+ * empty containers, dividers or blank text is no content (publishing is refused, the student area shows none).
+ */
 export function hasLessonContent(document: PageDocument | null): boolean {
-  return (document?.content.length ?? 0) > 0;
+  let shown = false;
+  if (document) {
+    walkBlocks(document, ({ type, props }) => {
+      // A block lessons do not list never reaches a saved lesson; if one did, it would show something.
+      shown ||= Object.hasOwn(SHOWS, type) ? SHOWS[type as LessonBlockType](props) : true;
+    });
+  }
+  return shown;
 }
 
 /**
