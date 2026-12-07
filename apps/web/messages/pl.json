@@ -862,7 +862,7 @@
       },
       "download": {
         "started": "Pobieranie rozpoczęte.",
-        "invalid": "Nie udało się pobrać pliku: sprawdź daty i spróbuj ponownie.",
+        "invalid": "Nie udało się pobrać pliku: sprawdź wybrany okres i spróbuj ponownie.",
         "forbidden": "Pliki CSV pobierają tylko właściciel i administratorzy platformy.",
         "notAvailable": "Ewidencję sprzedaży prowadzi tylko działalność nierejestrowana. Sprawdź dane do faktur.",
         "unexpected": "Nie udało się pobrać pliku. Spróbuj ponownie."

@@ -862,7 +862,7 @@
       },
       "download": {
         "started": "Download started.",
-        "invalid": "The file could not be downloaded: check the dates and try again.",
+        "invalid": "The file could not be downloaded: check the period and try again.",
         "forbidden": "Only the platform's owner and admins can download CSV files.",
         "notAvailable": "Only unregistered activity keeps a sales record. Check the invoice details.",
         "unexpected": "The file could not be downloaded. Try again."
