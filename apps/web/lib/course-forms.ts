@@ -5,6 +5,7 @@ import type {
   DeleteModuleInput,
   LessonInput,
   ModuleInput,
+  NamedLesson,
   NewCourseInput,
 } from '@openeduro/courses';
 import {
@@ -412,12 +413,6 @@ export type CourseNotice = 'noLessons' | 'notFound' | 'unexpected';
  */
 export type LessonContentRefusal = 'conflict' | 'invalidDocument' | 'invalidImage';
 
-/** A lesson a refusal names: the screen lists it and links to its content. */
-export interface NamedLesson {
-  id: string;
-  title: string;
-}
-
 /**
  * How a refused save is shown: under fields, as a hosted edition's limit, as a notice above the form, as a refusal of
  * a lesson's content, or as the text lessons to fill before the course is published.
@@ -448,16 +443,22 @@ const CONTENT_REFUSALS: Readonly<Record<string, LessonContentRefusal>> = {
   'invalid-image': 'invalidImage',
 };
 
-/** The lessons a refusal names that can be shown: an id and a title each. */
+/** A lesson a refusal names (the module's `NamedLesson`), as it arrived: an id and a title. */
+function isNamedLesson(value: unknown): value is NamedLesson {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'title' in value &&
+    typeof value.title === 'string'
+  );
+}
+
+/** The lessons a refusal names that can be shown, each with its id and title only. */
 function namedLessons(value: unknown): NamedLesson[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((item: unknown) => {
-    const { id, title } = (typeof item === 'object' && item !== null ? item : {}) as Record<
-      string,
-      unknown
-    >;
-    return typeof id === 'string' && typeof title === 'string' ? [{ id, title }] : [];
-  });
+  return value.filter(isNamedLesson).map(({ id, title }) => ({ id, title }));
 }
 
 /** The issues of a Zod error. */

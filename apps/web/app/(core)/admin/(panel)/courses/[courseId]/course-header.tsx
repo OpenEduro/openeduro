@@ -1,6 +1,6 @@
 'use client';
 
-import type { CourseDetail } from '@openeduro/courses';
+import type { CourseDetail, NamedLesson } from '@openeduro/courses';
 import { Alert, Breadcrumbs, Button, cn, Link, useSnackbar } from '@openeduro/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
@@ -9,7 +9,6 @@ import {
   lessonContentPath,
   lessonTitleList,
   type CourseNotice,
-  type NamedLesson,
 } from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
 
