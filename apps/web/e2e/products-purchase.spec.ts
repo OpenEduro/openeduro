@@ -189,9 +189,7 @@ test('a bundle opens its course to the buyer', async ({ page, browser, baseURL, 
   await buyer.goto(welcome.link);
   await expect(buyer.getByRole('listitem').filter({ hasText: course })).toBeVisible();
   // The bundle's file product comes with it.
-  await expect(buyer.getByRole('region', { name: 'Twoje produkty' })).toContainText(
-    `Pakiet ${run}`,
-  );
+  await expect(buyer.getByRole('region', { name: 'Twoje produkty' })).toContainText(ebook);
 });
 
 test('a free product is claimed with an emailed confirmation, and a changed price shows before paying', async ({
@@ -250,9 +248,7 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
   await payDetails(buyer, newStudent(run, 'drozej').email, 'Jan Drożej');
   await expect(
-    buyer.getByText(
-      'Cena zmieniła się od dodania do koszyka. Do zapłaty: 120,00 zł.'.replace(' zł', ' zł'),
-    ),
+    buyer.getByText(/^Cena zmieniła się od dodania do koszyka\. Do zapłaty: 120,00\szł\.$/),
   ).toBeVisible();
   await expect(buyer.getByRole('button', { name: /^Zapłać 120,00\szł$/ })).toBeVisible();
 });
