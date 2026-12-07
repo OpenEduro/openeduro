@@ -43,9 +43,12 @@ export function EditorAccessibility({ preview }: { preview: Document | undefined
     };
     const fixPreview = () => {
       if (!preview) return;
-      for (const block of preview.querySelectorAll('[data-puck-component][role="button"]')) {
+      for (const block of preview.querySelectorAll(
+        '[data-puck-component][role="button"], [data-puck-component][aria-pressed]',
+      )) {
         block.setAttribute('role', 'group');
-        // A group is not pressed; dnd-kit's attribute belongs to its button role.
+        // A group is not pressed; dnd-kit's attribute belongs to its button role, and React sets it again when it
+        // changes (after blocks are inserted, PLAN 2.3c).
         block.removeAttribute('aria-pressed');
       }
       for (const editor of preview.querySelectorAll('.ProseMirror[contenteditable="true"]')) {
