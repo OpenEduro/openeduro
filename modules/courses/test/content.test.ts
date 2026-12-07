@@ -297,6 +297,67 @@ describe("a lesson's images (PLAN 2.3c)", () => {
   });
 });
 
+/**
+ * Runs `work` in a transaction that stays open for a moment after it: `started` resolves once `work` is done, so
+ * another transaction can start while this one has not committed yet.
+ */
+function heldOpen<T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) {
+  let done!: () => void;
+  const started = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  const result = inTenant(tenantId, async (ctx) => {
+    const value = await work(ctx);
+    done();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return value;
+  });
+  return { started, result };
+}
+
+describe("a lesson's images while the lesson is deleted (PLAN 2.3c)", () => {
+  it('refuses an image for a lesson whose deletion has not committed yet as not found', async () => {
+    const tenant = randomUUID();
+    const lessonId = await lessonIn(tenant);
+    const fileId = await storedImage(tenant);
+
+    const deleting = heldOpen(tenant, (ctx) => deleteLesson(ctx, recordingBus(), lessonId));
+    await deleting.started;
+    const attached = inTenant(tenant, (ctx) => attachLessonImage(ctx, lessonId, fileId)).catch(
+      (error: unknown) => error,
+    );
+
+    await deleting.result;
+    expect(await attached).toMatchObject({ name: 'CourseError', code: 'not-found' });
+  });
+
+  it('discards an image attached while its lesson or module was being deleted', async () => {
+    const tenant = randomUUID();
+    const { moduleId, lessonId } = await courseIn(tenant);
+    const other = await inTenant(tenant, (ctx) =>
+      addLesson(ctx, moduleId, { title: 'Druga lekcja', kind: 'text' }),
+    );
+    const [first, second] = [await storedImage(tenant), await storedImage(tenant)];
+    const bus = recordingBus();
+
+    const attaching = heldOpen(tenant, (ctx) => attachLessonImage(ctx, lessonId, first));
+    await attaching.started;
+    const deleted = inTenant(tenant, (ctx) => deleteLesson(ctx, bus, lessonId));
+    await attaching.result;
+    await deleted;
+    expect(bus.discarded()).toEqual([first]);
+
+    const attachingAgain = heldOpen(tenant, (ctx) => attachLessonImage(ctx, other, second));
+    await attachingAgain.started;
+    const moduleDeleted = inTenant(tenant, (ctx) =>
+      deleteModule(ctx, bus, moduleId, { lessons: 'delete' }),
+    );
+    await attachingAgain.result;
+    await moduleDeleted;
+    expect(bus.discarded()).toEqual([first, second]);
+  });
+});
+
 describe("a lesson's content and images through the program (PLAN 2.3c)", () => {
   it("discards a deleted lesson's and module's images once no lesson has them", async () => {
     const tenant = randomUUID();
