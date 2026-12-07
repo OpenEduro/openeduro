@@ -13,7 +13,8 @@ import type { ProviderSecret } from './rules';
  * - `not-retryable`: the document neither failed nor failed to be e-mailed;
  * - `confirmation-required`: the service may have created the document (`unconfirmed`): the creator confirms they
  *   checked in the service that it was not, then retries with `confirmed`;
- * - `already-invoiced`: the order's billing data cannot change once it has a document.
+ * - `already-invoiced`: the order's billing data cannot change once it has a document;
+ * - `person-only`: an unregistered seller issues bills to persons only: no company's billing data.
  */
 export type InvoicingErrorCode =
   | 'credentials-required'
@@ -26,7 +27,8 @@ export type InvoicingErrorCode =
   | 'not-found'
   | 'not-retryable'
   | 'confirmation-required'
-  | 'already-invoiced';
+  | 'already-invoiced'
+  | 'person-only';
 
 export class InvoicingError extends Error {
   readonly code: InvoicingErrorCode;

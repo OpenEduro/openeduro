@@ -1,11 +1,10 @@
+import { checkoutBillingOffer as offerOf } from '@openeduro/app';
 import {
-  getInvoicingSettings,
   invoicingClientsFromEnv,
+  type BillingOffer,
   type InvoicingDeps,
 } from '@openeduro/invoicing';
-import { getSeller } from '@openeduro/organization';
 import { secretBoxFromEnv, type TenantContext } from '@openeduro/platform';
-import { billingOfferOf, type BillingOffer } from './billing-forms';
 
 // Kept on globalThis like the database: Next.js re-evaluates modules on hot reload.
 const store = globalThis as typeof globalThis & { openeduroInvoicing?: InvoicingDeps };
@@ -20,12 +19,10 @@ export function getInvoicingDeps(): InvoicingDeps {
   return store.openeduroInvoicing;
 }
 
-/** What the checkout offers the platform's buyers: invoices, bills or nothing, and the VAT its prices include. */
+/**
+ * What the checkout offers the platform's buyers: invoices, bills or nothing, and the VAT its prices include. Decided
+ * by the invoicing module for the seller (`checkoutBillingOffer` of `@openeduro/app`).
+ */
 export async function checkoutBillingOffer(context: TenantContext): Promise<BillingOffer> {
-  const seller = await getSeller(context);
-  const { connection, defaultRate, rates } = await getInvoicingSettings(context);
-  return billingOfferOf(seller, {
-    connected: connection !== null,
-    defaultRatePercent: rates.find((rate) => rate.code === defaultRate)?.percent ?? null,
-  });
+  return offerOf(context);
 }

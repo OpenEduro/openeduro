@@ -1,8 +1,8 @@
 'use server';
 
-import { saleItems, type CatalogRef } from '@openeduro/app';
+import { saleItems, saveCheckoutBilling, type CatalogRef } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
-import { BILLING_SCHEMA, saveOrderBilling, type Billing } from '@openeduro/invoicing';
+import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
 import { startCheckout } from '@openeduro/payments';
 import {
   ProductError,
@@ -204,7 +204,7 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
         returnUrl: thankYouUrl(auth.studentAreaOrigin(area.platform)),
       });
       // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid.
-      if (billing) await saveOrderBilling({ em, tenantId }, order.orderId, billing);
+      if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
       return order;
     });
     const publishableKey = started.publishableKey ?? platformPublishableKey();

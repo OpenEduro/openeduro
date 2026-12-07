@@ -12,6 +12,7 @@ import { InvoicingConnection, InvoicingDocument } from './entity';
 import { documentQueued } from './events';
 import { lockOrder } from './locks';
 import type { DocumentBuyer } from './provider';
+import type { InvoicingSeller } from './rules';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
 
@@ -29,12 +30,6 @@ export interface InvoicedOrder {
   paidAt: Date | null;
   buyer: { email: string; name: string };
   items: readonly { title: string; amount: number }[];
-}
-
-/** The seller, as the organization module's `getSeller` gives it; null until its step is saved. */
-export interface InvoicingSeller {
-  kind: 'private' | 'sole_trader' | 'company';
-  vatStatus: 'active' | 'exempt';
 }
 
 /**

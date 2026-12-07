@@ -10,7 +10,8 @@
     "not-found": "Document not found.",
     "not-retryable": "This document doesn't need retrying.",
     "confirmation-required": "First check in the invoicing service that the document wasn't issued, then confirm the retry.",
-    "already-invoiced": "A document for this order has already been issued."
+    "already-invoiced": "A document for this order has already been issued.",
+    "person-only": "Bills are issued to private persons only. Choose “Private person”."
   },
   "documentErrors": {
     "no-connection": "No invoicing service is connected.",

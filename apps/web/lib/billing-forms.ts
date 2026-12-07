@@ -11,34 +11,14 @@ import {
   STREET_MIN_LENGTH,
   isNip,
   normalizeNip,
-  type SellerKind,
-  type VatStatus,
 } from '@openeduro/organization/rules';
 
 // The checkout's "Kupuję jako" (PLAN 3 invoicing, ADR 0033; mockup Checkout): a company with its NIP and address, or a
 // person, who gets an invoice (a bill from an unregistered seller) only when asking for one. Messages live under
 // `web.checkout.billing`.
 
-/**
- * What the checkout offers: `invoice` (company or person), `bill` (an unregistered seller: a person only), or null when
- * nothing would be issued (no invoicing service connected, or no seller data), and then no fieldset at all. `vatPercent`
- * is the VAT the prices include, when the seller charges VAT at a rate with a percent.
- */
-export interface BillingOffer {
-  documents: 'invoice' | 'bill' | null;
-  vatPercent: number | null;
-}
-
-export function billingOfferOf(
-  seller: { kind: SellerKind; vatStatus: VatStatus } | null,
-  settings: { connected: boolean; defaultRatePercent: number | null },
-): BillingOffer {
-  if (!seller) return { documents: null, vatPercent: null };
-  const vatPercent =
-    seller.kind !== 'private' && seller.vatStatus === 'active' ? settings.defaultRatePercent : null;
-  if (!settings.connected) return { documents: null, vatPercent };
-  return { documents: seller.kind === 'private' ? 'bill' : 'invoice', vatPercent };
-}
+/** What the checkout offers: decided by the invoicing module (its browser-safe rules), which keeps to it on save. */
+export { billingOfferOf, type BillingOffer } from '@openeduro/invoicing/rules';
 
 export interface BillingValues {
   kind: 'person' | 'company';

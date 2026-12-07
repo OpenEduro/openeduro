@@ -32,7 +32,14 @@ export {
   type ProviderResult,
 } from './provider';
 export { WFIRMA_API_URL, createWfirmaClient } from './wfirma';
-export { getOrderBilling, orderBillings, saveOrderBilling, type BuyerBilling } from './billing';
+export {
+  billingOffer,
+  getOrderBilling,
+  orderBillings,
+  saveOrderBilling,
+  type BillingSaveResult,
+  type BuyerBilling,
+} from './billing';
 export {
   InvoicingBuyer,
   InvoicingConnection,
@@ -76,7 +83,6 @@ export {
   queueOrderCorrection,
   queueOrderInvoice,
   type InvoicedOrder,
-  type InvoicingSeller,
   type QueueResult,
   type SkipReason,
 } from './queue';

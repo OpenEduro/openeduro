@@ -6,6 +6,7 @@
  * renders the PDF, e-mails the buyer and handles KSeF from its own account settings. OpenEduro never sends anything to
  * KSeF and never sets KSeF flags.
  */
+import type { SellerKind, VatStatus } from '@openeduro/organization/rules';
 
 /** The invoicing services a platform can connect, one at a time. */
 export const INVOICING_PROVIDERS = ['fakturownia', 'infakt', 'wfirma'] as const;
@@ -132,6 +133,34 @@ const FINDS_BY_KEY: Readonly<Record<InvoicingProvider, boolean>> = {
 };
 export function providerFindsByKey(provider: InvoicingProvider): boolean {
   return FINDS_BY_KEY[provider];
+}
+
+/** The seller, as the organization module's `getSeller` gives it; null until its step is saved. */
+export interface InvoicingSeller {
+  kind: SellerKind;
+  vatStatus: VatStatus;
+}
+
+/**
+ * What the checkout offers the platform's buyers (ADR 0033): `invoice` (to a company, or a person who asks), `bill`
+ * (an unregistered seller's, to a person only), or null when nothing would be issued (no invoicing service connected,
+ * or no seller data), and then it asks for no billing data at all. `vatPercent` is the VAT the prices include, when
+ * the seller charges VAT at a rate with a percent. `saveOrderBilling` keeps to it.
+ */
+export interface BillingOffer {
+  documents: 'invoice' | 'bill' | null;
+  vatPercent: number | null;
+}
+
+export function billingOfferOf(
+  seller: InvoicingSeller | null,
+  settings: { connected: boolean; defaultRatePercent: number | null },
+): BillingOffer {
+  if (!seller) return { documents: null, vatPercent: null };
+  const vatPercent =
+    seller.kind !== 'private' && seller.vatStatus === 'active' ? settings.defaultRatePercent : null;
+  if (!settings.connected) return { documents: null, vatPercent };
+  return { documents: seller.kind === 'private' ? 'bill' : 'invoice', vatPercent };
 }
 
 /** Buyers at checkout: a company (with its NIP) or a person, who may ask for an invoice. */

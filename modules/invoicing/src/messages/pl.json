@@ -10,7 +10,8 @@
     "not-found": "Nie znaleziono dokumentu.",
     "not-retryable": "Tego dokumentu nie trzeba ponawiać.",
     "confirmation-required": "Najpierw sprawdź w serwisie do faktur, czy dokument nie został już wystawiony, i potwierdź ponowienie.",
-    "already-invoiced": "Dokument do tego zamówienia został już wystawiony."
+    "already-invoiced": "Dokument do tego zamówienia został już wystawiony.",
+    "person-only": "Rachunki wystawiamy tylko osobom prywatnym. Wybierz „Osoba prywatna”."
   },
   "documentErrors": {
     "no-connection": "Nie ma połączonego serwisu do faktur.",

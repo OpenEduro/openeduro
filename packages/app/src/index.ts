@@ -1,5 +1,6 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
+export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export { invoiceDocuments, type InvoiceDocumentRow } from './invoice-documents';
 export { invoiceIssuingModule, platformTimeZone } from './invoices';
 export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from './lesson-images';
