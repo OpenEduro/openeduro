@@ -193,9 +193,17 @@ async function assertSlugFree(
 /**
  * The address a new course named `title` gets when the creator does not choose one (the onboarding's first course):
  * the name's address (`courseSlug`, or `course` for a name without letters or digits), numbered `-2`, `-3`, … past
- * the addresses the platform's courses have.
+ * the addresses the platform's courses have. Picking one waits for another transaction of the platform that picked
+ * one before it to end, so the course created with it in the same transaction never loses its address to a course
+ * of the same name sent at the same time.
  */
-export async function freeCourseSlug({ em }: TenantContext, title: string): Promise<string> {
+export async function freeCourseSlug(
+  { em, tenantId }: TenantContext,
+  title: string,
+): Promise<string> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `courses-slug:${tenantId}`,
+  ]);
   const slug = courseSlug(title) || PLAIN_COURSE_SLUG;
   let candidate = slug;
   for (let number = 2; (await em.count(Course, { slug: candidate })) > 0; number += 1) {

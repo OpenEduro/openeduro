@@ -28,6 +28,7 @@ import { logoView } from './logo-view';
 import {
   brandErrors,
   firstCourseErrors,
+  firstCourseFailure,
   firstCoursePayload,
   localeErrors,
   platformErrors,
@@ -35,6 +36,7 @@ import {
   sellerErrors,
   sellerPayload,
   type BrandValues,
+  type FirstCourseFailure,
   type FirstCourseValues,
   type LocaleValues,
   type SellerValues,
@@ -51,7 +53,8 @@ import { requireSession } from '../../../../lib/session';
 export type StepResult =
   | { ok: true }
   | { ok: false; fields: Partial<Record<string, OnboardingFieldError>> }
-  | { ok: false; failure: 'blocked' | 'unexpected' };
+  | { ok: false; failure: 'blocked' | 'unexpected' }
+  | ({ ok: false } & FirstCourseFailure);
 
 const UNEXPECTED: StepResult = { ok: false, failure: 'unexpected' };
 
@@ -230,8 +233,11 @@ export async function saveFirstCourse(values: FirstCourseValues): Promise<FirstC
     );
     return { ok: true, courseId };
   } catch (error) {
-    console.error('Creating the first course failed:', errorKind(error));
-    return { ok: false, failure: 'unexpected' };
+    const failure = firstCourseFailure(error);
+    if (failure.failure === 'unexpected') {
+      console.error('Creating the first course failed:', errorKind(error));
+    }
+    return { ok: false, ...failure };
   }
 }
 

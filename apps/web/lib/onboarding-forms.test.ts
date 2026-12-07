@@ -246,9 +246,11 @@ describe('the "Pierwszy kurs" step (PLAN 2.3c, ADR 0014)', () => {
   });
 
   it('shows the plan’s course limit with its numbers, and any other refusal as the generic notice', () => {
-    expect(
-      firstCourseFailure(new UsageLimitReached({ kind: 'course', amount: 1 }, 3, 3)),
-    ).toEqual({ failure: 'courseLimit', used: 3, limit: 3 });
+    expect(firstCourseFailure(new UsageLimitReached({ kind: 'course', amount: 1 }, 3, 3))).toEqual({
+      failure: 'courseLimit',
+      used: 3,
+      limit: 3,
+    });
     expect(firstCourseFailure(new CourseError('slug-taken'))).toEqual({ failure: 'unexpected' });
     expect(firstCourseFailure(new Error('connection lost'))).toEqual({ failure: 'unexpected' });
   });

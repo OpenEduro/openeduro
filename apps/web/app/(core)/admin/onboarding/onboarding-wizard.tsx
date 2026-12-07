@@ -63,6 +63,9 @@ const INITIAL_ABOUT: AboutValues = {
   origin: 'new',
 };
 
+/** A step's refusal that belongs to no field, shown above the step. */
+type StepFailure = Extract<StepResult, { failure: string }>;
+
 const INITIAL_FIRST_COURSE: FirstCourseValues = { start: 'video', title: '' };
 
 const INITIAL_SELLER: SellerValues = {
@@ -106,6 +109,8 @@ export function OnboardingWizard({
   seller,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
+  // The plan's course limit reads as on the new course form.
+  const tNewCourse = useTranslations('web.courses.new');
   const steps: readonly Step[] = only ? STEPS.filter((step) => step.id === only) : STEPS;
   const [index, setIndex] = useState<number>(() =>
     Math.max(
@@ -135,7 +140,7 @@ export function OnboardingWizard({
   const [firstCourseId, setFirstCourseId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState<'blocked' | 'unexpected' | null>(null);
+  const [failure, setFailure] = useState<StepFailure | null>(null);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
@@ -243,10 +248,10 @@ export function OnboardingWizard({
         setServerErrors(result.fields);
         focusFirstInvalid();
       } else {
-        setFailure(result.failure);
+        setFailure(result);
       }
     } catch {
-      setFailure('unexpected');
+      setFailure({ ok: false, failure: 'unexpected' });
     } finally {
       // Leaving for the dashboard keeps the form busy, so it cannot be sent twice.
       if (!leaving) {
@@ -290,12 +295,20 @@ export function OnboardingWizard({
           <p className="text-pretty text-text-secondary">{t(`steps.${step.id}.description`)}</p>
         )}
       </div>
-      {failure === 'blocked' ? (
+      {failure?.failure === 'blocked' ? (
         <Alert tone="error">
           {t('blocked.title')}. {t('blocked.description')}
         </Alert>
       ) : null}
-      {failure === 'unexpected' ? <Alert tone="error">{t('errors.unexpected')}</Alert> : null}
+      {failure?.failure === 'courseLimit' ? (
+        <Alert tone="error">
+          <strong>{tNewCourse('limit', { used: failure.used, limit: failure.limit })}</strong>{' '}
+          {tNewCourse('limitDescription')}
+        </Alert>
+      ) : null}
+      {failure?.failure === 'unexpected' ? (
+        <Alert tone="error">{t('errors.unexpected')}</Alert>
+      ) : null}
       {step.id === 'about' ? (
         <AboutStep values={aboutValues} onChange={change(setAboutValues)} errors={errors} />
       ) : null}

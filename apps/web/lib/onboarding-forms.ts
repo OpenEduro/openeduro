@@ -11,6 +11,7 @@ import {
   FIRST_COURSE_STARTS,
 } from '@openeduro/courses/rules';
 import type { AboutInput, SellerInput } from '@openeduro/organization';
+import { courseFailure } from './course-forms';
 import {
   CITY_MAX_LENGTH,
   CITY_MIN_LENGTH,
@@ -258,4 +259,20 @@ export function firstCourseErrors(values: FirstCourseValues): Errors<'title'> {
 export function firstCoursePayload(values: FirstCourseValues): FirstCourseInput {
   const start = FIRST_COURSE_STARTS.find((item) => item === values.start) ?? 'video';
   return { start, title: values.title.trim() };
+}
+
+/** A refused "Pierwszy kurs": the plan's course limit (a hosted edition, ADR 0018), or the generic notice. */
+export type FirstCourseFailure =
+  { failure: 'courseLimit'; used: number; limit: number } | { failure: 'unexpected' };
+
+/**
+ * What the step shows for what creating the course threw, read like the new course form's refusals
+ * (`courseFailure`). Its name was checked before, and its address is picked for it, so any other refusal is
+ * unexpected.
+ */
+export function firstCourseFailure(error: unknown): FirstCourseFailure {
+  const failure = courseFailure(error);
+  return failure.kind === 'limit'
+    ? { failure: 'courseLimit', used: failure.used, limit: failure.limit }
+    : { failure: 'unexpected' };
 }
