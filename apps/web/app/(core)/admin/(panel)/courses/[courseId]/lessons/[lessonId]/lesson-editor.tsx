@@ -41,21 +41,25 @@ import { RequiredLabel } from '../../../../../../(auth)/form-kit';
 import { deleteLessonAction, saveLessonAction } from '../../../actions';
 import { useCourseErrorText, withoutField } from '../../../form-errors';
 import { AudioSection } from './audio-section';
+import { ContentSection, type LessonContentState } from './content-section';
 import { FilesSection } from './files-section';
 import { VideoSection } from './video-section';
 
 /**
- * Mockup `LessonEditor` without its content (it comes with the page builder): "Podstawowe", the video or the audio of
- * the chosen kind, "Materiały do pobrania" and "Dostęp i ukończenie". The form is saved from the top bar; media are
- * saved as soon as they are uploaded; "Podgląd" opens the lesson in the student area. X returns to the program.
+ * Mockup `LessonEditor`: "Podstawowe", the video or the audio of the chosen kind, "Treść" (its own full-screen editor,
+ * PLAN 2.3c), "Materiały do pobrania" and "Dostęp i ukończenie". The form is saved from the top bar; media are saved as
+ * soon as they are uploaded; "Podgląd" opens the lesson in the student area. X returns to the program.
  */
 export function LessonEditor({
   lesson,
   media,
+  content,
   previewUrl,
 }: {
   lesson: LessonDetail;
   media: LessonMediaView;
+  /** The state of the lesson's content (PLAN 2.3c). */
+  content: LessonContentState;
   /** The lesson in the platform's student area, where its owners and admins preview it (PLAN 2.3b). */
   previewUrl: string;
 }) {
@@ -233,6 +237,12 @@ export function LessonEditor({
         {values.kind === 'audio' ? (
           <AudioSection lessonId={lesson.id} audio={media.audio} onBusyChange={busy('audio')} />
         ) : null}
+        <ContentSection
+          courseId={lesson.courseId}
+          lessonId={lesson.id}
+          kind={values.kind}
+          content={content}
+        />
         <FilesSection lessonId={lesson.id} files={media.files} onBusyChange={busy('files')} />
         <Card>
           <CardHeader>
