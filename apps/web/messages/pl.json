@@ -693,7 +693,8 @@
       "unpublish": "Cofnij publikację",
       "published": "Kurs jest opublikowany.",
       "unpublished": "Kurs wrócił do szkiców.",
-      "fillContent": "Uzupełnij treść: {title}"
+      "fillContent": "Uzupełnij treść: {title}",
+      "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści."
     },
     "program": {
       "addModule": "+ Moduł",

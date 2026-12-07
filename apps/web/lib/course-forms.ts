@@ -525,13 +525,6 @@ export function lessonMediaBase(lessonId: string): string {
   return `/learn/media/${lessonId}`;
 }
 
-/** The titles of the lessons to fill, as a list in the reader's language ("A, B i C"). */
-export function lessonTitleList(lessons: readonly { title: string }[], locale: string): string {
-  return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(
-    lessons.map((lesson) => lesson.title),
-  );
-}
-
 // ---- Lists and the program -------------------------------------------------------------------------------------
 
 /** Courses per page of the list (mockup CourseList). */

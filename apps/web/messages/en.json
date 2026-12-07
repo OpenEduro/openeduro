@@ -693,7 +693,8 @@
       "unpublish": "Unpublish",
       "published": "The course is published.",
       "unpublished": "The course is a draft again.",
-      "fillContent": "Fill in the content: {title}"
+      "fillContent": "Fill in the content: {title}",
+      "emptyTextLessons": "The course can't be published while text lessons have no content."
     },
     "program": {
       "addModule": "+ Module",

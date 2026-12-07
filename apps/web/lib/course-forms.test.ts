@@ -34,7 +34,6 @@ import {
   lessonContentPath,
   lessonEditorPath,
   lessonMediaBase,
-  lessonTitleList,
   newCourseErrors,
   newCoursePayload,
   newCourseTitle,
@@ -737,12 +736,5 @@ describe('a lesson’s content (PLAN 2.3c, ADR 0031)', () => {
 
   it('serves the lesson’s images under /learn/media, never the public /media', () => {
     expect(lessonMediaBase(LESSON)).toBe(`/learn/media/${LESSON}`);
-  });
-
-  it('lists the lessons to fill in the reader’s language', () => {
-    const lessons = [{ title: 'Wstęp' }, { title: 'Ćwiczenia' }, { title: 'Podsumowanie' }];
-    expect(lessonTitleList(lessons, 'pl')).toBe('Wstęp, Ćwiczenia i Podsumowanie');
-    expect(lessonTitleList(lessons, 'en')).toBe('Wstęp, Ćwiczenia, and Podsumowanie');
-    expect(lessonTitleList([{ title: 'Wstęp' }], 'pl')).toBe('Wstęp');
   });
 });

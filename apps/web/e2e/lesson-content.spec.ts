@@ -63,10 +63,15 @@ test('a text lesson’s content: written in its editor, required to publish, sho
   const publish = page.getByRole('button', { name: 'Opublikuj' });
   await hydrated(publish);
   await publish.click();
+  // One sentence why, then each lesson once, as a link to its content.
   await expect(alertBox(page)).toContainText(
-    'Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści. Uzupełnij: Jak mówić o sukcesach.',
+    'Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści.',
   );
+  await expect(alertBox(page).getByText('Jak mówić o sukcesach')).toHaveCount(1);
   await expect(alertBox(page)).not.toContainText('Film na start');
+  await expect(
+    alertBox(page).getByRole('link', { name: 'Uzupełnij treść: Jak mówić o sukcesach' }),
+  ).toHaveAttribute('href', `/admin/courses/${courseId}/lessons/${lessonId}/content`);
   await expectAccessible(page, 'publishing refused for an empty text lesson');
 
   // The lesson editor's "Treść": empty, required for a text lesson.

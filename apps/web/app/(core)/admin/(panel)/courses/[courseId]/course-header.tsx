@@ -2,12 +2,11 @@
 
 import type { CourseDetail, NamedLesson } from '@openeduro/courses';
 import { Alert, Breadcrumbs, Button, cn, Link, useSnackbar } from '@openeduro/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   courseBadge,
   lessonContentPath,
-  lessonTitleList,
   type CourseNotice,
 } from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
@@ -125,16 +124,14 @@ export function CourseHeader({
 }
 
 /**
- * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031): the courses module's
- * refusal names them, each with a link to its content editor.
+ * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031): why, then the lessons the
+ * courses module's refusal names, each once, as a link to its content editor.
  */
 function EmptyLessonsAlert({ courseId, lessons }: { courseId: string; lessons: NamedLesson[] }) {
   const t = useTranslations('web.courses.header');
-  const refusals = useTranslations('courses.errors');
-  const locale = useLocale();
   return (
     <Alert tone="error" className="flex flex-col gap-2">
-      <p>{refusals('emptyTextLessons', { lessons: lessonTitleList(lessons, locale) })}</p>
+      <p>{t('emptyTextLessons')}</p>
       <ul className="flex flex-col gap-1">
         {lessons.map((lesson) => (
           <li key={lesson.id}>
