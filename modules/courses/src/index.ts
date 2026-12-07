@@ -36,6 +36,7 @@ export {
   setLessonVideo,
   type LessonMedia,
 } from './media';
+export { checkLessonDocument } from './lesson-document';
 export { coursesModule } from './module';
 export {
   COURSE_SETTINGS_SCHEMA,

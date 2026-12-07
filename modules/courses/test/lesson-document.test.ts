@@ -36,7 +36,7 @@ describe('a lesson document (PLAN 2.3c)', () => {
   it('keeps blocks, headings from h2 down, classes and custom CSS', () => {
     const raw = lesson(
       [
-        block('Heading', 'H-1', { text: 'Wstęp', level: 'h2', classes: ['c-lead'] }),
+        block('Heading', 'H-1', { text: 'Wstęp', level: 'h2', classes: ['lead1'] }),
         block('Container', 'C-1', {
           items: [
             block('Heading', 'H-2', { text: 'Szczegóły', level: 'h3' }),
@@ -47,7 +47,7 @@ describe('a lesson document (PLAN 2.3c)', () => {
         block('Heading', 'H-3', { text: 'Bez poziomu' }),
       ],
       {
-        classes: [{ id: 'c-lead', name: 'Wstęp' }],
+        classes: [{ id: 'lead1', name: 'Wstęp' }],
         css: '.oe-page { gap: 1rem; }',
       },
     );
@@ -57,7 +57,7 @@ describe('a lesson document (PLAN 2.3c)', () => {
     expect(check.ok).toBe(true);
     if (!check.ok) return;
     expect(check.document.root.props).toEqual({
-      classes: [{ id: 'c-lead', name: 'Wstęp' }],
+      classes: [{ id: 'lead1', name: 'Wstęp' }],
       css: '.oe-page { gap: 1rem; }',
     });
     expect(check.document.content.map((each) => each.props.id)).toEqual(['H-1', 'C-1', 'H-3']);
