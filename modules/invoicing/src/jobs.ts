@@ -1,4 +1,4 @@
-import type { InferEntity } from '@mikro-orm/core';
+import { LockMode, type InferEntity } from '@mikro-orm/core';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { CORRECTION_CONTENT, INVOICE_CONTENT, VAT } from './content';
@@ -279,7 +279,12 @@ export async function processDocument(
   events: EventBus,
   documentId: string,
 ): Promise<void> {
-  const document = await context.em.findOne(InvoicingDocument, { id: documentId });
+  // Locked: a job delivered twice (pg-boss delivers at least once) waits, then finds the step done.
+  const document = await context.em.findOne(
+    InvoicingDocument,
+    { id: documentId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
   if (!document || document.status === 'failed') return;
   if (document.status === 'issued') {
     if (document.emailStatus === 'pending') await emailStep(context, deps, events, document);
