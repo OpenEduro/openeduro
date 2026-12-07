@@ -46,9 +46,9 @@ export function ContentSection({
     .filter(Boolean)
     .join(' ');
   return (
-    <Card>
+    <Card aria-labelledby={`${ids}-title`}>
       <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
+        <CardTitle id={`${ids}-title`}>{t('title')}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3">
