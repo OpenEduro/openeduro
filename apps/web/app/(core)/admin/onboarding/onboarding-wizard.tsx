@@ -8,11 +8,13 @@ import {
   aboutErrors,
   aboutPayload,
   brandErrors,
+  firstCourseErrors,
   localeErrors,
   platformErrors,
   sellerErrors,
   type AboutValues,
   type BrandValues,
+  type FirstCourseValues,
   type LocaleValues,
   type OnboardingFieldError,
   type PlatformValues,
@@ -23,17 +25,26 @@ import type { PaymentNotice } from '../../../../lib/payment-forms';
 import { ConnectStripeForm, OnboardingPaymentsStep, type StripeStatusView } from '../payments-ui';
 import {
   saveBrandStep,
+  saveFirstCourse,
   saveLocale,
   savePlatform,
   saveSellerStep,
   type StepResult,
 } from './actions';
-import { AboutStep, BrandStep, InvoiceStep, LocaleStep, PlatformStep } from './steps';
+import {
+  AboutStep,
+  BrandStep,
+  FirstCourseCreated,
+  FirstCourseStep,
+  InvoiceStep,
+  LocaleStep,
+  PlatformStep,
+} from './steps';
 
 /**
- * The onboarding steps (ADR 0014). Payments joined with the payments module (PLAN 3); the first course joins with its
- * module. Platform and language are required before the panel opens; the optional ones become tasks in the
- * dashboard's setup list when skipped.
+ * The onboarding steps (ADR 0014). Payments joined with the payments module (PLAN 3), "Pierwszy kurs" with lesson
+ * content (PLAN 2.3c, ADR 0031): it creates a draft course from the template or empty. Platform and language are
+ * required before the panel opens; the optional ones become tasks in the dashboard's setup list when skipped.
  */
 const STEPS = [
   { id: 'about', optional: true },
@@ -42,6 +53,7 @@ const STEPS = [
   { id: 'locale', optional: false },
   { id: 'invoice', optional: true },
   { id: 'payments', optional: true },
+  { id: 'firstCourse', optional: true },
   { id: 'done', optional: false },
 ] as const;
 type Step = (typeof STEPS)[number];
@@ -54,6 +66,11 @@ const INITIAL_ABOUT: AboutValues = {
   offers: ['courses', 'consultations'],
   origin: 'new',
 };
+
+/** A step's refusal that belongs to no field, shown above the step. */
+type StepFailure = Extract<StepResult, { failure: string }>;
+
+const INITIAL_FIRST_COURSE: FirstCourseValues = { start: 'video', title: '' };
 
 const INITIAL_SELLER: SellerValues = {
   kind: 'sole_trader',
@@ -105,6 +122,8 @@ export function OnboardingWizard({
   paymentNotice = null,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
+  // The plan's course limit reads as on the new course form.
+  const tNewCourse = useTranslations('web.courses.new');
   const steps: readonly Step[] = only ? STEPS.filter((step) => step.id === only) : STEPS;
   const [index, setIndex] = useState<number>(() =>
     Math.max(
@@ -129,9 +148,12 @@ export function OnboardingWizard({
   });
   const [sellerValues, setSellerValues] = useState(seller ?? INITIAL_SELLER);
   const [sellerSaved, setSellerSaved] = useState(seller !== null);
+  const [firstCourseValues, setFirstCourseValues] = useState(INITIAL_FIRST_COURSE);
+  // The course the "Pierwszy kurs" step created: sending the step again does not create another.
+  const [firstCourseId, setFirstCourseId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState<'blocked' | 'unexpected' | null>(null);
+  const [failure, setFailure] = useState<StepFailure | null>(null);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
@@ -144,6 +166,7 @@ export function OnboardingWizard({
     ...(brandSaved ? (['brand'] as const) : []),
     ...(sellerSaved ? (['invoice'] as const) : []),
     ...(payments.state === 'connected' ? (['payments'] as const) : []),
+    ...(firstCourseId ? (['firstCourse'] as const) : []),
   ]);
   const total = only ? 1 : steps.length - 1;
 
@@ -160,6 +183,7 @@ export function OnboardingWizard({
     if (step.id === 'brand') return brandErrors(brandValues);
     if (step.id === 'locale') return localeErrors(localeValues);
     if (step.id === 'invoice') return sellerErrors(sellerValues);
+    if (step.id === 'firstCourse') return firstCourseErrors(firstCourseValues);
     return {};
   };
   const errors: FieldErrors = { ...(submitted ? validate() : {}), ...serverErrors };
@@ -192,6 +216,15 @@ export function OnboardingWizard({
     if (step.id === 'brand') return saveBrandStep(brandValues);
     if (step.id === 'locale') return saveLocale(localeValues);
     if (step.id === 'invoice') return saveSellerStep(sellerValues);
+    if (step.id === 'firstCourse') return createFirstCourse();
+    return { ok: true };
+  }
+
+  async function createFirstCourse(): Promise<StepResult> {
+    if (firstCourseId) return { ok: true };
+    const result = await saveFirstCourse(firstCourseValues);
+    if (!result.ok) return result;
+    setFirstCourseId(result.courseId);
     return { ok: true };
   }
 
@@ -229,10 +262,10 @@ export function OnboardingWizard({
         setServerErrors(result.fields);
         focusFirstInvalid();
       } else {
-        setFailure(result.failure);
+        setFailure(result);
       }
     } catch {
-      setFailure('unexpected');
+      setFailure({ ok: false, failure: 'unexpected' });
     } finally {
       // Leaving for the dashboard keeps the form busy, so it cannot be sent twice.
       if (!leaving) {
@@ -276,12 +309,20 @@ export function OnboardingWizard({
           <p className="text-pretty text-text-secondary">{t(`steps.${step.id}.description`)}</p>
         )}
       </div>
-      {failure === 'blocked' ? (
+      {failure?.failure === 'blocked' ? (
         <Alert tone="error">
           {t('blocked.title')}. {t('blocked.description')}
         </Alert>
       ) : null}
-      {failure === 'unexpected' ? <Alert tone="error">{t('errors.unexpected')}</Alert> : null}
+      {failure?.failure === 'courseLimit' ? (
+        <Alert tone="error">
+          <strong>{tNewCourse('limit', { used: failure.used, limit: failure.limit })}</strong>{' '}
+          {tNewCourse('limitDescription')}
+        </Alert>
+      ) : null}
+      {failure?.failure === 'unexpected' ? (
+        <Alert tone="error">{t('errors.unexpected')}</Alert>
+      ) : null}
       {step.id === 'about' ? (
         <AboutStep values={aboutValues} onChange={change(setAboutValues)} errors={errors} />
       ) : null}
@@ -317,6 +358,16 @@ export function OnboardingWizard({
       {step.id === 'payments' ? (
         <OnboardingPaymentsStep view={payments} notice={paymentNotice} connectForm={CONNECT_FORM} />
       ) : null}
+      {step.id === 'firstCourse' && firstCourseId ? (
+        <FirstCourseCreated title={firstCourseValues.title.trim()} courseId={firstCourseId} />
+      ) : null}
+      {step.id === 'firstCourse' && !firstCourseId ? (
+        <FirstCourseStep
+          values={firstCourseValues}
+          onChange={change(setFirstCourseValues)}
+          errors={errors}
+        />
+      ) : null}
       {step.id === 'done' ? (
         <Done
           name={platformValues.name.trim()}
@@ -325,7 +376,9 @@ export function OnboardingWizard({
             { id: 'brand', done: brandSaved },
             { id: 'invoiceData', done: sellerSaved },
             { id: 'payments', done: payments.state === 'connected' },
+            { id: 'firstCourse', done: firstCourseId !== null },
           ]}
+          courseId={firstCourseId}
         />
       ) : (
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
@@ -339,7 +392,8 @@ export function OnboardingWizard({
             </Button>
           ) : null}
           <span className="flex-1" />
-          {step.optional && !only ? (
+          {/* A course the step created is not skipped any more: "Dalej" goes on. */}
+          {step.optional && !only && !(step.id === 'firstCourse' && firstCourseId) ? (
             <Button variant="outline" onClick={skip}>
               {t('skip')}
             </Button>
@@ -449,15 +503,20 @@ function StepItem({
   );
 }
 
-/** "Gotowe": the platform's address and, when something was skipped, the "Pierwsze kroki" waiting on the dashboard. */
+/**
+ * "Gotowe": the platform's address, the "Pierwsze kroki" waiting on the dashboard when something was skipped, and
+ * "Otwórz kurs" when the "Pierwszy kurs" step created one.
+ */
 function Done({
   name,
   address,
   tasks,
+  courseId,
 }: {
   name: string;
   address: string;
-  tasks: { id: 'brand' | 'invoiceData' | 'payments'; done: boolean }[];
+  tasks: { id: 'brand' | 'invoiceData' | 'payments' | 'firstCourse'; done: boolean }[];
+  courseId: string | null;
 }) {
   const t = useTranslations('web.onboarding');
   const tTasks = useTranslations('web.setup');
@@ -483,9 +542,16 @@ function Done({
           </ul>
         </div>
       ) : null}
-      <Button asChild>
-        <Link href="/admin">{t('done.dashboard')}</Link>
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild>
+          <Link href="/admin">{t('done.dashboard')}</Link>
+        </Button>
+        {courseId ? (
+          <Button asChild variant="outline">
+            <Link href={`/admin/courses/${courseId}`}>{t('done.openCourse')}</Link>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

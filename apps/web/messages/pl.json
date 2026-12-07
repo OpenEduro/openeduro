@@ -231,6 +231,10 @@
         "title": "Dane do faktur",
         "description": "Dane sprzedawcy na fakturach i rachunkach dla kursantów."
       },
+      "firstCourse": {
+        "title": "Pierwszy kurs",
+        "description": "Zacznij od szablonu albo od pustego kursu."
+      },
       "done": {
         "title": "Gotowe"
       },
@@ -332,10 +336,29 @@
       "postalCodePlaceholder": "00-001",
       "city": "Miejscowość"
     },
+    "firstCourse": {
+      "start": "Od czego zaczniesz?",
+      "starts": {
+        "video": {
+          "title": "Kurs wideo",
+          "description": "3 moduły z lekcjami wideo do uzupełnienia"
+        },
+        "empty": {
+          "title": "Pusty kurs",
+          "description": "zaczynam od zera"
+        }
+      },
+      "name": "Nazwa kursu",
+      "namePlaceholder": "np. Asertywna komunikacja",
+      "nameHint": "Kurs powstanie jako szkic. Adres i resztę ustawień zmienisz w edytorze kursu.",
+      "counter": "{count}/{max}",
+      "created": "Kurs jest już utworzony jako szkic. Zmienisz go w edytorze kursu."
+    },
     "done": {
       "ready": "{name} jest gotowa",
       "address": "Adres: {address}",
       "dashboard": "Przejdź do pulpitu",
+      "openCourse": "Otwórz kurs",
       "firstSteps": "Na pulpicie czeka lista „Pierwsze kroki”"
     },
     "blocked": {
@@ -746,7 +769,9 @@
       "publish": "Opublikuj",
       "unpublish": "Cofnij publikację",
       "published": "Kurs jest opublikowany.",
-      "unpublished": "Kurs wrócił do szkiców."
+      "unpublished": "Kurs wrócił do szkiców.",
+      "fillContent": "Uzupełnij treść: {title}",
+      "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści."
     },
     "program": {
       "addModule": "+ Moduł",
@@ -871,6 +896,14 @@
       "date": "Data udostępnienia",
       "freePreview": "Darmowy podgląd",
       "freePreviewHint": "Lekcja widoczna na stronie sprzedażowej przed zakupem.",
+      "content": {
+        "title": "Treść",
+        "empty": "Lekcja nie ma jeszcze treści.",
+        "saved": "Treść zapisana {date}.",
+        "description": "Nagłówki, tekst, obrazy, tabele i przyciski układasz w pełnoekranowym edytorze.",
+        "required": "Lekcja tekstowa potrzebuje treści, zanim opublikujesz kurs.",
+        "edit": "Edytuj treść"
+      },
       "video": {
         "title": "Wideo",
         "description": "Odtwarzanie tylko dla kursantów z dostępem (podpisane, krótkotrwałe linki).",
@@ -924,6 +957,27 @@
       "deleteTitle": "Usunąć lekcję?",
       "deleteDescription": "Lekcja „{title}” zniknie z programu kursu. Tej operacji nie można cofnąć.",
       "deleted": "Usunięto lekcję."
+    },
+    "content": {
+      "saved": "Zapisano {when}",
+      "saving": "Zapisywanie…",
+      "autosave": "Zmiany zapisują się same",
+      "saveFailed": "Nie udało się zapisać zmian.",
+      "retry": "Spróbuj ponownie",
+      "close": "Zamknij i wróć: Lekcja",
+      "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
+      "conflict": {
+        "title": "Treść lekcji zmieniła się w innym miejscu",
+        "short": "Zmieniona gdzie indziej",
+        "reload": "Wczytaj ponownie"
+      },
+      "leaveUnsaved": {
+        "title": "Wyjść bez zapisu?",
+        "description": "Ostatniej zmiany nie da się zapisać, więc nie trafi do lekcji. Treść zapisana wcześniej zostaje.",
+        "leave": "Wyjdź bez zapisu",
+        "stay": "Zostań w edytorze"
+      },
+      "savedAnnouncement": "Zapisano zmiany."
     },
     "settings": {
       "section": "Adres i widoczność",
@@ -1867,6 +1921,37 @@
       "chooseShort": "Wybierz",
       "replaceShort": "Zmień",
       "removeShort": "Usuń"
+    },
+    "lesson": {
+      "puck": {
+        "label-page": "Lekcja"
+      },
+      "hiddenWarning": "Ukryte na tym urządzeniu. Kursanci, którzy otwierają na nim lekcję, nie zobaczą tego elementu.",
+      "outline": {
+        "none": "Lekcja nie ma jeszcze nagłówków."
+      },
+      "insert": {
+        "end": "Wstawiono {block} na końcu lekcji.",
+        "hint": "Enter wstawia element bez przeciągania: do zaznaczonego kontenera, za zaznaczonym elementem albo na koniec lekcji."
+      },
+      "a11y": {
+        "previewTitle": "Podgląd lekcji"
+      },
+      "classes": {
+        "choose": "Klasa lekcji",
+        "noneLeft": "Ten element ma już wszystkie klasy lekcji.",
+        "limit": "Lekcja ma już {max} klas.",
+        "pageTitle": "Klasy lekcji",
+        "pageNone": "Lekcja nie ma jeszcze klas. Utworzysz je w zakładce Zaawansowane elementu."
+      },
+      "customCss": {
+        "page": "CSS lekcji",
+        "pageHint": "Reguły dla całej treści lekcji; body, html i :root oznaczają treść lekcji. Style elementów wygrywają z CSS lekcji. Bez url(), @import i @font-face.",
+        "problems": "{count, plural, one {# problem} few {# problemy} many {# problemów} other {# problemu}}: te części nie trafią do lekcji.",
+        "problem": {
+          "selector": "Linia {line}: selektor „{subject}” wychodzi poza {scope, select, page {lekcję} other {element}}."
+        }
+      }
     }
   },
   "media": {
@@ -2016,6 +2101,7 @@
       "video": "Wideo lekcji {title}",
       "videoPending": "Wideo tej lekcji nie jest jeszcze gotowe.",
       "audio": "Nagranie lekcji {title}",
+      "about": "O lekcji",
       "files": "Materiały do pobrania",
       "file": "{name} · {size}",
       "program": "Program modułu",

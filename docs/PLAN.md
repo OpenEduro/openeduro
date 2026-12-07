@@ -191,9 +191,11 @@ Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are
 
 #### 2.3c Lesson content and onboarding
 
-- [ ] **Lesson content** in the page builder (a builder document per lesson, validated by the shared page-document package of the pages module), rendered for students.
-- [ ] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template or empty course; the student import comes with `Students` in Phase 3); the setup list item "Utwórz pierwszy kurs" came with 2.1.
-- [ ] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
+Developer's decisions (ADR 0031): lessons share the page builder and its document format with pages (a lesson variant, no copy); lesson images are private behind an access check; the onboarding step offers a video course or an empty one.
+
+- [x] **Lesson content** in the page builder (a builder document per lesson, validated by the shared page-document package of the pages module), rendered for students.
+- [x] **Onboarding additions** (ADR 0014): the "Pierwszy kurs" step (template or empty course; the student import comes with `Students` in Phase 3); the setup list item "Utwórz pierwszy kurs" came with 2.1.
+- [x] **Done when:** e2e covers creating a course with a video lesson, enrolling a student manually, watching it, and seeing progress update.
 
 ## Phase 3 — Sales → private beta (weeks 18–22)
 

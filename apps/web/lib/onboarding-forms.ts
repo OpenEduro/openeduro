@@ -4,7 +4,14 @@ import {
   platformAddressProblem,
   platformNameProblem,
 } from '@openeduro/auth/rules';
+import type { FirstCourseInput } from '@openeduro/courses';
+import {
+  COURSE_TITLE_MAX_LENGTH,
+  COURSE_TITLE_MIN_LENGTH,
+  FIRST_COURSE_STARTS,
+} from '@openeduro/courses/rules';
 import type { AboutInput, SellerInput } from '@openeduro/organization';
+import { courseFailure } from './course-forms';
 import {
   CITY_MAX_LENGTH,
   CITY_MIN_LENGTH,
@@ -79,6 +86,12 @@ export interface LocaleValues {
   locale: string;
   currency: string;
   timeZone: string;
+}
+
+/** Step "Pierwszy kurs" (PLAN 2.3c): how the course starts (`video` or `empty`) and its name. */
+export interface FirstCourseValues {
+  start: string;
+  title: string;
 }
 
 /** Errors for a trimmed text field with a length range; empty means "required". */
@@ -231,4 +244,35 @@ export function sellerPayload(values: SellerValues): SellerInput {
           ...address,
         }
   ) as SellerInput;
+}
+
+export function firstCourseErrors(values: FirstCourseValues): Errors<'title'> {
+  return only({
+    title: lengthError(values.title, COURSE_TITLE_MIN_LENGTH, COURSE_TITLE_MAX_LENGTH),
+  });
+}
+
+/**
+ * What the "Pierwszy kurs" step sends: the trimmed name and how the course starts, the template unless the creator
+ * chose an empty course. FIRST_COURSE_SCHEMA validates it again on the server.
+ */
+export function firstCoursePayload(values: FirstCourseValues): FirstCourseInput {
+  const start = FIRST_COURSE_STARTS.find((item) => item === values.start) ?? 'video';
+  return { start, title: values.title.trim() };
+}
+
+/** A refused "Pierwszy kurs": the plan's course limit (a hosted edition, ADR 0018), or the generic notice. */
+export type FirstCourseFailure =
+  { failure: 'courseLimit'; used: number; limit: number } | { failure: 'unexpected' };
+
+/**
+ * What the step shows for what creating the course threw, read like the new course form's refusals
+ * (`courseFailure`). Its name was checked before, and its address is picked for it, so any other refusal is
+ * unexpected.
+ */
+export function firstCourseFailure(error: unknown): FirstCourseFailure {
+  const failure = courseFailure(error);
+  return failure.kind === 'limit'
+    ? { failure: 'courseLimit', used: failure.used, limit: failure.limit }
+    : { failure: 'unexpected' };
 }

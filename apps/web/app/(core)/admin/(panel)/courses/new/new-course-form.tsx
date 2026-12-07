@@ -104,8 +104,8 @@ export function NewCourseForm({
     pendingRef.current = false;
     setPending(false);
     const failure = result?.failure ?? { kind: 'notice', notice: 'unexpected' };
-    if (failure.kind === 'notice') {
-      setNotice(failure.notice);
+    if (failure.kind !== 'fields' && failure.kind !== 'limit') {
+      setNotice(failure.kind === 'notice' ? failure.notice : 'unexpected');
       return;
     }
     if (failure.kind === 'limit') {

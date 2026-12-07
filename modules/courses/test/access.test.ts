@@ -15,6 +15,7 @@ import {
   CourseError,
   CourseLesson,
   CourseLessonFile,
+  CourseLessonImage,
   CourseModule,
   createCourse,
   exportCourses,
@@ -28,7 +29,7 @@ const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
+    entities: [Course, CourseModule, CourseLesson, CourseLessonFile, CourseLessonImage],
   });
 });
 

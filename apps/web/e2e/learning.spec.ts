@@ -17,16 +17,19 @@ import {
   signInAsAnna,
   signInWithLink,
   TOMASZ,
+  writeLessonContent,
 } from './support';
 
 // PLAN item 2.3b on the demo platform (ADR 0029): students learn in the student area (mockups StudentHome,
 // StudentCourse, Lesson and their mobile versions): the course page, lessons completed with the button, release after
 // enrolment (drip), a prerequisite course, comments, and the creator's preview. Watching a video to its end is in
-// media.spec.ts, whose tests keep the platform's video provider on the installation's storage. The e2e database is
-// reused between runs, so every course and student is this run's own.
+// media.spec.ts, whose tests keep the platform's video provider on the installation's storage. A text lesson gets its
+// content before its course is published (PLAN 2.3c, lesson-content.spec.ts). The e2e database is reused between
+// runs, so every course and student is this run's own.
 test.use({ locale: 'pl-PL' });
-// Each test is a journey through the panel and one or two student browsers (the comments one posts 23 comments).
-test.describe.configure({ timeout: 90_000 });
+// Each test is a journey through the panel, its content editor and one or two student browsers (the comments one
+// posts 23 comments).
+test.describe.configure({ timeout: 120_000 });
 
 const run = randomUUID().slice(0, 8);
 const LESSON_URL = /\/learn\/courses\/[a-z0-9-]+\/lessons\/[0-9a-f-]{36}$/;
@@ -50,8 +53,10 @@ test('lessons completed with the button: done and undone, progress follows, also
   const slug = `kurs-tekstowy-${run}`;
   const courseId = await newCourse(page, title, slug);
   await addModule(page, 'Podstawy');
-  await addLesson(page, 'Podstawy', 'Pierwsza lekcja', 'Tekst');
-  await addLesson(page, 'Podstawy', 'Druga lekcja', 'Tekst');
+  const first = await addLesson(page, 'Podstawy', 'Pierwsza lekcja', 'Tekst');
+  const second = await addLesson(page, 'Podstawy', 'Druga lekcja', 'Tekst');
+  await writeLessonContent(page, courseId, first, 'Od czego zacząć');
+  await writeLessonContent(page, courseId, second, 'Co dalej');
   await publishCourse(page);
   const student = newStudent(run, 'tekst');
   await addStudent(page, courseId, student.email);
@@ -183,7 +188,7 @@ test('a lesson released a week after enrolment, and courses that are not the stu
   const slug = `drip-${run}`;
   const courseId = await newCourse(page, title, slug);
   await addModule(page, 'Tydzień 1');
-  await addLesson(page, 'Tydzień 1', 'Na start', 'Tekst');
+  const startId = await addLesson(page, 'Tydzień 1', 'Na start', 'Tekst');
   const lockedId = await addLesson(page, 'Tydzień 1', 'Po tygodniu', 'Tekst', async (editor) => {
     await editor
       .getByRole('combobox', { name: 'Kiedy dostępna' })
@@ -192,6 +197,8 @@ test('a lesson released a week after enrolment, and courses that are not the stu
     await editor.getByRole('button', { name: 'Zapisz lekcję' }).click();
     await expect(editor.getByRole('status').filter({ hasText: '✓ Zapisano' })).toBeVisible();
   });
+  await writeLessonContent(page, courseId, startId, 'Pierwszy tydzień');
+  await writeLessonContent(page, courseId, lockedId, 'Drugi tydzień');
   await publishCourse(page);
   const student = newStudent(run, 'drip');
   await addStudent(page, courseId, student.email);
@@ -262,13 +269,15 @@ test('a course that requires another opens once the other is completed', async (
   const firstSlug = `pierwszy-krok-${run}`;
   const firstId = await newCourse(page, firstTitle, firstSlug);
   await addModule(page, 'Wstęp');
-  await addLesson(page, 'Wstęp', 'Lekcja wstępna', 'Tekst');
+  const introId = await addLesson(page, 'Wstęp', 'Lekcja wstępna', 'Tekst');
+  await writeLessonContent(page, firstId, introId, 'Na początek');
   await publishCourse(page);
   const secondTitle = `Kurs drugi ${run}`;
   const secondSlug = `drugi-krok-${run}`;
   const secondId = await newCourse(page, secondTitle, secondSlug);
   await addModule(page, 'Dalej');
-  await addLesson(page, 'Dalej', 'Lekcja dalsza', 'Tekst');
+  const nextId = await addLesson(page, 'Dalej', 'Lekcja dalsza', 'Tekst');
+  await writeLessonContent(page, secondId, nextId, 'Dalszy krok');
   await publishCourse(page);
   await page.goto(`/admin/courses/${secondId}/settings`);
   const save = page.getByRole('button', { name: 'Zapisz zmiany' });
@@ -333,6 +342,7 @@ test('comments: rules, the student’s own, older pages, and the creator’s pre
   const courseId = await newCourse(page, title, slug);
   await addModule(page, 'Rozmowy');
   const lessonId = await addLesson(page, 'Rozmowy', 'Lekcja z pytaniami', 'Tekst');
+  await writeLessonContent(page, courseId, lessonId, 'Pytania do lekcji');
   await publishCourse(page);
   const student = newStudent(run, 'pytajacy');
   await addStudent(page, courseId, student.email);

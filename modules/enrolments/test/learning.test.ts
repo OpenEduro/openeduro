@@ -3,12 +3,14 @@ import {
   Course,
   CourseLesson,
   CourseLessonFile,
+  CourseLessonImage,
   CourseModule,
   addLesson,
   addModule,
   createCourse,
   deleteLesson,
   publishCourse,
+  saveLessonContent,
   updateCourseSettings,
   updateLesson,
   type LessonCompletion,
@@ -47,6 +49,7 @@ beforeAll(async () => {
       CourseModule,
       CourseLesson,
       CourseLessonFile,
+      CourseLessonImage,
       Enrolment,
       StudentActivity,
       LessonProgress,
@@ -134,6 +137,16 @@ async function courseWith(
               ? { ...fields, release: 'date', date: lesson.date }
               : { ...fields, release: 'immediately' },
         );
+        // A text lesson needs its content before the course is published (PLAN 2.3c).
+        if (kind === 'text') {
+          await saveLessonContent(ctx, id, {
+            revision: 0,
+            document: {
+              root: { props: {} },
+              content: [{ type: 'Text', props: { id: 'T-1', text: '<p>Krok 1</p>' } }],
+            },
+          });
+        }
         lessons.push(id);
       }
     }

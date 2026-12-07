@@ -231,6 +231,10 @@
         "title": "Invoice details",
         "description": "The seller's details on invoices and receipts for students."
       },
+      "firstCourse": {
+        "title": "First course",
+        "description": "Start from a template or an empty course."
+      },
       "done": {
         "title": "Done"
       },
@@ -332,10 +336,29 @@
       "postalCodePlaceholder": "00-001",
       "city": "City"
     },
+    "firstCourse": {
+      "start": "How do you want to start?",
+      "starts": {
+        "video": {
+          "title": "Video course",
+          "description": "3 modules of video lessons to fill in"
+        },
+        "empty": {
+          "title": "Empty course",
+          "description": "starting from scratch"
+        }
+      },
+      "name": "Course name",
+      "namePlaceholder": "e.g. Assertive communication",
+      "nameHint": "The course starts as a draft. Change its address and other settings in the course editor.",
+      "counter": "{count}/{max}",
+      "created": "The course is already created as a draft. You can change it in the course editor."
+    },
     "done": {
       "ready": "{name} is ready",
       "address": "Address: {address}",
       "dashboard": "Go to the dashboard",
+      "openCourse": "Open the course",
       "firstSteps": "Your “First steps” list is waiting on the dashboard"
     },
     "blocked": {
@@ -746,7 +769,9 @@
       "publish": "Publish",
       "unpublish": "Unpublish",
       "published": "The course is published.",
-      "unpublished": "The course is a draft again."
+      "unpublished": "The course is a draft again.",
+      "fillContent": "Fill in the content: {title}",
+      "emptyTextLessons": "The course can't be published while text lessons have no content."
     },
     "program": {
       "addModule": "+ Module",
@@ -871,6 +896,14 @@
       "date": "Release date",
       "freePreview": "Free preview",
       "freePreviewHint": "The lesson is visible on the sales page before purchase.",
+      "content": {
+        "title": "Content",
+        "empty": "This lesson has no content yet.",
+        "saved": "Content saved {date}.",
+        "description": "Arrange headings, text, images, tables and buttons in the full-screen editor.",
+        "required": "A text lesson needs content before you publish the course.",
+        "edit": "Edit content"
+      },
       "video": {
         "title": "Video",
         "description": "Plays only for students with access (signed, short-lived links).",
@@ -924,6 +957,27 @@
       "deleteTitle": "Delete the lesson?",
       "deleteDescription": "The lesson “{title}” will disappear from the course program. This cannot be undone.",
       "deleted": "Lesson deleted."
+    },
+    "content": {
+      "saved": "Saved {when}",
+      "saving": "Saving…",
+      "autosave": "Changes save automatically",
+      "saveFailed": "Your changes couldn't be saved.",
+      "retry": "Try again",
+      "close": "Close and return: Lesson",
+      "closeFailed": "Your changes aren't saved, so the editor stays open. Try saving again.",
+      "conflict": {
+        "title": "The lesson content changed elsewhere",
+        "short": "Changed elsewhere",
+        "reload": "Load again"
+      },
+      "leaveUnsaved": {
+        "title": "Leave without saving?",
+        "description": "The last change can't be saved, so it won't reach the lesson. The content saved before stays.",
+        "leave": "Leave without saving",
+        "stay": "Stay in the editor"
+      },
+      "savedAnnouncement": "Changes saved."
     },
     "settings": {
       "section": "Address and visibility",
@@ -1867,6 +1921,37 @@
       "chooseShort": "Choose",
       "replaceShort": "Change",
       "removeShort": "Remove"
+    },
+    "lesson": {
+      "puck": {
+        "label-page": "Lesson"
+      },
+      "hiddenWarning": "Hidden on this device. Students who open the lesson on it won't see this element.",
+      "outline": {
+        "none": "The lesson has no headings yet."
+      },
+      "insert": {
+        "end": "Inserted {block} at the end of the lesson.",
+        "hint": "Enter inserts the element without dragging: into the selected container, after the selected element, or at the end of the lesson."
+      },
+      "a11y": {
+        "previewTitle": "Lesson preview"
+      },
+      "classes": {
+        "choose": "The lesson's class",
+        "noneLeft": "This element already has all the lesson's classes.",
+        "limit": "The lesson already has {max} classes.",
+        "pageTitle": "The lesson's classes",
+        "pageNone": "The lesson has no classes yet. Create them on an element's Advanced tab."
+      },
+      "customCss": {
+        "page": "Lesson CSS",
+        "pageHint": "Rules for the whole lesson content; body, html and :root mean the lesson content. Elements' styles win over the lesson's CSS. No url(), @import or @font-face.",
+        "problems": "{count, plural, one {# problem} other {# problems}}: these parts will not reach the lesson.",
+        "problem": {
+          "selector": "Line {line}: the selector \"{subject}\" reaches outside the {scope, select, page {lesson} other {element}}."
+        }
+      }
     }
   },
   "media": {
@@ -2016,6 +2101,7 @@
       "video": "Lesson video {title}",
       "videoPending": "This lesson's video is not ready yet.",
       "audio": "Lesson recording {title}",
+      "about": "About this lesson",
       "files": "Files to download",
       "file": "{name} · {size}",
       "program": "Module program",

@@ -16,10 +16,11 @@ import {
 import { createPortal } from 'react-dom';
 import { compilePageCss } from '@openeduro/page-document/styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '@openeduro/page-document/styles/devices';
-import type { BuilderData, PageMetadata } from './blocks';
+import type { BuilderData, BuilderVariant, PageMetadata } from './blocks';
 import { editorConfig } from './editor-config';
 import { BlockActionBar, InsertableDrawerItem } from './block-actions';
 import { EditorAccessibility } from './editor-a11y';
+import { BuilderVariantContext } from './editor-fields';
 import { PageImagesContext, type PageImages } from './image-field';
 import { PanelFields } from './panel-tabs';
 import { useLivePatch } from './styles/live-styles';
@@ -61,13 +62,36 @@ function PublishAction() {
   );
 }
 
-/** The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. */
+/**
+ * A lesson's default heading sizes, smaller than the lesson's title, as the student area sets them (`student-area.css`,
+ * ADR 0031): keep the two in step. Only the variable `builder.css` sizes headings with, without specificity, so the
+ * creator's own sizes win over it.
+ */
+const LESSON_HEADING_SCALE = [
+  ':where(.oe-page h2.oe-heading){--oe-heading-size:20px}',
+  ':where(.oe-page h3.oe-heading){--oe-heading-size:18px}',
+  ':where(.oe-page :is(h4,h5,h6).oe-heading){--oe-heading-size:16px}',
+  '@media (width < 40rem){',
+  ':where(.oe-page h2.oe-heading){--oe-heading-size:18px}',
+  ':where(.oe-page h3.oe-heading){--oe-heading-size:16px}}',
+].join('');
+
+/**
+ * The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. A
+ * lesson's content gets the student area's heading sizes too.
+ */
 function PreviewStyles() {
+  const variant = useContext(BuilderVariantContext);
   const data = usePuck((state) => state.appState.data);
   const live = useLivePatch();
   // A change still in progress (a colour being picked, CSS being typed) is shown here only; the page changes once.
   const css = useMemo(() => compilePageCss(live ? live(data) : data), [data, live]);
-  return <style data-oe-page-styles="">{css}</style>;
+  return (
+    <>
+      {variant === 'lesson' ? <style data-oe-lesson-styles="">{LESSON_HEADING_SCALE}</style> : null}
+      <style data-oe-page-styles="">{css}</style>
+    </>
+  );
 }
 
 /** The top bar's actions of the page being edited; the sandbox shows its JSON instead. */
@@ -134,6 +158,7 @@ export function BuilderEditor({
   onChange,
   metadata,
   images = null,
+  variant = 'page',
 }: {
   data: BuilderData;
   /** The top bar's title: the page's name (the sandbox's own title by default). */
@@ -148,9 +173,11 @@ export function BuilderEditor({
   metadata?: PageMetadata;
   /** How images are uploaded; without it image fields say they are not available. */
   images?: PageImages | null;
+  /** A page (the default) or a lesson's content (ADR 0031): its settings, heading levels and blocks. */
+  variant?: BuilderVariant;
 }) {
   const t = useTranslations('web.builder');
-  const config = useMemo(() => editorConfig((key) => t(key)), [t]);
+  const config = useMemo(() => editorConfig((key) => t(key), variant), [t, variant]);
   const viewports = useMemo(
     () =>
       DEVICES.map((device) => ({
@@ -161,10 +188,17 @@ export function BuilderEditor({
       })),
     [t],
   );
-  // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself.
-  const dictionary = useMemo(() => t.raw('puck') as Record<string, string>, [t]);
+  // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself. A lesson's
+  // content replaces the page's wording ("Strona") with its own (`web.builder.lesson.puck`).
+  const dictionary = useMemo(
+    () => ({
+      ...(t.raw('puck') as Record<string, string>),
+      ...(variant === 'lesson' ? (t.raw('lesson.puck') as Record<string, string>) : {}),
+    }),
+    [t, variant],
+  );
   useLightEditor();
-  return (
+  const editor = (
     <PanelStateProvider>
       <PageImagesContext.Provider value={images}>
         <HeaderActionsContext.Provider value={actions ?? null}>
@@ -193,4 +227,5 @@ export function BuilderEditor({
       </PageImagesContext.Provider>
     </PanelStateProvider>
   );
+  return <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>;
 }

@@ -8,6 +8,7 @@ import {
   Course,
   CourseLesson,
   CourseLessonFile,
+  CourseLessonImage,
   CourseModule,
   addLesson,
   addModule,
@@ -30,7 +31,7 @@ const events: EventBus = { emit: () => Promise.resolve(), close: () => Promise.r
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
+    entities: [Course, CourseModule, CourseLesson, CourseLessonFile, CourseLessonImage],
   });
 });
 

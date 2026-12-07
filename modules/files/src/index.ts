@@ -38,6 +38,7 @@ export {
   multipartPartSize,
   type FilePurpose,
   type FileStatus,
+  type ImagePurpose,
 } from './rules';
 export {
   createS3Storage,

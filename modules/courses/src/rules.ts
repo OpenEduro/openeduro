@@ -1,6 +1,10 @@
 // Rules of the course screens (mockups NewCourse, CourseSettings, ModuleEditor, LessonEditor; ADR 0023). Browsers
 // load this file through `@openeduro/courses/rules` for inline validation, so it stays free of server-only imports.
 
+import type { HeadingLevel } from '@openeduro/page-document/content';
+import type { BlockType, PageDocument, RootSettings } from '@openeduro/page-document/document';
+import { walkBlocks } from '@openeduro/page-document/walk';
+
 export const COURSE_TITLE_MIN_LENGTH = 3;
 export const COURSE_TITLE_MAX_LENGTH = 120;
 
@@ -107,8 +111,114 @@ export function courseSlug(title: string): string {
     .replace(/-$/, '');
 }
 
+/** The address of a course whose name gives none (no letters or digits) when the module picks it. */
+export const PLAIN_COURSE_SLUG = 'course';
+
+/** `slug` numbered `-2`, `-3`, …, cut so the whole stays within the longest address. */
+export function numberedCourseSlug(slug: string, number: number): string {
+  const suffix = `-${number}`;
+  return `${slug.slice(0, COURSE_SLUG_MAX_LENGTH - suffix.length).replace(/-$/, '')}${suffix}`;
+}
+
+/**
+ * How the onboarding's "Pierwszy kurs" step starts a course (ADR 0014, 0031): from the "Kurs wideo" template or
+ * empty. A copy needs a course to copy, and the import comes with `Students` (Phase 3).
+ */
+export const FIRST_COURSE_STARTS = ['video', 'empty'] as const satisfies readonly CourseStart[];
+export type FirstCourseStart = (typeof FIRST_COURSE_STARTS)[number];
+
 /** Most files to download from one lesson. */
 export const LESSON_FILES_MAX = 20;
+
+/**
+ * The builder blocks a lesson's content may hold (ADR 0031): the pages' blocks of today, listed here so a block added
+ * to pages later reaches lessons only when it is added to this list too.
+ */
+export const LESSON_BLOCK_TYPES = [
+  'Container',
+  'Heading',
+  'Text',
+  'Quote',
+  'DefinitionList',
+  'Divider',
+  'Table',
+  'Details',
+  'Icon',
+  'Button',
+  'Image',
+] as const satisfies readonly BlockType[];
+export type LessonBlockType = (typeof LESSON_BLOCK_TYPES)[number];
+
+/**
+ * The document settings a lesson keeps: its classes and custom CSS. A page's search engine fields (title, description,
+ * sharing image, `noindex`) belong to the course's pages, not to a lesson, so they are dropped when it is saved.
+ */
+export const LESSON_ROOT_FIELDS = [
+  'classes',
+  'css',
+] as const satisfies readonly (keyof RootSettings)[];
+
+/** A lesson's content starts at h2: the lesson's title is the page's h1. */
+export const LESSON_HEADING_LEVELS = [
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+] as const satisfies readonly HeadingLevel[];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Text with something to read, not empty or spaces only. */
+const filled = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+
+/**
+ * Rich text with something to read once its markup is left out (`&nbsp;` is a space too). Only tells empty from not
+ * empty: the render cleans the text itself.
+ */
+const filledHtml = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  filled(value.replace(/<[^>]*>/g, ' ').replace(/&(?:nbsp|#160|#xa0);/gi, ' '));
+
+const anyItem = (value: unknown, shows: (item: Record<string, unknown>) => boolean): boolean =>
+  Array.isArray(value) && value.some((item) => isRecord(item) && shows(item));
+
+/**
+ * Whether a block shows students something, by its props: containers and dividers only arrange the content (the
+ * blocks inside a container count on their own), and a heading, text or image needs its text or image.
+ */
+const SHOWS: Readonly<Record<LessonBlockType, (props: Record<string, unknown>) => boolean>> = {
+  Container: () => false,
+  Divider: () => false,
+  Heading: (props) => filled(props.text),
+  Text: (props) => filledHtml(props.text),
+  Quote: (props) => filledHtml(props.quote) || filled(props.source),
+  DefinitionList: (props) =>
+    anyItem(props.items, (item) => filled(item.term) || filled(item.description)),
+  Table: (props) =>
+    filled(props.caption) ||
+    anyItem(props.rows, (row) => anyItem(row.cells, (cell) => filled(cell.text))),
+  Details: (props) => filled(props.summary),
+  Icon: (props) => filled(props.icon),
+  Button: (props) => filled(props.label),
+  Image: (props) => isRecord(props.image),
+};
+
+/**
+ * Whether a lesson has content for students: at least one block, at any depth, that shows something. A document of
+ * empty containers, dividers or blank text is no content (publishing is refused, the student area shows none).
+ */
+export function hasLessonContent(document: PageDocument | null): boolean {
+  let shown = false;
+  if (document) {
+    walkBlocks(document, ({ type, props }) => {
+      // A block lessons do not list never reaches a saved lesson; if one did, it would show something.
+      shown ||= Object.hasOwn(SHOWS, type) ? SHOWS[type as LessonBlockType](props) : true;
+    });
+  }
+  return shown;
+}
 
 /**
  * The "Kurs wideo" template (mockup NewCourse: three modules of video lessons; its quiz comes with quizzes). Titles

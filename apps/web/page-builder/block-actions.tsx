@@ -8,6 +8,7 @@ import { insertPlace, locateBlock, movesFor, type Move, type Moves } from './blo
 import type { BlockType } from './blocks';
 import { STYLE_PROPERTIES, slotOf } from './editor-config';
 import { usePanelState, usePuck } from './styles/panel-state';
+import { useBuilderText } from './editor-fields';
 
 const isBlockType = (type: unknown): type is BlockType =>
   typeof type === 'string' && Object.hasOwn(STYLE_PROPERTIES, type);
@@ -119,7 +120,7 @@ export function BlockActionBar({
  * second control inside that button (WCAG 4.1.2), so it is hidden from assistive technology.
  */
 export function InsertableDrawerItem({ children, name }: { children: ReactNode; name: string }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const getPuck = useGetPuck();
   const { announce } = usePanelState();
   const wrapper = useRef<HTMLDivElement>(null);
