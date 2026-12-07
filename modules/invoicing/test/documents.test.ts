@@ -132,7 +132,13 @@ const correct = (tenant: string, order: InvoicedOrder) =>
   inTenant(tenant, (ctx) => queueOrderCorrection(ctx, bus, { order, timeZone: TIME_ZONE }));
 
 type Sent = { invoice: Record<string, unknown> };
-const lastFakturownia = () => (services.fakturownia.requests.at(-1)?.body as Sent).invoice;
+/** The last document sent to Fakturownia (later requests may be its e-mail). */
+const lastFakturownia = () =>
+  (
+    services.fakturownia.requests.findLast(
+      (request) => request.method === 'POST' && request.path === '/invoices.json',
+    )?.body as Sent
+  ).invoice;
 
 describe('issuing a paid order’s document', () => {
   it('issues a company’s invoice at the service, then has the service e-mail it', async () => {

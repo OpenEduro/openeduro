@@ -1,4 +1,4 @@
-import { defineModule, type EventBus, type ModuleDefinition } from '@openeduro/platform';
+import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
 import {
   InvoicingBuyer,
   InvoicingConnection,
@@ -7,6 +7,7 @@ import {
   InvoicingVatRate,
 } from './entity';
 import { documentQueued } from './events';
+import { processDocument } from './jobs';
 import en from './messages/en.json' with { type: 'json' };
 import { Migration20261207140555InvoicingInit } from './migrations/Migration20261207140555InvoicingInit';
 import pl from './messages/pl.json' with { type: 'json' };
@@ -27,8 +28,6 @@ export function invoicingModule({
   /** The event bus, for the document jobs that queue their next step. */
   events: () => Promise<EventBus>;
 }): ModuleDefinition {
-  void deps;
-  void events;
   return defineModule({
     id: 'invoicing',
     version: '1.0.0',
@@ -45,7 +44,12 @@ export function invoicingModule({
       { name: 'Migration20261207140555InvoicingInit', class: Migration20261207140555InvoicingInit },
     ],
     emits: [documentQueued],
-    listens: [],
+    listens: [
+      // Each step counts its own tries and queues the next one; pg-boss's retries only cover crashes.
+      on(documentQueued, 'job', async ({ documentId }, context) =>
+        processDocument(context, deps(), await events(), documentId),
+      ),
+    ],
     messages: { pl, en },
   });
 }

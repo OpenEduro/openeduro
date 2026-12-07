@@ -53,3 +53,27 @@ export {
   type InvoicingSettingsView,
 } from './settings';
 export { invoicingModule } from './module';
+export {
+  DOCUMENTS_PAGE_SIZE_MAX,
+  exportInvoicing,
+  listDocuments,
+  orderDocuments,
+  type DocumentListOptions,
+  type DocumentSummary,
+  type InvoicingExport,
+} from './documents';
+export {
+  EMAIL_ATTEMPTS_MAX,
+  ISSUE_ATTEMPTS_MAX,
+  POLLS_MAX,
+  processDocument,
+  retryDocument,
+} from './jobs';
+export {
+  queueOrderCorrection,
+  queueOrderInvoice,
+  type InvoicedOrder,
+  type InvoicingSeller,
+  type QueueResult,
+  type SkipReason,
+} from './queue';
