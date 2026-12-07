@@ -24,7 +24,7 @@ import { productsModule } from '@openeduro/products';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { platformDeletionModule } from './platform-deletion';
 import { purchaseAccessModule } from './purchases';
-import { studentWelcomeModule } from './students';
+import { productWelcomeModule, studentWelcomeModule } from './students';
 
 // Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
 // process that only reads the module list.
@@ -66,6 +66,7 @@ export const installedModules: ModuleDefinition[] = [
   studentWelcomeModule({ auth: authInstance }),
   pagesModule,
   productsModule,
+  productWelcomeModule({ auth: authInstance }),
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
   platformDeletionModule({

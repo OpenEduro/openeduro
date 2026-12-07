@@ -227,3 +227,19 @@ export async function productFileForStudent(
   const file = await context.em.findOne(ProductFile, { product: productId, fileId });
   return file?.fileId ?? null;
 }
+
+/** An access as its email tells it (the job of `products.access-granted`): the product, its title, whose, until when. */
+export async function productAccess(
+  { em }: TenantContext,
+  accessId: string,
+): Promise<{ productId: string; userId: string; title: string; accessUntil: Date | null } | null> {
+  if (!isId(accessId)) return null;
+  const access = await em.findOne(ProductAccess, { id: accessId }, { populate: ['product'] });
+  if (!access) return null;
+  return {
+    productId: access.product.id,
+    userId: access.userId,
+    title: access.product.title,
+    accessUntil: access.accessUntil ?? null,
+  };
+}

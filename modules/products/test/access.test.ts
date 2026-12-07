@@ -9,6 +9,7 @@ import {
   followProductPurchase,
   grantFreeProduct,
   grantProductAccess,
+  productAccess,
   hasProductAccess,
   productAccessGranted,
   productFileForStudent,
@@ -127,6 +128,27 @@ describe('access from purchases (PLAN 3, mirroring enrolments)', () => {
 
     expect(await accessOf(tenant, productId, userId)).toEqual([]);
     expect(events.emitted).toEqual([]);
+  });
+});
+
+describe('an access as its email tells it', () => {
+  it('reads an access by its id: the product, its title, the student and the end', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const userId = randomUUID();
+    const events = recordingBus();
+    await follow(tenant, { productId, userId, paidAt: PAID }, { events });
+    const [granted] = events.emitted;
+    const accessId = (granted?.payload as { accessId: string }).accessId;
+
+    expect(await inTenant(tenant, (ctx) => productAccess(ctx, accessId))).toEqual({
+      productId,
+      userId,
+      title: expect.any(String),
+      accessUntil: null,
+    });
+    expect(await inTenant(randomUUID(), (ctx) => productAccess(ctx, accessId))).toBeNull();
+    expect(await inTenant(tenant, (ctx) => productAccess(ctx, 'not-an-id'))).toBeNull();
   });
 });
 

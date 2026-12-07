@@ -2,6 +2,7 @@ export { installedModules } from './installed';
 export { platformDeletionModule } from './platform-deletion';
 export {
   addStudentToCourse,
+  productWelcomeModule,
   studentWelcomeModule,
   type AddStudentInput,
   type StudentServices,

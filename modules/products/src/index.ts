@@ -3,6 +3,7 @@ export {
   grantFreeProduct,
   grantProductAccess,
   hasProductAccess,
+  productAccess,
   productFileForStudent,
   studentProducts,
   type PurchasedProduct,
