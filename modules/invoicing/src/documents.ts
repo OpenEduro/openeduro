@@ -29,6 +29,12 @@ export interface DocumentSummary {
   sequence: number;
   kind: DocumentKind;
   provider: InvoicingProvider;
+  /**
+   * The service account it was sent to, as the settings name an account (`connection.account`): Fakturownia's prefix
+   * or wFirma's company id; null for inFakt, whose key names no account, and before it was first sent. The documents
+   * list names it when the platform is connected to another account now (`account-changed`).
+   */
+  providerAccount: string | null;
   status: DocumentStatus;
   /** The service's number, once issued. */
   number: string | null;
@@ -45,6 +51,15 @@ export interface DocumentSummary {
   issuedAt: Date | null;
 }
 
+/** The account part of a stored `accountOf` (`<service>:<account>`); inFakt's (`production`, `sandbox`) names none. */
+function accountName(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const separator = stored.indexOf(':');
+  const service = stored.slice(0, separator);
+  const account = stored.slice(separator + 1);
+  return separator > 0 && service !== 'infakt' && account ? account : null;
+}
+
 function summary(row: DocumentRow): DocumentSummary {
   return {
     id: row.id,
@@ -52,6 +67,7 @@ function summary(row: DocumentRow): DocumentSummary {
     sequence: row.sequence,
     kind: oneOf(DOCUMENT_KINDS, row.kind) ?? 'invoice',
     provider: oneOf(INVOICING_PROVIDERS, row.provider) ?? 'fakturownia',
+    providerAccount: accountName(row.providerAccount),
     status: oneOf(DOCUMENT_STATUSES, row.status) ?? 'pending',
     number: row.number ?? null,
     link: row.link ?? null,
