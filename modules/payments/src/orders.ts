@@ -320,6 +320,28 @@ export async function purchasedItems(
   return purchased;
 }
 
+/**
+ * When the buyer last paid for any of these items with an order that still pays (paid, or refunded in part), or
+ * null: e.g. a course bought on its own or in a bundle (ADR 0032).
+ */
+export async function paidAtFor(
+  { em }: TenantContext,
+  userId: string,
+  refs: readonly { kind: string; refId: string }[],
+): Promise<Date | null> {
+  if (refs.length === 0) return null;
+  const paying = await em.find(
+    PaymentOrderItem,
+    {
+      $or: refs.map(({ kind, refId }) => ({ kind, refId })),
+      order: { buyerUserId: userId, status: { $in: PAYING } },
+    },
+    { populate: ['order'] },
+  );
+  const times = paying.flatMap((item) => (item.order.paidAt ? [item.order.paidAt.getTime()] : []));
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
+}
+
 /** How many paid orders hold each item (the panel's "Sprzedaż"), in the order asked. */
 export async function salesCounts(
   { em }: TenantContext,

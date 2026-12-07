@@ -6,10 +6,4 @@ export {
   type AddStudentInput,
   type StudentServices,
 } from './students';
-export {
-  CATALOG_KINDS,
-  saleItems,
-  type Cart,
-  type CatalogKind,
-  type CatalogRef,
-} from './catalog';
+export { CATALOG_KINDS, saleItems, type Cart, type CatalogKind, type CatalogRef } from './catalog';

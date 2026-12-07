@@ -12,6 +12,12 @@ import { withTenant } from '@openeduro/db';
 import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
 import { organizationModule } from '@openeduro/organization';
+import {
+  createProduct,
+  productsModule,
+  setBundleItems,
+  setProductStatus,
+} from '@openeduro/products';
 import { createRegistry, usageGate, type TenantContext } from '@openeduro/platform';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,6 +35,7 @@ beforeAll(async () => {
     videoModule({ deps: () => ({}) as VideoDeps }),
     organizationModule,
     coursesModule,
+    productsModule,
   ]);
 });
 
@@ -118,5 +125,47 @@ describe('the catalog of a cart (PLAN 3, ADR 0032)', () => {
     expect(
       (await inTenant(randomUUID(), (ctx) => saleItems(ctx, [{ kind: 'course', id: sold }]))).items,
     ).toEqual([]);
+  });
+
+  it('prices a product for sale, and leaves out a draft one', async () => {
+    const tenantId = randomUUID();
+    const first = await course(tenantId, 'pierwszy');
+    const second = await course(tenantId, 'drugi');
+    const [bundle, draft] = await inTenant(tenantId, async (ctx) => {
+      const ids: string[] = [];
+      for (const slug of ['pakiet', 'szkic-pakietu']) {
+        const id = await createProduct(ctx, usage, {
+          kind: 'bundle',
+          title: `Pakiet ${slug}`,
+          slug,
+          price: { amount: 79_700, currency: 'PLN', installments: 6 },
+        });
+        await setBundleItems(ctx, id, [
+          { kind: 'course', refId: first },
+          { kind: 'course', refId: second },
+        ]);
+        ids.push(id);
+      }
+      await setProductStatus(ctx, ids[0] ?? '', 'active');
+      return ids;
+    });
+
+    const cart = await inTenant(tenantId, (ctx) =>
+      saleItems(ctx, [
+        { kind: 'product', id: bundle ?? '' },
+        { kind: 'product', id: draft ?? '' },
+      ]),
+    );
+    expect(cart.items).toEqual([
+      {
+        kind: 'product',
+        refId: bundle,
+        title: 'Pakiet pakiet',
+        amount: 79_700,
+        currency: 'PLN',
+        installments: 6,
+      },
+    ]);
+    expect(cart.unavailable).toEqual([{ kind: 'product', id: draft }]);
   });
 });

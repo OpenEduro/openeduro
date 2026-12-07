@@ -19,6 +19,7 @@ import {
   orderCanceled,
   orderPaid,
   orderRefunded,
+  paidAtFor,
   purchasedItems,
   salesCounts,
   receiveStripeEvent,
@@ -223,6 +224,33 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       methods: ['card'],
     });
     expect(plan.total).toBe(52_600);
+  });
+
+  it('says when the buyer last paid for any of some items, counting only orders that still pay', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const bundle = courseItem({ kind: 'product', title: 'Pakiet', amount: 79_700 });
+    const paidAt = (refs: { kind: string; refId: string }[]) =>
+      inTenant(tenant, (ctx) => paidAtFor(ctx, BUYER.userId, refs));
+    expect(await paidAt([{ kind: 'course', refId: course.refId }])).toBeNull();
+
+    const started = await checkout(tenant, '', 1, [bundle]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    const refs = [
+      { kind: 'course', refId: course.refId },
+      { kind: 'product', refId: bundle.refId },
+    ];
+    expect(await paidAt(refs)).toEqual(expect.any(Date));
+    expect(await paidAt([{ kind: 'course', refId: course.refId }])).toBeNull();
+    expect(
+      await inTenant(tenant, (ctx) => paidAtFor(ctx, 'someone-else', refs)),
+    ).toBeNull();
+
+    await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
+    const [charge] = [...stripe.charges.values()];
+    await deliver(tenant, 'charge.refunded', charge?.id ?? '');
+    expect(await paidAt(refs)).toBeNull();
   });
 
   it('says which items of an order are paid for, and counts each item’s sales', async () => {

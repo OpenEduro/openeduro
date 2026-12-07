@@ -164,3 +164,17 @@ export async function setBundleItems(
   });
   await em.flush();
 }
+
+/** The bundles that hold a course or a product (for access through a bundle, ADR 0032). */
+export async function bundlesContaining(
+  { em }: TenantContext,
+  item: { kind: 'course' | 'product'; refId: string },
+): Promise<string[]> {
+  if (!isId(item.refId)) return [];
+  const rows = await em.find(
+    ProductBundleItem,
+    { kind: item.kind, refId: item.refId },
+    { fields: ['bundle'], orderBy: { bundle: 'asc' } },
+  );
+  return rows.map((row) => row.bundle.id);
+}

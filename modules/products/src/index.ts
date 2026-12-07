@@ -16,6 +16,7 @@ export {
 } from './claims';
 export {
   addProductFile,
+  bundlesContaining,
   moveProductFile,
   removeProductFile,
   renameProductFile,

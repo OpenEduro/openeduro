@@ -413,12 +413,15 @@ export function createAuth(config: AuthConfig) {
         courseTitle,
         accessUntil,
         timeZone = 'UTC',
+        item = 'course',
       }: {
         organizationId: string;
         userId: string;
+        /** The course's title, or the product's (`item: 'product'`). */
         courseTitle: string;
         accessUntil: Date | null;
         timeZone?: string;
+        item?: 'course' | 'product';
       }): Promise<void> => {
         const ctx = await auth.$context;
         const platform = await platformById(pool, organizationId);
@@ -427,7 +430,7 @@ export function createAuth(config: AuthConfig) {
         const origin = studentAreaOrigin(hosts, platform);
         try {
           if (await mayUseMagicLink(pool, organizationId, user)) {
-            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone }, () =>
+            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone, item }, () =>
               auth.api.signInMagicLink({
                 body: {
                   email: user.email,
@@ -451,6 +454,7 @@ export function createAuth(config: AuthConfig) {
               accessUntil,
               timeZone,
               magicLink: false,
+              item,
             }),
           );
         } catch (error) {
@@ -536,6 +540,7 @@ function buildAuth(
           accessUntil: welcome.accessUntil,
           timeZone: welcome.timeZone,
           magicLink: true,
+          ...(welcome.item ? { item: welcome.item } : {}),
         }),
       );
       return;

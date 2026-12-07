@@ -69,11 +69,13 @@ export function studentWelcomeEmail(input: {
   accessUntil: Date | null;
   timeZone: string;
   magicLink: boolean;
+  /** A course (the default) or a product from the products module (PLAN 3): its own wording. */
+  item?: 'course' | 'product';
 }): EmailMessage {
   const t = createTranslator({
     locale: input.locale,
     messages: MESSAGES[input.locale],
-    namespace: 'studentWelcome',
+    namespace: input.item === 'product' ? 'productWelcome' : 'studentWelcome',
   });
   const date = input.accessUntil
     ? new Intl.DateTimeFormat('pl-PL', {

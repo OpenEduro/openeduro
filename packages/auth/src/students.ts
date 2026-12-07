@@ -30,6 +30,7 @@ export interface WelcomeEmail {
   courseTitle: string;
   accessUntil: Date | null;
   timeZone: string;
+  item?: 'course' | 'product';
 }
 
 /** The welcome being sent by this call chain, if any: a request from outside can never set it. */

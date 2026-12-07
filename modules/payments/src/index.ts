@@ -32,6 +32,7 @@ export {
   checkoutOrder,
   getOrder,
   limitOrderInstallments,
+  paidAtFor,
   purchasedItems,
   salesCounts,
   refundOrder,

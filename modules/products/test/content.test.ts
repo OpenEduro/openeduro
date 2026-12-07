@@ -13,6 +13,7 @@ import {
   moveProductFile,
   removeProductFile,
   renameProductFile,
+  bundlesContaining,
   setBundleItems,
   setProductStatus,
 } from '../src/index';
@@ -196,6 +197,35 @@ describe("a bundle's items (mockup ProductEditor)", () => {
       { kind: 'product', refId: planner },
       { kind: 'product', refId: ebook },
     ]);
+  });
+
+  it('finds the bundles that hold a course or a product', async () => {
+    const anna = randomUUID();
+    const ids = await inTenant(anna, async (ctx) => ({
+      first: await product(ctx, { kind: 'bundle' }),
+      second: await product(ctx, { kind: 'bundle' }),
+      courseId: await course(ctx),
+      ebook: await product(ctx, { kind: 'file' }),
+    }));
+    await inTenant(anna, async (ctx) => {
+      await setBundleItems(ctx, ids.first, [
+        { kind: 'course', refId: ids.courseId },
+        { kind: 'product', refId: ids.ebook },
+      ]);
+      await setBundleItems(ctx, ids.second, [
+        { kind: 'course', refId: ids.courseId },
+        { kind: 'course', refId: await course(ctx) },
+      ]);
+    });
+    const containing = (kind: 'course' | 'product', refId: string) =>
+      inTenant(anna, (ctx) => bundlesContaining(ctx, { kind, refId }));
+
+    expect((await containing('course', ids.courseId)).sort()).toEqual([ids.first, ids.second].sort());
+    expect(await containing('product', ids.ebook)).toEqual([ids.first]);
+    expect(await containing('product', randomUUID())).toEqual([]);
+    expect(
+      await inTenant(randomUUID(), (ctx) => bundlesContaining(ctx, { kind: 'course', refId: ids.courseId })),
+    ).toEqual([]);
   });
 
   it('refuses bundles, itself, unknown or foreign courses and products, and items for a file product', async () => {
