@@ -109,6 +109,10 @@
       "payments": {
         "title": "Connect Stripe",
         "description": "Without it, students cannot pay for courses."
+      },
+      "invoicing": {
+        "title": "Connect an invoicing service",
+        "description": "Fakturownia, inFakt or wFirma issues a document for each order."
       }
     }
   },
@@ -537,7 +541,7 @@
     "sections": {
       "data": "Data and privacy",
       "video": "Video",
-      "payments": "Payments"
+      "payments": "Payments and invoices"
     },
     "video": {
       "title": "Video",
@@ -590,7 +594,7 @@
       }
     },
     "payments": {
-      "title": "Payments",
+      "title": "Payments and invoices",
       "stripe": "Stripe",
       "states": {
         "not-connected": "Not connected",
@@ -655,6 +659,193 @@
         }
       },
       "ownKeysInSettings": "This installation has no Stripe Connect platform. Paste your own Stripe keys in <link>Settings → Payments</link>."
+    },
+    "invoicing": {
+      "data": {
+        "title": "Invoice details",
+        "description": "The seller on the invoices and bills your buyers get.",
+        "exemptionBasis": "Exemption basis",
+        "exemptionHint": "Printed on invoices without VAT. Check the basis with your accountant.",
+        "defaultRate": "Default VAT rate",
+        "defaultRateHint": "This rate goes on invoices. Course and product prices are gross prices.",
+        "choose": "Choose…",
+        "save": "Save changes",
+        "saved": "✓ Changes saved",
+        "errors": {
+          "chooseExemption": "Choose the exemption basis.",
+          "chooseRate": "Choose a VAT rate.",
+          "unexpected": "Saving failed. Check your connection and try again."
+        }
+      },
+      "rates": {
+        "title": "VAT rates",
+        "description": "The 23%, 8%, 5%, 0% and zw rates are always there. Add your own when you sell at another rate.",
+        "list": "The platform's VAT rates",
+        "percent": "{percent, number}%",
+        "exempt": "zw (VAT-exempt)",
+        "custom": "{percent, number}% · code {code}",
+        "builtIn": "built-in",
+        "default": "default",
+        "add": "Add a rate",
+        "addTitle": "New VAT rate",
+        "codeLabel": "Rate code",
+        "codeHint": "What the invoicing service receives, e.g. 7 or np.",
+        "percentLabel": "Rate (%)",
+        "percentHint": "From 0 to 100, at most two decimals.",
+        "cancel": "Cancel",
+        "create": "Add",
+        "added": "Rate {code} added.",
+        "remove": "Delete",
+        "removeLabel": "Delete rate {code}",
+        "removeTitle": "Delete rate {code}?",
+        "removeDescription": "Documents issued already stay as they are.",
+        "removed": "Rate {code} deleted.",
+        "close": "Close",
+        "errors": {
+          "required": "This field is required.",
+          "code": "Letters and digits, at most one dot, e.g. 8.5 or np.",
+          "codeLength": "At most {max} characters.",
+          "percent": "Enter a number, e.g. 8 or 8.5.",
+          "percentRange": "The highest value is {max}.",
+          "percentPrecision": "At most two decimals.",
+          "unexpected": "Saving the rate failed. Try again."
+        }
+      },
+      "service": {
+        "title": "Invoicing service",
+        "description": "Your invoicing service issues the invoices and bills: it numbers them, renders the PDF and emails it to the buyer. Without a connected service no documents are issued; download the CSV of paid orders instead.",
+        "ksef": "You turn KSeF on in your invoicing service: it sends the invoices there. OpenEduro never connects to KSeF.",
+        "provider": "Service",
+        "providerDescriptions": {
+          "fakturownia": "invoices and bills",
+          "infakt": "invoices only",
+          "wfirma": "invoices and bills"
+        },
+        "prefix": "Fakturownia account address",
+        "prefixHint": "The first part of the address you sign in to Fakturownia at, e.g. akademia-anny from akademia-anny.fakturownia.pl.",
+        "apiToken": "API authorization code",
+        "apiTokenHint": "In Fakturownia: Settings → Account settings → Integration → API authorization code.",
+        "apiKey": "API key",
+        "apiKeyHint": "In inFakt: Settings → Integrations → API.",
+        "sandbox": "Test environment (sandbox)",
+        "sandboxHint": "For a key of an inFakt test account: documents never reach a real account.",
+        "companyId": "Company ID",
+        "companyIdHint": "The number (company_id) from the company settings in wFirma.",
+        "accessKey": "Access key",
+        "accessKeyHint": "In wFirma: Settings → Security → Applications → API keys.",
+        "secretKey": "Secret key",
+        "secretKeyHint": "Shown together with the access key.",
+        "appKey": "App key",
+        "appKeyHint": "The application key wFirma issues for an integration.",
+        "keySaved": "The key is saved — leave this empty to keep it.",
+        "billWarning": "inFakt issues no bills. For unregistered activity choose Fakturownia or wFirma, or no documents will be issued.",
+        "connect": "Connect",
+        "connected": "Connected: {provider}",
+        "account": "Account: {account}",
+        "sandboxOn": "Test environment (sandbox)",
+        "verifiedAt": "Keys checked {date}",
+        "change": "Change access details",
+        "cancel": "Cancel",
+        "disconnect": "Disconnect",
+        "disconnectTitle": "Disconnect {provider}?",
+        "disconnectDescription": "The saved keys will be deleted. New orders get no documents until you connect a service. Documents issued so far stay in the service.",
+        "disconnected": "Invoicing service disconnected.",
+        "saved": "Connected to {provider}.",
+        "close": "Close",
+        "errors": {
+          "required": "This field is required.",
+          "chooseProvider": "Choose an invoicing service.",
+          "prefix": "Lower-case letters, digits and hyphens, e.g. akademia-anny.",
+          "companyId": "The company ID is a number.",
+          "key": "Paste the whole key: 8 to 200 characters, no spaces.",
+          "unexpected": "Connecting failed. Try again."
+        }
+      },
+      "documents": {
+        "title": "Documents",
+        "description": "Invoices, bills and corrections from your invoicing service. This list moves to the orders later.",
+        "filter": "Status",
+        "all": "All",
+        "filters": {
+          "issued": "Issued",
+          "pending": "In progress",
+          "failed": "Not issued"
+        },
+        "status": {
+          "issued": "Issued",
+          "pending": "In progress",
+          "failed": "Not issued"
+        },
+        "columns": {
+          "order": "Order",
+          "buyer": "Buyer",
+          "amount": "Amount",
+          "document": "Document",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "order": "#{number}",
+        "orderGone": "deleted",
+        "noNumber": "no number",
+        "email": "Email: {status}",
+        "open": "Open",
+        "openLabel": "Open {document} in the invoicing service (new tab)",
+        "retry": "Retry",
+        "retryLabel": "Retry: {document} for order #{number}",
+        "retried": "Retried. The status changes when the invoicing service answers.",
+        "emptyTitle": "No documents yet",
+        "emptyConnected": "Documents appear here after the first paid order whose buyer wants an invoice or a bill.",
+        "emptyNotConnected": "Connect an invoicing service to issue documents. Until then, download the CSV of paid orders.",
+        "noResults": "No documents with this status.",
+        "showAll": "Show all",
+        "loading": "Loading documents…",
+        "error": "The documents could not be loaded.",
+        "retryList": "Try again",
+        "pagination": {
+          "label": "Document pages",
+          "range": "{from}–{to} of {total}",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page {page}"
+        },
+        "notices": {
+          "unexpected": "Retrying failed. Try again."
+        }
+      },
+      "export": {
+        "title": "CSV export",
+        "description": "Paid orders with their billing details and document numbers — for your accountant, or to issue invoices by hand.",
+        "from": "From",
+        "to": "To",
+        "rangeHint": "At most {max} days at a time.",
+        "download": "Download CSV",
+        "errors": {
+          "required": "This field is required.",
+          "date": "Enter the date as YYYY-MM-DD.",
+          "beforeFrom": "This date is before the start date.",
+          "tooLong": "At most {max} days at a time."
+        }
+      },
+      "record": {
+        "title": "Sales record",
+        "description": "Unregistered activity: each day's revenue and the quarter's running total. A refund lowers the day its order was paid.",
+        "quarter": "Quarter",
+        "quarterOption": "Q{quarter} {year, number, ::group-off}",
+        "show": "Show",
+        "caption": "{currency} · Q{quarter} {year, number, ::group-off}",
+        "day": "Day",
+        "amount": "Day's revenue",
+        "total": "Running total",
+        "sum": "Quarter total",
+        "empty": "No sales in this quarter.",
+        "download": "Download CSV",
+        "csv": {
+          "currency": "Currency",
+          "date": "Day",
+          "amount": "Day's revenue",
+          "total": "Running total"
+        }
+      }
     }
   },
   "privacy": {
@@ -2349,6 +2540,39 @@
         "currency": "This item is priced in another currency than the cart. Buy it separately.",
         "notFound": "We could not find this item. It may no longer be for sale.",
         "unexpected": "The cart could not be loaded. Refresh the page."
+      }
+    },
+    "billing": {
+      "legend": "Buying as",
+      "kinds": {
+        "person": "Private person",
+        "company": "Company"
+      },
+      "kindDescriptions": {
+        "person": "an invoice in your name on request",
+        "company": "a VAT invoice with the NIP"
+      },
+      "documentLegend": "Bill",
+      "wantsInvoice": "I want an invoice",
+      "wantsBill": "I want a bill",
+      "companyName": "Company name",
+      "taxId": "NIP (tax id)",
+      "taxIdHint": "10 digits, no dashes.",
+      "invoiceName": "Full name on the invoice",
+      "billName": "Full name on the bill",
+      "street": "Street and number",
+      "postalCode": "Postal code",
+      "city": "City",
+      "vatIncluded": "Prices include {percent, number}% VAT.",
+      "invoiceByEmail": "We'll email you the invoice.",
+      "billByEmail": "We'll email you the bill.",
+      "errors": {
+        "required": "This field is required.",
+        "minLength": "{min, plural, one {At least # character.} other {At least # characters.}}",
+        "maxLength": "At most {max} characters.",
+        "nip": "Invalid NIP (wrong check digit).",
+        "nipFormat": "The NIP has 10 digits, without dashes or spaces.",
+        "postalCode": "Format: 00-000."
       }
     }
   },

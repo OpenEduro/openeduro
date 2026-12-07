@@ -2,6 +2,7 @@
 
 import { saleItems, type CatalogRef } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
+import { BILLING_SCHEMA, saveOrderBilling, type Billing } from '@openeduro/invoicing';
 import { startCheckout } from '@openeduro/payments';
 import {
   ProductError,
@@ -17,6 +18,12 @@ import { clientOf, takeClaim } from '../../../../lib/claim-limit';
 import { getMailer } from '../../../../lib/mailer';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
+import {
+  billingErrors,
+  billingPayload,
+  type BillingErrors,
+  type BillingOffer,
+} from '../../../../lib/billing-forms';
 import { CART_KINDS, CART_MAX, type CartRef } from '../../../../lib/cart';
 import {
   checkoutErrors,
@@ -26,6 +33,7 @@ import {
   type CheckoutNotice,
 } from '../../../../lib/checkout-forms';
 import { getOrm } from '../../../../lib/db';
+import { checkoutBillingOffer } from '../../../../lib/invoicing';
 import { courseBySlug } from '../../../../lib/learning';
 import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
@@ -65,16 +73,31 @@ export interface PaymentStart {
 export type CheckoutStart =
   | { ok: true; payment: PaymentStart }
   | { ok: false; fields: CheckoutErrors }
+  /** The buyer's billing data (PLAN 3 invoicing, ADR 0033), field by field. */
+  | { ok: false; billing: BillingErrors }
   | { ok: false; notice: CheckoutNotice };
 
 // What the browser sends. Server actions are public endpoints: anything of another shape gets the generic failure.
 const REFS = z.array(z.object({ kind: z.enum(CART_KINDS), id: z.string().max(64) })).max(CART_MAX);
 const ADDRESS = z.string().max(200);
+const BILLING_TEXT = z.string().max(400);
 const VALUES = z.object({
   email: z.string().max(400),
   name: z.string().max(400),
   plan: z.enum(['once', 'installments']),
   waiver: z.boolean(),
+  // "Kupuję jako" (PLAN 3 invoicing, ADR 0033): only where the checkout offers documents.
+  billing: z
+    .object({
+      kind: z.enum(['person', 'company']),
+      wantsInvoice: z.boolean(),
+      name: BILLING_TEXT,
+      taxId: BILLING_TEXT,
+      street: BILLING_TEXT,
+      postalCode: BILLING_TEXT,
+      city: BILLING_TEXT,
+    })
+    .nullish(),
 });
 
 /** The platform the address serves, while it is open. */
@@ -159,19 +182,31 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
     const allowed = cartInstallments(cart.items);
     const fields = checkoutErrors(input.data, { installments: allowed });
     if (Object.keys(fields).length > 0) return { ok: false, fields };
+    // The buyer's billing data, checked like the form does, then with the invoicing module's schema (ADR 0033).
+    let billing: Billing | null = null;
+    if (input.data.billing) {
+      const errors = billingErrors(input.data.billing, 'invoice');
+      if (Object.keys(errors).length > 0) return { ok: false, billing: errors };
+      const parsed = BILLING_SCHEMA.safeParse(billingPayload(input.data.billing));
+      if (!parsed.success) return { ok: false, notice: 'unexpected' };
+      billing = parsed.data;
+    }
 
     const auth = getAuth();
     const email = input.data.email.trim().toLowerCase();
     const { userId } = await auth.ensureStudent(tenantId, email);
     const installments = input.data.plan === 'installments' ? (allowed ?? 1) : 1;
-    const started = await withTenant(orm, tenantId, (em) =>
-      startCheckout({ em, tenantId }, getPaymentDeps(), {
+    const started = await withTenant(orm, tenantId, async (em) => {
+      const order = await startCheckout({ em, tenantId }, getPaymentDeps(), {
         items: cart.items,
         buyer: { userId, email, name: input.data.name.trim() },
         installments,
         returnUrl: thankYouUrl(auth.studentAreaOrigin(area.platform)),
-      }),
-    );
+      });
+      // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid.
+      if (billing) await saveOrderBilling({ em, tenantId }, order.orderId, billing);
+      return order;
+    });
     const publishableKey = started.publishableKey ?? platformPublishableKey();
     if (!publishableKey || !started.clientSecret) return { ok: false, notice: 'notReady' };
     return {
@@ -194,6 +229,28 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       console.error('Starting a checkout failed:', error instanceof Error ? error.name : 'unknown');
     }
     return { ok: false, notice };
+  }
+}
+
+/**
+ * What "Kupuję jako" offers on this platform (PLAN 3 invoicing, ADR 0033): invoices (a company or a person who asks),
+ * bills (an unregistered seller, people only) or nothing when no invoicing service is connected, and the VAT the
+ * prices include. Null when the platform is closed or cannot answer: the form then shows no fieldset.
+ */
+export async function checkoutBillingAction(): Promise<BillingOffer | null> {
+  const area = await openPlatform();
+  if (!area) return null;
+  const tenantId = area.platform.id;
+  try {
+    return await withTenant(await getOrm(), tenantId, (em) =>
+      checkoutBillingOffer({ em, tenantId }),
+    );
+  } catch (error) {
+    console.error(
+      'Reading the billing offer failed:',
+      error instanceof Error ? error.name : 'unknown',
+    );
+    return null;
   }
 }
 
