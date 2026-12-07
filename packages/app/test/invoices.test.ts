@@ -1,0 +1,280 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  addLesson,
+  addModule,
+  coursesModule,
+  createCourse,
+  publishCourse,
+  setCoursePrice,
+} from '@openeduro/courses';
+import { withTenant } from '@openeduro/db';
+import { enrolmentsModule } from '@openeduro/enrolments';
+import { filesModule } from '@openeduro/files';
+import { testStorage } from '@openeduro/files/testing';
+import {
+  InvoicingDocument,
+  connectInvoicing,
+  documentQueued,
+  invoicingModule,
+  saveOrderBilling,
+  type BillingInput,
+  type InvoicingDeps,
+} from '@openeduro/invoicing';
+import {
+  FAKE_CONNECTIONS,
+  createFakeInvoicing,
+  type FakeInvoicing,
+} from '@openeduro/invoicing/testing';
+import { organizationModule, saveLocaleSettings, saveSeller } from '@openeduro/organization';
+import {
+  PaymentOrder,
+  connectStripe,
+  handleStripeEvent,
+  orderPaid,
+  orderRefunded,
+  paymentsModule,
+  receiveStripeEvent,
+  refreshPaymentAccount,
+  startCheckout,
+  type PaymentDeps,
+} from '@openeduro/payments';
+import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
+import { productsModule } from '@openeduro/products';
+import {
+  createRegistry,
+  createSecretBox,
+  usageGate,
+  type EventBus,
+  type TenantContext,
+} from '@openeduro/platform';
+import { videoModule, type VideoDeps } from '@openeduro/video';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { saleItems } from '../src/catalog';
+import { invoiceIssuingModule } from '../src/invoices';
+import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+
+// PLAN 3 invoicing (ADR 0033): a paid order's invoice and a refund's correction, composed from payments, the
+// organization's seller and invoicing, none of which reads another's tables.
+
+let db: PlatformTestDatabase;
+let stripe: FakeStripe;
+let payments: PaymentDeps;
+let services: FakeInvoicing;
+let invoicing: InvoicingDeps;
+let emitted: { name: string; payload: Record<string, string> }[];
+const bus: EventBus = {
+  emit: (_context, event, payload) => {
+    emitted.push({ name: event.name, payload: payload as Record<string, string> });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
+const box = createSecretBox(randomBytes(32));
+const usage = usageGate(createRegistry([]));
+const RETURN = 'https://anna.test/checkout/done';
+const BUYER = { email: 'marta@example.com', name: 'Marta Nowak' };
+const COMPANY: BillingInput = {
+  kind: 'company',
+  name: 'Firma Szkoleniowa Sp. z o.o.',
+  taxId: '5260001246',
+  street: 'Prosta 1',
+  postalCode: '00-001',
+  city: 'Warszawa',
+};
+
+beforeAll(async () => {
+  db = await createPlatformTestDatabase([
+    filesModule({ storage: testStorage }),
+    // Courses depend on video; nothing here plays one.
+    videoModule({ deps: () => ({}) as VideoDeps }),
+    organizationModule,
+    coursesModule,
+    enrolmentsModule,
+    paymentsModule({ deps: () => payments, events: () => Promise.resolve(bus) }),
+    productsModule,
+    invoicingModule({ deps: () => invoicing, events: () => Promise.resolve(bus) }),
+    invoiceIssuingModule({ events: () => Promise.resolve(bus) }),
+  ]);
+});
+
+beforeEach(() => {
+  stripe = fakeStripe();
+  payments = { gateway: stripe, box, connect: true };
+  services = createFakeInvoicing();
+  invoicing = { box, clients: services.clients };
+  emitted = [];
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+
+/** A platform that sells a course, with its seller and time zone saved and Fakturownia connected. */
+async function invoicingPlatform({ connect = true }: { connect?: boolean } = {}): Promise<{
+  tenantId: string;
+  courseId: string;
+}> {
+  const tenantId = randomUUID();
+  const courseId = await inTenant(tenantId, async (ctx) => {
+    const id = await createCourse(ctx, usage, {
+      title: 'Pewność siebie',
+      slug: 'pewnosc',
+      language: 'pl',
+      start: 'empty',
+    });
+    const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+    await addLesson(ctx, moduleId, { title: 'Powitanie', kind: 'video' });
+    await publishCourse(ctx, id);
+    await setCoursePrice(ctx, id, { sale: 'on', amount: 49_700, currency: 'PLN' });
+    await connectStripe(ctx, payments, { email: null, returnUrl: RETURN, refreshUrl: RETURN });
+    await saveSeller(ctx, {
+      kind: 'company',
+      name: 'Akademia Anny Sp. z o.o.',
+      taxId: '5213017228',
+      vatStatus: 'active',
+      street: 'Długa 1',
+      postalCode: '00-950',
+      city: 'Warszawa',
+    });
+    await saveLocaleSettings(ctx, { locale: 'pl', currency: 'PLN', timeZone: 'Europe/Warsaw' });
+    if (connect) await connectInvoicing(ctx, invoicing, FAKE_CONNECTIONS.fakturownia);
+    return id;
+  });
+  const [account = ''] = [...stripe.accounts.keys()];
+  stripe.setAccount(account);
+  await inTenant(tenantId, (ctx) => refreshPaymentAccount(ctx, payments));
+  return { tenantId, courseId };
+}
+
+/** Stripe delivers an event; the payments job handles it. */
+async function deliver(tenantId: string, type: string, objectId: string): Promise<void> {
+  const event = stripe.event(type, objectId);
+  const received = await inTenant(tenantId, (ctx) =>
+    receiveStripeEvent(ctx, bus, { stripeEventId: event.id, type }),
+  );
+  if (received) {
+    await inTenant(tenantId, (ctx) => handleStripeEvent(ctx, payments, bus, received));
+  }
+}
+
+/** Buys the course with this billing data at checkout and pays; the paid order's id and payment. */
+async function buy(tenantId: string, courseId: string, billing: BillingInput | null = COMPANY) {
+  const started = await inTenant(tenantId, async (ctx) => {
+    const checkout = await startCheckout(ctx, payments, {
+      items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
+      buyer: { userId: randomUUID(), ...BUYER },
+      installments: 1,
+      returnUrl: RETURN,
+    });
+    if (billing) await saveOrderBilling(ctx, checkout.orderId, billing);
+    return checkout;
+  });
+  const paid = stripe.pay(started.checkoutSessionId);
+  await deliver(tenantId, 'checkout.session.completed', started.checkoutSessionId);
+  return { orderId: started.orderId, paymentIntentId: paid.paymentIntentId ?? '' };
+}
+
+/** Runs the job of a module listening to an event, as the worker does. */
+async function runJob(tenantId: string, moduleId: string, eventName: string, payload: unknown) {
+  const job = db.registry.listenersOf(eventName).find((entry) => entry.moduleId === moduleId);
+  if (!job) throw new Error(`No ${moduleId} job for ${eventName}`);
+  expect(job.listener.delivery).toBe('job');
+  await inTenant(tenantId, (ctx) => job.listener.handle(payload as never, ctx));
+}
+
+/** Runs every job emitted so far for these events, oldest first, until none is left. */
+async function runEmitted(tenantId: string): Promise<void> {
+  for (let guard = 0; guard < 50; guard += 1) {
+    const next = emitted.shift();
+    if (!next) return;
+    if (next.name === orderPaid.name || next.name === orderRefunded.name) {
+      await runJob(tenantId, 'invoice-issuing', next.name, next.payload);
+    } else if (next.name === documentQueued.name) {
+      await runJob(tenantId, 'invoicing', next.name, next.payload);
+    }
+  }
+}
+
+const documentsOf = (tenantId: string) =>
+  inTenant(tenantId, ({ em }) =>
+    em.find(InvoicingDocument, {}, { orderBy: { createdAt: 'asc', sequence: 'asc' } }),
+  );
+
+describe('invoices from orders (PLAN 3 invoicing, ADR 0033)', () => {
+  it('issues the invoice of a paid order and corrects it by a part refunded in Stripe’s dashboard', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const { orderId, paymentIntentId } = await buy(tenantId, courseId);
+    expect(emitted).toContainEqual({ name: orderPaid.name, payload: { orderId } });
+
+    await runEmitted(tenantId);
+    const [invoice] = [...services.fakturownia.invoices.values()];
+    expect(invoice).toMatchObject({
+      kind: 'vat',
+      buyer_name: 'Firma Szkoleniowa Sp. z o.o.',
+      buyer_tax_no: '5260001246',
+      buyer_email: BUYER.email,
+      currency: 'PLN',
+      positions: [{ name: 'Pewność siebie', total_price_gross: '497.00', tax: '23' }],
+    });
+    expect(await documentsOf(tenantId)).toMatchObject([
+      { orderId, kind: 'invoice', status: 'issued', emailStatus: 'sent', number: '1/12/2026' },
+    ]);
+
+    // The paid order's job again (pg-boss delivers at least once): no second invoice.
+    await runJob(tenantId, 'invoice-issuing', orderPaid.name, { orderId });
+    expect(emitted).toEqual([]);
+
+    const charge = stripe.refundCharge(paymentIntentId, 10_000);
+    await deliver(tenantId, 'charge.refunded', charge.id);
+    expect(emitted).toContainEqual({ name: orderRefunded.name, payload: { orderId } });
+    await runEmitted(tenantId);
+    expect(await documentsOf(tenantId)).toMatchObject([
+      { kind: 'invoice', status: 'issued' },
+      { kind: 'correction', status: 'issued', amount: 10_000, number: '2/12/2026' },
+    ]);
+    const correction = [...services.fakturownia.invoices.values()][1];
+    expect(correction).toMatchObject({
+      kind: 'correction',
+      from_invoice_id: '1',
+      positions: [{ total_price_gross: '-100.00' }],
+    });
+  });
+
+  it('issues nothing without a service, or for a buyer who wants no invoice', async () => {
+    const unconnected = await invoicingPlatform({ connect: false });
+    await buy(unconnected.tenantId, unconnected.courseId);
+    await runEmitted(unconnected.tenantId);
+    expect(await documentsOf(unconnected.tenantId)).toEqual([]);
+
+    const { tenantId, courseId } = await invoicingPlatform();
+    await buy(tenantId, courseId, { kind: 'person', wantsInvoice: false });
+    await buy(tenantId, courseId, null);
+    await runEmitted(tenantId);
+    expect(await documentsOf(tenantId)).toEqual([]);
+    expect(services.fakturownia.requests.filter((request) => request.method === 'POST')).toEqual(
+      [],
+    );
+  });
+
+  it('dates the invoice by the platform’s time zone, and skips an order the platform no longer has', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const { orderId } = await buy(tenantId, courseId);
+    await inTenant(tenantId, async ({ em }) => {
+      const order = await em.findOneOrFail(PaymentOrder, { id: orderId });
+      order.paidAt = new Date('2026-12-31T23:30:00Z');
+      await em.flush();
+    });
+    await runEmitted(tenantId);
+    expect([...services.fakturownia.invoices.values()][0]).toMatchObject({
+      sell_date: '2027-01-01',
+    });
+
+    for (const event of [orderPaid, orderRefunded]) {
+      await runJob(tenantId, 'invoice-issuing', event.name, { orderId: randomUUID() });
+    }
+    expect(emitted).toEqual([]);
+  });
+});
