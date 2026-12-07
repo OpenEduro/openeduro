@@ -20,7 +20,6 @@ import {
 } from '@openeduro/invoicing/rules';
 import { calendarDay } from './calendar';
 import { errorNamed } from './course-forms';
-import { CSV_BOM, csvRow } from './csv';
 import { sellerErrors, type OnboardingFieldError, type SellerValues } from './onboarding-forms';
 import { PAYMENT_SETTINGS_PATH } from './payment-forms';
 
@@ -443,22 +442,4 @@ export interface SalesRecordView {
     days: { date: string; amount: number; total: number }[];
     total: number;
   }[];
-}
-
-/** Minor units as the CSVs write them: `497.00`. */
-const decimal = (minor: number) => (minor / 100).toFixed(2);
-
-/** The sales record as CSV: one line per currency and day, with the day's sales and the quarter's running total. */
-export function salesRecordCsv(
-  record: SalesRecordView,
-  headers: { currency: string; date: string; amount: string; total: string },
-): string {
-  const lines = record.currencies.flatMap(({ currency, days }) =>
-    days.map((day) => csvRow([currency, day.date, decimal(day.amount), decimal(day.total)])),
-  );
-  return (
-    CSV_BOM +
-    csvRow([headers.currency, headers.date, headers.amount, headers.total]) +
-    lines.join('')
-  );
 }

@@ -24,7 +24,6 @@ import {
   rangeErrors,
   rateFailure,
   recentQuarters,
-  salesRecordCsv,
   salesRecordHref,
   vatRateErrors,
   vatRatePayload,
@@ -378,42 +377,6 @@ describe('sales record ("Ewidencja sprzedaży")', () => {
       { year: 2027, quarter: 1 },
       { year: 2026, quarter: 4 },
       { year: 2026, quarter: 3 },
-    ]);
-  });
-});
-
-describe('sales record CSV', () => {
-  it('lists each currency’s days with the day’s amount and the running total, safe for spreadsheets', () => {
-    const csv = salesRecordCsv(
-      {
-        year: 2026,
-        quarter: 4,
-        timeZone: 'Europe/Warsaw',
-        currencies: [
-          {
-            currency: 'EUR',
-            days: [{ date: '2026-12-01', amount: 20_000, total: 20_000 }],
-            total: 20_000,
-          },
-          {
-            currency: 'PLN',
-            days: [
-              { date: '2026-10-01', amount: 49_700, total: 49_700 },
-              { date: '2026-11-15', amount: 5, total: 49_705 },
-            ],
-            total: 49_705,
-          },
-        ],
-      },
-      { currency: 'Waluta', date: 'Dzień', amount: 'Sprzedaż dnia', total: '=Narastająco' },
-    );
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv.slice(1).split('\r\n')).toEqual([
-      "Waluta,Dzień,Sprzedaż dnia,'=Narastająco",
-      'EUR,2026-12-01,200.00,200.00',
-      'PLN,2026-10-01,497.00,497.00',
-      'PLN,2026-11-15,0.05,497.05',
-      '',
     ]);
   });
 });

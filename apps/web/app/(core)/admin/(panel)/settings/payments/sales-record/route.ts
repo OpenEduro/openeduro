@@ -1,14 +1,8 @@
-import { salesRecord } from '@openeduro/app';
+import { salesRecordCsv } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
-import { getSeller } from '@openeduro/organization';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../../../../lib/db';
-import {
-  csvFilename,
-  parseQuarter,
-  quarterParam,
-  salesRecordCsv,
-} from '../../../../../../../lib/invoicing-forms';
+import { csvFilename, parseQuarter, quarterParam } from '../../../../../../../lib/invoicing-forms';
 import { managedPlatform } from '../../../../../../../lib/platform';
 
 /**
@@ -22,21 +16,20 @@ export async function GET(request: Request): Promise<Response> {
   const quarter = parseQuarter(new URL(request.url).searchParams.get('quarter') ?? '');
   if (!quarter) return new Response(null, { status: 400 });
   const t = await getTranslations('web.settings.invoicing.record.csv');
+  const headers = {
+    currency: t('currency'),
+    date: t('date'),
+    amount: t('amount'),
+    total: t('total'),
+  };
   try {
-    const record = await withTenant(await getOrm(), tenantId, async (em) => {
-      const context = { em, tenantId };
-      const seller = await getSeller(context);
-      return seller?.kind === 'private' ? salesRecord(context, quarter) : null;
-    });
-    if (!record) return new Response(null, { status: 404 });
-    const csv = salesRecordCsv(record, {
-      currency: t('currency'),
-      date: t('date'),
-      amount: t('amount'),
-      total: t('total'),
-    });
+    // Kept by a seller outside VAT registration only: the composition says when there is none.
+    const result = await withTenant(await getOrm(), tenantId, (em) =>
+      salesRecordCsv({ em, tenantId }, quarter, { headers }),
+    );
+    if (result.status !== 'ready') return new Response(null, { status: 404 });
     const filename = csvFilename('sales-record', quarterParam(quarter));
-    return new Response(csv, {
+    return new Response(result.csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`,

@@ -6,6 +6,7 @@ import {
   orderDocuments,
   type PaidOrdersCsvColumn,
 } from '@openeduro/invoicing';
+import { getSeller } from '@openeduro/organization';
 import { paidOrders, type OrderDetail } from '@openeduro/payments';
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
@@ -130,6 +131,52 @@ export async function salesRecord(
   return { year, quarter, timeZone, currencies };
 }
 
+/** A spreadsheet starts a formula with these: such a cell is kept as text (CSV injection). */
+const FORMULA = /^[=+\-@\t\r]/;
+
+function cell(value: string | number): string {
+  const text = String(value);
+  const safe = FORMULA.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/** The file: UTF-8 with a byte order mark (Polish letters in spreadsheets) and CRLF lines (RFC 4180). */
+const csvFile = (lines: readonly string[]) =>
+  `\uFEFF${lines.map((line) => `${line}\r\n`).join('')}`;
+
+/** The columns of the sales record's CSV, in order; the web names them in the creator's language. */
+export const SALES_RECORD_CSV_COLUMNS = ['currency', 'date', 'amount', 'total'] as const;
+export type SalesRecordCsvColumn = (typeof SALES_RECORD_CSV_COLUMNS)[number];
+
+/** The sales record's CSV, or none: only a seller outside VAT registration keeps one (the others' service does). */
+export type SalesRecordCsv = { status: 'ready'; csv: string } | { status: 'not-available' };
+
+/**
+ * The quarter's sales record as CSV, for a seller outside VAT registration only ("Ewidencja sprzedaży"): one line per
+ * currency and day with the day's sales and the quarter's running total, amounts in decimal from integer minor units.
+ * Like the CSV of paid orders: UTF-8 with a byte order mark, CRLF lines, every cell quoted and kept as text.
+ */
+export async function salesRecordCsv(
+  context: TenantContext,
+  input: SalesRecordInput,
+  {
+    headers,
+    delimiter = ',',
+  }: { headers: Record<SalesRecordCsvColumn, string>; delimiter?: ',' | ';' },
+): Promise<SalesRecordCsv> {
+  if ((await getSeller(context))?.kind !== 'private') return { status: 'not-available' };
+  const record = await salesRecord(context, input);
+  const rows = record.currencies.flatMap(({ currency, days }) =>
+    days.map((day) =>
+      [currency, day.date, formatAmount(day.amount), formatAmount(day.total)]
+        .map(cell)
+        .join(delimiter),
+    ),
+  );
+  const header = SALES_RECORD_CSV_COLUMNS.map((column) => cell(headers[column])).join(delimiter);
+  return { status: 'ready', csv: csvFile([header, ...rows]) };
+}
+
 /** The longest period of one CSV, in days. */
 export const PAID_ORDERS_CSV_MAX_DAYS = 366;
 
@@ -142,15 +189,6 @@ export const PAID_ORDERS_RANGE_SCHEMA = z
     { path: ['to'], message: 'too-long' },
   );
 export type PaidOrdersRange = z.input<typeof PAID_ORDERS_RANGE_SCHEMA>;
-
-/** A spreadsheet starts a formula with these: such a cell is kept as text (CSV injection). */
-const FORMULA = /^[=+\-@\t\r]/;
-
-function cell(value: string | number): string {
-  const text = String(value);
-  const safe = FORMULA.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
 
 /** The most paid orders one CSV holds; a period with more is refused (`too-many-orders`), never cut short. */
 export const PAID_ORDERS_CSV_MAX_ROWS = 10_000;
@@ -215,8 +253,5 @@ export async function paidOrdersCsv(
     return PAID_ORDERS_CSV_COLUMNS.map((column) => cell(values[column])).join(delimiter);
   });
   const header = PAID_ORDERS_CSV_COLUMNS.map((column) => cell(headers[column])).join(delimiter);
-  return {
-    status: 'ready',
-    csv: `\uFEFF${[header, ...rows].map((line) => `${line}\r\n`).join('')}`,
-  };
+  return { status: 'ready', csv: csvFile([header, ...rows]) };
 }
