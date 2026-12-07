@@ -46,9 +46,9 @@ describe('VAT rates', () => {
   });
 
   it('takes the default rate by its code and the exemption basis of a VAT-exempt seller', () => {
-    expect(INVOICING_SETTINGS_SCHEMA.parse({ defaultRate: 'ZW', exemptionBasis: 'art113' })).toEqual(
-      { defaultRate: 'zw', exemptionBasis: 'art113' },
-    );
+    expect(
+      INVOICING_SETTINGS_SCHEMA.parse({ defaultRate: 'ZW', exemptionBasis: 'art113' }),
+    ).toEqual({ defaultRate: 'zw', exemptionBasis: 'art113' });
     expect(INVOICING_SETTINGS_SCHEMA.parse({ defaultRate: '23', exemptionBasis: null })).toEqual({
       defaultRate: '23',
       exemptionBasis: null,
@@ -63,7 +63,11 @@ describe('connections to an invoicing service', () => {
   it('takes Fakturownia’s account prefix only as a plain subdomain, so requests cannot go elsewhere', () => {
     const token = 'a'.repeat(20);
     expect(
-      CONNECTION_SCHEMA.parse({ provider: 'fakturownia', prefix: ' Anna-Szkoli ', apiToken: token }),
+      CONNECTION_SCHEMA.parse({
+        provider: 'fakturownia',
+        prefix: ' Anna-Szkoli ',
+        apiToken: token,
+      }),
     ).toEqual({ provider: 'fakturownia', prefix: 'anna-szkoli', apiToken: token });
     for (const prefix of [
       'evil.com/',
