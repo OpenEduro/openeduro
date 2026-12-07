@@ -674,6 +674,39 @@ describe('corrections of refunded orders', () => {
     expect(correction).toMatchObject({ status: 'failed', errorCode: 'previous-not-issued' });
   });
 
+  it('lets a correction wait as long as its invoice is in progress, however long inFakt takes', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    services.infakt.processingPolls(15);
+    await invoice(tenant, { ...order, refunded: 10_000 });
+    await runJobs(tenant, 200);
+    expect((await documentsOf(tenant)).map((doc) => [doc.kind, doc.status, doc.errorCode])).toEqual(
+      [
+        ['invoice', 'issued', null],
+        ['correction', 'issued', null],
+      ],
+    );
+  });
+
+  it('fails a waiting correction with its invoice, and issues it once the invoice is retried and issued', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await correct(tenant, { ...order, refunded: 5_000 });
+    // The correction's job runs first and waits; then the service refuses the invoice.
+    const [invoiceJob, correctionJob] = queue;
+    queue = [correctionJob, invoiceJob].flatMap((job) => (job ? [job] : []));
+    services.fakturownia.failNext({ status: 422, body: { code: 'error', message: {} } });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).map((doc) => [doc.status, doc.errorCode])).toEqual([
+      ['failed', 'rejected'],
+      ['failed', 'previous-not-issued'],
+    ]);
+
+    const [failed] = await documentsOf(tenant);
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, failed?.id ?? ''));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).map((doc) => doc.status)).toEqual(['issued', 'issued']);
+  });
+
   it('queues the correction with the invoice when the order was refunded before it was invoiced', async () => {
     const { tenant, order } = await platformWith('wfirma');
     await invoice(tenant, { ...order, refunded: 30_000 });
