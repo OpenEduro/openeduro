@@ -386,7 +386,68 @@ describe('inFakt', () => {
     });
   });
 
-  it('corrects in net amounts only, worked out from gross per line at the rate', async () => {
+  it('takes the first correction’s net before from the invoice at 8% and 5%, and a later one’s from gross', async () => {
+    const { fake, client } = setup();
+    const issued = async (gross: number, vat: typeof VAT_23) => {
+      const accepted = await client.issue(
+        credentials,
+        invoiceOf({ key: `key-${gross}`, vat, lines: [{ title: 'Kurs', gross }] }),
+      );
+      if (accepted.status !== 'processing') throw new Error('not accepted');
+      const invoice = await client.poll(credentials, accepted.task, 'invoice');
+      if (invoice.status !== 'issued') throw new Error('not issued');
+      return invoice;
+    };
+    const lastServices = () =>
+      (fake.requests.at(-1)?.body as { corrective_invoice: { services: unknown[] } })
+        .corrective_invoice.services;
+    const nets = (services: unknown[]) =>
+      services.map((service) => (service as { unit_net_price: number }).unit_net_price);
+
+    // 100.07 gross at 8%: the invoice states 92.65 net (worked out again it would be 92.66); 50.01 is 46.31 net.
+    const VAT_8 = { code: '8', percentBasisPoints: 800, exemption: null };
+    const at8 = await issued(10_007, VAT_8);
+    const correction8 = {
+      ...correctionOf(at8),
+      vat: VAT_8,
+      lines: [{ title: 'Kurs', before: 10_007, after: 5_001 }],
+    };
+    await client.correct(credentials, correction8);
+    expect(nets(lastServices())).toEqual([9_265, 4_631]);
+
+    // 99.99 gross at 5%: 95.22 net on the invoice (95.23 worked out again); 33.33 is 31.74 net.
+    const VAT_5 = { code: '5', percentBasisPoints: 500, exemption: null };
+    const at5 = await issued(9_999, VAT_5);
+    await client.correct(credentials, {
+      ...correctionOf(at5),
+      vat: VAT_5,
+      lines: [{ title: 'Kurs', before: 9_999, after: 3_333 }],
+    });
+    expect(nets(lastServices())).toEqual([9_522, 3_174]);
+
+    // A later correction starts from the previous one's after, worked out from gross the same way as then.
+    await client.correct(credentials, {
+      ...correction8,
+      previous: { id: 'an-earlier-correction' },
+      lines: [{ title: 'Kurs', before: 5_001, after: 0 }],
+    });
+    expect(nets(lastServices())).toEqual([4_631, 0]);
+
+    // Lines that do not match the invoice's are refused, never guessed.
+    expect(
+      await rejection(
+        client.correct(credentials, {
+          ...correction8,
+          lines: [
+            { title: 'Kurs', before: 5_000, after: 0 },
+            { title: 'Inny', before: 5_007, after: 0 },
+          ],
+        }),
+      ),
+    ).toEqual({ code: 'rejected', retryable: false });
+  });
+
+  it('corrects in net amounts only: before as the invoice states it, after worked out from gross', async () => {
     const { fake, client } = setup();
     const accepted = await client.issue(credentials, invoiceOf());
     if (accepted.status !== 'processing') throw new Error('not accepted');
@@ -408,12 +469,12 @@ describe('inFakt', () => {
           client_company_name: 'Firma Szkoleniowa Sp. z o.o.',
           client_tax_code: '5260001246',
           services: [
-            // 497.00 gross at 23% is 404.07 net; 397.00 is 322.76.
+            // The invoice states 404.06 net for 497.00 gross (inFakt's own rounding); 397.00 at 23% is 322.76.
             {
               group: '1',
               name: 'Pewność siebie',
               quantity: 1,
-              unit_net_price: 40_407,
+              unit_net_price: 40_406,
               tax_symbol: '23',
               correction: false,
             },

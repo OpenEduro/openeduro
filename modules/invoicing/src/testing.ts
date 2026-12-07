@@ -190,6 +190,20 @@ export interface FakeInfakt extends FakeService {
 }
 
 /**
+ * An invoice's services as inFakt keeps them, with the net amount it worked out from each gross one. The fake rounds
+ * it down, so tests can tell inFakt's own net from one worked out again from gross (rounded half up).
+ */
+function servicesWithNet(services: unknown): Json[] {
+  return (Array.isArray(services) ? services : []).map((service) => {
+    const line = record(service);
+    const gross = Number(line.gross_price);
+    const rate = Number(line.tax_symbol);
+    const net = Number.isFinite(rate) ? Math.floor((gross * 100) / (100 + rate)) : gross;
+    return { ...line, net_price: net };
+  });
+}
+
+/**
  * inFakt's API v3 (`X-inFakt-ApiKey`): documents are created asynchronously, returning a task reference whose status
  * is polled until the document exists (processing codes 100, 120, 140, then 201 with its UUID, or 422).
  */
@@ -237,8 +251,10 @@ export function createFakeInfakt({ apiKey }: { apiKey: string }): FakeInfakt {
       task.uuid = randomUUID();
       const number = `${next}/12/2026`;
       next += 1;
+      const body = record(task.body[kind === 'invoice' ? 'invoice' : 'corrective_invoice']);
       const document = {
-        ...record(task.body[kind === 'invoice' ? 'invoice' : 'corrective_invoice']),
+        ...body,
+        ...(kind === 'invoice' ? { services: servicesWithNet(body.services) } : {}),
         uuid: task.uuid,
         number,
         invoice_date: today(),
