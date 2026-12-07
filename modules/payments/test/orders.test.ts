@@ -42,13 +42,7 @@ const box = createSecretBox(randomBytes(32));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [
-      PaymentAccount,
-      PaymentOrder,
-      PaymentOrderItem,
-      PaymentCharge,
-      PaymentEvent,
-    ],
+    entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
   });
 });
 
@@ -181,7 +175,10 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     // Installments only as the cart allows them.
     await refuse([course], 3);
     await refuse([courseItem({ installments: 3 }), courseItem({ kind: 'product' })], 3);
-    await refuse([courseItem({ installments: 3 }), courseItem({ kind: 'product', installments: 6 })], 6);
+    await refuse(
+      [courseItem({ installments: 3 }), courseItem({ kind: 'product', installments: 6 })],
+      6,
+    );
     expect(await inTenant(tenant, ({ em }) => em.count(PaymentOrder, {}))).toBe(0);
 
     stripe.setAccount(account, { chargesEnabled: false, currentlyDue: ['individual.id_number'] });
