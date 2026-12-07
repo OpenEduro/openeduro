@@ -52,7 +52,13 @@ import { saleItems } from '../src/catalog';
 import { checkoutBillingOffer, saveCheckoutBilling } from '../src/checkout-billing';
 import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
-import { paidOrdersCsv, salesRecord, startOfLocalDay } from '../src/sales-records';
+import {
+  PAID_ORDERS_CSV_MAX_ROWS,
+  paidOrdersCsv,
+  salesRecord,
+  startOfLocalDay,
+  type PaidOrdersCsv,
+} from '../src/sales-records';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // PLAN 3 invoicing (ADR 0033): a paid order's invoice and a refund's correction, composed from payments, the
@@ -371,6 +377,10 @@ const paidAt = (tenantId: string, orderId: string, at: string) =>
   });
 
 describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 0033)', () => {
+  it('caps the CSV of paid orders at a number of rows a spreadsheet opens', () => {
+    expect(PAID_ORDERS_CSV_MAX_ROWS).toBe(10_000);
+  });
+
   it('finds midnight of a day in the platform’s time zone, summer and winter', () => {
     expect(startOfLocalDay('2027-01-01', 'Europe/Warsaw').toISOString()).toBe(
       '2026-12-31T23:00:00.000Z',
@@ -488,8 +498,15 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
       documentNumber: 'Dokument',
       documentStatus: 'Status',
     };
-    const csv = await inTenant(tenantId, (ctx) =>
-      paidOrdersCsv(ctx, { from: '2026-11-01', to: '2026-11-30' }, { headers }),
+    const csvOf = async (result: Promise<PaidOrdersCsv>) => {
+      const ready = await result;
+      if (ready.status !== 'ready') throw new Error(`no CSV: ${ready.status}`);
+      return ready.csv;
+    };
+    const csv = await csvOf(
+      inTenant(tenantId, (ctx) =>
+        paidOrdersCsv(ctx, { from: '2026-11-01', to: '2026-11-30' }, { headers }),
+      ),
     );
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([
@@ -498,10 +515,18 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
       '"2","2026-11-16","\'=HYPERLINK(""http://x"")","ola@example.com","person","","","","Pewność siebie","497.00","0.00","PLN","",""',
       '',
     ]);
-    const semicolons = await inTenant(tenantId, (ctx) =>
-      paidOrdersCsv(ctx, { from: '2026-11-15', to: '2026-11-15' }, { headers, delimiter: ';' }),
+    const semicolons = await csvOf(
+      inTenant(tenantId, (ctx) =>
+        paidOrdersCsv(ctx, { from: '2026-11-15', to: '2026-11-15' }, { headers, delimiter: ';' }),
+      ),
     );
     expect(semicolons.split('\r\n')[1]?.startsWith('"1";"2026-11-15";')).toBe(true);
+    // A period with more paid orders than one file takes is refused with its own code, never cut short.
+    expect(
+      await inTenant(tenantId, (ctx) =>
+        paidOrdersCsv(ctx, { from: '2026-11-01', to: '2026-11-30' }, { headers, maxRows: 1 }),
+      ),
+    ).toEqual({ status: 'too-many-orders', max: 1 });
     await expect(
       inTenant(tenantId, (ctx) =>
         paidOrdersCsv(ctx, { from: '2026-11-30', to: '2026-11-01' }, { headers }),
