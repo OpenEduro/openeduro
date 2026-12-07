@@ -143,8 +143,8 @@ async function invoicingPlatform({ connect = true }: { connect?: boolean } = {})
     if (connect) await connectInvoicing(ctx, invoicing, FAKE_CONNECTIONS.fakturownia);
     return id;
   });
-  const [account = ''] = [...stripe.accounts.keys()];
-  stripe.setAccount(account);
+  // The account this platform just created (a test may have several platforms).
+  stripe.setAccount([...stripe.accounts.keys()].at(-1) ?? '');
   await inTenant(tenantId, (ctx) => refreshPaymentAccount(ctx, payments));
   return { tenantId, courseId };
 }

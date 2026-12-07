@@ -23,6 +23,7 @@ import {
 } from '@openeduro/platform';
 import { productsModule } from '@openeduro/products';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
+import { invoiceIssuingModule } from './invoices';
 import { platformDeletionModule } from './platform-deletion';
 import { purchaseAccessModule } from './purchases';
 import { productWelcomeModule, studentWelcomeModule } from './students';
@@ -74,6 +75,7 @@ export const installedModules: ModuleDefinition[] = [
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),
+  invoiceIssuingModule({ events: eventBus }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,
