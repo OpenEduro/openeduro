@@ -163,7 +163,24 @@ export function useAutosave<D>({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Leaving without X sends what is not saved yet, without waiting for the answer: the tab hidden or closed, or the
+  // editor gone with a navigation inside the app (Back), which no browser warning covers.
+  useEffect(() => {
+    const sendNow = () => {
+      if (!leaving.current && latest.current) void flush();
+    };
+    const whenHidden = () => {
+      if (document.visibilityState === 'hidden') sendNow();
+    };
+    window.addEventListener('pagehide', sendNow);
+    document.addEventListener('visibilitychange', whenHidden);
+    return () => {
+      window.removeEventListener('pagehide', sendNow);
+      document.removeEventListener('visibilitychange', whenHidden);
+      clearTimeout(timer.current);
+      sendNow();
+    };
+  }, [flush]);
 
   return {
     state,

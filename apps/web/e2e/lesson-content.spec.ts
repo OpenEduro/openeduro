@@ -278,3 +278,34 @@ test('asks before leaving a change it cannot save, and leaves without it', async
     'Zapisany nagłówek',
   );
 });
+
+test('saves a change made just before going back, without waiting for the autosave', async ({
+  page,
+}) => {
+  const courseId = await newCourse(page, `Wstecz ${run}`, `wstecz-${run}`);
+  await addModule(page, 'Moduł');
+  const lessonId = await addLesson(page, 'Moduł', 'Lekcja przed powrotem', 'Tekst');
+  await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}`);
+  const edit = page
+    .getByRole('region', { name: 'Treść' })
+    .getByRole('link', { name: 'Edytuj treść' });
+  await hydrated(edit);
+  await edit.click();
+  await expect(page).toHaveURL(CONTENT_URL);
+  await hydrated(page.getByTestId('drawer-item:Heading').getByTitle('Wstaw: Nagłówek'));
+  await insert(page, 'Heading', 'Nagłówek');
+  await page
+    .getByRole('tabpanel', { name: 'Treść' })
+    .getByRole('textbox', { name: 'Tekst' })
+    .fill('Zapisany przy powrocie');
+
+  // Back at once, inside the app: no browser warning covers it, so the editor sends the change as it goes.
+  await page.goBack();
+  await expect(page).toHaveURL(LESSON_EDITOR_URL);
+  await expect
+    .poll(async () => {
+      await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}/content`);
+      return builderPreview(page).getByRole('heading', { level: 2 }).textContent();
+    })
+    .toBe('Zapisany przy powrocie');
+});
