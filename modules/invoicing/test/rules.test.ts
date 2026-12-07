@@ -6,6 +6,7 @@ import {
   INVOICING_SETTINGS_SCHEMA,
   VAT_RATE_SCHEMA,
   allocate,
+  billingOfferOf,
   formatAmount,
   localDate,
   netFromGross,
@@ -223,5 +224,34 @@ describe('amounts and dates on documents', () => {
     } finally {
       parts.mockRestore();
     }
+  });
+});
+
+describe('billingOfferOf: what the checkout offers', () => {
+  const seller = { kind: 'company' as const, vatStatus: 'active' as const };
+  const settings = { connected: true, defaultRatePercent: 23 };
+
+  it('offers invoices with the price’s VAT when a service is connected', () => {
+    expect(billingOfferOf(seller, settings)).toEqual({ documents: 'invoice', vatPercent: 23 });
+  });
+
+  it('offers bills, without VAT, to buyers of an unregistered seller', () => {
+    expect(billingOfferOf({ kind: 'private', vatStatus: 'exempt' }, settings)).toEqual({
+      documents: 'bill',
+      vatPercent: null,
+    });
+  });
+
+  it('names no VAT for an exempt seller or a rate without a percent', () => {
+    expect(billingOfferOf({ ...seller, vatStatus: 'exempt' }, settings).vatPercent).toBeNull();
+    expect(billingOfferOf(seller, { ...settings, defaultRatePercent: null }).vatPercent).toBeNull();
+  });
+
+  it('offers no document without a service or without the seller’s data', () => {
+    expect(billingOfferOf(seller, { ...settings, connected: false })).toEqual({
+      documents: null,
+      vatPercent: 23,
+    });
+    expect(billingOfferOf(null, settings)).toEqual({ documents: null, vatPercent: null });
   });
 });

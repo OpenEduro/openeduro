@@ -11,6 +11,7 @@ import {
   InvoicingSettings,
   InvoicingVatRate,
   addVatRate,
+  billingOffer,
   connectInvoicing,
   createFakturowniaClient,
   deleteVatRate,
@@ -21,11 +22,14 @@ import {
   saveInvoicingSettings,
   saveOrderBilling,
   type InvoicingDeps,
+  type InvoicingSeller,
   type TenantTransactions,
 } from '../src/index';
 import { FAKE_CONNECTIONS, createFakeInvoicing, type FakeInvoicing } from '../src/testing';
 
 // ADR 0033: the platform's invoicing service, its VAT settings and the buyers' billing data per order.
+
+const SELLER: InvoicingSeller = { kind: 'company', vatStatus: 'active' };
 
 let db: TestDatabase;
 let services: FakeInvoicing;
@@ -332,6 +336,13 @@ describe('VAT settings', () => {
 });
 
 describe('the buyer’s billing data per order', () => {
+  /** A platform whose checkout offers invoices: a service connected. */
+  async function offering(): Promise<string> {
+    const tenant = randomUUID();
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    return tenant;
+  }
+
   const company = {
     kind: 'company' as const,
     name: 'Firma Szkoleniowa Sp. z o.o.',
@@ -342,9 +353,9 @@ describe('the buyer’s billing data per order', () => {
   };
 
   it('keeps what the checkout sent for the order, once per order', async () => {
-    const tenant = randomUUID();
+    const tenant = await offering();
     const orderId = randomUUID();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company, SELLER));
     expect(await inTenant(tenant, (ctx) => getOrderBilling(ctx, orderId))).toEqual({
       ...company,
       taxId: '5260001246',
@@ -353,7 +364,7 @@ describe('the buyer’s billing data per order', () => {
 
     // The buyer came back to the checkout and changed their mind.
     await inTenant(tenant, (ctx) =>
-      saveOrderBilling(ctx, orderId, { kind: 'person', wantsInvoice: false }),
+      saveOrderBilling(ctx, orderId, { kind: 'person', wantsInvoice: false }, SELLER),
     );
     expect(await inTenant(tenant, (ctx) => getOrderBilling(ctx, orderId))).toEqual({
       kind: 'person',
@@ -365,19 +376,21 @@ describe('the buyer’s billing data per order', () => {
   });
 
   it('reads the billing data of many orders at once, for the CSV', async () => {
-    const tenant = randomUUID();
+    const tenant = await offering();
     const [first, second] = [randomUUID(), randomUUID()];
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, first, company));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, first, company, SELLER));
     const billings = await inTenant(tenant, (ctx) => orderBillings(ctx, [first, second]));
     expect(billings.get(first)).toMatchObject({ kind: 'company', taxId: '5260001246' });
     expect(billings.has(second)).toBe(false);
   });
 
   it('refuses invalid data and a change once the order has a document', async () => {
-    const tenant = randomUUID();
+    const tenant = await offering();
     const orderId = randomUUID();
     await expect(
-      inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, { ...company, taxId: '123' })),
+      inTenant(tenant, (ctx) =>
+        saveOrderBilling(ctx, orderId, { ...company, taxId: '123' }, SELLER),
+      ),
     ).rejects.toThrow();
     await inTenant(tenant, async ({ em }) => {
       em.create(InvoicingDocument, {
@@ -394,8 +407,82 @@ describe('the buyer’s billing data per order', () => {
       await em.flush();
     });
     expect(
-      await codeOf(inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company))),
+      await codeOf(inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company, SELLER))),
     ).toMatchObject({ code: 'already-invoiced' });
+  });
+});
+
+describe('what the checkout offers, decided by the module', () => {
+  const UNREGISTERED: InvoicingSeller = { kind: 'private', vatStatus: 'exempt' };
+  const company = {
+    kind: 'company' as const,
+    name: 'Firma Szkoleniowa Sp. z o.o.',
+    taxId: '5260001246',
+    street: 'Prosta 1',
+    postalCode: '00-001',
+    city: 'Warszawa',
+  };
+
+  it('tells the checkout what it offers: invoices, bills or nothing, and the VAT its prices include', async () => {
+    const tenant = randomUUID();
+    const offer = (seller: InvoicingSeller | null) =>
+      inTenant(tenant, (ctx) => billingOffer(ctx, seller));
+    expect(await offer(SELLER)).toEqual({ documents: null, vatPercent: 23 });
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    expect(await offer(SELLER)).toEqual({ documents: 'invoice', vatPercent: 23 });
+    expect(await offer(UNREGISTERED)).toEqual({ documents: 'bill', vatPercent: null });
+    expect(await offer({ kind: 'sole_trader', vatStatus: 'exempt' })).toEqual({
+      documents: 'invoice',
+      vatPercent: null,
+    });
+    expect(await offer(null)).toEqual({ documents: null, vatPercent: null });
+    await inTenant(tenant, (ctx) => addVatRate(ctx, { code: '8.5', percent: 8.5 }));
+    await inTenant(tenant, (ctx) =>
+      saveInvoicingSettings(ctx, { defaultRate: '8.5', exemptionBasis: null }),
+    );
+    expect(await offer(SELLER)).toEqual({ documents: 'invoice', vatPercent: 8.5 });
+  });
+
+  it('keeps no billing data where the checkout offers no document', async () => {
+    const tenant = randomUUID();
+    const orderId = randomUUID();
+    expect(
+      await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company, SELLER)),
+    ).toEqual({ status: 'skipped', reason: 'no-connection' });
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    expect(await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company, null))).toEqual({
+      status: 'skipped',
+      reason: 'no-seller',
+    });
+    expect(await inTenant(tenant, (ctx) => getOrderBilling(ctx, orderId))).toBeNull();
+    expect(
+      await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, company, SELLER)),
+    ).toEqual({ status: 'saved' });
+  });
+
+  it('takes only a person’s data for an unregistered seller’s bills', async () => {
+    const tenant = randomUUID();
+    await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
+    const refused = randomUUID();
+    expect(
+      await codeOf(
+        inTenant(tenant, (ctx) => saveOrderBilling(ctx, refused, company, UNREGISTERED)),
+      ),
+    ).toMatchObject({ code: 'person-only' });
+    expect(await inTenant(tenant, (ctx) => getOrderBilling(ctx, refused))).toBeNull();
+
+    const person = {
+      kind: 'person' as const,
+      wantsInvoice: true,
+      name: 'Marta Nowak',
+      street: 'Długa 5',
+      postalCode: '30-001',
+      city: 'Kraków',
+    };
+    const orderId = randomUUID();
+    expect(
+      await inTenant(tenant, (ctx) => saveOrderBilling(ctx, orderId, person, UNREGISTERED)),
+    ).toEqual({ status: 'saved' });
   });
 });
 

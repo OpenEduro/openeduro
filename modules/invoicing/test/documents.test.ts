@@ -132,7 +132,7 @@ async function platformWith(
 ) {
   const tenant = randomUUID();
   await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS[connection]);
-  await inTenant(tenant, (ctx) => saveOrderBilling(ctx, order.id, COMPANY));
+  await inTenant(tenant, (ctx) => saveOrderBilling(ctx, order.id, COMPANY, VAT_ACTIVE));
   return { tenant, order };
 }
 
@@ -218,7 +218,7 @@ describe('issuing a paid order’s document', () => {
   it('issues nothing without a service, for a free order, or for a buyer who wants no invoice', async () => {
     const tenant = randomUUID();
     const noService = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noService.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noService.id, COMPANY, VAT_ACTIVE));
     expect(await invoice(tenant, noService)).toEqual({
       status: 'skipped',
       reason: 'no-connection',
@@ -226,7 +226,7 @@ describe('issuing a paid order’s document', () => {
 
     await connectInvoicing(transactions(tenant), deps, FAKE_CONNECTIONS.fakturownia);
     const free = orderOf({ total: 0, items: [{ title: 'Lead magnet', amount: 0 }] });
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, free.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, free.id, COMPANY, VAT_ACTIVE));
     expect(await invoice(tenant, free)).toEqual({ status: 'skipped', reason: 'free' });
 
     const noBilling = orderOf();
@@ -236,7 +236,7 @@ describe('issuing a paid order’s document', () => {
     });
     const person = orderOf();
     await inTenant(tenant, (ctx) =>
-      saveOrderBilling(ctx, person.id, { kind: 'person', wantsInvoice: false }),
+      saveOrderBilling(ctx, person.id, { kind: 'person', wantsInvoice: false }, VAT_ACTIVE),
     );
     expect(await invoice(tenant, person)).toEqual({
       status: 'skipped',
@@ -244,7 +244,7 @@ describe('issuing a paid order’s document', () => {
     });
 
     const noSeller = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noSeller.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noSeller.id, COMPANY, VAT_ACTIVE));
     expect(await invoice(tenant, noSeller, null)).toEqual({
       status: 'skipped',
       reason: 'no-seller',
@@ -273,7 +273,7 @@ describe('issuing a paid order’s document', () => {
     expect((await documentsOf(tenant))[0]).toMatchObject({ kind: 'bill', vatRate: null });
 
     const exempt = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY, VAT_ACTIVE));
     await inTenant(tenant, (ctx) =>
       saveInvoicingSettings(ctx, { defaultRate: '23', exemptionBasis: 'art43' }),
     );
@@ -320,7 +320,7 @@ describe('issuing a paid order’s document', () => {
 
     // A VAT-exempt seller who saved no exemption basis.
     const exempt = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, exempt, { kind: 'sole_trader', vatStatus: 'exempt' });
     await runJobs(tenant);
     expect((await documentsOf(tenant)).find((doc) => doc.orderId === exempt.id)).toMatchObject({
@@ -387,7 +387,7 @@ describe('when the service refuses or does not answer', () => {
     expect(JSON.stringify(failed)).not.toContain('zły NIP');
 
     const second = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, second);
     services.fakturownia.failNext({ status: 401 });
     await runJobs(tenant);
@@ -456,7 +456,7 @@ describe('when the service refuses or does not answer', () => {
     expect((await documentsOf(tenant))[0]).toMatchObject({ emailStatus: 'sent', emailAttempts: 3 });
 
     const second = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, second);
     services.fakturownia.emailNotReady(100);
     await runJobs(tenant);
@@ -653,7 +653,7 @@ describe('corrections of refunded orders', () => {
     });
 
     const other = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, other.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, other.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, other);
     expect(await correct(tenant, other)).toEqual({ status: 'skipped', reason: 'nothing-refunded' });
   });
@@ -669,7 +669,7 @@ describe('corrections of refunded orders', () => {
     expect((await documentsOf(tenant)).map((doc) => doc.status)).toEqual(['issued', 'issued']);
 
     const failing = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, failing.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, failing.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, failing);
     services.fakturownia.failNext({ status: 422, body: { code: 'error', message: {} } });
     await runJobs(tenant);
@@ -744,7 +744,7 @@ describe('documents for the panel and the data export', () => {
     await runJobs(tenant);
     await correct(tenant, { ...order, refunded: 1_000 });
     const second = orderOf();
-    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY, VAT_ACTIVE));
     await invoice(tenant, second);
 
     const page = await inTenant(tenant, (ctx) => listDocuments(ctx, { pageSize: 2 }));
