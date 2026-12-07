@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { InferEntity } from '@mikro-orm/core';
-import { coursePrice } from '@openeduro/courses';
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
@@ -8,6 +7,10 @@ import { PaymentAccount, PaymentCharge, PaymentOrder, PaymentOrderItem } from '.
 import { PaymentError, assertId } from './errors';
 import { StripeRefused, StripeUnreachable, type StripeScope } from './gateway';
 import {
+  AMOUNT_MAX,
+  CURRENCIES,
+  INSTALLMENTS_MAX,
+  INSTALLMENTS_MIN,
   ORDER_STATUSES,
   installmentAmounts,
   methodsFor,
@@ -25,8 +28,26 @@ export interface Buyer {
   name: string;
 }
 
+/**
+ * Something sold, as the app's catalog gives it (ADR 0032): payments know no course or product, only what the order
+ * holds. The catalog reads the price from its module at the moment the checkout starts.
+ */
+const SALE_ITEM = z.object({
+  kind: z.string().regex(/^[a-z]{1,16}$/),
+  refId: z.uuid(),
+  title: z.string().trim().min(1).max(200),
+  amount: z.number().int().min(0).max(AMOUNT_MAX),
+  currency: z.enum(CURRENCIES),
+  /** The most installments the item may be paid in; null when only at once. */
+  installments: z.number().int().min(INSTALLMENTS_MIN).max(INSTALLMENTS_MAX).nullable(),
+});
+export type SaleItem = z.infer<typeof SALE_ITEM>;
+
+/** At most this many items in one cart. */
+const CART_ITEMS_MAX = 20;
+
 const CHECKOUT_SCHEMA = z.object({
-  courseId: z.string(),
+  items: z.array(SALE_ITEM).max(CART_ITEMS_MAX),
   buyer: z.object({
     userId: z.string().min(1).max(64),
     email: z.email().max(254),
@@ -95,39 +116,56 @@ async function readyScope(context: TenantContext, deps: PaymentDeps) {
   return { scope, methods: row.methods.filter(isMethod), publishableKey: row.publishableKey };
 }
 
+/** What a cart pays: its currency, total and the installments it allows (every item has them: the fewest). */
+function cartOf(items: SaleItem[], installments: number) {
+  const [first] = items;
+  const keys = new Set(items.map(({ kind, refId }) => `${kind}:${refId}`));
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  if (!first || keys.size !== items.length || total <= 0 || total > AMOUNT_MAX) return null;
+  if (items.some((item) => item.currency !== first.currency)) return null;
+  const counts = items.map((item) => item.installments);
+  const allowed = counts.every((count) => count !== null) ? Math.min(...counts) : null;
+  if (installments > 1 && installments !== allowed) return null;
+  return { currency: first.currency, total };
+}
+
+/** What Stripe shows as the payment's name: the items' titles. */
+const NAME_MAX = 250;
+const cartName = (items: SaleItem[]) => {
+  const name = items.map((item) => item.title).join(', ');
+  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
+};
+
 /**
- * Starts paying for a course (mockup Checkout): a pending order for the buyer, and a Stripe checkout session on the
- * platform's own account with the methods it takes, at once or in the course's installments by card.
+ * Starts paying for a cart (mockup Checkout, ADR 0032): a pending order for the buyer with the cart's items, and a
+ * Stripe checkout session on the platform's own account with the methods it takes, at once or in installments by card
+ * when every item allows them. Free items ride along at 0; a cart with nothing to pay goes without Stripe.
  */
-export async function startCourseCheckout(
+export async function startCheckout(
   context: TenantContext,
   deps: PaymentDeps,
   input: CheckoutInput,
 ): Promise<StartedCheckout> {
-  const { courseId, buyer, installments, returnUrl } = CHECKOUT_SCHEMA.parse(input);
+  const { items, buyer, installments, returnUrl } = CHECKOUT_SCHEMA.parse(input);
+  const cart = cartOf(items, installments);
+  if (!cart) throw new PaymentError('not-for-sale');
   const { scope, methods, publishableKey } = await readyScope(context, deps);
-  const sale = await coursePrice(context, courseId);
-  // Published, and not private (only for students added by hand).
-  const price = sale?.status === 'published' && sale.visibility !== 'private' ? sale.price : null;
-  if (!sale || !price) throw new PaymentError('not-for-sale');
-  if (installments > 1 && price.installments !== installments) {
-    throw new PaymentError('not-for-sale');
-  }
-  const offered = methodsFor(methods, price.currency, installments);
+  const offered = methodsFor(methods, cart.currency, installments);
   if (offered.length === 0) throw new PaymentError('not-ready');
 
   // Stripe first, then the order's number: the platform's numbering lock is never held while Stripe answers.
   const { em, tenantId } = context;
   const orderId = randomUUID();
-  const [first = 0, rest = 0] = installmentAmounts(price.amount, installments);
+  const [first = 0, rest = 0] = installmentAmounts(cart.total, installments);
   const session = await askStripe(() =>
     deps.gateway.createCheckout(scope, {
       orderId,
       tenantId,
-      currency: price.currency,
+      currency: cart.currency,
       email: buyer.email,
-      name: sale.title,
-      amount: price.amount,
+      name: cartName(items),
+      amount: cart.total,
+      items: items.map(({ title, amount }) => ({ name: title, amount })),
       installments: installments > 1 ? { count: installments, first, rest } : null,
       methods: offered,
       returnUrl,
@@ -140,8 +178,8 @@ export async function startCourseCheckout(
     tenantId,
     number: (last?.number ?? 0) + 1,
     status: 'pending',
-    currency: price.currency,
-    total: price.amount,
+    currency: cart.currency,
+    total: cart.total,
     refunded: 0,
     installments,
     paidInstallments: 0,
@@ -152,21 +190,24 @@ export async function startCourseCheckout(
     subscriptionId: null,
     paidAt: null,
   });
-  em.create(PaymentOrderItem, {
-    tenantId,
-    order,
-    kind: 'course',
-    refId: sale.courseId,
-    title: sale.title,
-    amount: price.amount,
-  });
+  for (const [position, item] of items.entries()) {
+    em.create(PaymentOrderItem, {
+      tenantId,
+      order,
+      position,
+      kind: item.kind,
+      refId: item.refId,
+      title: item.title,
+      amount: item.amount,
+    });
+  }
   await em.flush();
   return {
     orderId: order.id,
     checkoutSessionId: session.id,
     number: order.number,
     total: order.total,
-    currency: price.currency,
+    currency: cart.currency,
     clientSecret: session.clientSecret ?? '',
     stripeAccount: scope.mode === 'connect' ? scope.account : null,
     publishableKey: scope.mode === 'keys' ? (publishableKey ?? null) : null,
@@ -209,7 +250,7 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
   const items = await context.em.find(
     PaymentOrderItem,
     { order: order.id },
-    { orderBy: { id: 'asc' } },
+    { orderBy: { position: 'asc' } },
   );
   return {
     id: order.id,
@@ -227,13 +268,14 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
   };
 }
 
-/** A course an order bought, for enrolments (ADR 0030). */
-export interface PurchasedCourse {
-  courseId: string;
+/** An item an order bought, for the purchase access (ADR 0030, 0032). */
+export interface PurchasedItem {
+  kind: string;
+  refId: string;
   userId: string;
   /**
-   * When the latest of the buyer's orders that still pay for the course was paid (paid, or refunded in part); null
-   * when none does any more (refunded whole, or an installment plan given up): the course closes for the buyer.
+   * When the latest of the buyer's orders that still pay for the item was paid (paid, or refunded in part); null when
+   * none does any more (refunded whole, or an installment plan given up): the item closes for the buyer.
    */
   paidAt: Date | null;
 }
@@ -242,35 +284,60 @@ export interface PurchasedCourse {
 const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
 
 /**
- * The courses of an order with what pays for them now, read again on each of the order's events: whatever order
- * the jobs run in, enrolments follow the orders as they are.
+ * The items of an order with what pays for them now, read again on each of the order's events: whatever order the
+ * jobs run in, access follows the orders as they are.
  */
-export async function purchasedCourses(
+export async function purchasedItems(
   context: TenantContext,
   orderId: string,
-): Promise<PurchasedCourse[]> {
+): Promise<PurchasedItem[]> {
   const order = await requireOrder(context, orderId);
   const { em } = context;
-  const items = await em.find(PaymentOrderItem, { order: order.id, kind: 'course' });
+  const items = await em.find(
+    PaymentOrderItem,
+    { order: order.id },
+    { orderBy: { position: 'asc' } },
+  );
   const userId = order.buyerUserId;
-  const courses: PurchasedCourse[] = [];
+  const purchased: PurchasedItem[] = [];
   // One query after another: they share the transaction's connection.
-  for (const { refId: courseId } of items) {
+  for (const { kind, refId } of items) {
     const paying = await em.find(
       PaymentOrderItem,
-      { kind: 'course', refId: courseId, order: { buyerUserId: userId, status: { $in: PAYING } } },
+      { kind, refId, order: { buyerUserId: userId, status: { $in: PAYING } } },
       { populate: ['order'] },
     );
     const times = paying.flatMap((item) =>
       item.order.paidAt ? [item.order.paidAt.getTime()] : [],
     );
-    courses.push({
-      courseId,
+    purchased.push({
+      kind,
+      refId,
       userId,
       paidAt: times.length > 0 ? new Date(Math.max(...times)) : null,
     });
   }
-  return courses;
+  return purchased;
+}
+
+/** How many paid orders hold each item (the panel's "Sprzedaż"), in the order asked. */
+export async function salesCounts(
+  { em }: TenantContext,
+  refs: readonly { kind: string; refId: string }[],
+): Promise<number[]> {
+  const ids = [...new Set(refs.map(({ refId }) => refId))];
+  if (ids.length === 0) return [];
+  const sold = await em.find(
+    PaymentOrderItem,
+    { refId: { $in: ids }, order: { status: { $in: PAYING } } },
+    { fields: ['kind', 'refId', 'order'] },
+  );
+  const orders = new Map<string, Set<string>>();
+  for (const item of sold) {
+    const key = `${item.kind}:${item.refId}`;
+    orders.set(key, (orders.get(key) ?? new Set()).add(item.order.id));
+  }
+  return refs.map(({ kind, refId }) => orders.get(`${kind}:${refId}`)?.size ?? 0);
 }
 
 /** Orders whose payments can be refunded: paid, refunded in part, or an installment plan given up. */

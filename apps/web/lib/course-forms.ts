@@ -61,9 +61,7 @@ export type CourseErrorKey =
   | 'invalid'
   | 'limitReached'
   | 'price'
-  | 'priceMin'
-  | 'compareAtLow'
-  | 'installmentTooSmall';
+  | 'compareAtLow';
 
 export interface CourseFieldError {
   key: CourseErrorKey;

@@ -1004,9 +1004,7 @@
       "notFound": "This item no longer exists. Refresh the page.",
       "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
       "price": "Enter an amount, e.g. 497 or 497.50.",
-      "priceMin": "The lowest price is {min, number}.",
-      "compareAtLow": "The compare-at price must be higher than the price.",
-      "installmentTooSmall": "An installment cannot be less than {min, number}."
+      "compareAtLow": "The compare-at price must be higher than the price."
     }
   },
   "students": {

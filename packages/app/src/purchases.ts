@@ -4,7 +4,7 @@ import {
   orderCanceled,
   orderPaid,
   orderRefunded,
-  purchasedCourses,
+  purchasedItems,
 } from '@openeduro/payments';
 import {
   defineModule,
@@ -26,14 +26,17 @@ export function purchaseAccessModule({
   events: () => Promise<EventBus>;
 }): ModuleDefinition {
   const follow = async ({ orderId }: { orderId: string }, context: TenantContext) => {
-    const courses = await purchasedCourses(context, orderId).catch((error: unknown) => {
+    const items = await purchasedItems(context, orderId).catch((error: unknown) => {
       // An order the platform no longer has (its deletion runs): nothing to follow.
       if (error instanceof PaymentError && error.code === 'not-found') return [];
       throw error;
     });
-    if (courses.length === 0) return;
+    if (items.length === 0) return;
     const bus = await events();
-    for (const course of courses) await followPurchase(context, bus, course);
+    for (const { kind, refId, userId, paidAt } of items) {
+      if (kind === 'course')
+        await followPurchase(context, bus, { courseId: refId, userId, paidAt });
+    }
   };
   return defineModule({
     id: 'purchase-access',

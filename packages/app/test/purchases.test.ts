@@ -22,7 +22,7 @@ import {
   receiveStripeEvent,
   refreshPaymentAccount,
   refundOrder,
-  startCourseCheckout,
+  startCheckout,
   type PaymentDeps,
 } from '@openeduro/payments';
 import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
@@ -35,6 +35,7 @@ import {
 } from '@openeduro/platform';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { saleItems } from '../src/catalog';
 import { purchaseAccessModule } from '../src/purchases';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
@@ -131,8 +132,13 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
   it('opens the course to its buyer when the order is paid, and closes it when refunded', async () => {
     const { tenantId, courseId } = await sellingPlatform();
     const buyer = { userId: randomUUID(), email: 'marta@example.com', name: 'Marta Nowak' };
-    const started = await inTenant(tenantId, (ctx) =>
-      startCourseCheckout(ctx, deps, { courseId, buyer, installments: 1, returnUrl: RETURN }),
+    const started = await inTenant(tenantId, async (ctx) =>
+      startCheckout(ctx, deps, {
+        items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
+        buyer,
+        installments: 1,
+        returnUrl: RETURN,
+      }),
     );
     const [checkoutId = ''] = [...stripe.checkouts.keys()];
     stripe.pay(checkoutId);

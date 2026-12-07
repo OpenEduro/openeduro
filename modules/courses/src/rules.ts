@@ -133,10 +133,11 @@ export const VIDEO_TEMPLATE: Readonly<
 export const COURSE_CURRENCIES = ['PLN', 'EUR'] as const;
 export type CourseCurrency = (typeof COURSE_CURRENCIES)[number];
 
-/** The smallest amount payments take, per currency (Stripe's minimum charge), also for each installment. */
-export const PRICE_MIN: Readonly<Record<CourseCurrency, number>> = { PLN: 200, EUR: 50 };
-/** The largest price, in minor units (1,000,000.00). */
-export const PRICE_MAX = 100_000_000;
+/**
+ * The largest price, in minor units: the integer column's ceiling (21,474,836.47). The app sets no other limit: the
+ * payment provider has its own (ADR 0032).
+ */
+export const PRICE_MAX = 2_147_483_647;
 /** A course may be paid in 2 to 12 monthly installments. */
 export const PRICE_INSTALLMENTS_MIN = 2;
 export const PRICE_INSTALLMENTS_MAX = 12;

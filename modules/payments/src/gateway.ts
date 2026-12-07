@@ -8,15 +8,18 @@ import type { Currency, PaymentMethod, StripeAccountView } from './rules';
 export type StripeScope =
   { mode: 'connect'; account: string } | { mode: 'keys'; secretKey: string };
 
-/** A course paid at once, or in monthly installments by card (the first taking what does not divide). */
+/** A cart paid at once, or in monthly installments by card (the first taking what does not divide). */
 export interface CheckoutRequest {
   orderId: string;
   tenantId: string;
   currency: Currency;
   email: string;
-  /** What the student sees on the payment: the course's title. */
+  /** What the student sees on a payment in installments: the items' titles. */
   name: string;
+  /** The cart's total. */
   amount: number;
+  /** The cart's items, each a line of a payment at once. */
+  items: readonly { name: string; amount: number }[];
   installments: { count: number; first: number; rest: number } | null;
   methods: readonly PaymentMethod[];
   /** Where Stripe sends the student back after a redirect (Przelewy24, 3-D Secure). */

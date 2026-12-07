@@ -1004,9 +1004,7 @@
       "notFound": "Tego elementu już nie ma. Odśwież stronę.",
       "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie.",
       "price": "Wpisz kwotę, np. 497 albo 497,50.",
-      "priceMin": "Najniższa cena to {min, number}.",
-      "compareAtLow": "Cena przekreślona musi być wyższa od ceny.",
-      "installmentTooSmall": "Rata nie może być niższa niż {min, number}."
+      "compareAtLow": "Cena przekreślona musi być wyższa od ceny."
     }
   },
   "students": {

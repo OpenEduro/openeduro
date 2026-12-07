@@ -50,14 +50,11 @@ describe('coursePriceErrors (mockup CourseSettings, "Cena")', () => {
 
   it('names what is wrong with each field', () => {
     expect(coursePriceErrors({ ...sold, price: 'dużo' })).toEqual({ price: { key: 'price' } });
-    expect(coursePriceErrors({ ...sold, price: '1,99' })).toEqual({
-      price: { key: 'priceMin', values: { min: 2 } },
-    });
-    expect(coursePriceErrors({ ...sold, currency: 'EUR', price: '0,49' })).toEqual({
-      price: { key: 'priceMin', values: { min: 0.5 } },
-    });
-    expect(coursePriceErrors({ ...sold, price: '1000000,01' })).toEqual({
-      price: { key: 'valueMax', values: { max: 1_000_000 } },
+    // No minimum or maximum of the app's own, only what the amount column holds (ADR 0032).
+    expect(coursePriceErrors({ ...sold, price: '0,01' })).toEqual({});
+    expect(coursePriceErrors({ ...sold, price: '21474836,47' })).toEqual({});
+    expect(coursePriceErrors({ ...sold, price: '21474836,48' })).toEqual({
+      price: { key: 'valueMax', values: { max: 21_474_836.47 } },
     });
     expect(coursePriceErrors({ ...sold, compareAt: '497' })).toEqual({
       compareAt: { key: 'compareAtLow' },
@@ -74,9 +71,7 @@ describe('coursePriceErrors (mockup CourseSettings, "Cena")', () => {
     expect(coursePriceErrors({ ...sold, installments: '2,5' })).toEqual({
       installments: { key: 'integer' },
     });
-    expect(coursePriceErrors({ ...sold, price: '3', installments: '2' })).toEqual({
-      installments: { key: 'installmentTooSmall', values: { min: 2 } },
-    });
+    expect(coursePriceErrors({ ...sold, price: '0,02', installments: '2' })).toEqual({});
   });
 });
 

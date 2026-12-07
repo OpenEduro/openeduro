@@ -6,7 +6,6 @@ import {
   PRICE_INSTALLMENTS_MAX,
   PRICE_INSTALLMENTS_MIN,
   PRICE_MAX,
-  PRICE_MIN,
   type CourseCurrency,
 } from '@openeduro/courses/rules';
 import type { FieldErrors } from './course-forms';
@@ -73,10 +72,7 @@ const isSold = (values: CoursePriceValues) => {
   return values.price.trim() !== '' && amount !== 0;
 };
 
-function installmentsError(
-  values: CoursePriceValues,
-  amount: number,
-): FieldErrors<'installments'>['installments'] {
+function installmentsError(values: CoursePriceValues): FieldErrors<'installments'>['installments'] {
   const text = values.installments.trim();
   if (text === '') return undefined;
   if (!/^\d+$/.test(text)) return { key: /^\d+[.,]\d*$/.test(text) ? 'integer' : 'number' };
@@ -87,10 +83,7 @@ function installmentsError(
   if (count > PRICE_INSTALLMENTS_MAX) {
     return { key: 'valueMax', values: { max: PRICE_INSTALLMENTS_MAX } };
   }
-  const min = PRICE_MIN[values.currency];
-  return Math.floor(amount / count) < min
-    ? { key: 'installmentTooSmall', values: { min: min / MINOR_PER_MAJOR } }
-    : undefined;
+  return undefined;
 }
 
 export function coursePriceErrors(
@@ -99,8 +92,6 @@ export function coursePriceErrors(
   if (!isSold(values)) return {};
   const amount = parseMoney(values.price);
   if (amount === null) return { price: { key: 'price' } };
-  const min = PRICE_MIN[values.currency];
-  if (amount < min) return { price: { key: 'priceMin', values: { min: min / MINOR_PER_MAJOR } } };
   if (amount > PRICE_MAX) {
     return { price: { key: 'valueMax', values: { max: PRICE_MAX / MINOR_PER_MAJOR } } };
   }
@@ -110,7 +101,7 @@ export function coursePriceErrors(
     if (compareAt === null || compareAt > PRICE_MAX) errors.compareAt = { key: 'price' };
     else if (compareAt <= amount) errors.compareAt = { key: 'compareAtLow' };
   }
-  const installments = installmentsError(values, amount);
+  const installments = installmentsError(values);
   if (installments) errors.installments = installments;
   return errors;
 }

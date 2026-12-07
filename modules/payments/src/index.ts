@@ -32,13 +32,15 @@ export {
   checkoutOrder,
   getOrder,
   limitOrderInstallments,
-  purchasedCourses,
+  purchasedItems,
+  salesCounts,
   refundOrder,
-  startCourseCheckout,
+  startCheckout,
   type Buyer,
   type CheckoutInput,
   type OrderDetail,
-  type PurchasedCourse,
+  type PurchasedItem,
+  type SaleItem,
   type StartedCheckout,
 } from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';
