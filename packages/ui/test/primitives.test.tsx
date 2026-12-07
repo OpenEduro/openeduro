@@ -196,6 +196,59 @@ describe('RadioCards', () => {
   });
 });
 
+describe('RadioCards with an error', () => {
+  const options = [
+    { value: 'start', title: 'Start' },
+    { value: 'growth', title: 'Growth' },
+  ];
+
+  // useFocusFirstInvalid focuses the first `[aria-invalid="true"]`: a radio it can focus, which reads the error.
+  it('puts the error on the radio that takes the focus: the checked one, else the first', () => {
+    const { rerender } = render(
+      <>
+        <RadioCards
+          aria-label="Plan"
+          aria-required
+          aria-invalid
+          aria-describedby="plan-error"
+          value=""
+          options={options}
+        />
+        <p id="plan-error">Choose a plan</p>
+      </>,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Plan' });
+    const start = screen.getByRole('radio', { name: 'Start' });
+    const growth = screen.getByRole('radio', { name: 'Growth' });
+    expect(group.getAttribute('aria-required')).toBe('true');
+    expect(group.hasAttribute('aria-invalid')).toBe(false);
+    expect(group.querySelector('[aria-invalid="true"]')).toBe(start);
+    expect(start.getAttribute('aria-describedby')).toBe('plan-error');
+    expect(growth.hasAttribute('aria-invalid')).toBe(false);
+
+    rerender(
+      <RadioCards
+        aria-label="Plan"
+        aria-invalid
+        aria-describedby="plan-error"
+        value="growth"
+        options={options}
+      />,
+    );
+    expect(group.querySelector('[aria-invalid="true"]')).toBe(growth);
+    expect(growth.getAttribute('aria-describedby')).toBe('plan-error');
+    expect(start.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('describes the group, not a radio, while it has no error', () => {
+    render(<RadioCards aria-label="Plan" aria-describedby="plan-hint" options={options} />);
+    expect(screen.getByRole('radiogroup').getAttribute('aria-describedby')).toBe('plan-hint');
+    expect(screen.getByRole('radio', { name: 'Start' }).hasAttribute('aria-describedby')).toBe(
+      false,
+    );
+  });
+});
+
 describe('Progress', () => {
   it('uses max to compute the filled part', () => {
     render(<Progress aria-label="Lessons" value={5} max={10} />);
