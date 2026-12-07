@@ -851,6 +851,7 @@
         "total": "Narastająco",
         "sum": "Razem w kwartale",
         "empty": "Brak sprzedaży w tym kwartale.",
+        "error": "Nie udało się wczytać ewidencji sprzedaży. Odśwież stronę, aby spróbować ponownie.",
         "download": "Pobierz CSV",
         "csv": {
           "currency": "Waluta",

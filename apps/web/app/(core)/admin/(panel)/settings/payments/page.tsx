@@ -1,4 +1,4 @@
-import { invoiceDocuments, salesRecord } from '@openeduro/app';
+import { invoiceDocuments, sellerSalesRecord } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { getInvoicingSettings } from '@openeduro/invoicing';
 import { getSeller } from '@openeduro/organization';
@@ -16,6 +16,8 @@ import {
   quarterOf,
   recentQuarters,
   type InvoiceDataValues,
+  type Quarter,
+  type SalesRecordView,
 } from '../../../../../../lib/invoicing-forms';
 import { paymentNoticeOf, stripeWebhookUrl } from '../../../../../../lib/payment-forms';
 import { currentPaymentSettings, getPaymentDeps } from '../../../../../../lib/payments';
@@ -77,6 +79,27 @@ async function documentRows(
   }
 }
 
+/**
+ * The sales record, kept by a seller outside VAT registration only (null for any other: the composition decides), in a
+ * transaction of its own: when it cannot be read, the rest of the page still opens and the section says so.
+ */
+async function salesRecordOf(
+  tenantId: string,
+  quarter: Quarter,
+): Promise<SalesRecordView | null | 'error'> {
+  try {
+    return await withTenant(await getOrm(), tenantId, (em) =>
+      sellerSalesRecord({ em, tenantId }, quarter),
+    );
+  } catch (error) {
+    console.error(
+      'Reading the sales record failed:',
+      error instanceof Error ? error.name : 'unknown',
+    );
+    return 'error';
+  }
+}
+
 /** The query of the page's address, for the sections that change some of its parameters. */
 function queryOf(params: SearchParams): string {
   const query = new URLSearchParams();
@@ -104,29 +127,24 @@ export default async function PaymentSettingsPage({
   const params = await searchParams;
   const deps = getPaymentDeps();
   const orm = await getOrm();
-  const settings = await withTenant(orm, tenantId, (em) =>
-    currentPaymentSettings({ em, tenantId }),
-  );
-  const notice = paymentNoticeOf(params.notice);
-  const view = { ...settings, connect: deps.connect };
-  const ownKeys = settings.mode === 'keys' || (!deps.connect && settings.mode === null);
-
   const timeZone = platformTimeZone(profile);
   const now = new Date();
   const thisQuarter = quarterOf(now, timeZone);
   const picked = parseQuarter(params.quarter) ?? thisQuarter;
-  const invoicing = await withTenant(orm, tenantId, async (em) => {
-    const context = { em, tenantId };
-    const seller = await getSeller(context);
-    return {
-      seller,
-      settings: await getInvoicingSettings(context),
-      // The sales record is kept for a seller outside VAT registration only.
-      record: seller?.kind === 'private' ? await salesRecord(context, picked) : null,
-    };
-  });
   const documentsState = documentsView(params);
-  const documents = await documentRows(tenantId, documentsState);
+  // Independent reads, each in its own transaction; the documents and the sales record fail on their own.
+  const [settings, invoicing, documents, record] = await Promise.all([
+    withTenant(orm, tenantId, (em) => currentPaymentSettings({ em, tenantId })),
+    withTenant(orm, tenantId, async (em) => {
+      const context = { em, tenantId };
+      return { seller: await getSeller(context), settings: await getInvoicingSettings(context) };
+    }),
+    documentRows(tenantId, documentsState),
+    salesRecordOf(tenantId, picked),
+  ]);
+  const notice = paymentNoticeOf(params.notice);
+  const view = { ...settings, connect: deps.connect };
+  const ownKeys = settings.mode === 'keys' || (!deps.connect && settings.mode === null);
   const { seller, settings: invoicingSettings } = invoicing;
   const invoiceData: InvoiceDataValues = {
     seller: {
@@ -228,18 +246,22 @@ export default async function PaymentSettingsPage({
           <PaidOrdersExport initial={monthToDate(now, timeZone)} />
         </CardContent>
       </Card>
-      {invoicing.record ? (
+      {record ? (
         <Card id="sales-record" aria-labelledby="sales-record-title" className="scroll-mt-20">
           <CardHeader>
             <CardTitle id="sales-record-title">{tInvoicing('record.title')}</CardTitle>
             <p className="text-sm text-text-secondary">{tInvoicing('record.description')}</p>
           </CardHeader>
           <CardContent>
-            <SalesRecord
-              record={invoicing.record}
-              quarters={recentQuarters(thisQuarter, RECORD_QUARTERS)}
-              params={params}
-            />
+            {record === 'error' ? (
+              <Alert tone="error">{tInvoicing('record.error')}</Alert>
+            ) : (
+              <SalesRecord
+                record={record}
+                quarters={recentQuarters(thisQuarter, RECORD_QUARTERS)}
+                params={params}
+              />
+            )}
           </CardContent>
         </Card>
       ) : null}

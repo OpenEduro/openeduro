@@ -851,6 +851,7 @@
         "total": "Running total",
         "sum": "Quarter total",
         "empty": "No sales in this quarter.",
+        "error": "The sales record could not be loaded. Reload the page to try again.",
         "download": "Download CSV",
         "csv": {
           "currency": "Currency",
