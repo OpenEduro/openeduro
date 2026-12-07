@@ -227,6 +227,10 @@
         "title": "Dane do faktur",
         "description": "Dane sprzedawcy na fakturach i rachunkach dla kursantów."
       },
+      "firstCourse": {
+        "title": "Pierwszy kurs",
+        "description": "Zacznij od szablonu albo od pustego kursu."
+      },
       "done": {
         "title": "Gotowe"
       }
@@ -324,10 +328,28 @@
       "postalCodePlaceholder": "00-001",
       "city": "Miejscowość"
     },
+    "firstCourse": {
+      "start": "Od czego zaczniesz?",
+      "starts": {
+        "video": {
+          "title": "Kurs wideo",
+          "description": "3 moduły z lekcjami wideo do uzupełnienia"
+        },
+        "empty": {
+          "title": "Pusty kurs",
+          "description": "zaczynam od zera"
+        }
+      },
+      "name": "Nazwa kursu",
+      "namePlaceholder": "np. Asertywna komunikacja",
+      "nameHint": "Kurs powstanie jako szkic. Adres i resztę ustawień zmienisz w edytorze kursu.",
+      "counter": "{count}/{max}"
+    },
     "done": {
       "ready": "{name} jest gotowa",
       "address": "Adres: {address}",
       "dashboard": "Przejdź do pulpitu",
+      "openCourse": "Otwórz kurs",
       "firstSteps": "Na pulpicie czeka lista „Pierwsze kroki”"
     },
     "blocked": {

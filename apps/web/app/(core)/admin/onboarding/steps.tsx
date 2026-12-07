@@ -1,6 +1,7 @@
 'use client';
 
 import { PLATFORM_NAME_MAX_LENGTH } from '@openeduro/auth/rules';
+import { COURSE_TITLE_MAX_LENGTH, FIRST_COURSE_STARTS } from '@openeduro/courses/rules';
 import {
   BRAND_SWATCHES,
   CURRENCIES,
@@ -23,6 +24,7 @@ import {
   shownContrast,
   type AboutValues,
   type BrandValues,
+  type FirstCourseValues,
   type LocaleValues,
   type OnboardingFieldError,
   type PlatformValues,
@@ -545,6 +547,55 @@ export function InvoiceStep({ values, onChange, errors }: StepProps<SellerValues
           )}
         </FormField>
       </div>
+    </>
+  );
+}
+
+/**
+ * "Pierwszy kurs" (mockup Onboarding7, PLAN 2.3c): the "Kurs wideo" template or an empty course, and its name. The
+ * course is created as a draft when the step is sent; its address comes from the name.
+ */
+export function FirstCourseStep({ values, onChange, errors }: StepProps<FirstCourseValues>) {
+  const t = useTranslations('web.onboarding.firstCourse');
+  const errorText = useOnboardingErrorText();
+  const ids = useId();
+  const titleError = errorText(errors.title);
+  return (
+    <>
+      <fieldset>
+        <legend id={`${ids}-start`} className={legendClasses}>
+          <Required>{t('start')}</Required>
+        </legend>
+        <RadioCards
+          aria-labelledby={`${ids}-start`}
+          value={values.start}
+          onValueChange={(start) => onChange({ ...values, start }, 'start')}
+          options={FIRST_COURSE_STARTS.map((start) => ({
+            value: start,
+            title: t(`starts.${start}.title`),
+            description: t(`starts.${start}.description`),
+          }))}
+          className="sm:grid-cols-2"
+        />
+      </fieldset>
+      <FormField
+        id="title"
+        label={<Required>{t('name')}</Required>}
+        aside={t('counter', { count: values.title.trim().length, max: COURSE_TITLE_MAX_LENGTH })}
+        hint={titleError ? undefined : t('nameHint')}
+        error={titleError}
+      >
+        {(field) => (
+          <Input
+            {...field}
+            required
+            autoComplete="off"
+            placeholder={t('namePlaceholder')}
+            value={values.title}
+            onChange={(event) => onChange({ ...values, title: event.target.value }, 'title')}
+          />
+        )}
+      </FormField>
     </>
   );
 }

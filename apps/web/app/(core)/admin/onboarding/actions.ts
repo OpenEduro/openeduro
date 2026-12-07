@@ -1,6 +1,8 @@
 'use server';
 
+import { createFirstCourse } from '@openeduro/app';
 import { tenantIdOf } from '@openeduro/auth';
+import { FIRST_COURSE_SCHEMA } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { abortUpload, completeUpload, startUpload, type UploadTarget } from '@openeduro/files';
 import {
@@ -25,12 +27,15 @@ import { mediaNotice, type LogoView, type MediaResult } from '../../../../lib/me
 import { logoView } from './logo-view';
 import {
   brandErrors,
+  firstCourseErrors,
+  firstCoursePayload,
   localeErrors,
   platformErrors,
   platformFailure,
   sellerErrors,
   sellerPayload,
   type BrandValues,
+  type FirstCourseValues,
   type LocaleValues,
   type SellerValues,
   type OnboardingFieldError,
@@ -202,6 +207,32 @@ export async function saveSellerStep(values: SellerValues): Promise<StepResult> 
   const seller = SELLER_SCHEMA.safeParse(sellerPayload(input));
   if (!seller.success) return UNEXPECTED;
   return inTenant(tenantId, (context) => saveSeller(context, seller.data));
+}
+
+/** The first course's answer: its id, for "Otwórz kurs" and so that it is not created twice. */
+export type FirstCourseResult = { ok: true; courseId: string } | Exclude<StepResult, { ok: true }>;
+
+/**
+ * Step "Pierwszy kurs" (PLAN 2.3c, ADR 0014): a draft course from the "Kurs wideo" template or empty, named by the
+ * creator; the courses module picks its address and language (`createFirstCourse`, `@openeduro/app`).
+ */
+export async function saveFirstCourse(values: FirstCourseValues): Promise<FirstCourseResult> {
+  const tenantId = await managedTenant();
+  if (!tenantId) return { ok: false, failure: 'unexpected' };
+  const input = texts(values, ['start', 'title']);
+  const fields = firstCourseErrors(input);
+  if (hasErrors(fields)) return { ok: false, fields };
+  const course = FIRST_COURSE_SCHEMA.safeParse(firstCoursePayload(input));
+  if (!course.success) return { ok: false, failure: 'unexpected' };
+  try {
+    const courseId = await withTenant(await getOrm(), tenantId, (em) =>
+      createFirstCourse({ em, tenantId }, usage, course.data),
+    );
+    return { ok: true, courseId };
+  } catch (error) {
+    console.error('Creating the first course failed:', errorKind(error));
+    return { ok: false, failure: 'unexpected' };
+  }
 }
 
 const PICKED_LOGO = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });

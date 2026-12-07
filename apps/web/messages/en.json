@@ -227,6 +227,10 @@
         "title": "Invoice details",
         "description": "The seller's details on invoices and receipts for students."
       },
+      "firstCourse": {
+        "title": "First course",
+        "description": "Start from a template or an empty course."
+      },
       "done": {
         "title": "Done"
       }
@@ -324,10 +328,28 @@
       "postalCodePlaceholder": "00-001",
       "city": "City"
     },
+    "firstCourse": {
+      "start": "How do you want to start?",
+      "starts": {
+        "video": {
+          "title": "Video course",
+          "description": "3 modules of video lessons to fill in"
+        },
+        "empty": {
+          "title": "Empty course",
+          "description": "starting from scratch"
+        }
+      },
+      "name": "Course name",
+      "namePlaceholder": "e.g. Assertive communication",
+      "nameHint": "The course starts as a draft. Change its address and other settings in the course editor.",
+      "counter": "{count}/{max}"
+    },
     "done": {
       "ready": "{name} is ready",
       "address": "Address: {address}",
       "dashboard": "Go to the dashboard",
+      "openCourse": "Open the course",
       "firstSteps": "Your “First steps” list is waiting on the dashboard"
     },
     "blocked": {
