@@ -106,7 +106,8 @@ export async function startCourseCheckout(
   const { courseId, buyer, installments, returnUrl } = CHECKOUT_SCHEMA.parse(input);
   const { scope, methods, publishableKey } = await readyScope(context, deps);
   const sale = await coursePrice(context, courseId);
-  const price = sale?.status === 'published' ? sale.price : null;
+  // Published, and not private (only for students added by hand).
+  const price = sale?.status === 'published' && sale.visibility !== 'private' ? sale.price : null;
   if (!sale || !price) throw new PaymentError('not-for-sale');
   if (installments > 1 && price.installments !== installments) {
     throw new PaymentError('not-for-sale');

@@ -43,6 +43,7 @@ describe('course prices (PLAN 3, ADR 0030)', () => {
       courseId: id,
       title: 'Pewność siebie',
       slug: 'kurs',
+      visibility: 'public',
       price: null,
     });
 

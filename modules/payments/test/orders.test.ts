@@ -9,6 +9,7 @@ import {
   createCourse,
   publishCourse,
   setCoursePrice,
+  updateCourseSettings,
 } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
@@ -186,6 +187,26 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       setCoursePrice(ctx, courseId, { sale: 'on', amount: 49_700, currency: 'PLN' }),
     );
     await expect(checkout(tenant, courseId, 3)).rejects.toMatchObject({ code: 'not-for-sale' });
+    // A private course is only for students added by hand.
+    await inTenant(tenant, (ctx) =>
+      updateCourseSettings(ctx, courseId, {
+        slug: 'pewnosc',
+        visibility: 'private',
+        access: 'lifetime',
+        prerequisiteCourseId: null,
+        capacity: null,
+      }),
+    );
+    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-for-sale' });
+    await inTenant(tenant, (ctx) =>
+      updateCourseSettings(ctx, courseId, {
+        slug: 'pewnosc',
+        visibility: 'hidden',
+        access: 'lifetime',
+        prerequisiteCourseId: null,
+        capacity: null,
+      }),
+    );
     stripe.setAccount(account, { chargesEnabled: false, currentlyDue: ['individual.id_number'] });
     await inTenant(tenant, (ctx) => refreshPaymentAccount(ctx, deps));
     await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'not-ready' });

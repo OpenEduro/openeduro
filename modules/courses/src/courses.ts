@@ -490,12 +490,16 @@ export interface CoursePrice {
   installments: number | null;
 }
 
-/** What payments read of a course to sell it (PLAN 3): its name, address, status, access days and price. */
+/**
+ * What payments read of a course to sell it (PLAN 3): its name, address, status, visibility, access days and price.
+ */
 export interface CourseSale {
   courseId: string;
   title: string;
   slug: string;
   status: CourseStatus;
+  /** A private course is only for students added by hand: it is not sold. */
+  visibility: CourseVisibility;
   accessDays: number | null;
   /** Null when the course is not sold. */
   price: CoursePrice | null;
@@ -530,6 +534,7 @@ export async function coursePrice(context: TenantContext, id: string): Promise<C
     title: course.title,
     slug: course.slug,
     status: oneOf(COURSE_STATUSES, course.status),
+    visibility: oneOf(COURSE_VISIBILITIES, course.visibility),
     accessDays: course.accessDays ?? null,
     price:
       course.priceAmount != null && currency

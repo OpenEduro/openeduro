@@ -30,12 +30,14 @@ describe('page rules (mockups PagesList, Builder; ADR 0027)', () => {
   it.each([
     '/admin',
     '/api/x',
+    '/checkout/kurs',
     '/courses/kurs',
     '/learn',
     '/login',
     '/media',
     '/preview',
     '/register',
+    '/thank-you',
   ])('keeps %s for the app itself', (path) => {
     expect(pagePathProblem(path)).toBe('reserved');
   });

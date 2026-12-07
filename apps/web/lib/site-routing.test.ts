@@ -27,6 +27,9 @@ describe('site routing (PLAN 4 pages, ADR 0027)', () => {
       '/learn/courses/pewnosc-siebie',
       '/learn/courses/pewnosc-siebie/lessons/0b9f6c3e-5d8a-4c55-9a9e-3f2d1c0b7a61',
       '/api/auth/session',
+      // The checkout and its ThankYou page (PLAN 3).
+      '/checkout/pewnosc-siebie',
+      '/thank-you',
       '/media/a/b',
       '/admin',
       '/_next/x.js',
