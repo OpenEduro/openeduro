@@ -21,8 +21,9 @@ import { EXEMPT_RATE, type DocumentKind } from './rules';
  * own settings.
  *
  * Not verified against a live account (test cases 3 invoicing): `status: "paid"` with `paid_date` on a correction, the
- * sole trader as `other_business`, a person's correction named only by `client_company_name`, and the exemption id 1
- * (art. 113, from the documentation's example list).
+ * sole trader as `other_business`, a person's correction named only by `client_company_name`, the exemption id 1
+ * (art. 113, from the documentation's example list), and an invoice's `services[].net_price` in grosze, in the order
+ * they were sent.
  */
 type InfaktCredentials = CredentialsOf<'infakt'>;
 
@@ -43,6 +44,10 @@ const STATUS = z.object({
 const DOCUMENT = z.object({
   number: z.string().min(1).max(64),
   invoice_date: z.string().nullish(),
+});
+/** An invoice with its lines' net amounts in grosze, as inFakt worked them out from the gross ones it was sent. */
+const INVOICE_LINES = DOCUMENT.extend({
+  services: z.array(z.object({ net_price: z.number().int() })),
 });
 
 /** Processing codes of a task: accepted, waiting, processing; then 201 created or 422 failed. */
@@ -109,9 +114,14 @@ export function createInfaktClient({
     return { status: 'processing', task: task.invoice_task_reference_number };
   }
 
-  const document = async (credentials: InfaktCredentials, kind: DocumentKind, uuid: string) =>
+  const document = async <T extends z.ZodType>(
+    credentials: InfaktCredentials,
+    kind: DocumentKind,
+    uuid: string,
+    schema: T,
+  ): Promise<z.output<T>> =>
     parsed(
-      DOCUMENT,
+      schema,
       await call(credentials, `/${resource(kind)}/${encodeURIComponent(uuid)}.json`),
       'a document',
     );
@@ -156,8 +166,18 @@ export function createInfaktClient({
     },
 
     async correct(credentials, request: CorrectionRequest) {
-      const invoice = await document(credentials, 'invoice', request.invoice.id);
+      const invoice = await document(credentials, 'invoice', request.invoice.id, INVOICE_LINES);
       const net = (gross: number) => netFromGross(gross, request.vat.percentBasisPoints);
+      // What each line states before: the first correction starts from the invoice's own net amounts (inFakt worked
+      // them out from gross with its rounding); a later one from the previous correction's after, which was worked
+      // out from gross here the same way. The after amounts are worked out from gross, rounded half up: inFakt then
+      // derives gross from that net, which may differ from the refunded gross by 1 grosz per line (accepted).
+      const first = request.previous.id === request.invoice.id;
+      if (first && invoice.services.length !== request.lines.length) {
+        throw new ProviderError('rejected', 'the corrected lines do not match');
+      }
+      const before = (index: number, gross: number) =>
+        first ? (invoice.services[index]?.net_price ?? net(gross)) : net(gross);
       return accept(credentials, '/async/corrective_invoices.json', {
         corrective_invoice: {
           corrected_invoice_number: invoice.number,
@@ -173,7 +193,7 @@ export function createInfaktClient({
               group: String(index + 1),
               name: line.title,
               quantity: 1,
-              unit_net_price: net(correction ? line.after : line.before),
+              unit_net_price: correction ? net(line.after) : before(index, line.before),
               tax_symbol: request.vat.code,
               correction,
             })),
@@ -193,7 +213,7 @@ export function createInfaktClient({
         // The task failed (422): its errors can quote the buyer, so only the code is kept.
         throw new ProviderError('rejected', `task ${status.processing_code}`);
       }
-      const created = await document(credentials, kind, status.invoice_uuid);
+      const created = await document(credentials, kind, status.invoice_uuid, DOCUMENT);
       return { status: 'issued', id: status.invoice_uuid, number: created.number, link: null };
     },
 
