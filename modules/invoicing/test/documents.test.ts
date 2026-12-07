@@ -1,0 +1,699 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { withTenant } from '@openeduro/db';
+import { createSecretBox, type EventBus, type TenantContext } from '@openeduro/platform';
+import { createTestDatabase, type TestDatabase } from '@openeduro/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  InvoicingBuyer,
+  InvoicingConnection,
+  InvoicingDocument,
+  InvoicingSettings,
+  InvoicingVatRate,
+  addVatRate,
+  connectInvoicing,
+  disconnectInvoicing,
+  documentQueued,
+  exportInvoicing,
+  listDocuments,
+  orderDocuments,
+  processDocument,
+  queueOrderCorrection,
+  queueOrderInvoice,
+  retryDocument,
+  saveInvoicingSettings,
+  saveOrderBilling,
+  type InvoicedOrder,
+  type InvoicingDeps,
+  type InvoicingSeller,
+} from '../src/index';
+import { FAKE_CONNECTIONS, createFakeInvoicing, type FakeInvoicing } from '../src/testing';
+
+// ADR 0033: documents for paid orders at the connected service, their corrections, retries and e-mails.
+
+let db: TestDatabase;
+let services: FakeInvoicing;
+let deps: InvoicingDeps;
+let queue: { documentId: string; startAfter: Date | undefined }[];
+let bus: EventBus;
+const box = createSecretBox(randomBytes(32));
+
+beforeAll(async () => {
+  db = await createTestDatabase({
+    entities: [
+      InvoicingConnection,
+      InvoicingSettings,
+      InvoicingVatRate,
+      InvoicingBuyer,
+      InvoicingDocument,
+    ],
+  });
+});
+
+beforeEach(() => {
+  services = createFakeInvoicing();
+  deps = { box, clients: services.clients };
+  queue = [];
+  bus = {
+    emit: (_context, event, payload, options) => {
+      expect(event).toBe(documentQueued);
+      queue.push({ ...(payload as { documentId: string }), startAfter: options?.startAfter });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  };
+});
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+
+/** Runs the queued document jobs one by one, as the worker would (each in its own transaction). */
+async function runJobs(tenant: string, limit = 60): Promise<number> {
+  let ran = 0;
+  while (queue.length > 0 && ran < limit) {
+    const job = queue.shift();
+    if (!job) break;
+    await inTenant(tenant, (ctx) => processDocument(ctx, deps, bus, job.documentId));
+    ran += 1;
+  }
+  return ran;
+}
+
+const documentsOf = (tenant: string) =>
+  inTenant(tenant, ({ em }) =>
+    em.find(InvoicingDocument, {}, { orderBy: { sequence: 'asc' }, refresh: true }),
+  );
+
+const COMPANY = {
+  kind: 'company' as const,
+  name: 'Firma Szkoleniowa Sp. z o.o.',
+  taxId: '5260001246',
+  street: 'Prosta 1',
+  postalCode: '00-001',
+  city: 'Warszawa',
+};
+const VAT_ACTIVE: InvoicingSeller = { kind: 'company', vatStatus: 'active' };
+const TIME_ZONE = 'Europe/Warsaw';
+
+const orderOf = (fields: Partial<InvoicedOrder> = {}): InvoicedOrder => ({
+  id: randomUUID(),
+  currency: 'PLN',
+  total: 79_700,
+  refunded: 0,
+  paidAt: new Date('2026-12-07T10:00:00Z'),
+  buyer: { email: 'marta@example.com', name: 'Marta Nowak' },
+  items: [
+    { title: 'Pewność siebie', amount: 49_700 },
+    { title: 'Pakiet ćwiczeń', amount: 30_000 },
+  ],
+  ...fields,
+});
+
+/** A platform connected to a service, and a paid order whose buyer asked for an invoice. */
+async function platformWith(
+  connection: keyof typeof FAKE_CONNECTIONS = 'fakturownia',
+  order: InvoicedOrder = orderOf(),
+) {
+  const tenant = randomUUID();
+  await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS[connection]));
+  await inTenant(tenant, (ctx) => saveOrderBilling(ctx, order.id, COMPANY));
+  return { tenant, order };
+}
+
+const invoice = (
+  tenant: string,
+  order: InvoicedOrder,
+  seller: InvoicingSeller | null = VAT_ACTIVE,
+) => inTenant(tenant, (ctx) => queueOrderInvoice(ctx, bus, { order, seller, timeZone: TIME_ZONE }));
+const correct = (tenant: string, order: InvoicedOrder) =>
+  inTenant(tenant, (ctx) => queueOrderCorrection(ctx, bus, { order, timeZone: TIME_ZONE }));
+
+type Sent = { invoice: Record<string, unknown> };
+const lastFakturownia = () => (services.fakturownia.requests.at(-1)?.body as Sent).invoice;
+
+describe('issuing a paid order’s document', () => {
+  it('issues a company’s invoice at the service, then has the service e-mail it', async () => {
+    const { tenant, order } = await platformWith();
+    expect(await invoice(tenant, order)).toEqual({
+      status: 'queued',
+      documentId: expect.any(String),
+    });
+    const [pending] = await documentsOf(tenant);
+    expect(pending).toMatchObject({
+      orderId: order.id,
+      sequence: 0,
+      kind: 'invoice',
+      provider: 'fakturownia',
+      status: 'pending',
+      amount: 79_700,
+      currency: 'PLN',
+    });
+    expect(queue).toEqual([{ documentId: pending?.id, startAfter: undefined }]);
+
+    await runJobs(tenant, 1);
+    expect(lastFakturownia()).toMatchObject({
+      kind: 'vat',
+      oid: pending?.id,
+      sell_date: '2026-12-07',
+      currency: 'PLN',
+      buyer_name: COMPANY.name,
+      buyer_tax_no: COMPANY.taxId,
+      buyer_email: 'marta@example.com',
+      positions: [
+        { name: 'Pewność siebie', total_price_gross: '497.00', tax: '23' },
+        { name: 'Pakiet ćwiczeń', total_price_gross: '300.00', tax: '23' },
+      ],
+    });
+    const [issued] = await documentsOf(tenant);
+    expect(issued).toMatchObject({
+      status: 'issued',
+      providerDocumentId: '1',
+      number: '1/12/2026',
+      link: 'https://akademia-anny.fakturownia.pl/invoice/tok1abc',
+      attempts: 1,
+      vatRate: '23',
+      vatPercentBasisPoints: 2_300,
+      emailStatus: 'pending',
+      errorCode: null,
+      issuedAt: expect.any(Date),
+    });
+
+    await runJobs(tenant);
+    expect(services.fakturownia.emailed).toEqual([1]);
+    expect((await documentsOf(tenant))[0]?.emailStatus).toBe('sent');
+  });
+
+  it('dates the sale by the platform’s time zone', async () => {
+    const { tenant, order } = await platformWith(
+      'fakturownia',
+      orderOf({ paidAt: new Date('2026-12-31T23:30:00Z') }),
+    );
+    await invoice(tenant, order);
+    await runJobs(tenant, 1);
+    expect(lastFakturownia()).toMatchObject({ sell_date: '2027-01-01', paid_date: '2027-01-01' });
+  });
+
+  it('issues nothing without a service, for a free order, or for a buyer who wants no invoice', async () => {
+    const tenant = randomUUID();
+    const noService = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noService.id, COMPANY));
+    expect(await invoice(tenant, noService)).toEqual({
+      status: 'skipped',
+      reason: 'no-connection',
+    });
+
+    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.fakturownia));
+    const free = orderOf({ total: 0, items: [{ title: 'Lead magnet', amount: 0 }] });
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, free.id, COMPANY));
+    expect(await invoice(tenant, free)).toEqual({ status: 'skipped', reason: 'free' });
+
+    const noBilling = orderOf();
+    expect(await invoice(tenant, noBilling)).toEqual({
+      status: 'skipped',
+      reason: 'no-invoice-wanted',
+    });
+    const person = orderOf();
+    await inTenant(tenant, (ctx) =>
+      saveOrderBilling(ctx, person.id, { kind: 'person', wantsInvoice: false }),
+    );
+    expect(await invoice(tenant, person)).toEqual({
+      status: 'skipped',
+      reason: 'no-invoice-wanted',
+    });
+
+    const noSeller = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, noSeller.id, COMPANY));
+    expect(await invoice(tenant, noSeller, null)).toEqual({
+      status: 'skipped',
+      reason: 'no-seller',
+    });
+    const unpaid = orderOf({ paidAt: null });
+    expect(await invoice(tenant, unpaid)).toEqual({ status: 'skipped', reason: 'not-paid' });
+
+    expect(await documentsOf(tenant)).toEqual([]);
+    expect(queue).toEqual([]);
+  });
+
+  it('queues one document per order, however often the paid order’s job runs', async () => {
+    const { tenant, order } = await platformWith();
+    const first = await invoice(tenant, order);
+    expect(await invoice(tenant, order)).toEqual({ status: 'skipped', reason: 'exists' });
+    expect(await documentsOf(tenant)).toHaveLength(1);
+    expect(queue).toHaveLength(1);
+    expect(first).toMatchObject({ status: 'queued' });
+  });
+
+  it('issues a bill for a seller outside VAT registration and zw with its basis for a VAT-exempt one', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order, { kind: 'private', vatStatus: 'exempt' });
+    await runJobs(tenant, 1);
+    expect(lastFakturownia()).toMatchObject({ kind: 'bill' });
+    expect((await documentsOf(tenant))[0]).toMatchObject({ kind: 'bill', vatRate: null });
+
+    const exempt = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY));
+    await inTenant(tenant, (ctx) =>
+      saveInvoicingSettings(ctx, { defaultRate: '23', exemptionBasis: 'art43' }),
+    );
+    queue = [];
+    await invoice(tenant, exempt, { kind: 'sole_trader', vatStatus: 'exempt' });
+    await runJobs(tenant, 1);
+    expect(lastFakturownia()).toMatchObject({
+      kind: 'vat',
+      exempt_tax_kind:
+        'Zwolnienie ze względu na rodzaj prowadzonej działalności (art. 43 ust 1 ustawy o VAT)',
+      positions: [{ tax: 'zw' }, { tax: 'zw' }],
+    });
+  });
+
+  it('uses the platform’s default rate, a custom one too', async () => {
+    const { tenant, order } = await platformWith();
+    await inTenant(tenant, (ctx) => addVatRate(ctx, { code: '8.5', percent: 8.5 }));
+    await inTenant(tenant, (ctx) =>
+      saveInvoicingSettings(ctx, { defaultRate: '8.5', exemptionBasis: null }),
+    );
+    await invoice(tenant, order);
+    await runJobs(tenant, 1);
+    expect(lastFakturownia()).toMatchObject({ positions: [{ tax: '8.5' }, { tax: '8.5' }] });
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      vatRate: '8.5',
+      vatPercentBasisPoints: 850,
+    });
+  });
+
+  it('goes to the service connected when it is sent, if the platform switched meanwhile', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await inTenant(tenant, (ctx) => connectInvoicing(ctx, deps, FAKE_CONNECTIONS.wfirma));
+    await runJobs(tenant, 1);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      provider: 'wfirma',
+      status: 'issued',
+      number: 'FV 1/2026',
+    });
+    expect(services.fakturownia.invoices.size).toBe(0);
+  });
+});
+
+describe('when the service refuses or does not answer', () => {
+  it('tries again later, counting the tries, and fails after the last one', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    services.fakturownia.failNext(
+      { status: 503 },
+      'network',
+      { status: 500 },
+      { status: 502 },
+      { status: 504 },
+    );
+
+    const before = Date.now();
+    await runJobs(tenant, 1);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(queue).toHaveLength(1);
+    expect(queue[0]?.startAfter?.getTime()).toBeGreaterThan(before);
+
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'failed',
+      attempts: 5,
+      errorCode: 'unreachable',
+    });
+    expect(queue).toEqual([]);
+  });
+
+  it('fails at once when the service refuses the document or the keys', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    services.fakturownia.failNext({
+      status: 422,
+      body: { code: 'error', message: { buyer_tax_no: ['Marta Nowak: zły NIP'] } },
+    });
+    await runJobs(tenant);
+    const [failed] = await documentsOf(tenant);
+    expect(failed).toMatchObject({ status: 'failed', attempts: 1, errorCode: 'rejected' });
+    // The service's text can quote the buyer: it is never kept.
+    expect(JSON.stringify(failed)).not.toContain('zły NIP');
+
+    const second = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await invoice(tenant, second);
+    services.fakturownia.failNext({ status: 401 });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).find((doc) => doc.orderId === second.id)).toMatchObject({
+      status: 'failed',
+      errorCode: 'invalid-credentials',
+    });
+  });
+
+  it('retries a failed document on request, without a duplicate at the service', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    const [pending] = await documentsOf(tenant);
+    // The service created it, but its answer was lost (e.g. the job's transaction rolled back).
+    await services.clients.fakturownia.issue(FAKE_CONNECTIONS.fakturownia, {
+      key: pending?.id ?? '',
+      kind: 'invoice',
+      currency: 'PLN',
+      sellDate: '2026-12-07',
+      buyer: { ...COMPANY, country: 'PL', email: 'marta@example.com' },
+      lines: [{ title: 'Pewność siebie', gross: 79_700 }],
+      vat: { code: '23', percentBasisPoints: 2_300, exemption: null },
+    });
+    services.fakturownia.failNext({ status: 400 });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]?.status).toBe('failed');
+
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, pending?.id ?? ''));
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      errorCode: null,
+    });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'issued', number: '1/12/2026' });
+    expect(services.fakturownia.invoices.size).toBe(1);
+
+    await expect(
+      inTenant(tenant, (ctx) => retryDocument(ctx, bus, pending?.id ?? '')),
+    ).rejects.toMatchObject({ code: 'not-retryable' });
+    await expect(
+      inTenant(tenant, (ctx) => retryDocument(ctx, bus, randomUUID())),
+    ).rejects.toMatchObject({ code: 'not-found' });
+    await expect(
+      inTenant(randomUUID(), (ctx) => retryDocument(ctx, bus, pending?.id ?? '')),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  it('fails a document whose platform disconnected the service', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await inTenant(tenant, (ctx) => disconnectInvoicing(ctx));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'failed',
+      errorCode: 'no-connection',
+    });
+  });
+
+  it('e-mails again later while the service cannot yet (e.g. no KSeF number), then gives up', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    services.fakturownia.emailNotReady(2);
+    await runJobs(tenant);
+    expect(services.fakturownia.emailed).toEqual([1]);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ emailStatus: 'sent', emailAttempts: 3 });
+
+    const second = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await invoice(tenant, second);
+    services.fakturownia.emailNotReady(100);
+    await runJobs(tenant);
+    const failed = (await documentsOf(tenant)).find((doc) => doc.orderId === second.id);
+    expect(failed).toMatchObject({ status: 'issued', emailStatus: 'failed', emailAttempts: 6 });
+
+    services.fakturownia.emailNotReady(0);
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, failed?.id ?? ''));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).find((doc) => doc.orderId === second.id)).toMatchObject({
+      emailStatus: 'sent',
+    });
+  });
+});
+
+describe('inFakt’s asynchronous documents', () => {
+  it('keeps the task before polling it, polls until the invoice exists, then e-mails it', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    services.infakt.processingPolls(2);
+    await invoice(tenant, order);
+
+    await runJobs(tenant, 1);
+    const [accepted] = await documentsOf(tenant);
+    expect(accepted).toMatchObject({
+      status: 'pending',
+      providerTask: expect.any(String),
+      attempts: 1,
+      polls: 0,
+    });
+    expect(queue[0]?.startAfter).toBeInstanceOf(Date);
+
+    await runJobs(tenant, 2);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'pending', polls: 2 });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'issued',
+      number: '1/12/2026',
+      providerDocumentId: expect.any(String),
+      emailStatus: 'sent',
+    });
+    expect(services.infakt.emailed).toEqual([
+      { uuid: (await documentsOf(tenant))[0]?.providerDocumentId, recipient: 'marta@example.com' },
+    ]);
+    const creates = services.infakt.requests.filter(
+      (request) => request.path === '/api/v3/async/invoices.json',
+    );
+    expect(creates).toHaveLength(1);
+  });
+
+  it('stops polling after a bounded number of polls; a retry polls the same task again', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    services.infakt.processingPolls(1_000);
+    await invoice(tenant, order);
+    await runJobs(tenant, 100);
+    const [timedOut] = await documentsOf(tenant);
+    expect(timedOut).toMatchObject({ status: 'failed', errorCode: 'timeout', polls: 20 });
+    expect(queue).toEqual([]);
+
+    const task = services.infakt.tasks.get(timedOut?.providerTask ?? '');
+    if (task) task.pending = 0;
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, timedOut?.id ?? ''));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'issued' });
+    expect(
+      services.infakt.requests.filter((request) => request.path === '/api/v3/async/invoices.json'),
+    ).toHaveLength(1);
+  });
+
+  it('fails a task inFakt could not process, and a retry creates the document anew', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    services.infakt.failNextTask();
+    await invoice(tenant, order);
+    await runJobs(tenant);
+    const [failed] = await documentsOf(tenant);
+    expect(failed).toMatchObject({ status: 'failed', errorCode: 'rejected', providerTask: null });
+
+    await inTenant(tenant, (ctx) => retryDocument(ctx, bus, failed?.id ?? ''));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({ status: 'issued' });
+  });
+
+  it('refuses a bill at inFakt with its own reason', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    await invoice(tenant, order, { kind: 'private', vatStatus: 'exempt' });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      kind: 'bill',
+      status: 'failed',
+      errorCode: 'bill-not-supported',
+    });
+  });
+});
+
+describe('corrections of refunded orders', () => {
+  it('corrects the invoice by each new refund, split over the lines so it sums exactly', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await runJobs(tenant);
+
+    const partly = { ...order, refunded: 10_000 };
+    expect(await correct(tenant, partly)).toMatchObject({ status: 'queued' });
+    expect(await correct(tenant, partly)).toEqual({
+      status: 'skipped',
+      reason: 'nothing-refunded',
+    });
+    await runJobs(tenant);
+    const [, first] = await documentsOf(tenant);
+    expect(first).toMatchObject({
+      sequence: 1,
+      kind: 'correction',
+      provider: 'fakturownia',
+      status: 'issued',
+      amount: 10_000,
+      number: '2/12/2026',
+      vatRate: '23',
+    });
+    // 100.00 over 497.00 and 300.00: 62.36 and 37.64.
+    expect(lastFakturownia()).toMatchObject({
+      kind: 'correction',
+      from_invoice_id: '1',
+      positions: [
+        {
+          name: 'Pewność siebie',
+          total_price_gross: '-62.36',
+          tax: '23',
+          correction_before_attributes: { total_price_gross: '497.00' },
+          correction_after_attributes: { total_price_gross: '434.64' },
+        },
+        {
+          name: 'Pakiet ćwiczeń',
+          total_price_gross: '-37.64',
+          correction_before_attributes: { total_price_gross: '300.00' },
+          correction_after_attributes: { total_price_gross: '262.36' },
+        },
+      ],
+    });
+
+    await correct(tenant, { ...order, refunded: 79_700 });
+    await runJobs(tenant);
+    const [, , second] = await documentsOf(tenant);
+    expect(second).toMatchObject({ sequence: 2, status: 'issued', amount: 69_700 });
+    expect(lastFakturownia()).toMatchObject({
+      positions: [
+        {
+          correction_before_attributes: { total_price_gross: '434.64' },
+          correction_after_attributes: { total_price_gross: '0.00' },
+        },
+        {
+          correction_before_attributes: { total_price_gross: '262.36' },
+          correction_after_attributes: { total_price_gross: '0.00' },
+        },
+      ],
+    });
+    expect(services.fakturownia.emailed).toEqual([1, 2, 3]);
+  });
+
+  it('corrects nothing without an invoice, for a bill, or when nothing more was refunded', async () => {
+    const { tenant, order } = await platformWith();
+    expect(await correct(tenant, { ...order, refunded: 100 })).toEqual({
+      status: 'skipped',
+      reason: 'no-invoice',
+    });
+    await invoice(tenant, order, { kind: 'private', vatStatus: 'exempt' });
+    expect(await correct(tenant, { ...order, refunded: 100 })).toEqual({
+      status: 'skipped',
+      reason: 'bill',
+    });
+
+    const other = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, other.id, COMPANY));
+    await invoice(tenant, other);
+    expect(await correct(tenant, other)).toEqual({ status: 'skipped', reason: 'nothing-refunded' });
+  });
+
+  it('waits for the invoice before its correction, and fails it when the invoice failed', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await correct(tenant, { ...order, refunded: 5_000 });
+    // The correction's job runs first: it waits for the invoice.
+    const [invoiceJob, correctionJob] = queue;
+    queue = [correctionJob, invoiceJob].flatMap((job) => (job ? [job] : []));
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).map((doc) => doc.status)).toEqual(['issued', 'issued']);
+
+    const failing = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, failing.id, COMPANY));
+    await invoice(tenant, failing);
+    services.fakturownia.failNext({ status: 422, body: { code: 'error', message: {} } });
+    await runJobs(tenant);
+    await correct(tenant, { ...failing, refunded: 5_000 });
+    await runJobs(tenant);
+    const [, correction] = (await documentsOf(tenant)).filter((doc) => doc.orderId === failing.id);
+    expect(correction).toMatchObject({ status: 'failed', errorCode: 'previous-not-issued' });
+  });
+
+  it('queues the correction with the invoice when the order was refunded before it was invoiced', async () => {
+    const { tenant, order } = await platformWith('wfirma');
+    await invoice(tenant, { ...order, refunded: 30_000 });
+    expect((await documentsOf(tenant)).map((doc) => [doc.kind, doc.amount])).toEqual([
+      ['invoice', 79_700],
+      ['correction', 30_000],
+    ]);
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).map((doc) => doc.status)).toEqual(['issued', 'issued']);
+    // wFirma corrects the invoice's lines by their ids.
+    const [, correction] = [...services.wfirma.invoices.values()];
+    expect(correction).toMatchObject({ type: 'correction', parent_id: '1' });
+  });
+
+  it('corrects at inFakt in net amounts, through its task', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    await invoice(tenant, order);
+    await runJobs(tenant);
+    await correct(tenant, { ...order, refunded: 10_000 });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[1]).toMatchObject({ status: 'issued', emailStatus: 'sent' });
+    expect(services.infakt.corrections.size).toBe(1);
+  });
+});
+
+describe('documents for the panel and the data export', () => {
+  it('lists the platform’s documents, newest first, and those of given orders', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    await runJobs(tenant);
+    await correct(tenant, { ...order, refunded: 1_000 });
+    const second = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, second.id, COMPANY));
+    await invoice(tenant, second);
+
+    const page = await inTenant(tenant, (ctx) => listDocuments(ctx, { pageSize: 2 }));
+    expect(page.total).toBe(3);
+    expect(page.documents).toHaveLength(2);
+    const all = await inTenant(tenant, (ctx) => listDocuments(ctx, {}));
+    const times = all.documents.map((doc) => doc.createdAt.getTime());
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(all.documents.find((doc) => doc.orderId === second.id)).toEqual({
+      id: expect.any(String),
+      orderId: second.id,
+      sequence: 0,
+      kind: 'invoice',
+      provider: 'fakturownia',
+      status: 'pending',
+      number: null,
+      link: null,
+      errorCode: null,
+      attempts: 0,
+      emailStatus: null,
+      amount: 79_700,
+      currency: 'PLN',
+      createdAt: expect.any(Date),
+      issuedAt: null,
+    });
+    const failed = await inTenant(tenant, (ctx) => listDocuments(ctx, { status: 'issued' }));
+    expect(failed.documents.map((doc) => doc.number)).toEqual(['1/12/2026']);
+
+    const byOrder = await inTenant(tenant, (ctx) => orderDocuments(ctx, [order.id, randomUUID()]));
+    expect(byOrder.get(order.id)?.map((doc) => doc.kind)).toEqual(['invoice', 'correction']);
+    expect(await inTenant(randomUUID(), (ctx) => listDocuments(ctx, {}))).toEqual({
+      documents: [],
+      total: 0,
+    });
+  });
+
+  it('exports the platform’s invoicing data, never the service’s keys', async () => {
+    const { tenant, order } = await platformWith();
+    await inTenant(tenant, (ctx) => addVatRate(ctx, { code: '7', percent: 7 }));
+    await invoice(tenant, order);
+    await runJobs(tenant);
+
+    const exported = await inTenant(tenant, (ctx) => exportInvoicing(ctx));
+    expect(exported).toMatchObject({
+      connection: { provider: 'fakturownia', account: 'akademia-anny' },
+      settings: { defaultRate: '23', exemptionBasis: null },
+      rates: [{ code: '7', percent: 7, builtIn: false }],
+      buyers: [{ orderId: order.id, kind: 'company', taxId: '5260001246' }],
+      documents: [
+        {
+          orderId: order.id,
+          kind: 'invoice',
+          number: '1/12/2026',
+          content: expect.objectContaining({ buyer: expect.any(Object) }),
+        },
+      ],
+    });
+    expect(JSON.stringify(exported)).not.toContain(FAKE_CONNECTIONS.fakturownia.apiToken);
+  });
+});
