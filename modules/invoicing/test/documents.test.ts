@@ -600,6 +600,33 @@ describe('corrections of refunded orders', () => {
     expect(services.fakturownia.emailed).toEqual([1, 2, 3]);
   });
 
+  it('leaves free items out of every service’s invoice and correction alike', async () => {
+    const withFree = orderOf({
+      items: [
+        { title: 'Pewność siebie', amount: 79_700 },
+        { title: 'Bonus', amount: 0 },
+      ],
+    });
+    for (const service of ['fakturownia', 'infakt', 'wfirma'] as const) {
+      const order = { ...withFree, id: randomUUID() };
+      const { tenant } = await platformWith(service, order);
+      await invoice(tenant, order);
+      await runJobs(tenant);
+      await correct(tenant, { ...order, refunded: 10_000 });
+      await runJobs(tenant);
+      const [issued, correction] = await documentsOf(tenant);
+      expect(issued?.content).toMatchObject({
+        lines: [{ title: 'Pewność siebie', gross: 79_700 }],
+      });
+      expect(correction?.content).toMatchObject({
+        lines: [{ title: 'Pewność siebie', before: 79_700, after: 69_700 }],
+      });
+      expect([issued?.status, correction?.status]).toEqual(['issued', 'issued']);
+    }
+    const sent = [...services.fakturownia.invoices.values()];
+    expect(sent.map((document) => (document.positions as unknown[]).length)).toEqual([1, 1]);
+  });
+
   it('corrects nothing without an invoice, for a bill, or when nothing more was refunded', async () => {
     const { tenant, order } = await platformWith();
     expect(await correct(tenant, { ...order, refunded: 100 })).toEqual({
