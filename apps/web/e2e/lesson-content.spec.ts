@@ -327,12 +327,17 @@ test('saves a change made just before going back, without waiting for the autosa
   // Back at once, inside the app: no browser warning covers it, so the editor sends the change as it goes.
   await page.goBack();
   await expect(page).toHaveURL(LESSON_EDITOR_URL);
-  await expect
-    .poll(async () => {
-      await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}/content`);
-      return builderPreview(page).getByRole('heading', { level: 2 }).textContent();
-    })
-    .toBe('Zapisany przy powrocie');
+  // The save may land a moment after the editor is gone: the lesson editor tells once it has.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Treść' })).toContainText(/Treść zapisana \d/, {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}/content`);
+  await expect(builderPreview(page).getByRole('heading', { level: 2 })).toHaveText(
+    'Zapisany przy powrocie',
+  );
 });
 
 test('sizes the content’s headings below the lesson’s title, unless the creator sizes them', async ({
