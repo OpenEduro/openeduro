@@ -117,6 +117,8 @@ describe('mediaNotice', () => {
     expect(mediaNotice(new VideoError('not-uploaded'))).toBe('notUploaded');
     expect(mediaNotice(new CourseError('too-many-files'))).toBe('tooManyFiles');
     expect(mediaNotice(new CourseError('invalid-media'))).toBe('notFound');
+    // A lesson's image that is not a ready image (PLAN 2.3c).
+    expect(mediaNotice(new CourseError('invalid-image'))).toBe('invalidFile');
     expect(mediaNotice(new UsageLimitReached({ kind: 'file', amount: 1 }, 10, 10))).toBe(
       'limitReached',
     );

@@ -31,6 +31,10 @@ import {
   movedLesson,
   movedModule,
   hoverPlace,
+  lessonContentPath,
+  lessonEditorPath,
+  lessonMediaBase,
+  lessonTitleList,
   newCourseErrors,
   newCoursePayload,
   newCourseTitle,
@@ -524,6 +528,43 @@ describe('courseFailure (refusals of the courses module)', () => {
     });
   });
 
+  it('names the text lessons to fill before a course is published (PLAN 2.3c)', () => {
+    const lessons = [
+      { id: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', title: 'Wstęp' },
+      { id: '7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', title: 'Ćwiczenia' },
+    ];
+    expect(courseFailure(new CourseError('empty-text-lessons', { lessons }))).toEqual({
+      kind: 'emptyTextLessons',
+      lessons,
+    });
+  });
+
+  it('keeps only the named lessons of an empty-lessons refusal that it can show', () => {
+    const refusal = new CourseError('empty-text-lessons');
+    Object.defineProperty(refusal, 'lessons', {
+      value: [{ id: 'a', title: 'Wstęp' }, { id: 1 }, null, 'x'],
+    });
+    expect(courseFailure(refusal)).toEqual({
+      kind: 'emptyTextLessons',
+      lessons: [{ id: 'a', title: 'Wstęp' }],
+    });
+  });
+
+  it('turns the refusals of a lesson’s content into the courses module’s own notices', () => {
+    expect(courseFailure(new CourseError('conflict'))).toEqual({
+      kind: 'refused',
+      refusal: 'conflict',
+    });
+    expect(courseFailure(new CourseError('invalid-document'))).toEqual({
+      kind: 'refused',
+      refusal: 'invalidDocument',
+    });
+    expect(courseFailure(new CourseError('invalid-image'))).toEqual({
+      kind: 'refused',
+      refusal: 'invalidImage',
+    });
+  });
+
   it('reports a hosted edition limit with its numbers', () => {
     expect(courseFailure(new UsageLimitReached({ kind: 'course', amount: 1 }, 25, 25))).toEqual({
       kind: 'limit',
@@ -680,5 +721,28 @@ describe('movedLesson and movedModule (the order shown before the server answers
   it('moves a module and clamps the index', () => {
     expect(movedModule(OUTLINE, 'm3', 0).map((module) => module.id)).toEqual(['m3', 'm1', 'm2']);
     expect(movedModule(OUTLINE, 'm1', 9).map((module) => module.id)).toEqual(['m2', 'm3', 'm1']);
+  });
+});
+
+describe('a lesson’s content (PLAN 2.3c, ADR 0031)', () => {
+  const COURSE = '3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7';
+  const LESSON = '8b9c0d1e-2f3a-4b4c-8d5e-6f7a8b9c0d1e';
+
+  it('opens the lesson’s editor and its content editor at their own addresses', () => {
+    expect(lessonEditorPath(COURSE, LESSON)).toBe(`/admin/courses/${COURSE}/lessons/${LESSON}`);
+    expect(lessonContentPath(COURSE, LESSON)).toBe(
+      `/admin/courses/${COURSE}/lessons/${LESSON}/content`,
+    );
+  });
+
+  it('serves the lesson’s images under /learn/media, never the public /media', () => {
+    expect(lessonMediaBase(LESSON)).toBe(`/learn/media/${LESSON}`);
+  });
+
+  it('lists the lessons to fill in the reader’s language', () => {
+    const lessons = [{ title: 'Wstęp' }, { title: 'Ćwiczenia' }, { title: 'Podsumowanie' }];
+    expect(lessonTitleList(lessons, 'pl')).toBe('Wstęp, Ćwiczenia i Podsumowanie');
+    expect(lessonTitleList(lessons, 'en')).toBe('Wstęp, Ćwiczenia, and Podsumowanie');
+    expect(lessonTitleList([{ title: 'Wstęp' }], 'pl')).toBe('Wstęp');
   });
 });
