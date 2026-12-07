@@ -36,7 +36,9 @@
 /* A lesson's content (PLAN 2.3c, ADR 0031) is a creator's builder document inside the student area, kept apart from
    its interface (the condition of ADR 0026): `.oe-page` is already a stacking context of its own (builder.css), and
    here it paints nothing outside its box, so a fixed or moved block of the creator's CSS cannot cover the header, the
-   lesson's actions or the menu. The header sits above it too (student-shell.tsx). */
+   lesson's actions or the menu. Its wrapper does the same for `.oe-page` itself, which the creator's CSS styles as
+   `body`. The header sits above it too (student-shell.tsx). */
+.oe-lesson-content,
 .oe-lesson-content > .oe-page {
   contain: paint;
 }
