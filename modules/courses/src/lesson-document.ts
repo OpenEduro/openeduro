@@ -9,7 +9,7 @@ import {
 } from '@openeduro/page-document/document';
 import { LESSON_BLOCK_TYPES, LESSON_HEADING_LEVELS, LESSON_ROOT_FIELDS } from './rules';
 
-// A lesson's content (PLAN 2.3c) is a builder document checked like a page (ADR 0027), with the lesson's own rules on
+// A lesson's content (ADR 0031) is a builder document checked like a page (ADR 0027), with the lesson's own rules on
 // top: an allowlist of blocks, headings from h2 down and only the document settings a lesson keeps.
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

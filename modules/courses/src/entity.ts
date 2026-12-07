@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
+import type { PageDocument } from '@openeduro/page-document/document';
 import {
   COURSE_SLUG_MAX_LENGTH,
   COURSE_TITLE_MAX_LENGTH,
@@ -68,8 +69,8 @@ export const CourseModule = defineEntity({
 
 /**
  * A lesson of a module, in its module's order. Its video (video module) and audio (files module) are referenced by
- * id: a module never reads another module's tables, and a copy of the course shares them (ADR 0025). Its text content
- * arrives with the page builder.
+ * id: a module never reads another module's tables, and a copy of the course shares them (ADR 0025). Its content is a
+ * builder document (ADR 0031), loaded only where it is shown, edited or copied: the program lists never read it.
  */
 export const CourseLesson = defineEntity({
   name: 'CourseLesson',
@@ -94,6 +95,13 @@ export const CourseLesson = defineEntity({
     freePreview: p.boolean().default(false),
     videoId: p.uuid().nullable(),
     audioFileId: p.uuid().nullable(),
+    /** Checked with `checkLessonDocument` whenever it is saved; null until the first save. */
+    content: p.json<PageDocument>().nullable().lazy(),
+    /** The content's stylesheet, compiled when it is saved (ADR 0026). */
+    contentCss: p.text().nullable().lazy(),
+    /** Counts the content's saves, so a save from a stale editor is refused. */
+    contentRevision: p.integer().default(0),
+    contentSavedAt: p.datetime().nullable(),
   },
 });
 
@@ -112,5 +120,26 @@ export const CourseLessonFile = defineEntity({
     lesson: () => p.manyToOne(CourseLesson).deleteRule('cascade').index(),
     fileId: p.uuid(),
     position: p.integer(),
+  },
+});
+
+/**
+ * An image uploaded for a lesson's content (files module, purpose `lesson-image`, by id). It stays while the lesson
+ * exists, whether its content still shows it or not, so undo in the editor always finds it. A copy of the course
+ * shares it, like its files; the last lesson that has it releases it (ADR 0025).
+ */
+export const CourseLessonImage = defineEntity({
+  name: 'CourseLessonImage',
+  tableName: 'course_lesson_image',
+  ...tenantScoped,
+  uniques: [{ properties: ['lesson', 'fileId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    lesson: () => p.manyToOne(CourseLesson).deleteRule('cascade').index(),
+    fileId: p.uuid().index(),
   },
 });

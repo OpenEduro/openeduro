@@ -1,5 +1,5 @@
-export { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
-export { CourseError, type CourseErrorCode } from './errors';
+export { Course, CourseLesson, CourseLessonFile, CourseLessonImage, CourseModule } from './entity';
+export { CourseError, type CourseErrorCode, type CourseErrorDetails } from './errors';
 export {
   createCourse,
   exportCourses,
@@ -36,6 +36,13 @@ export {
   setLessonVideo,
   type LessonMedia,
 } from './media';
+export {
+  attachLessonImage,
+  getLessonContent,
+  isLessonImage,
+  saveLessonContent,
+  type LessonContent,
+} from './lesson-content';
 export { checkLessonDocument } from './lesson-document';
 export { coursesModule } from './module';
 export {
@@ -45,6 +52,7 @@ export {
   MODULE_SCHEMA,
   NEW_COURSE_SCHEMA,
   NEW_LESSON_SCHEMA,
+  SAVE_LESSON_CONTENT_SCHEMA,
   type CourseSettingsInput,
   type DeleteModuleInput,
   type LessonInput,
@@ -52,5 +60,6 @@ export {
   type ModuleInput,
   type NewCourseInput,
   type NewLessonInput,
+  type SaveLessonContentInput,
 } from './schemas';
 export * from './rules';

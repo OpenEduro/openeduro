@@ -318,7 +318,7 @@ export async function requireReadyFile(
 /**
  * The ready images of `purpose` among `ids`, with their sizes; any other id (another purpose, not ready, not a UUID,
  * another platform's) is left out. For the modules that show them: pages (`image`, ADR 0027) and lessons
- * (`lesson-image`, PLAN 2.3c).
+ * (`lesson-image`, ADR 0031).
  */
 export async function readyImages(
   context: TenantContext,
@@ -337,7 +337,7 @@ export async function readyImages(
 
 /**
  * A ready page image's content, to serve on public pages (ADR 0027): its bytes from storage, size and type. Null for
- * any other file, a lesson's image included (PLAN 2.3c). Page images are public by design: whoever has the page has
+ * any other file, a lesson's image included (ADR 0031). Page images are public by design: whoever has the page has
  * their ids.
  */
 export async function openImage(

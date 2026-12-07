@@ -113,3 +113,10 @@ export type LessonInput = z.input<typeof LESSON_SCHEMA>;
 /** Where a lesson goes: a module of the same course, at a position (clamped to the module's ends). */
 export const LESSON_PLACE_SCHEMA = z.object({ moduleId: z.uuid(), index: z.number().int() });
 export type LessonPlace = z.input<typeof LESSON_PLACE_SCHEMA>;
+
+/** A save of a lesson's content from the editor: the revision it loaded and the document, checked by the module. */
+export const SAVE_LESSON_CONTENT_SCHEMA = z.object({
+  revision: z.int().min(0),
+  document: z.unknown(),
+});
+export type SaveLessonContentInput = z.input<typeof SAVE_LESSON_CONTENT_SCHEMA>;

@@ -114,7 +114,7 @@ export function courseSlug(title: string): string {
 export const LESSON_FILES_MAX = 20;
 
 /**
- * The builder blocks a lesson's content may hold (PLAN 2.3c): the pages' blocks of today, listed here so a block added
+ * The builder blocks a lesson's content may hold (ADR 0031): the pages' blocks of today, listed here so a block added
  * to pages later reaches lessons only when it is added to this list too.
  */
 export const LESSON_BLOCK_TYPES = [

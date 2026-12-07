@@ -51,7 +51,7 @@ export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
   audio: { types: { mp3: 'audio/mpeg' }, maxBytes: 500 * MB, multipart: false },
   // A page's image (PLAN 4, ADR 0027): public under `/media`, since published pages show it to anyone.
   image: BUILDER_IMAGE,
-  // A lesson's image (PLAN 2.3c): the same files, but its own purpose, so `/media` never serves it; students reach it
+  // A lesson's image (ADR 0031): the same files, but its own purpose, so `/media` never serves it; students reach it
   // through their access to its lesson (signed, short-lived links, CLAUDE.md invariant 11).
   'lesson-image': BUILDER_IMAGE,
   logo: { types: { png: 'image/png', svg: 'image/svg+xml' }, maxBytes: 2 * MB, multipart: false },
