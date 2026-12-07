@@ -1949,6 +1949,7 @@
       "video": "Wideo lekcji {title}",
       "videoPending": "Wideo tej lekcji nie jest jeszcze gotowe.",
       "audio": "Nagranie lekcji {title}",
+      "about": "O lekcji",
       "files": "Materiały do pobrania",
       "file": "{name} · {size}",
       "program": "Program modułu",

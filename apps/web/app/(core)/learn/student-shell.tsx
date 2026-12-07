@@ -31,7 +31,8 @@ export async function StudentShell({
   const t = await getTranslations('web.learn.nav');
   return (
     <div className="flex min-h-screen flex-col bg-surface">
-      <header className="flex h-16 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6">
+      {/* Above a lesson's content, whatever its creator's CSS does (ADR 0031, student-area.css). */}
+      <header className="relative z-1 flex h-16 shrink-0 items-center gap-4 border-b border-border bg-surface px-4 sm:px-6">
         <Link
           href="/learn"
           className={`flex min-w-0 items-center gap-2.5 rounded-md text-text-secondary ${focusRing}`}
