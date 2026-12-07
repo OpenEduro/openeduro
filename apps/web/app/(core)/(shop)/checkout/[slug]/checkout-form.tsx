@@ -9,7 +9,9 @@ import {
   RadioCards,
   useFocusFirstInvalid,
 } from '@openeduro/ui';
-import { loadStripe, type StripeCheckoutElementsSdk } from '@stripe/stripe-js';
+// `pure`: Stripe.js loads when the payment form needs it, not with every page that imports this file.
+import { loadStripe } from '@stripe/stripe-js/pure';
+import type { StripeCheckoutElementsSdk } from '@stripe/stripe-js';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {

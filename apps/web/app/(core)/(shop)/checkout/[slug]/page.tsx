@@ -107,16 +107,16 @@ export default async function CheckoutPage({ params }: { params: Params }) {
               <dt>{t('total')}</dt>
               <dd>{money(sale.price.amount)}</dd>
             </div>
-            {installments ? (
-              <p className="text-text-secondary">
-                {t('installmentsSummary', {
-                  count: installments,
-                  first: money(first),
-                  rest: money(rest),
-                })}
-              </p>
-            ) : null}
           </dl>
+          {installments ? (
+            <p className="text-sm text-text-secondary">
+              {t('installmentsSummary', {
+                count: installments,
+                first: money(first),
+                rest: money(rest),
+              })}
+            </p>
+          ) : null}
           <p className="text-sm text-text-secondary">{t('seller', { platform: platformName })}</p>
         </section>
       </div>

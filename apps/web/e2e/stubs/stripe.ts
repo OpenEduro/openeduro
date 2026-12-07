@@ -488,7 +488,9 @@ createServer((request, response) => {
       .writeHead(204, {
         'access-control-allow-origin': '*',
         'access-control-allow-methods': 'GET, POST',
-        'access-control-allow-headers': 'content-type',
+        // The e2e browsers send their own headers (e.g. x-forwarded-for) with every request.
+        'access-control-allow-headers':
+          request.headers['access-control-request-headers'] ?? 'content-type',
       })
       .end();
     return;
