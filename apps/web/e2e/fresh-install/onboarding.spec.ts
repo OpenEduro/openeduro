@@ -81,7 +81,7 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(page).toHaveURL(/\/admin\/onboarding$/);
   await expect(page).toHaveTitle('Konfiguracja platformy · OpenEduro');
   await expect(heading(page)).toHaveText('O Tobie');
-  await expect(page.getByText('Krok 1 z 5')).toBeVisible();
+  await expect(page.getByText('Krok 1 z 6')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toBeVisible();
   await expectAccessible(page, 'about');
 

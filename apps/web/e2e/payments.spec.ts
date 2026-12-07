@@ -70,7 +70,10 @@ async function courseForSale(page: Page, title: string, slug: string): Promise<s
 /** A buyer of their own on the platform's address, on the course's checkout. */
 async function checkoutPage(browser: Browser, baseURL: string | undefined, slug: string) {
   const buyer = await newBrowser(browser, baseURL);
-  await buyer.goto(`${demoStudentArea(baseURL)}/checkout/${slug}`);
+  const response = await buyer.goto(`${demoStudentArea(baseURL)}/checkout/${slug}`);
+  // No other site frames the payment page, and search engines skip it.
+  expect(response?.headers()['x-frame-options']).toBe('DENY');
+  expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
   await hydrated(buyer.getByRole('button', { name: 'Dalej' }));
   return buyer;
 }
