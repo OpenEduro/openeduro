@@ -14,6 +14,7 @@ export {
   paidOrdersCsv,
   salesRecord,
   salesRecordCsv,
+  sellerSalesRecord,
   startOfLocalDay,
   type PaidOrdersCsv,
   type PaidOrdersRange,

@@ -131,6 +131,18 @@ export async function salesRecord(
   return { year, quarter, timeZone, currencies };
 }
 
+/**
+ * The quarter's sales record for the settings, or null: only a seller outside VAT registration keeps one (the others'
+ * invoicing service does the books), so the settings show it only then.
+ */
+export async function sellerSalesRecord(
+  context: TenantContext,
+  input: SalesRecordInput,
+): Promise<SalesRecord | null> {
+  if ((await getSeller(context))?.kind !== 'private') return null;
+  return salesRecord(context, input);
+}
+
 /** A spreadsheet starts a formula with these: such a cell is kept as text (CSV injection). */
 const FORMULA = /^[=+\-@\t\r]/;
 
@@ -164,8 +176,8 @@ export async function salesRecordCsv(
     delimiter = ',',
   }: { headers: Record<SalesRecordCsvColumn, string>; delimiter?: ',' | ';' },
 ): Promise<SalesRecordCsv> {
-  if ((await getSeller(context))?.kind !== 'private') return { status: 'not-available' };
-  const record = await salesRecord(context, input);
+  const record = await sellerSalesRecord(context, input);
+  if (!record) return { status: 'not-available' };
   const rows = record.currencies.flatMap(({ currency, days }) =>
     days.map((day) =>
       [currency, day.date, formatAmount(day.amount), formatAmount(day.total)]
