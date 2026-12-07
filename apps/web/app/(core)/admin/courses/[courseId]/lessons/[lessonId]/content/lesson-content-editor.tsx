@@ -4,7 +4,7 @@ import { Button, Dialog } from '@openeduro/ui';
 import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { validateDocument } from '@openeduro/page-document/document';
 import {
   closeChoice,
@@ -70,6 +70,15 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
   const router = useRouter();
   const { announce } = usePanelState();
   const savedText = useSavedText(autosave.savedAt);
+
+  // A finished save is announced once, without the time that keeps changing on screen.
+  const shownState = useRef(autosave.state);
+  useEffect(() => {
+    if (shownState.current === 'saving' && autosave.state === 'saved') {
+      announce(t('savedAnnouncement'));
+    }
+    shownState.current = autosave.state;
+  }, [autosave.state, announce, t]);
 
   useEffect(() => {
     if (autosave.state === 'failed') announce(t('saveFailed'));

@@ -254,6 +254,8 @@ test('asks before leaving a change it cannot save, and leaves without it', async
     .getByRole('textbox', { name: 'Tekst' });
   await text.fill('Zapisany nagłówek');
   await expect(contentSaveState(page)).toHaveText(/^Zapisano/);
+  // Screen readers hear that it saved, once, without the time ticking on screen.
+  await expect(announcer(page)).toHaveText('Zapisano zmiany.');
 
   // A heading longer than a document allows is refused, and says why.
   await text.fill('x'.repeat(2001));

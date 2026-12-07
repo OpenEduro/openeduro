@@ -898,7 +898,8 @@
         "description": "Ostatniej zmiany nie da się zapisać, więc nie trafi do lekcji. Treść zapisana wcześniej zostaje.",
         "leave": "Wyjdź bez zapisu",
         "stay": "Zostań w edytorze"
-      }
+      },
+      "savedAnnouncement": "Zapisano zmiany."
     },
     "settings": {
       "section": "Adres i widoczność",

@@ -898,7 +898,8 @@
         "description": "The last change can't be saved, so it won't reach the lesson. The content saved before stays.",
         "leave": "Leave without saving",
         "stay": "Stay in the editor"
-      }
+      },
+      "savedAnnouncement": "Changes saved."
     },
     "settings": {
       "section": "Address and visibility",
