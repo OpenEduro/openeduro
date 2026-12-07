@@ -1,3 +1,4 @@
+import { LESSON_BLOCK_TYPES } from '@openeduro/courses/rules';
 import { Render } from '@puckeditor/core/rsc';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -227,5 +228,77 @@ describe('classes on the rendered page (B4, ADR 0026)', () => {
     );
     expect(html).toContain('class="oe-button oe-class-cta"');
     expect(html).not.toContain('onclick');
+  });
+});
+
+// PLAN 2.3c, ADR 0031: a lesson's content is rendered by the same blocks inside the student area, which already has
+// its own `<main>` and the lesson's title as the h1. The page variant stays as it is.
+describe('the page and lesson variants of the render config', () => {
+  const FILE = '0b6a3c1e-2f4d-4e5a-9b7c-1d2e3f4a5b6c';
+  const PLATFORM = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+  const LESSON = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const image = {
+    type: 'Image',
+    props: {
+      id: 'Image-1',
+      image: { fileId: FILE, width: 640, height: 360 },
+      alt: 'Autorka',
+      decorative: false,
+      styles: {},
+    },
+  };
+  const renderAs = (
+    variant: 'page' | 'lesson' | undefined,
+    content: unknown[],
+    mediaBase?: string,
+  ) =>
+    renderToStaticMarkup(
+      createElement(Render, {
+        config: variant ? renderConfig(variant) : renderConfig(),
+        data: page(content),
+        ...(mediaBase ? { metadata: { mediaBase } } : {}),
+      }),
+    );
+
+  it('renders a page as the document’s main landmark, by default and as the page variant', () => {
+    expect(renderAs(undefined, [])).toBe('<main class="oe-page"></main>');
+    expect(renderAs('page', [])).toBe('<main class="oe-page"></main>');
+  });
+
+  it('renders a lesson’s content in a plain container, never a second main', () => {
+    const html = renderAs('lesson', [textBlock('Text-1', '<p>a</p>')]);
+    expect(html).toBe(
+      '<div class="oe-page"><div class="oe-text" data-oe-id="Text-1"><p>a</p></div></div>',
+    );
+  });
+
+  it('shows a page’s images from /media and a lesson’s from /learn/media, each only from its own', () => {
+    expect(renderAs('page', [image], `/media/${PLATFORM}`)).toContain(
+      `src="/media/${PLATFORM}/${FILE}"`,
+    );
+    expect(renderAs('lesson', [image], `/learn/media/${LESSON}`)).toContain(
+      `src="/learn/media/${LESSON}/${FILE}"`,
+    );
+    expect(renderAs('page', [image], `/learn/media/${LESSON}`)).not.toContain('<img');
+    expect(renderAs('lesson', [image], `/media/${PLATFORM}`)).not.toContain('<img');
+  });
+
+  it('keeps a page’s h1, and renders a lesson’s stored h1 as an h2 under the lesson’s title', () => {
+    const heading = {
+      type: 'Heading',
+      props: { id: 'Heading-1', text: 'Tytuł', level: 'h1', styles: {} },
+    };
+    expect(renderAs('page', [heading])).toContain('<h1 class="oe-heading"');
+    expect(renderAs('lesson', [heading])).toContain('<h2 class="oe-heading"');
+    expect(renderAs('lesson', [heading])).not.toContain('<h1');
+  });
+
+  it('offers a lesson only the blocks lessons allow, and a page every block', () => {
+    expect(Object.keys(renderConfig('lesson').components).sort()).toEqual(
+      [...LESSON_BLOCK_TYPES].sort(),
+    );
+    expect(Object.keys(renderConfig('page').components)).toEqual(
+      Object.keys(renderConfig().components),
+    );
   });
 });

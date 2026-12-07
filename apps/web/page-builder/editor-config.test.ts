@@ -1,0 +1,67 @@
+import {
+  LESSON_BLOCK_TYPES,
+  LESSON_HEADING_LEVELS,
+  LESSON_ROOT_FIELDS,
+} from '@openeduro/courses/rules';
+import { HEADING_LEVELS } from '@openeduro/page-document/content';
+import { describe, expect, it } from 'vitest';
+import { editorConfig } from './editor-config';
+
+// PLAN 2.3c, ADR 0031: the editor's lesson variant. A lesson keeps only its classes and CSS (its course's pages carry
+// the search engine fields), starts its headings at h2 (the lesson's title is the h1) and offers only the blocks
+// lessons allow, so a block added to pages later never shows up in lessons on its own. The page variant is the
+// default and stays as it was.
+
+const t = (key: string) => key;
+const levelOptions = (variant?: 'page' | 'lesson') => {
+  const config = variant ? editorConfig(t, variant) : editorConfig(t);
+  const level = config.components.Heading.fields?.level;
+  return level && 'options' in level ? level.options.map((option) => option.value) : [];
+};
+const offered = (variant: 'page' | 'lesson') => {
+  const config = editorConfig(t, variant);
+  return {
+    components: Object.keys(config.components),
+    categories: Object.values(config.categories ?? {}).flatMap(
+      (category) => category.components ?? [],
+    ),
+  };
+};
+
+describe('editorConfig, page variant (the default)', () => {
+  it('keeps the page’s settings, every heading level and every block', () => {
+    const config = editorConfig(t);
+    expect(Object.keys(config.root.fields ?? {})).toEqual([
+      'title',
+      'description',
+      'classes',
+      'css',
+      'ogImage',
+      'noindex',
+    ]);
+    expect(levelOptions()).toEqual([...HEADING_LEVELS]);
+    expect(levelOptions('page')).toEqual([...HEADING_LEVELS]);
+    expect(offered('page').categories.sort()).toEqual(Object.keys(config.components).sort());
+  });
+});
+
+describe('editorConfig, lesson variant', () => {
+  const config = editorConfig(t, 'lesson');
+
+  it('keeps only a lesson’s settings: its classes and CSS', () => {
+    expect(Object.keys(config.root.fields ?? {})).toEqual([...LESSON_ROOT_FIELDS]);
+  });
+
+  it('offers headings from h2, a new one at h2', () => {
+    expect(levelOptions('lesson')).toEqual([...LESSON_HEADING_LEVELS]);
+    expect(config.components.Heading.defaultProps?.level).toBe('h2');
+  });
+
+  it('lists only the blocks lessons allow, in the block list and its categories', () => {
+    const { components, categories } = offered('lesson');
+    const allowed: readonly string[] = LESSON_BLOCK_TYPES;
+    expect(components.filter((type) => !allowed.includes(type))).toEqual([]);
+    expect(categories.filter((type) => !allowed.includes(type))).toEqual([]);
+    expect(categories.sort()).toEqual([...LESSON_BLOCK_TYPES].sort());
+  });
+});
