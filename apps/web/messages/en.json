@@ -764,6 +764,7 @@
       "documents": {
         "title": "Documents",
         "description": "Invoices, bills and corrections from your invoicing service. This list moves to the orders later.",
+        "caption": "Documents from the invoicing service",
         "filter": "Status",
         "all": "All",
         "filters": {
@@ -788,11 +789,21 @@
         "orderGone": "deleted",
         "noNumber": "no number",
         "email": "Email: {status}",
+        "documentAccount": "The document's account in the service: {account}",
         "open": "Open",
         "openLabel": "Open {document} in the invoicing service (new tab)",
         "retry": "Retry",
         "retryLabel": "Retry: {document} for order #{number}",
+        "retryLabelNoOrder": "Retry: {document}",
         "retried": "Retried. The status changes when the invoicing service answers.",
+        "cancel": "Cancel",
+        "close": "Close",
+        "confirm": {
+          "title": "Retry: {document}?",
+          "description": "The invoicing service may have created this document already, though its answer never reached us. Check in {provider, select, fakturownia {Fakturownia} infakt {inFakt} wfirma {wFirma} other {the invoicing service}} that the document was not issued — if it was, do not retry, or it is issued twice.",
+          "check": "Checked in {provider, select, fakturownia {Fakturownia} infakt {inFakt} wfirma {wFirma} other {the invoicing service}}: the document is not there",
+          "required": "Confirm that the document is not in the invoicing service."
+        },
         "emptyTitle": "No documents yet",
         "emptyConnected": "Documents appear here after the first paid order whose buyer wants an invoice or a bill.",
         "emptyNotConnected": "Connect an invoicing service to issue documents. Until then, download the CSV of paid orders.",

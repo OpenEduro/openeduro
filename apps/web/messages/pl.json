@@ -764,6 +764,7 @@
       "documents": {
         "title": "Dokumenty",
         "description": "Faktury, rachunki i korekty z programu do faktur. Później ta lista przeniesie się do zamówień.",
+        "caption": "Dokumenty z programu do faktur",
         "filter": "Status",
         "all": "Wszystkie",
         "filters": {
@@ -788,11 +789,21 @@
         "orderGone": "usunięte",
         "noNumber": "bez numeru",
         "email": "E-mail: {status}",
+        "documentAccount": "Konto dokumentu w programie: {account}",
         "open": "Otwórz",
         "openLabel": "Otwórz {document} w programie do faktur (nowa karta)",
         "retry": "Ponów",
         "retryLabel": "Ponów: {document} do zamówienia #{number}",
+        "retryLabelNoOrder": "Ponów: {document}",
         "retried": "Ponowiono. Status zmieni się, gdy program do faktur odpowie.",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "confirm": {
+          "title": "Ponowić: {document}?",
+          "description": "Program do faktur mógł już utworzyć ten dokument, choć jego odpowiedź do nas nie dotarła. Sprawdź w {provider, select, fakturownia {Fakturowni} infakt {inFakt} wfirma {wFirmie} other {programie do faktur}}, czy dokument nie został już wystawiony — jeśli tak, nie ponawiaj, bo powstanie drugi raz.",
+          "check": "Sprawdzono w {provider, select, fakturownia {Fakturowni} infakt {inFakt} wfirma {wFirmie} other {programie do faktur}}: tego dokumentu tam nie ma",
+          "required": "Potwierdź, że dokumentu nie ma w programie do faktur."
+        },
         "emptyTitle": "Nie ma jeszcze dokumentów",
         "emptyConnected": "Dokumenty pojawią się tu po pierwszym opłaconym zamówieniu, do którego kupujący chce fakturę lub rachunek.",
         "emptyNotConnected": "Połącz program do faktur, aby wystawiać dokumenty. Do tego czasu pobierzesz CSV opłaconych zamówień.",

@@ -12,6 +12,7 @@ import {
   VAT_RATE_CODE,
   VAT_RATE_CODE_MAX_LENGTH,
   WFIRMA_COMPANY_ID,
+  type DocumentError,
   type DocumentStatus,
   type EmailStatus,
   type ExemptionBasis,
@@ -309,21 +310,35 @@ export function withParams(
   return query ? `?${query}` : '';
 }
 
-export type RetryKind = 'document' | 'email' | null;
+/** `confirm`: the service may have created the document (`unconfirmed`), so "Ponów" asks to check there first. */
+export type RetryKind = 'document' | 'confirm' | 'email' | null;
 
 /**
  * "Ponów": a failed document is issued again, an issued one the service could not e-mail is e-mailed again (the
- * module's `retryDocument` decides; this only shows the button).
+ * module's `retryDocument` decides; this only shows the button). One the service may have created is tried again
+ * only once the creator confirms they checked in the service that it was not.
  */
 export function documentRetry({
   status,
   emailStatus,
+  errorCode,
 }: {
   status: DocumentStatus;
   emailStatus: EmailStatus | null;
+  errorCode: DocumentError | null;
 }): RetryKind {
-  if (status === 'failed') return 'document';
+  if (status === 'failed') return errorCode === 'unconfirmed' ? 'confirm' : 'document';
   return status === 'issued' && emailStatus === 'failed' ? 'email' : null;
+}
+
+export type RetryNotice = 'not-found' | 'not-retryable' | 'confirmation-required' | 'unexpected';
+
+/** What "Ponów" shows of what the retry action caught: the module's refusals, or the screen's own failure. */
+export function retryFailure(error: unknown): RetryNotice {
+  const code = errorNamed(error, 'InvoicingError')?.code;
+  return code === 'not-found' || code === 'not-retryable' || code === 'confirmation-required'
+    ? code
+    : 'unexpected';
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);

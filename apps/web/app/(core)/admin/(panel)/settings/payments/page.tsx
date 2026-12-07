@@ -58,6 +58,8 @@ async function documentRows(
     const rows = documents.map((document) => ({
       id: document.id,
       kind: document.kind,
+      provider: document.provider,
+      providerAccount: document.providerAccount,
       status: document.status,
       number: document.number,
       link: documentLink(document.link),
@@ -198,7 +200,9 @@ export default async function PaymentSettingsPage({
       </Card>
       <Card id="documents" aria-labelledby="documents-title" className="scroll-mt-20">
         <CardHeader>
-          <CardTitle id="documents-title">{tInvoicing('documents.title')}</CardTitle>
+          <CardTitle id="documents-title" tabIndex={-1} className="outline-none">
+            {tInvoicing('documents.title')}
+          </CardTitle>
           <p className="text-sm text-text-secondary">{tInvoicing('documents.description')}</p>
         </CardHeader>
         <CardContent>
@@ -209,6 +213,7 @@ export default async function PaymentSettingsPage({
             page={documentsState.page}
             query={queryOf(params)}
             connected={connection !== null}
+            headingId="documents-title"
           />
         </CardContent>
       </Card>

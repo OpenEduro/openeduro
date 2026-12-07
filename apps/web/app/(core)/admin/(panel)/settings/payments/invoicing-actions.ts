@@ -28,11 +28,13 @@ import {
   invoiceDataErrors,
   invoicingSettingsPayload,
   rateFailure,
+  retryFailure,
   vatRateErrors,
   vatRatePayload,
   type ConnectionFailure,
   type InvoiceDataErrors,
   type RateFailure,
+  type RetryNotice,
 } from '../../../../../../lib/invoicing-forms';
 import { sellerPayload } from '../../../../../../lib/onboarding-forms';
 import { PAYMENT_SETTINGS_PATH } from '../../../../../../lib/payment-forms';
@@ -232,26 +234,31 @@ export async function disconnectInvoicingAction(): Promise<{ ok: boolean }> {
 
 /* ------------------------------------------------------------------------------------ documents */
 
-export type RetryNotice = 'not-found' | 'not-retryable' | 'unexpected';
 export type RetryResult = { ok: true } | { ok: false; notice: RetryNotice };
 
-/** "Ponów" of a failed document (or of its e-mail): its job runs again in the worker. */
-export async function retryDocumentAction(documentId: unknown): Promise<RetryResult> {
+const RETRY_OPTIONS = z.object({ confirmed: z.boolean().catch(false) }).catch({ confirmed: false });
+
+/**
+ * "Ponów" of a failed document (or of its e-mail): its job runs again in the worker. A document the service may have
+ * created (`unconfirmed`) goes again only `confirmed`, once the creator checked in the service that it was not
+ * (`confirmation-required` otherwise).
+ */
+export async function retryDocumentAction(
+  documentId: unknown,
+  options?: unknown,
+): Promise<RetryResult> {
   const id = z.uuid().safeParse(documentId);
   if (!id.success) return { ok: false, notice: 'not-found' };
+  const { confirmed } = RETRY_OPTIONS.parse(options);
   try {
     const bus = await getBus();
-    const done = await inPlatform((context) => retryDocument(context, bus, id.data));
+    const done = await inPlatform((context) => retryDocument(context, bus, id.data, { confirmed }));
     if (done === null) return { ok: false, notice: 'unexpected' };
     revalidatePath(PAYMENT_SETTINGS_PATH);
     return { ok: true };
   } catch (error) {
-    const code =
-      error instanceof Error && error.name === 'InvoicingError'
-        ? (error as Error & { code?: unknown }).code
-        : null;
-    if (code === 'not-found' || code === 'not-retryable') return { ok: false, notice: code };
-    logFailure('Retrying a document', error);
-    return { ok: false, notice: 'unexpected' };
+    const notice = retryFailure(error);
+    if (notice === 'unexpected') logFailure('Retrying a document', error);
+    return { ok: false, notice };
   }
 }
