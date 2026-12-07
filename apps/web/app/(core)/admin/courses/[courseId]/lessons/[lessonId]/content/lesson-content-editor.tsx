@@ -42,15 +42,20 @@ function saveAnswer(failure: CourseFailure): SaveAnswer {
   };
 }
 
-/** "Zapisano 12 s temu", kept up to date; null before the content's first save. */
+/**
+ * "Zapisano 12 s temu", kept up to date; null before the content's first save. Also null until the editor runs in the
+ * browser: the server's clock is not the browser's, so the page as the server rendered it shows no time.
+ */
 function useSavedText(savedAt: Date | null): string | null {
   const locale = useLocale();
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    const clock = setInterval(() => setNow(new Date()), CLOCK_MS);
+    const tick = () => setNow(new Date());
+    tick();
+    const clock = setInterval(tick, CLOCK_MS);
     return () => clearInterval(clock);
   }, []);
-  if (!savedAt) return null;
+  if (!savedAt || !now) return null;
   const { value, unit } = savedAgo(savedAt, now > savedAt ? now : savedAt);
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' }).format(
     value,
