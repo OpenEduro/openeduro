@@ -11,14 +11,18 @@ import {
 import { i18nModule } from '@openeduro/i18n';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule } from '@openeduro/pages';
+import { paymentsModule, stripeGatewayFromEnv, type PaymentDeps } from '@openeduro/payments';
 import {
+  createEventBus,
   createRegistry,
   secretBoxFromEnv,
+  type EventBus,
   type ModuleDefinition,
   type Registry,
 } from '@openeduro/platform';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { platformDeletionModule } from './platform-deletion';
+import { purchaseAccessModule } from './purchases';
 import { studentWelcomeModule } from './students';
 
 // Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
@@ -29,6 +33,19 @@ let storage: FileStorage | undefined;
 let video: VideoDeps | undefined;
 const fileStorage = () => (storage ??= createS3Storage(storageConfigFromEnv()));
 const authInstance = () => (auth ??= createAuth(authConfigFromEnv()));
+let payments: PaymentDeps | undefined;
+let bus: Promise<EventBus> | undefined;
+const paymentDeps = () => (payments ??= { ...stripeGatewayFromEnv(), box: secretBoxFromEnv() });
+/** The bus of the installed modules, for listeners that emit (payments' Stripe events, access from orders). */
+const eventBus = () => {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL is not set (see .env.example)');
+  bus ??= createEventBus({
+    registry: (registry ??= createRegistry(installedModules)),
+    databaseUrl,
+  });
+  return bus;
+};
 const videoDeps = () =>
   (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
 
@@ -47,6 +64,8 @@ export const installedModules: ModuleDefinition[] = [
   commentsModule,
   studentWelcomeModule({ auth: authInstance }),
   pagesModule,
+  paymentsModule({ deps: paymentDeps, events: eventBus }),
+  purchaseAccessModule({ events: eventBus }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

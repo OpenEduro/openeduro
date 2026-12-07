@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
+      // The checkout takes payments and its ThankYou page shows the order (PLAN 3): no other site frames them, and
+      // search engines skip them.
+      {
+        source: '/:page(checkout|thank-you)/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
       // Its sign-in screens carry tokens in their URLs, like the creator's.
       {
         source: '/learn/:page(login|forgot-password|new-password)',

@@ -4,6 +4,7 @@ import { Course, CourseLesson, CourseLessonFile, CourseLessonImage, CourseModule
 import { Migration20261203221502CourseInit } from './migrations/Migration20261203221502CourseInit';
 import { Migration20261204092325LessonMedia } from './migrations/Migration20261204092325LessonMedia';
 import { Migration20261204105533CourseAccess } from './migrations/Migration20261204105533CourseAccess';
+import { Migration20261204150925CoursePrice } from './migrations/Migration20261204150925CoursePrice';
 import { Migration20261207080949LessonContent } from './migrations/Migration20261207080949LessonContent';
 import en from './messages/en.json' with { type: 'json' };
 import pl from './messages/pl.json' with { type: 'json' };
@@ -18,6 +19,7 @@ export const coursesModule = defineModule({
     { name: 'Migration20261203221502CourseInit', class: Migration20261203221502CourseInit },
     { name: 'Migration20261204092325LessonMedia', class: Migration20261204092325LessonMedia },
     { name: 'Migration20261204105533CourseAccess', class: Migration20261204105533CourseAccess },
+    { name: 'Migration20261204150925CoursePrice', class: Migration20261204150925CoursePrice },
     { name: 'Migration20261207080949LessonContent', class: Migration20261207080949LessonContent },
   ],
   search: searchCourses,

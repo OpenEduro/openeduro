@@ -238,3 +238,15 @@ export const VIDEO_TEMPLATE: Readonly<
     { module: 'Wrap-up', lessons: ['Summary and next steps'] },
   ],
 };
+
+/** Currencies a course is sold in (PLAN 3): amounts are kept in minor units with their currency (invariant 8). */
+export const COURSE_CURRENCIES = ['PLN', 'EUR'] as const;
+export type CourseCurrency = (typeof COURSE_CURRENCIES)[number];
+
+/** The smallest amount payments take, per currency (Stripe's minimum charge), also for each installment. */
+export const PRICE_MIN: Readonly<Record<CourseCurrency, number>> = { PLN: 200, EUR: 50 };
+/** The largest price, in minor units (1,000,000.00). */
+export const PRICE_MAX = 100_000_000;
+/** A course may be paid in 2 to 12 monthly installments. */
+export const PRICE_INSTALLMENTS_MIN = 2;
+export const PRICE_INSTALLMENTS_MAX = 12;

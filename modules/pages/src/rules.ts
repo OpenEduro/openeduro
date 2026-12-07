@@ -14,11 +14,13 @@ export const PAGE_PATH_MAX_LENGTH = 1 + PAGE_PATH_MAX_SEGMENTS * (PAGE_PATH_SEGM
 
 /**
  * First segments the app itself serves on the platform's address: the panel, the API, the student area (2.3), page
- * images, previews, sign-in and the like. Agreed with the student area's routes.
+ * images, previews, sign-in, the checkout and its ThankYou page (PLAN 3) and the like. Agreed with the student area's
+ * routes.
  */
 export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'admin',
   'api',
+  'checkout',
   'courses',
   'dev',
   'forgot-password',
@@ -29,6 +31,7 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'new-password',
   'preview',
   'register',
+  'thank-you',
 ]);
 
 export type PagePathProblem = 'invalid' | 'reserved';

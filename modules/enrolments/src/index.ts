@@ -27,6 +27,7 @@ export {
 export { EnrolmentError, type EnrolmentErrorCode } from './errors';
 export { studentEnrolled } from './events';
 export { enrolmentsModule } from './module';
+export { followPurchase, type PurchasedAccess } from './purchases';
 export {
   COURSE_PROGRESS_SCHEMA,
   COURSE_STUDENTS_SCHEMA,

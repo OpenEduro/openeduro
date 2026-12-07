@@ -105,6 +105,10 @@
       "firstCourse": {
         "title": "Create your first course",
         "description": "Start from a template or an empty course."
+      },
+      "payments": {
+        "title": "Connect Stripe",
+        "description": "Without it, students cannot pay for courses."
       }
     }
   },
@@ -233,6 +237,10 @@
       },
       "done": {
         "title": "Done"
+      },
+      "payments": {
+        "title": "Payments",
+        "description": "Connect Stripe to take payments for your courses."
       }
     },
     "about": {
@@ -528,7 +536,8 @@
     "nav": "Settings sections",
     "sections": {
       "data": "Data and privacy",
-      "video": "Video"
+      "video": "Video",
+      "payments": "Payments"
     },
     "video": {
       "title": "Video",
@@ -579,6 +588,73 @@
         "bunnyUnreachable": "Could not connect to Bunny. Try again in a moment.",
         "unexpected": "Could not save. Check your connection and try again."
       }
+    },
+    "payments": {
+      "title": "Payments",
+      "stripe": "Stripe",
+      "states": {
+        "not-connected": "Not connected",
+        "verifying": "Being verified by Stripe",
+        "connected": "Connected · payouts active",
+        "needs-action": "Action needed in Stripe"
+      },
+      "noFee": "Students' money goes straight to your own Stripe account. OpenEduro takes no commission (0%). You pay Stripe's fees to Stripe.",
+      "connect": {
+        "not-connected": "Connect Stripe",
+        "verifying": "Check the verification in Stripe",
+        "needs-action": "Finish the verification in Stripe"
+      },
+      "connectHint": "You go to Stripe and come back here when you finish. Until then you can build courses, but you cannot take payments.",
+      "dashboard": "Open the Stripe dashboard",
+      "methods": {
+        "title": "Payment methods at checkout",
+        "card": "Cards and wallets (Apple Pay, Google Pay)",
+        "blik": "BLIK",
+        "p24": "Przelewy24",
+        "active": "(active)",
+        "inactive": "(inactive)",
+        "blikHint": "Does not support recurring payments (installments).",
+        "hint": "You turn methods on in the Stripe dashboard. The checkout shows only active ones; installments are card only."
+      },
+      "notices": {
+        "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+        "noPlatform": "This installation is not a Stripe Connect platform. Enter your own Stripe keys.",
+        "linked": "The platform is linked to Stripe through Connect. Your own keys cannot replace it.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "keys": {
+        "title": "Your own Stripe keys",
+        "hint": "This installation has no Stripe Connect platform: paste the keys from your Stripe dashboard (Developers → API keys). We store them encrypted.",
+        "savedHint": "Your keys are saved and not shown. To change them, enter all three again.",
+        "secretKey": "Secret key",
+        "secretKeyHint": "Starts with sk_test_ or sk_live_.",
+        "publishableKey": "Publishable key",
+        "publishableKeyHint": "Starts with pk_test_ or pk_live_, in the same mode as the secret key.",
+        "webhookSecret": "Webhook signing secret",
+        "webhookSecretHint": "Starts with whsec_. Stripe shows it after you add a webhook with the address below.",
+        "webhook": "Webhook address",
+        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events.",
+        "copy": "Copy",
+        "copied": "Address copied",
+        "copyFailed": "Could not copy. Select the address and copy it yourself.",
+        "save": "Save keys",
+        "saved": "Keys saved",
+        "errors": {
+          "required": "This field is required.",
+          "secretKey": "A secret key starts with sk_test_ or sk_live_.",
+          "publishableKey": "A publishable key starts with pk_test_ or pk_live_.",
+          "webhookSecret": "A webhook signing secret starts with whsec_.",
+          "keyModes": "Both keys must be test keys, or both live keys.",
+          "keysRejected": "Stripe did not accept this key. Check that it is current."
+        },
+        "notices": {
+          "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+          "noPlatform": "This installation is not a Stripe Connect platform.",
+          "linked": "The platform is linked to Stripe through Connect. Your own keys cannot replace it.",
+          "unexpected": "The keys could not be saved. Try again."
+        }
+      },
+      "ownKeysInSettings": "This installation has no Stripe Connect platform. Paste your own Stripe keys in <link>Settings → Payments</link>."
     }
   },
   "privacy": {
@@ -944,6 +1020,17 @@
         "noPrerequisite": "None",
         "capacity": "Seat limit (optional)",
         "capacityHint": "Empty = no limit."
+      },
+      "price": {
+        "section": "Price",
+        "amount": "Price",
+        "amountHint": "Empty or 0 = the course is not for sale.",
+        "currency": "Currency",
+        "compareAt": "Compare-at price (optional)",
+        "compareAtHint": "Must be higher than the price.",
+        "installments": "Installments",
+        "installmentsHint": "Empty = no installments; 2–12, card only.",
+        "payments": "Prices include tax. You take payments once Stripe is connected in <link>Payments</link>."
       }
     },
     "errors": {
@@ -969,7 +1056,11 @@
       "limitReached": "Your plan's course limit is reached.",
       "unexpected": "We could not save. Check your connection and try again.",
       "notFound": "This item no longer exists. Refresh the page.",
-      "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again."
+      "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
+      "price": "Enter an amount, e.g. 497 or 497.50.",
+      "priceMin": "The lowest price is {min, number}.",
+      "compareAtLow": "The compare-at price must be higher than the price.",
+      "installmentTooSmall": "An installment cannot be less than {min, number}."
     }
   },
   "students": {
@@ -2190,5 +2281,64 @@
     "notFound": "There is no such page",
     "notFoundHint": "The address may have changed, or the page is no longer published.",
     "home": "Home page"
+  },
+  "checkout": {
+    "secure": "Secure payment",
+    "title": "Buy: {course}",
+    "notFound": "Not found",
+    "heading": "Order",
+    "details": "Your details",
+    "email": "Email",
+    "emailHint": "We send the course access here.",
+    "name": "Full name",
+    "plan": "Payment",
+    "plans": {
+      "once": "At once",
+      "installments": "{count} installments by card",
+      "installmentsDescription": "{first} now, then {rest} monthly"
+    },
+    "waiver": "I want access right away and understand that I lose the right to withdraw from the contract within 14 days",
+    "waiverHint": "Required for digital content provided at once.",
+    "next": "Continue",
+    "payment": "Payment",
+    "changeDetails": "Change details",
+    "pay": "Pay {amount}",
+    "testPayment": "Test mode: the payment goes through a test Stripe server.",
+    "stripeNote": "Stripe handles the payment. Card details never reach the platform.",
+    "summary": "Summary",
+    "accessLifetime": "Online course · access with no time limit",
+    "accessDays": "{days, plural, one {Online course · access for # day} other {Online course · access for # days}}",
+    "course": "Course",
+    "compareAt": "Price before the discount:",
+    "total": "Total",
+    "installmentsSummary": "Or {count} installments by card: {first} now, then {rest} monthly.",
+    "seller": "Seller: {platform}. Stripe handles the payment.",
+    "notReady": "This course is not taking payments right now. Try later or contact the seller.",
+    "errors": {
+      "required": "This field is required.",
+      "email": "Enter a valid email address, e.g. marta@example.com.",
+      "maxLength": "At most {max} characters.",
+      "plan": "This course has no installments.",
+      "waiver": "Tick this to get access right away."
+    },
+    "notices": {
+      "notForSale": "This course is not for sale right now.",
+      "notReady": "This course is not taking payments right now. Try later.",
+      "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+      "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
+      "unexpected": "Something went wrong. Try again."
+    }
+  },
+  "thankYou": {
+    "title": "Thank you",
+    "heading": "Thank you, {name}!",
+    "pendingHeading": "Your order",
+    "paid": "Order #{number} is paid. We will send the course access to {email}.",
+    "pending": "Order #{number} is waiting for the payment's confirmation. This can take a few minutes.",
+    "notPaid": "Order #{number} is not paid.",
+    "courseItem": "Course: {title}",
+    "toCourse": "Go to the course",
+    "refresh": "Check again",
+    "signIn": "You sign in with the link from the email, no password needed."
   }
 }

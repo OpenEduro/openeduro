@@ -235,6 +235,9 @@ importers:
       '@openeduro/pages':
         specifier: workspace:*
         version: link:../../modules/pages
+      '@openeduro/payments':
+        specifier: workspace:*
+        version: link:../../modules/payments
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -247,6 +250,9 @@ importers:
       '@puckeditor/core':
         specifier: 0.24.2
         version: 0.24.2(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@stripe/stripe-js':
+        specifier: ^10.5.0
+        version: 10.5.0
       '@uppy/core':
         specifier: 6.3.2
         version: 6.3.2
@@ -592,6 +598,52 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  modules/payments:
+    dependencies:
+      '@mikro-orm/core':
+        specifier: ^7.2.13
+        version: 7.2.13
+      '@mikro-orm/migrations':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@mikro-orm/postgresql':
+        specifier: ^7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      '@openeduro/courses':
+        specifier: workspace:*
+        version: link:../courses
+      '@openeduro/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@openeduro/organization':
+        specifier: workspace:*
+        version: link:../organization
+      '@openeduro/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      stripe:
+        specifier: 23.2.0
+        version: 23.2.0(@types/node@24.19.4)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@openeduro/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@openeduro/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@21.0.4)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   modules/video:
     dependencies:
       '@mikro-orm/core':
@@ -658,6 +710,9 @@ importers:
       '@openeduro/pages':
         specifier: workspace:*
         version: link:../../modules/pages
+      '@openeduro/payments':
+        specifier: workspace:*
+        version: link:../../modules/payments
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../platform
@@ -2743,6 +2798,10 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
+  '@stripe/stripe-js@10.5.0':
+    resolution: {integrity: sha512-gqWxMPhiu7YcrQKFYbHsZr8m0Ws0kgp8Xtts55lzfCpfksnJVy/vVjF/o7H0RI3y5b9ldPi3aRrZWK4j8mpaag==}
+    engines: {node: '>=12.16'}
+
   '@swc/core-darwin-arm64@1.16.22':
     resolution: {integrity: sha512-PddkOjOK3MK01AVOvqG309iAJ0hn5vK37ug9g5Zt5e2aWF3IhVLdDLjMePXts1zi8yc4ild2h9FYCkVYb5+Qcw==}
     engines: {node: '>=10'}
@@ -4409,6 +4468,15 @@ packages:
   strip-ansi@6.0.1:
     resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
     engines: {node: '>=8'}
+
+  stripe@23.2.0:
+    resolution: {integrity: sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
 
   styled-jsx@5.1.6:
     resolution: {integrity: sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA==}
@@ -6424,6 +6492,8 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
+  '@stripe/stripe-js@10.5.0': {}
+
   '@swc/core-darwin-arm64@1.16.22':
     optional: true
 
@@ -8075,6 +8145,10 @@ snapshots:
   strip-ansi@6.0.1:
     dependencies:
       ansi-regex: 5.0.1
+
+  stripe@23.2.0(@types/node@24.19.4):
+    optionalDependencies:
+      '@types/node': 24.19.4
 
   styled-jsx@5.1.6(react@19.3.1):
     dependencies:

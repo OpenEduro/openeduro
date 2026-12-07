@@ -11,6 +11,7 @@ import {
   moveLesson,
   moveModule,
   publishCourse,
+  setCoursePrice,
   unpublishCourse,
   updateCourseSettings,
   updateLesson,
@@ -18,6 +19,7 @@ import {
 } from '@openeduro/courses';
 import {
   COURSE_ACCESSES,
+  COURSE_CURRENCIES,
   COURSE_VISIBILITIES,
   LESSON_COMPLETIONS,
   LESSON_KINDS,
@@ -47,6 +49,7 @@ import {
 } from '../../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../../lib/db';
 import { managedPlatform } from '../../../../../lib/platform';
+import { coursePriceErrors, coursePricePayload } from '../../../../../lib/price-forms';
 
 // Server actions of the course screens (PLAN 2.1): they check who asks, check the shape of what the client sent,
 // validate with the forms' own rules, call the courses module in the tenant's transaction and answer in a form the
@@ -72,6 +75,11 @@ const SETTINGS_INPUT = z.object({
   days: z.string(),
   prerequisiteCourseId: z.string(),
   capacity: z.string(),
+  // "Cena" (PLAN 3).
+  price: z.string().max(40),
+  currency: z.enum(COURSE_CURRENCIES),
+  compareAt: z.string().max(40),
+  installments: z.string().max(10),
 });
 const MODULE_INPUT = z.object({
   title: z.string(),
@@ -149,7 +157,10 @@ export async function createCourseAction(values: unknown): Promise<CourseActionR
   );
 }
 
-/** "Zapisz zmiany" (mockup CourseSettings): the address, the visibility and the access ("Dostęp", PLAN 2.3a). */
+/**
+ * "Zapisz zmiany" (mockup CourseSettings): the address, the visibility, the price ("Cena", PLAN 3) and the access
+ * ("Dostęp", PLAN 2.3a), in one transaction.
+ */
 export async function saveCourseSettingsAction(
   courseId: unknown,
   values: unknown,
@@ -158,10 +169,14 @@ export async function saveCourseSettingsAction(
   const id = ID.safeParse(courseId);
   const input = SETTINGS_INPUT.safeParse(values);
   if (!tenantId || !id.success || !input.success) return UNEXPECTED;
-  const invalid = refused(courseSettingsErrors(input.data));
+  const invalid = refused({
+    ...courseSettingsErrors(input.data),
+    ...coursePriceErrors(input.data),
+  });
   if (invalid) return invalid;
   return inCourses(tenantId, async (context) => {
     await updateCourseSettings(context, id.data, courseSettingsPayload(input.data));
+    await setCoursePrice(context, id.data, coursePricePayload(input.data));
     return null;
   });
 }

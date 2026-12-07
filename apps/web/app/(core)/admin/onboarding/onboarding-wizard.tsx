@@ -21,6 +21,8 @@ import {
   type SellerValues,
 } from '../../../../lib/onboarding-forms';
 import type { LogoView } from '../../../../lib/media-forms';
+import type { PaymentNotice } from '../../../../lib/payment-forms';
+import { ConnectStripeForm, OnboardingPaymentsStep, type StripeStatusView } from '../payments-ui';
 import {
   saveBrandStep,
   saveFirstCourse,
@@ -40,9 +42,9 @@ import {
 } from './steps';
 
 /**
- * The onboarding steps (ADR 0014). Payments join with their module. Platform and language are required before the
- * panel opens; the optional ones become tasks in the dashboard's setup list when skipped. "Pierwszy kurs" (PLAN 2.3c)
- * creates a draft course from the template or empty.
+ * The onboarding steps (ADR 0014). Payments joined with the payments module (PLAN 3), "Pierwszy kurs" with lesson
+ * content (PLAN 2.3c, ADR 0031): it creates a draft course from the template or empty. Platform and language are
+ * required before the panel opens; the optional ones become tasks in the dashboard's setup list when skipped.
  */
 const STEPS = [
   { id: 'about', optional: true },
@@ -50,6 +52,7 @@ const STEPS = [
   { id: 'brand', optional: true },
   { id: 'locale', optional: false },
   { id: 'invoice', optional: true },
+  { id: 'payments', optional: true },
   { id: 'firstCourse', optional: true },
   { id: 'done', optional: false },
 ] as const;
@@ -83,7 +86,7 @@ export interface OnboardingWizardProps {
   /** "about" for a new creator; "locale" when the platform exists but its required settings do not. */
   start: 'about' | 'locale';
   /** One optional step on its own, opened from the dashboard's setup list; saving returns to the dashboard. */
-  only?: 'brand' | 'invoice';
+  only?: 'brand' | 'invoice' | 'payments';
   domain: string;
   timeZones: readonly string[];
   platform: PlatformValues | null;
@@ -92,7 +95,14 @@ export interface OnboardingWizardProps {
   /** The platform's logo, uploaded at once in the brand step (PLAN 2.2). */
   logo: LogoView | null;
   seller: SellerValues | null;
+  /** The platform's Stripe account (PLAN 3), once the platform exists. */
+  payments: StripeStatusView;
+  /** Why "Połącz Stripe" came back without Stripe's onboarding. */
+  paymentNotice?: PaymentNotice | null;
 }
+
+/** The wizard's own "Połącz Stripe" form, outside its step form. */
+const CONNECT_FORM = 'onboarding-connect-stripe';
 
 function withoutField(errors: FieldErrors, field: string): FieldErrors {
   return Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field));
@@ -108,6 +118,8 @@ export function OnboardingWizard({
   brandColor,
   logo: savedLogo,
   seller,
+  payments,
+  paymentNotice = null,
 }: OnboardingWizardProps) {
   const t = useTranslations('web.onboarding');
   // The plan's course limit reads as on the new course form.
@@ -153,6 +165,7 @@ export function OnboardingWizard({
     ...(aboutAnswered ? (['about'] as const) : []),
     ...(brandSaved ? (['brand'] as const) : []),
     ...(sellerSaved ? (['invoice'] as const) : []),
+    ...(payments.state === 'connected' ? (['payments'] as const) : []),
     ...(firstCourseId ? (['firstCourse'] as const) : []),
   ]);
   const total = only ? 1 : steps.length - 1;
@@ -342,6 +355,9 @@ export function OnboardingWizard({
       {step.id === 'invoice' ? (
         <InvoiceStep values={sellerValues} onChange={change(setSellerValues)} errors={errors} />
       ) : null}
+      {step.id === 'payments' ? (
+        <OnboardingPaymentsStep view={payments} notice={paymentNotice} connectForm={CONNECT_FORM} />
+      ) : null}
       {step.id === 'firstCourse' && firstCourseId ? (
         <FirstCourseCreated title={firstCourseValues.title.trim()} courseId={firstCourseId} />
       ) : null}
@@ -359,6 +375,7 @@ export function OnboardingWizard({
           tasks={[
             { id: 'brand', done: brandSaved },
             { id: 'invoiceData', done: sellerSaved },
+            { id: 'payments', done: payments.state === 'connected' },
             { id: 'firstCourse', done: firstCourseId !== null },
           ]}
           courseId={firstCourseId}
@@ -382,16 +399,31 @@ export function OnboardingWizard({
             </Button>
           ) : null}
           <Button type="submit" aria-disabled={pending || undefined}>
-            {only ? t('save') : index === total - 1 ? t('finish') : t('next')}
+            {only
+              ? step.id === 'payments'
+                ? t('next')
+                : t('save')
+              : index === total - 1
+                ? t('finish')
+                : t('next')}
           </Button>
         </div>
       )}
     </form>
   );
+  const connectForm = <ConnectStripeForm id={CONNECT_FORM} from="onboarding" />;
 
-  if (only) return form;
+  if (only) {
+    return (
+      <>
+        {form}
+        {connectForm}
+      </>
+    );
+  }
   return (
     <div className="flex flex-col gap-8">
+      {connectForm}
       <Progress aria-label={t('progress')} value={Math.round((index / total) * 100)} />
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-center">
         {/* Below lg the step list sits above the card, as wide as the card, both centred. */}
@@ -483,7 +515,7 @@ function Done({
 }: {
   name: string;
   address: string;
-  tasks: { id: 'brand' | 'invoiceData' | 'firstCourse'; done: boolean }[];
+  tasks: { id: 'brand' | 'invoiceData' | 'payments' | 'firstCourse'; done: boolean }[];
   courseId: string | null;
 }) {
   const t = useTranslations('web.onboarding');
