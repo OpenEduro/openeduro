@@ -10,6 +10,7 @@ import {
   createCourse,
   deleteLesson,
   publishCourse,
+  saveLessonContent,
   updateCourseSettings,
   updateLesson,
   type LessonCompletion,
@@ -136,6 +137,13 @@ async function courseWith(
               ? { ...fields, release: 'date', date: lesson.date }
               : { ...fields, release: 'immediately' },
         );
+        // A text lesson needs its content before the course is published (PLAN 2.3c).
+        if (kind === 'text') {
+          await saveLessonContent(ctx, id, {
+            revision: 0,
+            document: { root: { props: {} }, content: [{ type: 'Text', props: { id: 'T-1' } }] },
+          });
+        }
         lessons.push(id);
       }
     }
