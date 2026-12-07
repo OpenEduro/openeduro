@@ -20,6 +20,7 @@ import {
   orderCanceled,
   orderPaid,
   orderRefunded,
+  ordersByIds,
   paidAtFor,
   paidOrders,
   purchasedItems,
@@ -687,6 +688,37 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
         paidOrders(ctx, { from: new Date('2019-01-01'), to: new Date('2020-01-01T10:00:00Z') }),
       ),
     ).toEqual([]);
+  });
+
+  it('reads many orders at once by their ids, with their items, for invoicing’s lists (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    const second = await paidOrder(tenant, courseId);
+    const orders = await inTenant(tenant, (ctx) =>
+      ordersByIds(ctx, [second.orderId, first.orderId, randomUUID(), 'not-an-id']),
+    );
+    expect([...orders.keys()].sort()).toEqual([first.orderId, second.orderId].sort());
+    expect(orders.get(first.orderId)).toEqual(
+      await inTenant(tenant, (ctx) => getOrder(ctx, first.orderId)),
+    );
+    expect(orders.get(second.orderId)?.items).toEqual([
+      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 },
+    ]);
+    expect(await inTenant(tenant, (ctx) => ordersByIds(ctx, []))).toEqual(new Map());
+    // Another platform's orders are not found.
+    expect(await inTenant(randomUUID(), (ctx) => ordersByIds(ctx, [first.orderId]))).toEqual(
+      new Map(),
+    );
+  });
+
+  it('lists at most as many paid orders as asked, the earliest paid first (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    await paidOrder(tenant, courseId);
+    const from = new Date(Date.now() - 60 * 60 * 1000);
+    const to = new Date(Date.now() + 60 * 60 * 1000);
+    const orders = await inTenant(tenant, (ctx) => paidOrders(ctx, { from, to, limit: 1 }));
+    expect(orders.map((order) => order.id)).toEqual([first.orderId]);
   });
 
   it('cancels the platform’s installment plans when its deletion is scheduled', async () => {
