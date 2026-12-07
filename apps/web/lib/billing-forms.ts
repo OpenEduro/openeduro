@@ -12,6 +12,7 @@ import {
   isNip,
   normalizeNip,
 } from '@openeduro/organization/rules';
+import { errorNamed } from './course-forms';
 
 // The checkout's "Kupuję jako" (PLAN 3 invoicing, ADR 0033; mockup Checkout): a company with its NIP and address, or a
 // person, who gets an invoice (a bill from an unregistered seller) only when asking for one. Messages live under
@@ -31,8 +32,9 @@ export interface BillingValues {
   city: string;
 }
 export type BillingField = keyof Omit<BillingValues, 'wantsInvoice'>;
+/** `personOnly`: a company where the seller issues bills to persons only (the module's `person-only`). */
 export type BillingErrorKey =
-  'required' | 'minLength' | 'maxLength' | 'nip' | 'nipFormat' | 'postalCode';
+  'required' | 'minLength' | 'maxLength' | 'nip' | 'nipFormat' | 'postalCode' | 'personOnly';
 export type BillingErrors = Partial<
   Record<BillingField, { key: BillingErrorKey; values?: Record<string, number> }>
 >;
@@ -77,7 +79,7 @@ function postalCodeError(postalCode: string): FieldError | undefined {
 /** The rules of BILLING_SCHEMA, field by field, as the form shows them. */
 export function billingErrors(values: BillingValues, documents: 'invoice' | 'bill'): BillingErrors {
   // An unregistered seller issues bills to people only: the form has no "Firma" then.
-  if (values.kind === 'company' && documents === 'bill') return { kind: { key: 'required' } };
+  if (values.kind === 'company' && documents === 'bill') return { kind: { key: 'personOnly' } };
   if (!wantsDocument(values)) return {};
   const errors: BillingErrors = {
     name: lengthError(values.name, SELLER_NAME_MIN_LENGTH, SELLER_NAME_MAX_LENGTH),
@@ -89,6 +91,30 @@ export function billingErrors(values: BillingValues, documents: 'invoice' | 'bil
   return Object.fromEntries(
     Object.entries(errors).filter(([, error]) => error !== undefined),
   ) as BillingErrors;
+}
+
+/** The module's refusal of the billing data, under "Kupuję jako"; null for anything else. */
+export function billingFailure(error: unknown): BillingErrors | null {
+  return errorNamed(error, 'InvoicingError')?.code === 'person-only'
+    ? { kind: { key: 'personOnly' } }
+    : null;
+}
+
+/**
+ * The billing data after the buyer changed some of it. A person who asks for a document starts from the buyer's name;
+ * switching between a company and a person never keeps the one's name for the other.
+ */
+export function changedBilling(
+  current: BillingValues,
+  next: Partial<BillingValues>,
+  buyerName: string,
+): BillingValues {
+  const values = { ...current, ...next };
+  const ownName = values.kind === 'person' && values.wantsInvoice ? buyerName.trim() : '';
+  if (next.kind !== undefined && next.kind !== current.kind) return { ...values, name: ownName };
+  return next.wantsInvoice && !current.wantsInvoice && !values.name.trim()
+    ? { ...values, name: ownName }
+    : values;
 }
 
 /** What `saveOrderBilling` gets: only the fields of the buyer's choice. Addresses are Polish for now. */

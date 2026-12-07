@@ -1,6 +1,11 @@
 'use server';
 
-import { saleItems, saveCheckoutBilling, type CatalogRef } from '@openeduro/app';
+import {
+  checkoutBillingOffer,
+  saleItems,
+  saveCheckoutBilling,
+  type CatalogRef,
+} from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
 import { startCheckout } from '@openeduro/payments';
@@ -20,9 +25,9 @@ import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
 import {
   billingErrors,
+  billingFailure,
   billingPayload,
   type BillingErrors,
-  type BillingOffer,
 } from '../../../../lib/billing-forms';
 import { CART_KINDS, CART_MAX, type CartRef } from '../../../../lib/cart';
 import {
@@ -33,7 +38,6 @@ import {
   type CheckoutNotice,
 } from '../../../../lib/checkout-forms';
 import { getOrm } from '../../../../lib/db';
-import { checkoutBillingOffer } from '../../../../lib/invoicing';
 import { courseBySlug } from '../../../../lib/learning';
 import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
@@ -182,10 +186,13 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
     const allowed = cartInstallments(cart.items);
     const fields = checkoutErrors(input.data, { installments: allowed });
     if (Object.keys(fields).length > 0) return { ok: false, fields };
-    // The buyer's billing data, checked like the form does, then with the invoicing module's schema (ADR 0033).
+    // The buyer's billing data, checked like the form does against what the checkout offers now (bills to persons
+    // only for an unregistered seller), then with the invoicing module's schema (ADR 0033). Where no document is
+    // offered any more (e.g. the service was disconnected since the page opened), it is not asked for: none is kept.
+    const offer = await withTenant(orm, tenantId, (em) => checkoutBillingOffer({ em, tenantId }));
     let billing: Billing | null = null;
-    if (input.data.billing) {
-      const errors = billingErrors(input.data.billing, 'invoice');
+    if (input.data.billing && offer.documents) {
+      const errors = billingErrors(input.data.billing, offer.documents);
       if (Object.keys(errors).length > 0) return { ok: false, billing: errors };
       const parsed = BILLING_SCHEMA.safeParse(billingPayload(input.data.billing));
       if (!parsed.success) return { ok: false, notice: 'unexpected' };
@@ -203,7 +210,9 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
         installments,
         returnUrl: thankYouUrl(auth.studentAreaOrigin(area.platform)),
       });
-      // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid.
+      // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid. Where
+      // the offer changed meanwhile, invoicing keeps nothing (`skipped`) and the order goes on without a document;
+      // a company where only bills are issued now is refused (`person-only`), and the order with it.
       if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
       return order;
     });
@@ -223,34 +232,14 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       },
     };
   } catch (error) {
+    const refused = billingFailure(error);
+    if (refused) return { ok: false, billing: refused };
     const notice = checkoutNotice(error);
     if (notice === 'unexpected') {
       // The kind only: the request held the buyer's details (invariant 11).
       console.error('Starting a checkout failed:', error instanceof Error ? error.name : 'unknown');
     }
     return { ok: false, notice };
-  }
-}
-
-/**
- * What "Kupuję jako" offers on this platform (PLAN 3 invoicing, ADR 0033): invoices (a company or a person who asks),
- * bills (an unregistered seller, people only) or nothing when no invoicing service is connected, and the VAT the
- * prices include. Null when the platform is closed or cannot answer: the form then shows no fieldset.
- */
-export async function checkoutBillingAction(): Promise<BillingOffer | null> {
-  const area = await openPlatform();
-  if (!area) return null;
-  const tenantId = area.platform.id;
-  try {
-    return await withTenant(await getOrm(), tenantId, (em) =>
-      checkoutBillingOffer({ em, tenantId }),
-    );
-  } catch (error) {
-    console.error(
-      'Reading the billing offer failed:',
-      error instanceof Error ? error.name : 'unknown',
-    );
-    return null;
   }
 }
 

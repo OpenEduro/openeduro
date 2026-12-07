@@ -13,7 +13,16 @@ import {
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { StripeCheckoutElementsSdk } from '@stripe/stripe-js';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   checkoutErrors,
   type CheckoutErrors,
@@ -25,6 +34,7 @@ import { installmentAmounts } from '@openeduro/payments/rules';
 import {
   EMPTY_BILLING,
   billingErrors,
+  changedBilling,
   wantsDocument,
   type BillingErrors,
   type BillingField,
@@ -34,9 +44,25 @@ import {
 import type { CartRef } from '../../../../lib/cart';
 import { formatMoney } from '../../../../lib/price-forms';
 import { RequiredLabel } from '../../(auth)/form-kit';
-import { checkoutBillingAction, startCheckoutAction, type PaymentStart } from './actions';
+import { startCheckoutAction, type PaymentStart } from './actions';
 
 const INITIAL: CheckoutValues = { email: '', name: '', plan: 'once', waiver: false };
+
+const BillingOfferContext = createContext<BillingOffer | null>(null);
+
+/**
+ * What "Kupuję jako" offers on the platform (PLAN 3 invoicing, ADR 0033), read by the checkout page on the server and
+ * handed to the form below the cart: invoices, bills or nothing (null when it could not be read: no fieldset then).
+ */
+export function CheckoutBillingOffer({
+  billingOffer,
+  children,
+}: {
+  billingOffer: BillingOffer | null;
+  children: ReactNode;
+}) {
+  return <BillingOfferContext value={billingOffer}>{children}</BillingOfferContext>;
+}
 
 interface InstallmentsView {
   count: number;
@@ -78,23 +104,10 @@ export function CheckoutForm({
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   // "Kupuję jako" (PLAN 3 invoicing, ADR 0033): shown only when the platform issues documents.
-  const [offer, setOffer] = useState<BillingOffer | null>(null);
+  const offer = useContext(BillingOfferContext);
   const [billing, setBilling] = useState(EMPTY_BILLING);
   const [billingServerErrors, setBillingServerErrors] = useState<BillingErrors>({});
   const documents = offer?.documents ?? null;
-
-  useEffect(() => {
-    let live = true;
-    checkoutBillingAction()
-      .then((found) => {
-        if (live) setOffer(found);
-      })
-      // Without an answer the form has no fieldset: nothing is asked, nothing is issued.
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
 
   // Installments gone from the cart (an item removed): the plan goes back to paying at once.
   useEffect(() => {
@@ -129,14 +142,7 @@ export function CheckoutForm({
   }
 
   function changeBilling(next: Partial<BillingValues>) {
-    setBilling((current) => ({
-      ...current,
-      ...next,
-      // Asking for a document in one's own name starts from the buyer's name.
-      ...(next.wantsInvoice && current.kind === 'person' && !current.name.trim()
-        ? { name: values.name.trim() }
-        : {}),
-    }));
+    setBilling((current) => changedBilling(current, next, values.name));
     setBillingServerErrors({});
   }
 
@@ -320,12 +326,18 @@ function BillingFieldset({
   onChange: (next: Partial<BillingValues>) => void;
 }) {
   const t = useTranslations('web.checkout.billing');
+  const tInvoicing = useTranslations('invoicing');
   const ids = useId();
   const company = documents === 'invoice' && values.kind === 'company';
   const errorText = (field: BillingField) => {
     const error = errors[field];
-    return error ? t(`errors.${error.key}`, error.values) : undefined;
+    if (!error) return undefined;
+    // The seller issues bills to persons only: the module's own words.
+    return error.key === 'personOnly'
+      ? tInvoicing('errors.person-only')
+      : t(`errors.${error.key}`, error.values);
   };
+  const kindError = errorText('kind');
   const text = (
     field: Exclude<BillingField, 'kind'>,
     label: string,
@@ -345,7 +357,8 @@ function BillingFieldset({
             {...props}
             required
             autoComplete={autoComplete}
-            inputMode={field === 'taxId' ? 'numeric' : undefined}
+            // Not numeric: a NIP may be typed with its PL prefix or dashes (normalizeNip takes them).
+            inputMode={field === 'taxId' ? 'text' : undefined}
             className={field === 'taxId' ? 'font-mono tabular-nums' : undefined}
             value={values[field]}
             onChange={(event) => onChange({ [field]: event.target.value })}
@@ -364,17 +377,27 @@ function BillingFieldset({
         <legend className="sr-only">{t('documentLegend')}</legend>
       )}
       {documents === 'invoice' ? (
-        <RadioCards
-          aria-labelledby={`${ids}-kind`}
-          value={values.kind}
-          onValueChange={(kind) => onChange({ kind: kind === 'company' ? 'company' : 'person' })}
-          options={(['person', 'company'] as const).map((kind) => ({
-            value: kind,
-            title: t(`kinds.${kind}`),
-            description: t(`kindDescriptions.${kind}`),
-          }))}
-          className="sm:grid-cols-2"
-        />
+        <div className="flex flex-col gap-1.5">
+          <RadioCards
+            aria-labelledby={`${ids}-kind`}
+            aria-required
+            aria-invalid={kindError ? true : undefined}
+            aria-describedby={kindError ? `${ids}-kind-error` : undefined}
+            value={values.kind}
+            onValueChange={(kind) => onChange({ kind: kind === 'company' ? 'company' : 'person' })}
+            options={(['person', 'company'] as const).map((kind) => ({
+              value: kind,
+              title: t(`kinds.${kind}`),
+              description: t(`kindDescriptions.${kind}`),
+            }))}
+            className="sm:grid-cols-2"
+          />
+          {kindError ? (
+            <p id={`${ids}-kind-error`} className="text-sm text-danger-foreground">
+              {kindError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {company ? (
         <>
