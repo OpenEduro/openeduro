@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_BILLING,
   billingErrors,
+  billingFailure,
   billingOfferOf,
   billingPayload,
+  changedBilling,
   wantsDocument,
   type BillingValues,
 } from './billing-forms';
@@ -87,7 +89,52 @@ describe('billingErrors', () => {
   });
 
   it('refuses a company where the seller issues bills', () => {
-    expect(billingErrors(COMPANY, 'bill')).toEqual({ kind: { key: 'required' } });
+    expect(billingErrors(COMPANY, 'bill')).toEqual({ kind: { key: 'personOnly' } });
+  });
+
+  it('shows the module’s person-only refusal under "Kupuję jako"', () => {
+    const refusal = (code: string) =>
+      Object.assign(new Error(code), { name: 'InvoicingError', code });
+    expect(billingFailure(refusal('person-only'))).toEqual({ kind: { key: 'personOnly' } });
+    expect(billingFailure(refusal('already-invoiced'))).toBeNull();
+    expect(billingFailure(new Error('database down'))).toBeNull();
+  });
+});
+
+describe('changedBilling', () => {
+  it('starts a person’s document from the buyer’s name', () => {
+    expect(changedBilling(EMPTY_BILLING, { wantsInvoice: true }, ' Marta Nowak ')).toEqual({
+      ...EMPTY_BILLING,
+      wantsInvoice: true,
+      name: 'Marta Nowak',
+    });
+    const typed = { ...EMPTY_BILLING, wantsInvoice: true, name: 'Marta N.' };
+    expect(changedBilling(typed, { wantsInvoice: true }, 'Marta Nowak').name).toBe('Marta N.');
+  });
+
+  it('never keeps a person’s name as the company’s, or the company’s as the person’s', () => {
+    const person = changedBilling(EMPTY_BILLING, { wantsInvoice: true }, 'Marta Nowak');
+    expect(changedBilling(person, { kind: 'company' }, 'Marta Nowak')).toEqual({
+      ...person,
+      kind: 'company',
+      name: '',
+    });
+    expect(changedBilling(COMPANY, { kind: 'person' }, 'Marta Nowak')).toEqual({
+      ...COMPANY,
+      kind: 'person',
+      name: '',
+    });
+    // A person who asks for the document goes back to their own name.
+    expect(
+      changedBilling({ ...COMPANY, wantsInvoice: true }, { kind: 'person' }, 'Marta Nowak').name,
+    ).toBe('Marta Nowak');
+  });
+
+  it('keeps everything else as it was', () => {
+    expect(changedBilling(COMPANY, { city: 'Kraków' }, 'Marta Nowak')).toEqual({
+      ...COMPANY,
+      city: 'Kraków',
+    });
   });
 });
 
