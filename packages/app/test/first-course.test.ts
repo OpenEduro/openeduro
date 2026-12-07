@@ -87,6 +87,31 @@ describe('the first course from onboarding (ADR 0014, PLAN 2.3c)', () => {
     expect(b?.slug).toBe('pewnosc-siebie-2');
   });
 
+  it('numbers the address of a course sent twice at once instead of refusing the second', async () => {
+    const tenant = await platform('pl');
+    const input = { start: 'empty', title: 'Dwa razy' } as const;
+    let created!: () => void;
+    const firstCreated = new Promise<void>((resolve) => {
+      created = resolve;
+    });
+
+    // The first transaction has created its course but not committed yet when the second one starts.
+    const first = inTenant(tenant, async (ctx) => {
+      const id = await createFirstCourse(ctx, usage, input);
+      created();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return id;
+    });
+    await firstCreated;
+    const second = inTenant(tenant, (ctx) => createFirstCourse(ctx, usage, input));
+
+    const ids = await Promise.all([first, second]);
+    const slugs = await inTenant(tenant, async (ctx) =>
+      Promise.all(ids.map(async (id) => (await getCourse(ctx, id))?.slug)),
+    );
+    expect(slugs).toEqual(['dwa-razy', 'dwa-razy-2']);
+  });
+
   it('asks the usage gate first and creates nothing when it refuses (ADR 0018)', async () => {
     const tenant = await platform('pl');
 
