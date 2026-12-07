@@ -282,6 +282,36 @@ export async function addLesson(
   return lessonId;
 }
 
+/** The lesson content editor's preview, the page builder's iframe. */
+export const builderPreview = (page: Page) => page.frameLocator('#preview-frame');
+
+/** The content editor's save state in its top bar. */
+export const contentSaveState = (page: Page) =>
+  page.getByText(/^(Zapisano|Zapisywanie…|Zmiany zapisują się same)/);
+
+/**
+ * Gives a text lesson content, as a creator does before publishing its course (PLAN 2.3c): opens the lesson's content
+ * editor, inserts a heading with `heading` as its text, waits for the autosave and goes back to the course's program.
+ */
+export async function writeLessonContent(
+  page: Page,
+  courseId: string,
+  lessonId: string,
+  heading: string,
+): Promise<void> {
+  await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}/content`);
+  const insert = page.getByTestId('drawer-item:Heading').getByTitle('Wstaw: Nagłówek');
+  await hydrated(insert);
+  await insert.click();
+  await page
+    .getByRole('tabpanel', { name: 'Treść' })
+    .getByRole('textbox', { name: 'Tekst' })
+    .fill(heading);
+  await expect(builderPreview(page).getByRole('heading', { level: 2 })).toHaveText(heading);
+  await expect(contentSaveState(page)).toHaveText(/^Zapisano/);
+  await page.goto(`/admin/courses/${courseId}`);
+}
+
 /** "Opublikuj" on the course's page. */
 export async function publishCourse(page: Page): Promise<void> {
   const publishButton = page.getByRole('button', { name: 'Opublikuj' });
