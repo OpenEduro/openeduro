@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { TenantContext } from '@openeduro/platform';
 import { Product, ProductFreeClaim } from './entity';
 import { ProductError } from './errors';
-import { FREE_CLAIMS_PER_HOUR, FREE_CLAIM_VALID_MS } from './rules';
+import { FREE_CLAIMS_PER_EMAIL_HOUR, FREE_CLAIMS_PER_HOUR, FREE_CLAIM_VALID_MS } from './rules';
 import { freeOnSale, requireProduct } from './rows';
 import { FREE_CLAIM_SCHEMA, type FreeClaimInput } from './schemas';
 
@@ -52,6 +52,11 @@ export async function requestFreeClaim(
     createdAt: { $gt: new Date(now.getTime() - HOUR_MS) },
   });
   if (recent >= FREE_CLAIMS_PER_HOUR) throw new ProductError('too-many-claims');
+  const recentForEmail = await em.count(ProductFreeClaim, {
+    email,
+    createdAt: { $gt: new Date(now.getTime() - HOUR_MS) },
+  });
+  if (recentForEmail >= FREE_CLAIMS_PER_EMAIL_HOUR) throw new ProductError('too-many-claims');
   const token = product.requireConfirmation ? randomBytes(32).toString('base64url') : null;
   em.create(ProductFreeClaim, {
     tenantId,

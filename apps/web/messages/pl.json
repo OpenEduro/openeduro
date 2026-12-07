@@ -2363,7 +2363,8 @@
     "toCourse": "Przejdź do kursu",
     "refresh": "Sprawdź ponownie",
     "signIn": "Zalogujesz się linkiem z e-maila, bez hasła.",
-    "productItem": "Produkt: {title}"
+    "productItem": "Produkt: {title}",
+    "toProducts": "Przejdź do swoich produktów"
   },
   "freeClaim": {
     "title": "Odbierz za darmo",
@@ -2388,8 +2389,9 @@
       "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
     },
     "email": {
-      "subject": "Potwierdź odbiór: {product}",
-      "text": "Cześć {name},\n\nktoś (mamy nadzieję, że Ty) chce odebrać „{product}” na platformie {platform}. Potwierdź tutaj:\n{url}\n\nLink działa 24 godziny. Jeśli to nie Ty — zignoruj tę wiadomość."
+      "subject": "Potwierdź odbiór: {platform}",
+      "text": "Cześć {name},\n\nktoś (mamy nadzieję, że Ty) chce odebrać darmowe materiały na platformie {platform}. Potwierdź tutaj:\n\n{links}\n\nLinki działają 24 godziny. Jeśli to nie Ty — zignoruj tę wiadomość.",
+      "item": "„{product}”:\n{url}"
     },
     "confirm": {
       "title": "Potwierdź odbiór",

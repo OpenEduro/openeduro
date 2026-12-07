@@ -3,6 +3,7 @@ import type { TenantContext } from '@openeduro/platform';
 import { expectTenantIsolation } from '@openeduro/testing';
 import { describe, expect, it } from 'vitest';
 import {
+  FREE_CLAIMS_PER_EMAIL_HOUR,
   FREE_CLAIMS_PER_HOUR,
   ProductError,
   ProductFreeClaim,
@@ -104,6 +105,19 @@ describe('free claims with double opt-in (lead magnets, PLAN 3)', () => {
       }),
     );
     expect(await confirm(tenant, repriced)).toBeNull();
+  });
+
+  it(`takes at most ${FREE_CLAIMS_PER_EMAIL_HOUR} claims an hour for one email across products`, async () => {
+    const tenant = randomUUID();
+    const email = `bomb-${randomUUID()}@example.com`;
+    for (let index = 0; index < FREE_CLAIMS_PER_EMAIL_HOUR; index += 1) {
+      await request(tenant, await activeProduct(tenant), { email });
+    }
+    expect(await codeOf(request(tenant, await activeProduct(tenant), { email }))).toBe(
+      'too-many-claims',
+    );
+    // Another email is not held back.
+    await request(tenant, await activeProduct(tenant), { email: `other-${email}` });
   });
 
   it('gives at once when the product asks for no confirmation', async () => {

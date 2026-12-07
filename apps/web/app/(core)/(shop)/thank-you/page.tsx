@@ -93,6 +93,11 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
           <Link href={`${STUDENT_AREA_PATH}/courses/${course.slug}`}>{t('toCourse')}</Link>
         </Button>
       ) : null}
+      {paid && courses.some((item) => item.kind !== 'course') ? (
+        <Button asChild variant={course?.slug ? 'outline' : 'primary'} className="self-start">
+          <Link href={STUDENT_AREA_PATH}>{t('toProducts')}</Link>
+        </Button>
+      ) : null}
       {order.status === 'pending' ? (
         <Button asChild variant="outline" className="self-start">
           <Link href={`/thank-you?session_id=${encodeURIComponent(sessionId)}`}>

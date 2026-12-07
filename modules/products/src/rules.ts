@@ -46,6 +46,8 @@ export type AccessSource = (typeof ACCESS_SOURCES)[number];
 export const FREE_CLAIM_VALID_MS = 24 * 60 * 60 * 1000;
 /** Most claims of one product by one email within an hour. */
 export const FREE_CLAIMS_PER_HOUR = 3;
+/** At most this many free claims an hour for one email, across all the platform's products (no email bombing). */
+export const FREE_CLAIMS_PER_EMAIL_HOUR = 10;
 export const CLAIM_NAME_MAX_LENGTH = 120;
 export const EMAIL_MAX_LENGTH = 254;
 

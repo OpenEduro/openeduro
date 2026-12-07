@@ -23,10 +23,13 @@ const sameRef = (a: CartRef, b: CartRef) => a.kind === b.kind && a.id === b.id;
 const currenciesOf = (quote: CartQuote) => new Set(quote.lines.map((line) => line.currency));
 
 /** The fewest installments every line allows, or null when one has none (ADR 0032). */
-const cartInstallments = (quote: CartQuote) =>
-  quote.lines.length > 0 && quote.lines.every((line) => line.installments !== null)
-    ? Math.min(...quote.lines.map((line) => line.installments ?? 0))
+const cartInstallments = (quote: CartQuote) => {
+  // Free items ride along at 0: only the paid ones decide.
+  const paid = quote.lines.filter((line) => line.amount > 0);
+  return paid.length > 0 && paid.every((line) => line.installments !== null)
+    ? Math.min(...paid.map((line) => line.installments ?? 0))
     : null;
+};
 
 /**
  * The cart of mockup Checkout (PLAN 3, ADR 0032): the browser keeps the items' kinds and ids; the server prices them
@@ -48,6 +51,9 @@ export function CartCheckout({
   const [cart, setCart] = useState<CartRef[] | null>(null);
   const [quote, setQuote] = useState<CartQuote | null>(null);
   const [notices, setNotices] = useState<CartNotice[]>([]);
+  // A removal waits for the one before it; none while the payment for the cart is open.
+  const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
 
   async function show(refs: CartRef[], found: CartNotice[]) {
     const quoted = await quoteCartAction(refs).catch(() => null);
@@ -56,11 +62,20 @@ export function CartCheckout({
       setCart(refs);
       return;
     }
-    const kept = refs.filter((ref) => !quoted.unavailable.some((gone) => sameRef(gone, ref)));
+    // One currency per cart: lines in another one than the first line's leave it (e.g. kept from another tab).
+    const currency = quoted.lines[0]?.currency;
+    const otherCurrency = quoted.lines.filter((line) => line.currency !== currency);
+    const lines = quoted.lines.filter((line) => line.currency === currency);
+    const gone = [...quoted.unavailable, ...otherCurrency.map(({ kind, id }) => ({ kind, id }))];
+    const kept = refs.filter((ref) => !gone.some((item) => sameRef(item, ref)));
     writeCart(window.localStorage, kept);
     setCart(kept);
-    setQuote(quoted);
-    setNotices(quoted.unavailable.length > 0 ? [...found, 'removed'] : found);
+    setQuote({ lines, unavailable: quoted.unavailable });
+    setNotices([
+      ...found,
+      ...(quoted.unavailable.length > 0 ? (['removed'] as const) : []),
+      ...(otherCurrency.length > 0 && !found.includes('currency') ? (['currency'] as const) : []),
+    ]);
   }
 
   useEffect(() => {
@@ -88,8 +103,10 @@ export function CartCheckout({
   }, [add]);
 
   async function remove(ref: CartRef) {
-    if (!cart) return;
+    if (!cart || busy || paying) return;
+    setBusy(true);
     await show(removeFromCart(cart, ref), []);
+    setBusy(false);
   }
 
   const alerts = notices.map((notice) => (
@@ -132,6 +149,7 @@ export function CartCheckout({
             installments={installments}
             total={money(total)}
             quotedTotal={total}
+            onPayingChange={setPaying}
           />
         ) : (
           <Alert tone="info">{t('notReady')}</Alert>
@@ -162,6 +180,7 @@ export function CartCheckout({
                     variant="ghost"
                     size="sm"
                     aria-label={t('cart.removeItem', { title: line.title })}
+                    disabled={busy || paying}
                     onClick={() => void remove({ kind: line.kind, id: line.id })}
                   >
                     {t('cart.remove')}

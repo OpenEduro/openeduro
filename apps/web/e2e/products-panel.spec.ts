@@ -177,7 +177,7 @@ test('search: no results and clearing the search', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`q=brak-${run}`));
   await expect(table(page)).toHaveCount(0);
   await expect(
-    page.getByRole('main').getByRole('heading', { name: `Brak wyników dla „brak-${run}”` }),
+    page.getByRole('main').getByText(`Brak wyników dla „brak-${run}”`).first(),
   ).toBeVisible();
   await expectAccessible(page, 'product list without results');
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();

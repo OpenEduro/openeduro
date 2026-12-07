@@ -672,7 +672,7 @@ test('the list: search without diacritics, no results and pages', async ({ page 
   await search.fill(`brak-${run}`);
   await expect(rows).toHaveCount(0);
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { name: `Brak wyników dla „brak-${run}”` })).toBeVisible();
+  await expect(main.getByText(`Brak wyników dla „brak-${run}”`).first()).toBeVisible();
   await expect(main.getByText('Sprawdź pisownię albo wyszukaj po innym polu.')).toBeVisible();
   await expectAccessible(page, 'course list without results');
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();

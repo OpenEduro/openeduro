@@ -221,7 +221,7 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   const confirm = await emailWithSubject(
     request,
     student.email,
-    new RegExp(`^Potwierdź odbiór: ${freebie}$`),
+    /^Potwierdź odbiór: Akademia Anny$/,
   );
   await visitor.goto(confirm.link);
   const confirmButton = visitor.getByRole('button', { name: 'Potwierdzam' });

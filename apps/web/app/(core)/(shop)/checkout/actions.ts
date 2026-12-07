@@ -13,7 +13,7 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getBus } from '../../../../lib/bus';
-import { takeClaim } from '../../../../lib/claim-limit';
+import { clientOf, takeClaim } from '../../../../lib/claim-limit';
 import { getMailer } from '../../../../lib/mailer';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
@@ -84,10 +84,13 @@ async function openPlatform() {
 }
 
 /** The fewest installments every line allows, or null when one has none (ADR 0032). */
-const cartInstallments = (lines: readonly { installments: number | null }[]) =>
-  lines.length > 0 && lines.every((line) => line.installments !== null)
-    ? Math.min(...lines.map((line) => line.installments ?? 0))
+const cartInstallments = (lines: readonly { amount: number; installments: number | null }[]) => {
+  // Free items ride along at 0: only the paid ones decide.
+  const paid = lines.filter((line) => line.amount > 0);
+  return paid.length > 0 && paid.every((line) => line.installments !== null)
+    ? Math.min(...paid.map((line) => line.installments ?? 0))
     : null;
+};
 
 /** "Kup" links name an item by its address (`?add=course:<address>`); the cart keeps its id. */
 export async function resolveCartAddAction(
@@ -201,12 +204,6 @@ export type FreeClaimResult =
 
 const FREE_VALUES = z.object({ email: z.string().max(400), name: z.string().max(400) });
 
-/** The client's address as the proxy in front of the app passes it, for the claims' limit. */
-async function clientOf(): Promise<string> {
-  const forwarded = (await headers()).get('x-forwarded-for') ?? '';
-  return forwarded.split(',')[0]?.trim() || 'unknown';
-}
-
 /**
  * "Odbierz" for a cart of free products (D7, ADR 0032): no payment. A product asking for a confirmation (double
  * opt-in, the default) is emailed as a link; the others open at once to the person with this email (a new student
@@ -223,7 +220,9 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   const area = await openPlatform();
   if (!area) return { ok: false, notice: 'notForSale' };
-  if (!takeClaim(await clientOf())) return { ok: false, notice: 'tooMany' };
+  if (!takeClaim(clientOf((await headers()).get('x-forwarded-for')))) {
+    return { ok: false, notice: 'tooMany' };
+  }
   const tenantId = area.platform.id;
   const orm = await getOrm();
   const email = input.data.email.trim().toLowerCase();
@@ -242,24 +241,22 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
     const auth = getAuth();
     const origin = auth.studentAreaOrigin(area.platform);
     const t = await getTranslations('web.freeClaim.email');
-    let confirm = false;
-    for (const item of cart.items) {
+    const links: string[] = [];
+    // Each product once, however often the cart names it.
+    const items = cart.items.filter(
+      (item, index) => cart.items.findIndex((other) => other.refId === item.refId) === index,
+    );
+    for (const item of items) {
       const claim = await withTenant(orm, tenantId, (em) =>
         requestFreeClaim({ em, tenantId }, { productId: item.refId, email, name, now: new Date() }),
       );
       if (claim.status === 'confirm') {
-        confirm = true;
-        await getMailer().send({
-          to: email,
-          fromName: area.platform.name,
-          subject: t('subject', { product: item.title }),
-          text: t('text', {
-            name,
+        links.push(
+          t('item', {
             product: item.title,
-            platform: area.platform.name,
             url: `${origin}/checkout/confirm?token=${encodeURIComponent(claim.token)}`,
           }),
-        });
+        );
         continue;
       }
       const { userId } = await auth.ensureStudent(tenantId, email);
@@ -268,7 +265,16 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
         grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId }),
       );
     }
-    return { ok: true, status: confirm ? 'confirm' : 'granted' };
+    // One email for the whole cart, whatever it holds.
+    if (links.length > 0) {
+      await getMailer().send({
+        to: email,
+        fromName: area.platform.name,
+        subject: t('subject', { platform: area.platform.name }),
+        text: t('text', { name, platform: area.platform.name, links: links.join('\n\n') }),
+      });
+    }
+    return { ok: true, status: links.length > 0 ? 'confirm' : 'granted' };
   } catch (error) {
     if (error instanceof ProductError && error.code === 'too-many-claims') {
       return { ok: false, notice: 'tooMany' };

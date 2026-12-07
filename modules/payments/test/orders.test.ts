@@ -225,6 +225,9 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       methods: ['card'],
     });
     expect(plan.total).toBe(52_600);
+    // A free item rides along: it does not take the installments away.
+    const withFree = await checkout(tenant, '', 6, [course, freebie]);
+    expect(withFree.total).toBe(49_700);
   });
 
   it('says when the buyer last paid for any of some items, counting only orders that still pay', async () => {

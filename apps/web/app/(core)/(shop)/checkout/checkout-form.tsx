@@ -46,6 +46,7 @@ export function CheckoutForm({
   installments,
   total,
   quotedTotal,
+  onPayingChange,
 }: {
   /** The cart as the browser keeps it: the server prices it again. */
   cart: readonly CartRef[];
@@ -53,6 +54,8 @@ export function CheckoutForm({
   total: string;
   /** The total of the quote the buyer saw, in minor units, to tell them when the server's price differs. */
   quotedTotal: number;
+  /** Told when the payment step opens or closes: the cart stays as it is while it is open. */
+  onPayingChange?: (paying: boolean) => void;
 }) {
   const t = useTranslations('web.checkout');
   const ids = useId();
@@ -65,6 +68,13 @@ export function CheckoutForm({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+
+  // Installments gone from the cart (an item removed): the plan goes back to paying at once.
+  useEffect(() => {
+    if (!installments && values.plan === 'installments') {
+      setValues((current) => ({ ...current, plan: 'once' }));
+    }
+  }, [installments, values.plan]);
 
   // Back from the payment step ("Zmień dane"): the focus goes to the details' first field, not the page's start.
   useEffect(() => {
@@ -103,6 +113,7 @@ export function CheckoutForm({
     setPending(false);
     if (result?.ok) {
       setPayment(result.payment);
+      onPayingChange?.(true);
       return;
     }
     if (result && 'fields' in result) {
@@ -121,6 +132,7 @@ export function CheckoutForm({
         buyer={values}
         onChange={() => {
           setPayment(null);
+          onPayingChange?.(false);
           setBackFromPayment(true);
         }}
       />

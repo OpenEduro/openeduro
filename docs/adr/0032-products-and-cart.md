@@ -53,7 +53,7 @@ The developer decided D1–D9 below.
 
 - A cart whose total is 0 needs no payment. The buyer gives an email and a name.
 - A product with double opt-in (the default) emails a link. Its page confirms with a button, because mail scanners open links. A product without double opt-in opens at once, and its access email brings the sign-in link.
-- Claims are limited to 3 an hour per email and product (products module) and to 10 an hour per client address (per web process).
+- Claims are limited to 3 an hour per email and product and 10 an hour per email (products module), and to 10 an hour per client address (the last `X-Forwarded-For` hop, per web process). One email holds the links of the whole cart.
 - Only the token's hash is stored, valid for 24 hours.
 - The MailerLite tag comes with the mailing integration (Phase 4b), and the `LeadMagnet` page with Phase 4.
 
@@ -71,6 +71,12 @@ The developer decided D1–D9 below.
 
 - Payments' API changed: `startCheckout`, `purchasedItems`, `salesCounts` and `paidAtFor` replace the course-only functions of ADR 0030. A migration adds each order item's position.
 - The path segments `checkout` and `thank-you` stay reserved. Product files are never public.
+- Accepted after review:
+  - a bundle's access follows its items as they are now (the creator's choice), not as they were when it was bought;
+  - a free or manually given bundle opens its file products; its courses open on a purchase only, until the grant screens (ProductBuyers, StudentDetail) come;
+  - turning a product's confirmation off lets anyone claim it for any email (the creator's choice); the claims' limits (per email and product, per email across products, per client) bound it;
+  - a free claim of several products is not atomic, and a confirmation link is used up before its access is given;
+  - the panel's list reads every course and product into memory, and sorts prices in different currencies by their amounts.
 - Follow-ups:
   - expired free claims (which hold an email and a name) are not deleted yet;
   - the ProductBuyers screen comes with the creator screens, with its "send an email" choice;

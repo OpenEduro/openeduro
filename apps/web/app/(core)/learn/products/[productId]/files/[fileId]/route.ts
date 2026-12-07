@@ -14,7 +14,8 @@ export async function GET(
   { params }: { params: Promise<{ productId: string; fileId: string }> },
 ): Promise<Response> {
   const visit = await studentVisitor();
-  if (visit.status !== 'signed-in') return new Response(null, { status: 404 });
+  // Signed in, and one of the platform's people (as the student area asks).
+  if (visit.status !== 'signed-in' || !visit.role) return new Response(null, { status: 404 });
   const { productId, fileId } = await params;
   const tenantId = visit.area.platform.id;
   const url = await withTenant(await getOrm(), tenantId, async (em) => {

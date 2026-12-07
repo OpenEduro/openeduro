@@ -123,7 +123,8 @@ function cartOf(items: SaleItem[], installments: number) {
   const total = items.reduce((sum, item) => sum + item.amount, 0);
   if (!first || keys.size !== items.length || total <= 0 || total > AMOUNT_MAX) return null;
   if (items.some((item) => item.currency !== first.currency)) return null;
-  const counts = items.map((item) => item.installments);
+  // Free items ride along at 0: only the items paid for decide the installments.
+  const counts = items.filter((item) => item.amount > 0).map((item) => item.installments);
   const allowed = counts.every((count) => count !== null) ? Math.min(...counts) : null;
   if (installments > 1 && installments !== allowed) return null;
   return { currency: first.currency, total };

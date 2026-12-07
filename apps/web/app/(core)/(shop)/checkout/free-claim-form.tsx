@@ -2,7 +2,7 @@
 
 import { Alert, Button, FormField, Input, useFocusFirstInvalid } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CartRef } from '../../../../lib/cart';
 import { writeCart } from '../../../../lib/cart';
 import { checkoutErrors, type CheckoutErrors } from '../../../../lib/checkout-forms';
@@ -23,6 +23,11 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
   const [result, setResult] = useState<FreeClaimResult | null>(null);
   const pending = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  const doneHeading = useRef<HTMLHeadingElement>(null);
+  // The form is gone once claimed: the focus moves to the result, so screen readers read it.
+  useEffect(() => {
+    if (result?.ok) doneHeading.current?.focus();
+  }, [result]);
   const check = () =>
     checkoutErrors({ ...values, plan: 'once', waiver: true }, { installments: null });
   const errors: CheckoutErrors = { ...(submitted ? check() : {}), ...serverErrors };
@@ -55,7 +60,9 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
   if (result?.ok) {
     return (
       <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">{t(`done.${result.status}.title`)}</h2>
+        <h2 ref={doneHeading} tabIndex={-1} className="text-lg font-semibold outline-none">
+          {t(`done.${result.status}.title`)}
+        </h2>
         <p role="status">{t(`done.${result.status}.text`, { email: values.email.trim() })}</p>
       </section>
     );
