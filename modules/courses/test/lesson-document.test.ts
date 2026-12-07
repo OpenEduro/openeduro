@@ -132,12 +132,73 @@ describe('a lesson document (PLAN 2.3c)', () => {
     });
     expect(checkLessonDocument('nope')).toMatchObject({ ok: false });
   });
+});
 
-  it('counts as content once it has a block', () => {
+describe('whether a lesson has content for students (PLAN 2.3c)', () => {
+  const has = (...content: unknown[]) => hasLessonContent(lesson(content) as PageDocument);
+
+  it('has none without a document or blocks', () => {
     expect(hasLessonContent(null)).toBe(false);
-    expect(hasLessonContent({ root: { props: {} }, content: [] })).toBe(false);
+    expect(has()).toBe(false);
+  });
+
+  it('does not count structure alone: containers and dividers, nested or not', () => {
+    expect(has(block('Divider', 'D-1'))).toBe(false);
+    expect(has(block('Container', 'C-1'))).toBe(false);
     expect(
-      hasLessonContent({ root: { props: {} }, content: [{ type: 'Divider', props: { id: 'D' } }] }),
+      has(block('Container', 'C-1', { items: [block('Container', 'C-2', { items: [] })] })),
+    ).toBe(false);
+  });
+
+  it('does not count a heading or a text that is empty or only spaces', () => {
+    expect(has(block('Heading', 'H-1'), block('Heading', 'H-2', { text: ' \n ' }))).toBe(false);
+    for (const text of [
+      '',
+      '<p></p>',
+      '<p> </p>',
+      '<p><br></p>',
+      '<p>&nbsp;</p>',
+      '<p>\u00a0</p>',
+    ]) {
+      expect(has(block('Text', 'T-1', { text }))).toBe(false);
+    }
+  });
+
+  it('counts a heading or a text with words, also inside a container', () => {
+    expect(has(block('Heading', 'H-1', { text: 'Wstęp' }))).toBe(true);
+    expect(has(block('Text', 'T-1', { text: '<p><strong>Krok</strong> 1</p>' }))).toBe(true);
+    expect(
+      has(
+        block('Container', 'C-1', {
+          items: [block('Divider', 'D-1'), block('Text', 'T-1', { text: '<p>Krok 1</p>' })],
+        }),
+      ),
     ).toBe(true);
+  });
+
+  it('counts the other blocks once they show something', () => {
+    const image = { fileId: '0b8f5b8e-8d4a-4d0c-9c1e-7f3d2a1b6c5e', width: 1, height: 1 };
+    const shown = [
+      block('Quote', 'Q-1', { quote: '<p>Cytat</p>' }),
+      block('Quote', 'Q-2', { source: 'Autor' }),
+      block('DefinitionList', 'L-1', { items: [{ term: 'Termin', description: '' }] }),
+      block('Table', 'B-1', { rows: [{ cells: [{ text: '' }, { text: '42' }] }] }),
+      block('Table', 'B-2', { caption: 'Wyniki' }),
+      block('Details', 'S-1', { summary: 'Więcej' }),
+      block('Icon', 'I-1', { icon: 'star' }),
+      block('Button', 'U-1', { label: 'Pobierz' }),
+      block('Image', 'M-1', { image }),
+    ];
+    const empty = [
+      block('Quote', 'Q-1', { quote: '<p> </p>', source: '' }),
+      block('DefinitionList', 'L-1', { items: [{ term: ' ', description: '' }] }),
+      block('Table', 'B-1', { caption: '', rows: [{ cells: [{ text: ' ' }] }] }),
+      block('Details', 'S-1', { summary: '', items: [] }),
+      block('Icon', 'I-1', { icon: '' }),
+      block('Button', 'U-1', { label: '' }),
+      block('Image', 'M-1', { image: null }),
+    ];
+    for (const item of shown) expect(has(item), item.type).toBe(true);
+    for (const item of empty) expect(has(item), item.type).toBe(false);
   });
 });

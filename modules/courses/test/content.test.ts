@@ -483,6 +483,7 @@ describe('publishing a course with text lessons (PLAN 2.3c)', () => {
     });
     expect(await status()).toBe('draft');
 
+    // Structure and blank text are no content either.
     await inTenant(tenant, async (ctx) => {
       await saveLessonContent(ctx, lessonId, {
         revision: 0,
@@ -490,9 +491,24 @@ describe('publishing a course with text lessons (PLAN 2.3c)', () => {
       });
       await saveLessonContent(ctx, emptied, {
         revision: 2,
-        document: documentWith({ type: 'Divider', props: { id: 'D-1' } }),
+        document: documentWith(
+          { type: 'Container', props: { id: 'C-1', items: [] } },
+          { type: 'Divider', props: { id: 'D-1' } },
+          { type: 'Text', props: { id: 'T-1', text: '<p> </p>' } },
+        ),
       });
     });
+    await expect(inTenant(tenant, (ctx) => publishCourse(ctx, courseId))).rejects.toMatchObject({
+      code: 'empty-text-lessons',
+      lessons: [{ id: emptied, title: 'Pusta strona' }],
+    });
+
+    await inTenant(tenant, (ctx) =>
+      saveLessonContent(ctx, emptied, {
+        revision: 3,
+        document: documentWith({ type: 'Text', props: { id: 'T-1', text: '<p>Krok 1</p>' } }),
+      }),
+    );
     // In a transaction of its own: the content is read from the database, not from the saves above.
     await inTenant(tenant, (ctx) => publishCourse(ctx, courseId));
     expect(await status()).toBe('published');
