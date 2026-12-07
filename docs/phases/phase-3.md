@@ -125,3 +125,63 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - MailerLite tags;
   - a resumable upload after a closed tab.
   - After merging: run `pnpm install` and `pnpm db:migrate` (new tables, the order item position, new job queues), then restart `pnpm dev`.
+
+## 2026-12-07 — 3 Invoicing
+
+- **Item:** Phase 3, "Invoicing" (ADR 0033). The developer's decisions while planning:
+  - no KSeF integration of our own: documents are issued by the creator's invoicing service (Fakturownia, inFakt, wFirma);
+  - nothing is issued without a connected service: a setup task and a CSV of paid orders instead;
+  - wFirma's application key and other keys are entered in the panel by the platform's owner or admin;
+  - VAT rates 23/8/5/0/zw plus the platform's own;
+  - corrections on every refund;
+  - a temporary documents list in "Płatności i faktury";
+  - the sales record of unregistered activity without a revenue-limit warning (the limit changes every year).
+- **Change:** PR (this branch, `feat/3-invoicing`).
+- **Built:**
+  - `@openeduro/invoicing` (`modules/invoicing`):
+    - tables `invoicing_connection` (keys sealed), `invoicing_settings`, `invoicing_vat_rate`, `invoicing_buyer`, `invoicing_document` (RLS; migrations `Migration20261207140555InvoicingInit`, `…DocumentInFlight`, `…DocumentAccount`);
+    - adapters for Fakturownia, inFakt and wFirma (plain `fetch`, answers checked, no redirects, base addresses overridable only on localhost), with fakes in `./testing`;
+    - documents as steps claimed in short transactions with the service called outside them; retries; inFakt polling; documents of uncertain fate marked "niepotwierdzone" for inFakt; corrections waiting for their invoice; documents bound to the service account;
+    - what the checkout offers (`billingOffer`), billing data per order, export.
+  - `@openeduro/payments`: `payments.order-refunded` also for partial refunds (agreed with the payments session); `paidOrders` and `ordersByIds`.
+  - `@openeduro/app`: issuing on `order-paid` and corrections on `order-refunded`, the checkout's offer and billing save, the documents list, the sales record and its CSV, the paid-orders CSV (366 days, 10,000 orders at most).
+  - `apps/web`:
+    - "Płatności i faktury" with the sections "Dane do faktur" (the seller data form reused, exemption basis, default rate), "Stawki VAT", "Program do faktur", "Dokumenty" (status, reason, link, "Ponów" with a confirmation for unconfirmed documents), "Eksport CSV" and "Ewidencja sprzedaży";
+    - the setup task "Podłącz program do faktur";
+    - the checkout's "Kupuję jako" with company data or "Chcę fakturę"/"Chcę rachunek", only when a document would be issued;
+    - `invoicing` in the data export;
+    - `RadioCards` puts its error on the radio that takes focus.
+  - ADR 0033; PLAN 3 Invoicing ticked.
+- **Tests:**
+  - `modules/invoicing/test` (rates, schemas, allocation and rounding, the three adapters against fakes, settings, billing, documents and jobs incl. ambiguous answers, stale claims, corrections after a late invoice, account changes, isolation), `modules/payments/test` (partial refunds, `paidOrders`, `ordersByIds`), `packages/app/test` (issuing, corrections, the offer, the sales record and CSVs), `packages/ui` (radio cards), `apps/web` unit tests. Written first and seen failing.
+  - E2E: `e2e/invoicing.spec.ts` (settings, rates, connecting the three services, a company's invoice and a partial refund's correction, a person without an invoice, a refusal and "Ponów", an unconfirmed inFakt document, CSVs, the data export, axe) with stubs of the three services (`e2e/stubs/invoicing.ts`); `e2e/fresh-install/onboarding.spec.ts` (an unregistered seller: no "Firma", a receipt, the sales record and its CSV); `payments.spec.ts`, `products-purchase.spec.ts`, `courses.spec.ts`, `dashboard-account.spec.ts` adjusted.
+  - Manual: `docs/test-cases/3-invoicing.md` TC-3-INV-01 … 10 (real service accounts).
+- **Review** (`security-reviewer`, `typescript-reviewer`, `react-reviewer`):
+  - Fixed:
+    - duplicate inFakt documents after a lost answer;
+    - transactions held during calls to the services;
+    - a silent "zw" when the default rate or the exemption basis was missing;
+    - corrections giving up while their invoice was still being issued, and not resumed after it;
+    - documents sent to another account after reconnecting;
+    - the checkout trusting the browser about what is offered;
+    - inFakt correction rounding;
+    - free lines handled differently per service;
+    - order reads one by one;
+    - the sales-record CSV in the web layer;
+    - focus and announcements in the settings sections;
+    - the checkout's billing fields appearing after the page loaded;
+    - CSV errors replacing the page.
+  - Left: see follow-ups.
+- **Deviations:**
+  - No "Numeracja faktur" field (the service numbers documents) and no revenue-limit warning.
+  - Documents are listed in the settings without a search until the Orders screens.
+  - The checkout's billing offer reaches the form through a context set in `page.tsx`, so `cart.tsx` stays the coupons session's.
+  - Every document states "card" as the payment method.
+- **Follow-ups:**
+  - The adapters' unverified details against real accounts (TC-3-INV-02/03): wFirma's key headers, Fakturownia's correction positions, inFakt's net amounts.
+  - Documents for subscription renewals; a correction when an installment plan is given up; refund dates for the sales record.
+  - The worker's job transaction stays open (idle) during calls to the services.
+  - inFakt's account identity is only production or sandbox.
+  - The rate limit on starting a checkout (the coupons PR, agreed).
+  - The status moves to the Orders and OrderDetail screens.
+  - After merging: run `pnpm db:migrate` (new tables, two migrations, new job queues), then restart `pnpm dev` and the worker. For the services' e2e stubs, local runs need `FAKTUROWNIA_API_URL`, `INFAKT_API_URL`, `WFIRMA_API_URL` (localhost) — `local.sh` sets them.
