@@ -285,9 +285,11 @@ export async function addLesson(
 /** The lesson content editor's preview, the page builder's iframe. */
 export const builderPreview = (page: Page) => page.frameLocator('#preview-frame');
 
-/** The content editor's save state in its top bar. */
+/** The content editor's save state in its top bar (not the screen reader announcement of a save). */
 export const contentSaveState = (page: Page) =>
-  page.getByText(/^(Zapisano|Zapisywanie…|Zmiany zapisują się same)/);
+  page
+    .getByText(/^(Zapisano|Zapisywanie…|Zmiany zapisują się same)/)
+    .and(page.locator(':not([data-oe-announcer])'));
 
 /**
  * Gives a text lesson content, as a creator does before publishing its course (PLAN 2.3c): opens the lesson's content

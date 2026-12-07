@@ -280,7 +280,9 @@ test('asks before leaving a change it cannot save, and leaves without it', async
 
   // A heading longer than a document allows is refused, and says why.
   await text.fill('x'.repeat(2001));
-  await expect(page.getByText(/^Tej zmiany nie da się zapisać/)).toBeVisible();
+  await expect(
+    page.getByText(/^Tej zmiany nie da się zapisać/).and(page.locator(':not([data-oe-announcer])')),
+  ).toBeVisible();
 
   const close = page.getByRole('button', { name: 'Zamknij i wróć: Lekcja' });
   await close.click();
@@ -346,7 +348,9 @@ test('sizes the content’s headings below the lesson’s title, unless the crea
     .getByRole('tabpanel', { name: 'Treść' })
     .getByRole('textbox', { name: 'Tekst' })
     .fill('Szczegół');
-  await page.getByRole('combobox', { name: 'Poziom nagłówka' }).selectOption('h3');
+  await page
+    .getByRole('combobox', { name: 'Poziom nagłówka' })
+    .selectOption({ label: 'Nagłówek 3 (H3)' });
   const heading = builderPreview(page).getByRole('heading', { level: 3, name: 'Szczegół' });
   await expect(heading).toHaveCSS('font-size', '18px');
 
