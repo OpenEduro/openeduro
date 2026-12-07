@@ -29,6 +29,7 @@ export {
 } from './gateway';
 export {
   cancelPlatformSubscriptions,
+  checkoutOrder,
   getOrder,
   purchasedCourses,
   refundOrder,
@@ -41,5 +42,10 @@ export {
 } from './orders';
 export { signStripePayload, verifyStripeSignature } from './signature';
 export { createStripeGateway, stripeGatewayFromEnv } from './stripe-client';
-export { handleStripeEvent, receiveStripeEvent, tenantOfStripeAccount } from './stripe-events';
+export {
+  confirmCheckout,
+  handleStripeEvent,
+  receiveStripeEvent,
+  tenantOfStripeAccount,
+} from './stripe-events';
 export * from './rules';

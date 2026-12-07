@@ -1,4 +1,4 @@
-import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
+import { LockMode, UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
 import type { MikroORM } from '@mikro-orm/postgresql';
 import { withTenant } from '@openeduro/db';
 import type { EventBus, TenantContext } from '@openeduro/platform';
@@ -7,7 +7,7 @@ import { refreshPaymentAccount, stripeScope, type PaymentDeps } from './accounts
 import { PaymentAccount, PaymentCharge, PaymentEvent, PaymentOrder } from './entity';
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { StripeRefused, type StripeScope } from './gateway';
-import { askStripe } from './orders';
+import { CHECKOUT_SESSION_ID, askStripe } from './orders';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
 
@@ -86,10 +86,12 @@ async function checkoutPaid(
 ): Promise<void> {
   const view = await askStripe(() => deps.gateway.retrieveCheckout(scope, checkoutId));
   if (!view.paid || !view.orderId || !UUID.safeParse(view.orderId).success) return;
-  const order = await context.em.findOne(PaymentOrder, {
-    id: view.orderId,
-    checkoutSessionId: checkoutId,
-  });
+  // Locked: the buyer's return (confirmCheckout) and Stripe's event may confirm the same checkout at once.
+  const order = await context.em.findOne(
+    PaymentOrder,
+    { id: view.orderId, checkoutSessionId: checkoutId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
   if (order?.status !== 'pending') return;
   order.status = 'paid';
   order.paidAt = new Date();
@@ -106,6 +108,25 @@ async function checkoutPaid(
     );
   }
   await events.emit(context, orderPaid, { orderId: order.id });
+}
+
+/**
+ * The buyer came back from paying (the ThankYou page): the order is paid now if Stripe says so, without waiting for
+ * Stripe's event. Read from Stripe like the event, so the buyer's return proves nothing by itself; a session that is
+ * no order's of the platform does nothing.
+ */
+export async function confirmCheckout(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  checkoutSessionId: string,
+): Promise<void> {
+  if (!CHECKOUT_SESSION_ID.safeParse(checkoutSessionId).success) return;
+  const order = await context.em.findOne(PaymentOrder, { checkoutSessionId });
+  if (order?.status !== 'pending') return;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return;
+  await checkoutPaid(context, deps, events, scope, checkoutSessionId);
 }
 
 /** Stripe charged an installment. */

@@ -38,6 +38,8 @@ export type CheckoutInput = z.input<typeof CHECKOUT_SCHEMA>;
 
 export interface StartedCheckout {
   orderId: string;
+  /** Stripe's checkout session: the ThankYou page gets it back in its return address. */
+  checkoutSessionId: string;
   number: number;
   total: number;
   currency: Currency;
@@ -159,6 +161,7 @@ export async function startCourseCheckout(
   await em.flush();
   return {
     orderId: order.id,
+    checkoutSessionId: session.id,
     number: order.number,
     total: order.total,
     currency: price.currency,
@@ -184,7 +187,23 @@ export async function getOrder(context: TenantContext, id: string): Promise<Orde
     if (error instanceof PaymentError) return null;
     throw error;
   });
-  if (!order) return null;
+  return order ? orderDetail(context, order) : null;
+}
+
+/** Stripe's checkout session ids, as the ThankYou page gets them back. */
+export const CHECKOUT_SESSION_ID = z.string().regex(/^cs_[A-Za-z0-9_]{1,250}$/);
+
+/** The order of a Stripe checkout session (the ThankYou page), or null when the platform has none. */
+export async function checkoutOrder(
+  context: TenantContext,
+  checkoutSessionId: string,
+): Promise<OrderDetail | null> {
+  if (!CHECKOUT_SESSION_ID.safeParse(checkoutSessionId).success) return null;
+  const order = await context.em.findOne(PaymentOrder, { checkoutSessionId });
+  return order ? orderDetail(context, order) : null;
+}
+
+async function orderDetail(context: TenantContext, order: OrderRow): Promise<OrderDetail> {
   const items = await context.em.find(
     PaymentOrderItem,
     { order: order.id },

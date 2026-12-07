@@ -19,7 +19,7 @@ import {
   type TenantContext,
 } from '@openeduro/platform';
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PaymentAccount,
   PaymentCharge,
@@ -27,6 +27,8 @@ import {
   PaymentOrder,
   PaymentOrderItem,
   cancelPlatformSubscriptions,
+  checkoutOrder,
+  confirmCheckout,
   connectStripe,
   getOrder,
   handleStripeEvent,
@@ -217,6 +219,64 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     expect(await purchased(tenant, started.orderId)).toEqual([
       { courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
+  });
+
+  it('confirms a paid checkout when the buyer comes back, before Stripe’s event', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    expect(started.checkoutSessionId).toBe([...stripe.checkouts.keys()][0]);
+    const confirm = () =>
+      inTenant(tenant, (ctx) => confirmCheckout(ctx, deps, bus, started.checkoutSessionId));
+
+    await confirm();
+    expect(
+      await inTenant(tenant, (ctx) => checkoutOrder(ctx, started.checkoutSessionId)),
+    ).toMatchObject({
+      id: started.orderId,
+      status: 'pending',
+    });
+    stripe.pay(started.checkoutSessionId);
+    await confirm();
+    await confirm();
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    expect(
+      await inTenant(tenant, (ctx) => checkoutOrder(ctx, started.checkoutSessionId)),
+    ).toMatchObject({
+      id: started.orderId,
+      status: 'paid',
+      buyer: BUYER,
+    });
+    expect(emittedNames().filter((name) => name === orderPaid.name)).toHaveLength(1);
+    // Another platform, or a session that is no order's, finds nothing.
+    expect(
+      await inTenant(randomUUID(), (ctx) => checkoutOrder(ctx, started.checkoutSessionId)),
+    ).toBeNull();
+    expect(await inTenant(tenant, (ctx) => checkoutOrder(ctx, 'cs_unknown'))).toBeNull();
+    await inTenant(tenant, (ctx) => confirmCheckout(ctx, deps, bus, 'cs_unknown'));
+  });
+
+  it('confirms a checkout once when the buyer’s return and Stripe’s event come at the same time', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    stripe.pay(started.checkoutSessionId);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    // The first confirmation stays open (not committed) while the second one starts.
+    const first = inTenant(tenant, async (ctx) => {
+      await confirmCheckout(ctx, deps, bus, started.checkoutSessionId);
+      await held;
+    });
+    await vi.waitFor(() => expect(emittedNames()).toContain(orderPaid.name));
+    const second = deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await Promise.all([first, second]);
+
+    expect(emittedNames().filter((name) => name === orderPaid.name)).toHaveLength(1);
+    expect(await inTenant(tenant, (ctx) => ctx.em.count(PaymentCharge, {}))).toBe(1);
   });
 
   it('takes installments by card, ending the plan after the last one', async () => {
