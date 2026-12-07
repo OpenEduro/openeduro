@@ -2,6 +2,9 @@ packages:
   - apps/*
   - modules/*
   - packages/*
+# Supply chain: a package version is installed only once it is a day old (pnpm's own default, stated here so it is
+# strict: a younger version needs an explicit entry below instead of being added to it silently).
+minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@playwright/test@1.65.2'
   - globals@17.15.0
