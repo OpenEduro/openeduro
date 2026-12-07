@@ -52,13 +52,7 @@ export default async function LessonContentPage({ params }: { params: Params }) 
   const { lesson, content } = await loadLesson(courseId, lessonId);
   return (
     <LessonContentEditor
-      lesson={{
-        id: lesson.id,
-        courseId: lesson.courseId,
-        title: lesson.title,
-        courseTitle: lesson.courseTitle,
-        moduleTitle: lesson.moduleTitle,
-      }}
+      lesson={{ id: lesson.id, courseId: lesson.courseId, title: lesson.title }}
       revision={content.revision}
       savedAt={content.savedAt?.toISOString() ?? null}
       data={content.document ? editorSafeData(content.document as unknown as BuilderData) : EMPTY}

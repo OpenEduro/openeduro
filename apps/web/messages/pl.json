@@ -881,7 +881,6 @@
       "deleted": "Usunięto lekcję."
     },
     "content": {
-      "context": "{course} · {module} · Treść lekcji",
       "saved": "Zapisano {when}",
       "saving": "Zapisywanie…",
       "autosave": "Zmiany zapisują się same",

@@ -881,7 +881,6 @@
       "deleted": "Lesson deleted."
     },
     "content": {
-      "context": "{course} · {module} · Lesson content",
       "saved": "Saved {when}",
       "saving": "Saving…",
       "autosave": "Changes save automatically",

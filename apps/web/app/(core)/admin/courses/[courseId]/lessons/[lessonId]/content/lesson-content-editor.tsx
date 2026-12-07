@@ -136,7 +136,7 @@ function TopBar({ autosave, closePath }: { autosave: Autosave<BuilderData>; clos
 }
 
 export interface LessonContentEditorProps {
-  lesson: { id: string; courseId: string; title: string; courseTitle: string; moduleTitle: string };
+  lesson: { id: string; courseId: string; title: string };
   /** The content's revision the editor loaded; a save from an older one is refused. */
   revision: number;
   /** When the content was saved last, or null before its first save. */
@@ -149,7 +149,6 @@ export interface LessonContentEditorProps {
  * uploaded as the lesson's own (`lesson-image`, shown through `/learn/media/<lesson>`), X back to the lesson editor.
  */
 export function LessonContentEditor({ lesson, revision, savedAt, data }: LessonContentEditorProps) {
-  const t = useTranslations('web.courses.content');
   const lessonId = lesson.id;
   const initialSavedAt = useMemo(() => (savedAt ? new Date(savedAt) : null), [savedAt]);
   const save = useCallback(
@@ -199,7 +198,6 @@ export function LessonContentEditor({ lesson, revision, savedAt, data }: LessonC
       variant="lesson"
       data={data}
       title={lesson.title}
-      path={t('context', { course: lesson.courseTitle, module: lesson.moduleTitle })}
       metadata={metadata}
       images={images}
       onChange={autosave.change}
