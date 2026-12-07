@@ -12,7 +12,15 @@ import { Alert, Badge, Button, cn, EmptyState, Select, useSnackbar } from '@open
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useOptimistic, useRef, useState, useTransition, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type MouseEvent,
+} from 'react';
 import { pageCount } from '../../../../../../lib/course-forms';
 import {
   DOCUMENTS_PAGE_SIZE,
@@ -85,6 +93,11 @@ export function DocumentsList({
   // The status asked for, until the address has it: the filter does not snap back while the list reads.
   const [shownStatus, showStatus] = useOptimistic(status);
   const filterRef = useRef<HTMLSelectElement>(null);
+  // The address last asked for: a change made while another is on its way builds on it, not on the older address.
+  const asked = useRef(query);
+  useEffect(() => {
+    asked.current = query;
+  }, [query]);
 
   // In a transition: a later change replaces an earlier one still on its way, and the last one asked for wins.
   const show = (changes: Record<string, string | null>) =>
@@ -92,7 +105,8 @@ export function DocumentsList({
       if ('documents' in changes) {
         showStatus(DOCUMENT_STATUSES.find((each) => each === changes.documents) ?? null);
       }
-      const search = withParams(new URLSearchParams(query), changes);
+      const search = withParams(new URLSearchParams(asked.current), changes);
+      asked.current = search.slice(1);
       router.replace(`${PAYMENT_SETTINGS_PATH}${search}#documents`, { scroll: false });
     });
 
