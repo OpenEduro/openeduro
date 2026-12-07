@@ -1,19 +1,20 @@
 import { Button, Select } from '@openeduro/ui';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import {
   quarterParam,
-  salesRecordHref,
   type Quarter,
   type SalesRecordView,
 } from '../../../../../../lib/invoicing-forms';
+import { formatMoney } from '../../../../../../lib/price-forms';
+import { SalesRecordDownload } from './csv-download';
 
 /** The quarter picker keeps the documents list's filter and page. */
 const KEPT_PARAMS = ['documents', 'documentsPage'] as const;
 
 /**
  * "Ewidencja sprzedaży" of a seller outside VAT registration (PLAN 3 invoicing, ADR 0033): the picked quarter's
- * revenue day by day, per currency, with the running total, and its CSV. No revenue-limit warning (developer's
- * decision). The picker is a plain GET form: the quarter lives in the address.
+ * revenue day by day, per currency, with the running total, and its CSV (saved without leaving the page). No
+ * revenue-limit warning (developer's decision). The picker is a plain GET form: the quarter lives in the address.
  */
 export async function SalesRecord({
   record,
@@ -27,9 +28,9 @@ export async function SalesRecord({
 }) {
   const t = await getTranslations('web.settings.invoicing.record');
   const format = await getFormatter();
+  const locale = await getLocale();
   const picked = { year: record.year, quarter: record.quarter };
-  const money = (minor: number, currency: string) =>
-    format.number(minor / 100, { style: 'currency', currency });
+  const money = (minor: number, currency: string) => formatMoney(minor, currency, locale);
   // Calendar days of the platform, shown as they are (no time zone shift).
   const day = (date: string) =>
     format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: 'long', timeZone: 'UTC' });
@@ -64,11 +65,7 @@ export async function SalesRecord({
             {t('show')}
           </Button>
         </form>
-        <Button asChild variant="outline">
-          <a href={salesRecordHref(picked)} download>
-            {t('download')}
-          </a>
-        </Button>
+        <SalesRecordDownload quarter={picked} />
       </div>
       {record.currencies.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-text-secondary">

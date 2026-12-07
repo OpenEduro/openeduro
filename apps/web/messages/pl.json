@@ -834,7 +834,8 @@
           "required": "To pole jest wymagane.",
           "date": "Wpisz datę w formacie RRRR-MM-DD.",
           "beforeFrom": "Ta data jest przed datą początku.",
-          "tooLong": "Najwyżej {max} dni naraz."
+          "tooLong": "Najwyżej {max} dni naraz.",
+          "tooManyOrders": "Jeden plik mieści najwyżej {max, number} opłaconych zamówień, a w tym okresie jest ich więcej. Wybierz krótszy okres."
         }
       },
       "record": {
@@ -856,6 +857,13 @@
           "amount": "Przychód dnia",
           "total": "Narastająco"
         }
+      },
+      "download": {
+        "started": "Pobieranie rozpoczęte.",
+        "invalid": "Nie udało się pobrać pliku: sprawdź daty i spróbuj ponownie.",
+        "forbidden": "Pliki CSV pobierają tylko właściciel i administratorzy platformy.",
+        "notAvailable": "Ewidencję sprzedaży prowadzi tylko działalność nierejestrowana. Sprawdź dane do faktur.",
+        "unexpected": "Nie udało się pobrać pliku. Spróbuj ponownie."
       }
     }
   },

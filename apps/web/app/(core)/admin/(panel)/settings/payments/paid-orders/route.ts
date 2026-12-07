@@ -10,7 +10,8 @@ import { managedPlatform } from '../../../../../../../lib/platform';
  * "Eksport CSV" of the settings "Płatności i faktury" (PLAN 3 invoicing, ADR 0033): the paid orders of a period
  * (`?from=YYYY-MM-DD&to=YYYY-MM-DD`, at most 366 days, PAID_ORDERS_RANGE_SCHEMA) with their billing data and
  * documents, for owners and admins. The headers are the invoicing module's `csv.<column>` messages in the creator's
- * language; cells a spreadsheet would run as formulas are written as text (`paidOrdersCsv`).
+ * language; cells a spreadsheet would run as formulas are written as text (`paidOrdersCsv`). A period with more paid
+ * orders than one file takes is refused with 422 and `{ error: 'too-many-orders', max }`, which the form shows.
  */
 export async function GET(request: Request): Promise<Response> {
   const tenantId = await managedPlatform();
@@ -29,8 +30,14 @@ export async function GET(request: Request): Promise<Response> {
     const result = await withTenant(await getOrm(), tenantId, (em) =>
       paidOrdersCsv({ em, tenantId }, range.data, { headers }),
     );
-    // More paid orders than one file takes (PAID_ORDERS_CSV_MAX_ROWS): the creator picks a shorter period.
-    if (result.status !== 'ready') return new Response(null, { status: 422 });
+    // More paid orders than one file takes (PAID_ORDERS_CSV_MAX_ROWS): the form asks for a shorter period, naming
+    // the most one file takes.
+    if (result.status !== 'ready') {
+      return Response.json(
+        { error: result.status, max: result.max },
+        { status: 422, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     const filename = csvFilename('paid-orders', range.data.from, range.data.to);
     return new Response(result.csv, {
       headers: {

@@ -834,7 +834,8 @@
           "required": "This field is required.",
           "date": "Enter the date as YYYY-MM-DD.",
           "beforeFrom": "This date is before the start date.",
-          "tooLong": "At most {max} days at a time."
+          "tooLong": "At most {max} days at a time.",
+          "tooManyOrders": "One file holds at most {max, number} paid orders, and this period has more. Pick a shorter period."
         }
       },
       "record": {
@@ -856,6 +857,13 @@
           "amount": "Day's revenue",
           "total": "Running total"
         }
+      },
+      "download": {
+        "started": "Download started.",
+        "invalid": "The file could not be downloaded: check the dates and try again.",
+        "forbidden": "Only the platform's owner and admins can download CSV files.",
+        "notAvailable": "Only unregistered activity keeps a sales record. Check the invoice details.",
+        "unexpected": "The file could not be downloaded. Try again."
       }
     }
   },

@@ -362,7 +362,7 @@ export interface RangeValues {
   from: string;
   to: string;
 }
-export type RangeErrorKey = 'required' | 'date' | 'beforeFrom' | 'tooLong';
+export type RangeErrorKey = 'required' | 'date' | 'beforeFrom' | 'tooLong' | 'tooManyOrders';
 export type RangeErrors = Partial<
   Record<keyof RangeValues, { key: RangeErrorKey; values?: Record<string, number> }>
 >;
@@ -407,6 +407,44 @@ export function paidOrdersHref({ from, to }: RangeValues): string {
 /** A download's file name of letters, digits and dashes only, whatever the parts hold. */
 export function csvFilename(...parts: string[]): string {
   return `${parts.map((part) => part.toLowerCase().replace(/[^a-z0-9-]/g, '')).join('-')}.csv`;
+}
+
+/** What the CSV routes answer when they refuse a period: more paid orders than one file takes. */
+export const TOO_MANY_ORDERS = 'too-many-orders';
+
+/** The file name the route gave (`Content-Disposition`), if it is one `csvFilename` makes; `fallback` otherwise. */
+export function csvDownloadName(disposition: string | null, fallback: string): string {
+  const name = /filename="([^"]*)"/.exec(disposition ?? '')?.[1] ?? '';
+  return /^[a-z0-9-]+\.csv$/.test(name) ? name : fallback;
+}
+
+export type CsvNotice = 'invalid' | 'forbidden' | 'notAvailable' | 'unexpected';
+export type CsvFailure =
+  | {
+      kind: 'field';
+      field: keyof RangeValues;
+      error: { key: 'tooManyOrders'; values: { max: number } };
+    }
+  | { kind: 'notice'; notice: CsvNotice };
+
+const CSV_NOTICES: Readonly<Record<number, CsvNotice>> = {
+  400: 'invalid',
+  403: 'forbidden',
+  404: 'notAvailable',
+};
+
+/**
+ * Why a CSV route sent no file, as its form shows it: a period with more paid orders than one file takes under its end
+ * date (with the most it takes), anything else above the form.
+ */
+export function csvFailure(status: number, body: unknown): CsvFailure {
+  if (status === 422 && typeof body === 'object' && body !== null) {
+    const { error, max } = body as { error?: unknown; max?: unknown };
+    if (error === TOO_MANY_ORDERS && typeof max === 'number') {
+      return { kind: 'field', field: 'to', error: { key: 'tooManyOrders', values: { max } } };
+    }
+  }
+  return { kind: 'notice', notice: CSV_NOTICES[status] ?? 'unexpected' };
 }
 
 /* --------------------------------------------------------------------------------------- sales record */
