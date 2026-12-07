@@ -7,6 +7,8 @@ import {
   connectionErrors,
   connectionFailure,
   connectionPayload,
+  csvDownloadName,
+  csvFailure,
   csvFilename,
   documentLink,
   documentRetry,
@@ -24,10 +26,12 @@ import {
   rangeErrors,
   rateFailure,
   recentQuarters,
+  retryFailure,
   salesRecordHref,
   vatRateErrors,
   vatRatePayload,
   withParams,
+  withProvider,
   type InvoiceDataValues,
 } from './invoicing-forms';
 
@@ -82,6 +86,27 @@ describe('connection form ("Program do faktur")', () => {
     expect(connectionErrors(values, { provider: 'infakt' })).toEqual({
       apiToken: { key: 'required' },
     });
+  });
+
+  it('forgets the keys typed for another service when the service changes', () => {
+    const typed = {
+      ...emptyConnection(),
+      provider: 'wfirma' as const,
+      companyId: '4711',
+      accessKey: 'access-key-1',
+      secretKey: 'secret-key-1',
+      appKey: 'app-key-123',
+      prefix: 'akademia-anny',
+    };
+    expect(withProvider(typed, 'fakturownia')).toEqual({
+      ...typed,
+      provider: 'fakturownia',
+      accessKey: '',
+      secretKey: '',
+      appKey: '',
+    });
+    // The same service again keeps what was typed.
+    expect(withProvider(typed, 'wfirma')).toEqual(typed);
   });
 
   it('sends only the chosen service’s fields, in the module’s shape', () => {
@@ -275,10 +300,28 @@ describe('documents list ("Dokumenty")', () => {
   });
 
   it('offers "Ponów" for a failed document, or for an issued one the service did not e-mail', () => {
-    expect(documentRetry({ status: 'failed', emailStatus: null })).toBe('document');
-    expect(documentRetry({ status: 'issued', emailStatus: 'failed' })).toBe('email');
-    expect(documentRetry({ status: 'issued', emailStatus: 'sent' })).toBeNull();
-    expect(documentRetry({ status: 'pending', emailStatus: null })).toBeNull();
+    expect(documentRetry({ status: 'failed', emailStatus: null, errorCode: 'rejected' })).toBe(
+      'document',
+    );
+    expect(documentRetry({ status: 'issued', emailStatus: 'failed', errorCode: null })).toBe(
+      'email',
+    );
+    expect(documentRetry({ status: 'issued', emailStatus: 'sent', errorCode: null })).toBeNull();
+    expect(documentRetry({ status: 'pending', emailStatus: null, errorCode: null })).toBeNull();
+  });
+
+  it('asks the creator to check in the service first when it may have created the document', () => {
+    expect(documentRetry({ status: 'failed', emailStatus: null, errorCode: 'unconfirmed' })).toBe(
+      'confirm',
+    );
+  });
+
+  it('shows the module’s refusal of "Ponów", the confirmation it asks for included', () => {
+    expect(retryFailure(refusal('not-found'))).toBe('not-found');
+    expect(retryFailure(refusal('not-retryable'))).toBe('not-retryable');
+    expect(retryFailure(refusal('confirmation-required'))).toBe('confirmation-required');
+    expect(retryFailure(refusal('rate-in-use'))).toBe('unexpected');
+    expect(retryFailure(new Error('database down'))).toBe('unexpected');
   });
 
   it('links only to web pages of the service', () => {
@@ -347,6 +390,32 @@ describe('CSV of paid orders ("Eksport CSV")', () => {
       'paid-orders-2026-11-01-2026-11-30.csv',
     );
     expect(csvFilename('sales-record', '2026"; x=1', '../q4')).toBe('sales-record-2026x1-q4.csv');
+  });
+});
+
+describe('CSV downloads', () => {
+  it('names the file as the route does', () => {
+    expect(
+      csvDownloadName('attachment; filename="paid-orders-2026-12-01-2026-12-07.csv"', 'x.csv'),
+    ).toBe('paid-orders-2026-12-01-2026-12-07.csv');
+    expect(csvDownloadName(null, 'sales-record.csv')).toBe('sales-record.csv');
+    expect(csvDownloadName('attachment; filename="../evil.csv"', 'x.csv')).toBe('x.csv');
+  });
+
+  it('shows a period with too many paid orders under its end date, with the most the file takes', () => {
+    expect(csvFailure(422, { error: 'too-many-orders', max: 10_000 })).toEqual({
+      kind: 'field',
+      field: 'to',
+      error: { key: 'tooManyOrders', values: { max: 10_000 } },
+    });
+  });
+
+  it('shows the route’s other refusals above the form', () => {
+    expect(csvFailure(400, null)).toEqual({ kind: 'notice', notice: 'invalid' });
+    expect(csvFailure(403, null)).toEqual({ kind: 'notice', notice: 'forbidden' });
+    expect(csvFailure(404, null)).toEqual({ kind: 'notice', notice: 'notAvailable' });
+    expect(csvFailure(422, { error: 'other' })).toEqual({ kind: 'notice', notice: 'unexpected' });
+    expect(csvFailure(500, null)).toEqual({ kind: 'notice', notice: 'unexpected' });
   });
 });
 
