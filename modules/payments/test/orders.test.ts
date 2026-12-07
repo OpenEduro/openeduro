@@ -609,10 +609,45 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       status: 'partially-refunded',
       refunded: 16_568,
     });
-    expect(emittedNames()).not.toContain(orderRefunded.name);
+    // ADR 0033: invoicing corrects the invoice by what was refunded, so a partial refund is announced too.
+    expect(bus.emitted).toContainEqual({
+      name: orderRefunded.name,
+      payload: { orderId: started.orderId },
+    });
     expect(await purchased(tenant, started.orderId)).toEqual([
       { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
+  });
+
+  it('announces every refund of an order, in part or whole, from the dashboard too (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const { orderId, paid } = await paidOrder(tenant, courseId);
+    const refundedEvents = () =>
+      bus.emitted.filter(({ name }) => name === orderRefunded.name).map(({ payload }) => payload);
+
+    // A part of the payment refunded in Stripe's dashboard.
+    const charge = stripe.refundCharge(paid.paymentIntentId ?? '', 10_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      status: 'partially-refunded',
+      refunded: 10_000,
+    });
+    expect(refundedEvents()).toEqual([{ orderId }]);
+
+    // Stripe tells again without a new refund: nothing more to announce.
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(refundedEvents()).toEqual([{ orderId }]);
+
+    // Another part, then the rest: each is announced; the whole refund as before.
+    stripe.refundCharge(paid.paymentIntentId ?? '', 20_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    stripe.refundCharge(paid.paymentIntentId ?? '');
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      status: 'refunded',
+      refunded: 49_700,
+    });
+    expect(refundedEvents()).toEqual([{ orderId }, { orderId }, { orderId }]);
   });
 
   it('cancels the platform’s installment plans when its deletion is scheduled', async () => {
