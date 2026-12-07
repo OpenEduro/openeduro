@@ -254,6 +254,14 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
     { orderBy: { position: 'asc' } },
   );
   return {
+    ...detailOf(order),
+    items: items.map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
+  };
+}
+
+/** An order's detail without its items. */
+function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
+  return {
     id: order.id,
     number: order.number,
     status: statusOf(order.status),
@@ -263,7 +271,6 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
     installments: order.installments,
     paidInstallments: order.paidInstallments,
     buyer: { userId: order.buyerUserId, email: order.buyerEmail, name: order.buyerName },
-    items: items.map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
     paidAt: order.paidAt ?? null,
     createdAt: order.createdAt,
   };
@@ -361,6 +368,33 @@ export async function salesCounts(
     orders.set(key, (orders.get(key) ?? new Set()).add(item.order.id));
   }
   return refs.map(({ kind, refId }) => orders.get(`${kind}:${refId}`)?.size ?? 0);
+}
+
+/**
+ * The orders paid in a period (`from` included, `to` not), by when they were paid, with their items: whatever happened
+ * to them since (refunded in part or whole, a plan given up). For invoicing's sales record and CSV (ADR 0033).
+ */
+export async function paidOrders(
+  { em }: TenantContext,
+  { from, to }: { from: Date; to: Date },
+): Promise<OrderDetail[]> {
+  const orders = await em.find(
+    PaymentOrder,
+    { paidAt: { $gte: from, $lt: to } },
+    { orderBy: { paidAt: 'asc', number: 'asc' } },
+  );
+  if (orders.length === 0) return [];
+  const items = await em.find(
+    PaymentOrderItem,
+    { order: { $in: orders.map((order) => order.id) } },
+    { orderBy: { position: 'asc' } },
+  );
+  return orders.map((order) => ({
+    ...detailOf(order),
+    items: items
+      .filter((item) => item.order.id === order.id)
+      .map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
+  }));
 }
 
 /** An order in the platform's data export (ADR 0015): the order, its items and Stripe's payments for it. */
