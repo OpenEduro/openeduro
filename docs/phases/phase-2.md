@@ -219,3 +219,49 @@ What was actually built in Phase 2 (`docs/PLAN.md`). One entry per finished item
   - 2.3c: lesson content in the builder, rendered under "O lekcji"; the "Pierwszy kurs" onboarding step.
   - A lookup of a course by its address in the courses module (the student pages page through the list); `lastActivityAt` in `studentCourses`; progress and comments of deleted lessons are left behind; the creator's student list refreshes a student's completion at their next step.
   - After merging: run `pnpm db:migrate` (new tables).
+
+## 2026-12-07 — 2.3c Lesson content and onboarding
+
+- **Item:** 2.3c (ADR 0031). Developer's decisions while planning: lessons share the page builder and `@openeduro/page-document` with pages (after weighing a copy of the builder); all plan recommendations approved (content live on save with autosave and a revision conflict, a full-screen editor, all blocks, publishing refused while a text lesson is empty, private lesson images behind an access check, content under "O lekcji", onboarding with a video or an empty course).
+- **Change:** PR (this branch, `feat/2.3c-lesson-content`).
+- **Built:**
+  - `@openeduro/courses`: lesson content (columns `content`, `content_css`, `content_revision`, `content_saved_at`) and table `course_lesson_image` (migration `Migration20261207080949LessonContent`); `saveLessonContent` (revision, the lessons' block list, headings from h2, search engine root fields dropped, CSS compiled at save), `getLessonContent`, `attachLessonImage`, `isLessonImage`; publishing refuses `empty-text-lessons` (a lesson has content once a block shows something); copy, export and deletion carry content and images; media changes lock the platform's media before a lesson; `freeCourseSlug` (one at a time per platform); the module's first messages (PL, EN).
+  - `@openeduro/files`: purpose `lesson-image`, never served by `/media`.
+  - `@openeduro/app`: `createFirstCourse`, `lessonImageUrl` (signed for 5 minutes).
+  - `apps/web`:
+    - the builder's opt-in `variant: 'page' | 'lesson'` (root fields, `div.oe-page`, headings, block list, wording, heading outline; pages unchanged);
+    - the full-screen content editor `/admin/courses/<id>/lessons/<id>/content` (autosave by revision, the conflict dialog, flush on leaving, "Wyjść bez zapisu?" after a refusal, the lesson's own images);
+    - the "Treść" card in the lesson editor;
+    - the publish refusal with links to the lessons to fill;
+    - "O lekcji" on the student's lesson page (contained, the header above it, heading sizes below the title);
+    - `/learn/media/<lesson>/<file>`;
+    - the onboarding step "Pierwszy kurs" after "Płatności", with "Otwórz kurs" on "Gotowe".
+  - ADR 0031; PLAN 2.3c ticked.
+- **Tests:**
+  - `modules/courses/test` (content, the document check, revisions, images, publishing, copy, export, deletion races, the course address), `modules/files/test` (the purpose stays off `/media`), `packages/app/test` (first course incl. two at once, lesson image access per viewer and isolation), `apps/web` unit tests (builder variant, outline, wording, course forms, onboarding forms, autosave choices). Written first and seen failing.
+  - E2E: `e2e/lesson-content.spec.ts` (refusal, editor, images, autosave, conflict, Back, student view, image access, axe); `e2e/learning.spec.ts` gives its text lessons content first; `e2e/fresh-install/onboarding.spec.ts` (the step skipped with its errors, a video course created from a second tab and opened). The phase's "Done when" stays with `e2e/media.spec.ts` (2.3b).
+  - Manual: `docs/test-cases/2.3c-lesson-content.md` TC-2.3c-01 … 10.
+- **Review** (`security-reviewer`, `typescript-reviewer`, `react-reviewer`):
+  - Fixed:
+    - two first courses at once failed on the same address;
+    - attaching an image while its lesson was deleted could deadlock or leave the image ownerless;
+    - an empty container passed as content;
+    - the conflict dialog's X did nothing;
+    - the "saved ago" text differed between server and browser;
+    - changes were lost on Back or typing during the close;
+    - saves were not announced;
+    - page wording and h1 checks showed in the lesson editor;
+    - the content's headings were larger than the lesson title;
+    - focus rings were clipped;
+    - the publish refusal named lessons twice;
+    - the onboarding step after creating its course.
+  - Left: see follow-ups.
+- **Deviations:**
+  - The mockup's "Treść lekcji" field (20,000 characters) is the full-screen builder instead (PLAN). The onboarding step offers only "Kurs wideo" and "Pusty kurs".
+  - "Edytuj treść" does not warn about unsaved changes in the lesson form: the form has no such guard yet.
+- **Follow-ups:**
+  - Rate limits for `/learn/media` and the content autosave (the public `/media` has none either).
+  - A job that removes uploads never completed (all purposes).
+  - Publishing reads whole documents to find empty text lessons; a later save can empty a text lesson of a published course again.
+  - The style panel shows the base heading size (32px) for lessons; the pages editor could use the shared `lib/builder-autosave.ts`.
+  - After merging: run `pnpm db:migrate` (new columns and table) and restart the worker and web (new file purpose).
