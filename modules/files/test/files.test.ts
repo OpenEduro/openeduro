@@ -340,6 +340,78 @@ describe('files (ADR 0025)', () => {
     });
   });
 
+  it('uploads a downloadable product in parts however small, and hands it out only through a short-lived link (PLAN 3)', async () => {
+    const anna = newTenant();
+    const body = new TextEncoder().encode('PK epub');
+
+    const product = await inTenant(anna, async (ctx) => {
+      const plan = await startUpload(ctx, storage, usage, {
+        purpose: 'product',
+        name: 'Poradnik.epub',
+        size: body.length,
+      });
+      // No link for a single upload: a product arrives only in parts.
+      expect(plan).toEqual({ fileId: plan.fileId, method: 'multipart' });
+      await expect(completeUpload(ctx, storage, plan.fileId)).rejects.toMatchObject({
+        code: 'not-uploaded',
+      });
+      const one = await send(
+        await signUploadPart(ctx, storage, plan.fileId, { partNumber: 1, size: body.length }),
+        body,
+      );
+      const completed = await completeUpload(ctx, storage, plan.fileId, [
+        { partNumber: 1, etag: one.headers.get('etag') ?? '' },
+      ]);
+      if (!completed.ok) throw new FileError(completed.code);
+      return completed.file;
+    });
+
+    expect(product).toMatchObject({
+      purpose: 'product',
+      name: 'Poradnik.epub',
+      contentType: 'application/epub+zip',
+      status: 'ready',
+    });
+    await inTenant(anna, async (ctx) => {
+      await expect(requireReadyFile(ctx, product.id, 'product')).resolves.toMatchObject({
+        id: product.id,
+      });
+      await expect(requireReadyFile(ctx, product.id, 'attachment')).rejects.toMatchObject({
+        code: 'not-found',
+      });
+      // Never public: only page images are served under /media.
+      expect(await openImage(ctx, storage, product.id)).toBeNull();
+      expect(await readyImages(ctx, [product.id])).toEqual([]);
+    });
+    const url = await inTenant(anna, (ctx) => fileUrl(ctx, storage, product.id));
+    expect(new URL(url).searchParams.get('X-Amz-Expires')).toBe('900');
+    const download = await fetch(url);
+    expect(download.headers.get('content-disposition')).toContain("UTF-8''Poradnik.epub");
+    expect(download.headers.get('content-type')).toBe('application/epub+zip');
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(body);
+  });
+
+  it('refuses a product of another type or above 2 GB, and asks the usage gate for its bytes', async () => {
+    const anna = newTenant();
+    const GB = 1024 * 1024 * 1024;
+    await inTenant(anna, async (ctx) => {
+      const start = (name: string, size: number, gate = usage) =>
+        startUpload(ctx, storage, gate, { purpose: 'product', name, size });
+
+      await expect(start('karta.docx', 10)).rejects.toMatchObject({ code: 'invalid-type' });
+      await expect(start('lekcja.mp4', 10)).rejects.toMatchObject({ code: 'invalid-type' });
+      await expect(start('kurs.zip', 2 * GB + 1)).rejects.toMatchObject({ code: 'too-large' });
+      await expect(
+        start('kurs.zip', 2 * GB, refusingUsageGate({ used: 0, limit: 1 })),
+      ).rejects.toMatchObject({ kind: 'file', amount: 2 * GB });
+      expect(await ctx.em.count(StoredFile, {})).toBe(0);
+
+      const largest = await start('kurs.zip', 2 * GB);
+      expect(largest.method).toBe('multipart');
+      await abortUpload(ctx, storage, largest.fileId);
+    });
+  });
+
   it('checks a logo: a PNG or a safe SVG of at least 256×256 px, keeping its size', async () => {
     const anna = newTenant();
 

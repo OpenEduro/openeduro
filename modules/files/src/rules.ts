@@ -1,8 +1,8 @@
 /**
- * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0025). Browser-safe:
- * the screens check a file before sending it, and the module checks it again.
+ * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0025; products, PLAN 3).
+ * Browser-safe: the screens check a file before sending it, and the module checks it again.
  */
-export const FILE_PURPOSES = ['attachment', 'audio', 'image', 'logo', 'video'] as const;
+export const FILE_PURPOSES = ['attachment', 'audio', 'image', 'logo', 'product', 'video'] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 export const FILE_STATUSES = ['pending', 'ready', 'discarded'] as const;
@@ -40,6 +40,17 @@ export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
     multipart: false,
   },
   logo: { types: { png: 'image/png', svg: 'image/svg+xml' }, maxBytes: 2 * MB, multipart: false },
+  // A downloadable product's file (PLAN 3): never public, downloaded only through a signed, short-lived link.
+  product: {
+    types: {
+      pdf: 'application/pdf',
+      epub: 'application/epub+zip',
+      zip: 'application/zip',
+      mp3: 'audio/mpeg',
+    },
+    maxBytes: 2 * 1024 * MB,
+    multipart: true,
+  },
   // Played from storage without adaptive bitrate (ADR 0007): only formats browsers play.
   video: {
     types: { mp4: 'video/mp4', webm: 'video/webm' },
