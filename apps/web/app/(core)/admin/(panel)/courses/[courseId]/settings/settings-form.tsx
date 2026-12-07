@@ -1,6 +1,6 @@
 'use client';
 
-import { COURSE_ACCESSES, COURSE_VISIBILITIES } from '@openeduro/courses/rules';
+import { COURSE_ACCESSES, COURSE_CURRENCIES, COURSE_VISIBILITIES } from '@openeduro/courses/rules';
 import {
   Alert,
   Button,
@@ -10,6 +10,7 @@ import {
   CardTitle,
   FormField,
   Input,
+  Link,
   RadioCards,
   SaveBar,
   Select,
@@ -24,18 +25,24 @@ import {
   type CourseSettingsValues,
   type FieldErrors,
 } from '../../../../../../../lib/course-forms';
+import { coursePriceErrors, type CoursePriceValues } from '../../../../../../../lib/price-forms';
 import { RequiredLabel } from '../../../../../(auth)/form-kit';
 import { saveCourseSettingsAction } from '../../actions';
 import { useCourseErrorText, withoutField } from '../../form-errors';
 
-type Settings = CourseSettingsValues;
+type Settings = CourseSettingsValues & CoursePriceValues;
+
+const settingsErrors = (values: Settings): FieldErrors => ({
+  ...courseSettingsErrors(values),
+  ...coursePriceErrors(values),
+});
 
 /** Fields whose server refusal goes once the creator changes them. */
 const SERVER_FIELDS = ['slug', 'prerequisiteCourseId'] as const;
 
 /**
- * The form of mockup `CourseSettings`: the address and the visibility (PLAN 2.1) and the access (PLAN 2.3a), saved
- * from the sticky bar.
+ * The form of mockup `CourseSettings`: the address and the visibility (PLAN 2.1), the price (PLAN 3) and the access
+ * (PLAN 2.3a), saved from the sticky bar.
  */
 export function CourseSettingsForm({
   courseId,
@@ -63,12 +70,15 @@ export function CourseSettingsForm({
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const errors: FieldErrors = {
-    ...(submitted ? courseSettingsErrors(values) : {}),
+    ...(submitted ? settingsErrors(values) : {}),
     ...serverErrors,
   };
   const slugError = errorText(errors.slug);
   const daysError = errorText(errors.days);
   const capacityError = errorText(errors.capacity);
+  const priceError = errorText(errors.price);
+  const compareAtError = errorText(errors.compareAt);
+  const installmentsError = errorText(errors.installments);
 
   function change(next: Partial<Settings>) {
     setValues((current) => ({ ...current, ...next }));
@@ -92,7 +102,7 @@ export function CourseSettingsForm({
     setSubmitted(true);
     setNotice(undefined);
     setSaved(false);
-    if (Object.keys(courseSettingsErrors(values)).length > 0) {
+    if (Object.keys(settingsErrors(values)).length > 0) {
       focusFirstInvalid();
       return;
     }
@@ -107,6 +117,9 @@ export function CourseSettingsForm({
         slug: values.slug.trim(),
         days: values.access === 'days' ? values.days.trim() : '',
         capacity: values.capacity.trim(),
+        price: values.price.trim(),
+        compareAt: values.compareAt.trim(),
+        installments: values.installments.trim(),
       };
       setBaseline(next);
       setValues(next);
@@ -176,6 +189,95 @@ export function CourseSettingsForm({
               className="sm:grid-cols-3"
             />
           </fieldset>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('price.section')}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+            <FormField
+              id="price"
+              label={t('price.amount')}
+              hint={priceError ? undefined : t('price.amountHint')}
+              error={priceError}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={values.price}
+                  onChange={(event) => change({ price: event.target.value })}
+                />
+              )}
+            </FormField>
+            <FormField
+              id="price-currency"
+              label={<RequiredLabel>{t('price.currency')}</RequiredLabel>}
+            >
+              {(field) => (
+                <Select
+                  {...field}
+                  value={values.currency}
+                  onChange={(event) => {
+                    const chosen = COURSE_CURRENCIES.find((code) => code === event.target.value);
+                    if (chosen) change({ currency: chosen });
+                  }}
+                >
+                  {COURSE_CURRENCIES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="price-compare-at"
+              label={t('price.compareAt')}
+              hint={compareAtError ? undefined : t('price.compareAtHint')}
+              error={compareAtError}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={values.compareAt}
+                  onChange={(event) => change({ compareAt: event.target.value })}
+                />
+              )}
+            </FormField>
+            <FormField
+              id="price-installments"
+              label={t('price.installments')}
+              hint={installmentsError ? undefined : t('price.installmentsHint')}
+              error={installmentsError}
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={values.installments}
+                  onChange={(event) => change({ installments: event.target.value })}
+                />
+              )}
+            </FormField>
+          </div>
+          <p className="text-sm text-text-secondary">
+            {t.rich('price.payments', {
+              link: (chunks) => (
+                <Link href="/admin/settings/payments" className="underline underline-offset-2">
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
         </CardContent>
       </Card>
       <Card>

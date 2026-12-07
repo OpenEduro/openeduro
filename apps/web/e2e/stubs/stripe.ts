@@ -1,0 +1,508 @@
+// Stripe's API for e2e (ADR 0030): the subset the payments module asks of Stripe (Connect accounts and their onboarding
+// links, checkout sessions, subscriptions for installments, invoices, refunds, events and charges), in memory behind a
+// small HTTP server that the app reaches through STRIPE_API_URL. Playwright starts it (playwright.config.ts) and waits
+// for /health. Stripe.js cannot run offline, so the e2e-only paths under /test/ stand in for the browser's side: the
+// onboarding a creator finishes on Stripe, and a student paying a checkout. Like Stripe, the stub sends its events to
+// the app's Connect webhook, signed with STRIPE_WEBHOOK_SECRET. No real key ever reaches it.
+import { randomUUID } from 'node:crypto';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { signStripePayload } from '@openeduro/payments';
+
+const port = Number(process.env.E2E_STRIPE_PORT ?? 3103);
+const origin = `http://localhost:${port}`;
+const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? 'whsec_e2e';
+const METHODS = ['card_payments', 'blik_payments', 'p24_payments'] as const;
+
+interface Account {
+  id: string;
+  tenantId: string | null;
+  complete: boolean;
+  /** Where the app runs, from its onboarding link: its webhook gets the account's events. */
+  appOrigin: string | null;
+}
+
+interface Session {
+  id: string;
+  account: string | null;
+  mode: 'payment' | 'subscription';
+  amountTotal: number;
+  currency: string;
+  customerEmail: string | null;
+  metadata: Record<string, string>;
+  returnUrl: string;
+  clientSecret: string;
+  paymentIntent: string | null;
+  subscription: string | null;
+}
+
+interface Charge {
+  id: string;
+  account: string | null;
+  paymentIntent: string;
+  amount: number;
+  amountRefunded: number;
+  appOrigin: string | null;
+}
+
+interface Subscription {
+  id: string;
+  account: string | null;
+  status: 'active' | 'canceled';
+  startDate: number;
+  latestInvoice: string;
+  cancelAt: number | null;
+  appOrigin: string | null;
+}
+
+interface Invoice {
+  id: string;
+  account: string | null;
+  subscription: string;
+  paymentIntent: string;
+  amountPaid: number;
+}
+
+interface StoredEvent {
+  id: string;
+  type: string;
+  account: string | null;
+  objectId: string;
+  created: number;
+}
+
+const accounts = new Map<string, Account>();
+/** Secret keys of a platform's own keys (no Connect) → their account. */
+const keyAccounts = new Map<string, string>();
+const sessions = new Map<string, Session>();
+const charges = new Map<string, Charge>();
+const subscriptions = new Map<string, Subscription>();
+const invoices = new Map<string, Invoice>();
+const events = new Map<string, StoredEvent>();
+
+const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+const seconds = () => Math.floor(Date.now() / 1000);
+/**
+ * The app's address for webhooks, from a return address: `localhost` with its port, also for a platform's
+ * `<address>.localhost` (Node does not resolve those, and the webhook's route does not depend on the host).
+ */
+const originOf = (url: string): string | null => {
+  if (!URL.canParse(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.hostname.endsWith('.localhost')) parsed.hostname = 'localhost';
+  return parsed.origin;
+};
+
+class Refusal extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+// ---- Stripe's objects as its API describes them (only what the payments module reads, and their `object`).
+
+function accountJson(account: Account) {
+  return {
+    id: account.id,
+    object: 'account',
+    metadata: account.tenantId ? { tenant_id: account.tenantId } : {},
+    details_submitted: account.complete,
+    charges_enabled: account.complete,
+    payouts_enabled: account.complete,
+    requirements: {
+      currently_due: account.complete ? [] : ['individual.id_number'],
+      past_due: [],
+      pending_verification: [],
+      disabled_reason: account.complete ? null : 'requirements.past_due',
+    },
+    capabilities: Object.fromEntries(
+      METHODS.map((name) => [name, account.complete ? 'active' : 'inactive']),
+    ),
+  };
+}
+
+function sessionJson(session: Session) {
+  const paid = session.paymentIntent !== null || session.subscription !== null;
+  return {
+    id: session.id,
+    object: 'checkout.session',
+    ui_mode: 'elements',
+    mode: session.mode,
+    client_secret: session.clientSecret,
+    status: paid ? 'complete' : 'open',
+    payment_status: paid ? 'paid' : 'unpaid',
+    amount_total: session.amountTotal,
+    currency: session.currency,
+    customer_email: session.customerEmail,
+    metadata: session.metadata,
+    return_url: session.returnUrl,
+    payment_intent: session.paymentIntent,
+    subscription: session.subscription,
+  };
+}
+
+const chargeJson = (charge: Charge) => ({
+  id: charge.id,
+  object: 'charge',
+  payment_intent: charge.paymentIntent,
+  amount: charge.amount,
+  amount_refunded: charge.amountRefunded,
+  refunded: charge.amountRefunded >= charge.amount,
+});
+
+const subscriptionJson = (subscription: Subscription) => ({
+  id: subscription.id,
+  object: 'subscription',
+  status: subscription.status,
+  start_date: subscription.startDate,
+  latest_invoice: subscription.latestInvoice,
+  cancel_at: subscription.cancelAt,
+});
+
+const invoiceJson = (invoice: Invoice) => ({
+  id: invoice.id,
+  object: 'invoice',
+  status: 'paid',
+  amount_paid: invoice.amountPaid,
+  parent: {
+    type: 'subscription_details',
+    subscription_details: { subscription: invoice.subscription },
+  },
+  payments: {
+    object: 'list',
+    data: [
+      {
+        id: newId('inpay'),
+        object: 'invoice_payment',
+        status: 'paid',
+        payment: { type: 'payment_intent', payment_intent: invoice.paymentIntent },
+      },
+    ],
+  },
+});
+
+const eventJson = (event: StoredEvent) => ({
+  id: event.id,
+  object: 'event',
+  type: event.type,
+  account: event.account ?? undefined,
+  created: event.created,
+  livemode: false,
+  data: { object: { id: event.objectId } },
+});
+
+// ---- Events, sent to the app's Connect webhook as Stripe sends them.
+
+async function deliver(
+  type: string,
+  objectId: string,
+  account: string | null,
+  appOrigin: string | null,
+): Promise<void> {
+  const event: StoredEvent = { id: newId('evt'), type, account, objectId, created: seconds() };
+  events.set(event.id, event);
+  // Only connected accounts' events go to the installation's webhook; a platform's own keys have their own.
+  if (!appOrigin || !account) return;
+  const body = JSON.stringify(eventJson(event));
+  try {
+    const answer = await fetch(`${appOrigin}/api/webhooks/stripe`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': signStripePayload(body, webhookSecret, seconds()),
+      },
+      body,
+    });
+    if (!answer.ok) console.error(`Stripe stub: the webhook answered ${answer.status} to ${type}`);
+  } catch (error) {
+    console.error(
+      `Stripe stub: ${type} not delivered:`,
+      error instanceof Error ? error.message : 'unknown',
+    );
+  }
+}
+
+// ---- The API.
+
+/** The account a request acts for: the `Stripe-Account` header (Connect), or the account of a platform's own key. */
+function scopeOf(request: IncomingMessage): string | null {
+  const header = request.headers['stripe-account'];
+  if (typeof header === 'string' && header) return header;
+  const key = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  return keyAccounts.get(key) ?? null;
+}
+
+function found<T extends { account: string | null }>(
+  map: Map<string, T>,
+  id: string,
+  scope: string | null,
+): T {
+  const value = map.get(id);
+  // Another account's objects do not exist for this one, as on Stripe.
+  if (!value || value.account !== scope) throw new Refusal(404, `No such object: '${id}'`);
+  return value;
+}
+
+function required(params: URLSearchParams, name: string): string {
+  const value = params.get(name);
+  if (!value) throw new Refusal(400, `Missing required param: ${name}.`);
+  return value;
+}
+
+function createSession(params: URLSearchParams, scope: string | null): Session {
+  const metadata: Record<string, string> = {};
+  for (const [name, value] of params) {
+    const key = /^metadata\[(.+)\]$/.exec(name)?.[1];
+    if (key) metadata[key] = value;
+  }
+  let amountTotal = 0;
+  let currency = '';
+  for (let index = 0; params.has(`line_items[${index}][quantity]`); index += 1) {
+    const item = `line_items[${index}]`;
+    amountTotal +=
+      Number(required(params, `${item}[price_data][unit_amount]`)) *
+      Number(required(params, `${item}[quantity]`));
+    currency = required(params, `${item}[price_data][currency]`);
+  }
+  const mode = required(params, 'mode');
+  if (mode !== 'payment' && mode !== 'subscription') throw new Refusal(400, 'Invalid mode.');
+  if (amountTotal <= 0) throw new Refusal(400, 'Missing required param: line_items.');
+  const id = newId('cs_test');
+  return {
+    id,
+    account: scope,
+    mode,
+    amountTotal,
+    currency,
+    customerEmail: params.get('customer_email'),
+    metadata,
+    returnUrl: required(params, 'return_url'),
+    clientSecret: `${id}_secret_${randomUUID().replaceAll('-', '')}`,
+    paymentIntent: null,
+    subscription: null,
+  };
+}
+
+/** The student paid (e2e only): the payment, or the plan with its first installment, and Stripe's event. */
+async function paySession(session: Session): Promise<void> {
+  if (session.paymentIntent || session.subscription) return;
+  const appOrigin = originOf(session.returnUrl);
+  const paymentIntent = newId('pi');
+  const charge: Charge = {
+    id: newId('ch'),
+    account: session.account,
+    paymentIntent,
+    amount: session.amountTotal,
+    amountRefunded: 0,
+    appOrigin,
+  };
+  charges.set(charge.id, charge);
+  if (session.mode === 'subscription') {
+    const subscription: Subscription = {
+      id: newId('sub'),
+      account: session.account,
+      status: 'active',
+      startDate: seconds(),
+      latestInvoice: newId('in'),
+      cancelAt: null,
+      appOrigin,
+    };
+    subscriptions.set(subscription.id, subscription);
+    invoices.set(subscription.latestInvoice, {
+      id: subscription.latestInvoice,
+      account: session.account,
+      subscription: subscription.id,
+      paymentIntent,
+      amountPaid: session.amountTotal,
+    });
+    session.subscription = subscription.id;
+  } else {
+    session.paymentIntent = paymentIntent;
+  }
+  await deliver('checkout.session.completed', session.id, session.account, appOrigin);
+}
+
+type Answer = { status: number; json: unknown } | { status: 302; location: string };
+
+async function route(request: IncomingMessage, url: URL, body: string): Promise<Answer> {
+  const method = request.method ?? 'GET';
+  const params = method === 'GET' ? url.searchParams : new URLSearchParams(body);
+  const path = url.pathname.split('/').filter(Boolean);
+  const scope = scopeOf(request);
+  const ok = (json: unknown): Answer => ({ status: 200, json });
+  const [first, second, third, fourth] = path;
+
+  // e2e only: the creator finishes Stripe's onboarding, and comes back to the app.
+  if (method === 'GET' && first === 'test' && second === 'onboarding' && third) {
+    const account = accounts.get(third);
+    const back = url.searchParams.get('return') ?? '';
+    if (!account || !URL.canParse(back)) throw new Refusal(404, 'No such onboarding.');
+    account.complete = true;
+    await deliver('account.updated', account.id, account.id, account.appOrigin);
+    return { status: 302, location: back };
+  }
+  // e2e only: the student pays the checkout; the answer is where Stripe.js would go next.
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'checkout' &&
+    third === 'sessions' &&
+    path[4] === 'pay'
+  ) {
+    const session = sessions.get(fourth ?? '');
+    if (!session) throw new Refusal(404, 'No such checkout session.');
+    await paySession(session);
+    return ok({ returnUrl: session.returnUrl.replace('{CHECKOUT_SESSION_ID}', session.id) });
+  }
+
+  if (first !== 'v1') throw new Refusal(404, 'Unrecognized request URL.');
+  const resource = path.slice(1).join('/');
+  const id = path.at(-1) ?? '';
+
+  if (method === 'POST' && resource === 'accounts') {
+    const account: Account = {
+      id: newId('acct'),
+      tenantId: params.get('metadata[tenant_id]'),
+      complete: false,
+      appOrigin: null,
+    };
+    accounts.set(account.id, account);
+    return ok(accountJson(account));
+  }
+  if (method === 'GET' && second === 'accounts' && path.length === 3) {
+    const account = accounts.get(id);
+    if (!account) throw new Refusal(404, `No such account: '${id}'`);
+    return ok(accountJson(account));
+  }
+  if (method === 'GET' && resource === 'account') {
+    // A platform's own test key: its own account, ready to take payments.
+    const key = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+    if (!key.startsWith('sk_test_')) throw new Refusal(401, 'Invalid API Key provided.');
+    let accountId = keyAccounts.get(key);
+    if (!accountId) {
+      accountId = newId('acct');
+      accounts.set(accountId, { id: accountId, tenantId: null, complete: true, appOrigin: null });
+      keyAccounts.set(key, accountId);
+    }
+    return ok(accountJson(accounts.get(accountId) as Account));
+  }
+  if (method === 'POST' && resource === 'account_links') {
+    const account = accounts.get(required(params, 'account'));
+    if (!account) throw new Refusal(404, 'No such account.');
+    const back = required(params, 'return_url');
+    account.appOrigin = originOf(back);
+    return ok({
+      object: 'account_link',
+      url: `${origin}/test/onboarding/${account.id}?return=${encodeURIComponent(back)}`,
+      expires_at: seconds() + 300,
+    });
+  }
+  if (method === 'POST' && resource === 'checkout/sessions') {
+    const session = createSession(params, scope);
+    sessions.set(session.id, session);
+    return ok(sessionJson(session));
+  }
+  if (method === 'GET' && second === 'checkout' && path.length === 4) {
+    return ok(sessionJson(found(sessions, id, scope)));
+  }
+  if (second === 'subscriptions' && path.length === 3) {
+    const subscription = found(subscriptions, id, scope);
+    if (method === 'POST' && params.has('cancel_at')) {
+      subscription.cancelAt = Number(params.get('cancel_at'));
+    }
+    if (method === 'DELETE' && subscription.status !== 'canceled') {
+      subscription.status = 'canceled';
+      await deliver(
+        'customer.subscription.deleted',
+        subscription.id,
+        subscription.account,
+        subscription.appOrigin,
+      );
+    }
+    return ok(subscriptionJson(subscription));
+  }
+  if (method === 'GET' && second === 'invoices' && path.length === 3) {
+    return ok(invoiceJson(found(invoices, id, scope)));
+  }
+  if (method === 'POST' && resource === 'refunds') {
+    const paymentIntent = required(params, 'payment_intent');
+    const charge = [...charges.values()].find(
+      (item) => item.paymentIntent === paymentIntent && item.account === scope,
+    );
+    if (!charge) throw new Refusal(404, `No such payment_intent: '${paymentIntent}'`);
+    if (charge.amountRefunded >= charge.amount) {
+      throw new Refusal(400, `Charge ${charge.id} has already been refunded.`);
+    }
+    charge.amountRefunded = charge.amount;
+    await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
+    return ok({
+      id: newId('re'),
+      object: 'refund',
+      amount: charge.amount,
+      payment_intent: paymentIntent,
+      status: 'succeeded',
+    });
+  }
+  if (method === 'GET' && second === 'events' && path.length === 3) {
+    return ok(eventJson(found(events, id, scope)));
+  }
+  if (method === 'GET' && second === 'charges' && path.length === 3) {
+    return ok(chargeJson(found(charges, id, scope)));
+  }
+  throw new Refusal(404, `Unrecognized request URL (${method}: ${url.pathname}).`);
+}
+
+async function bodyOf(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(Buffer.from(chunk as Uint8Array));
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function send(response: ServerResponse, answer: Answer, cors: boolean): void {
+  const headers: Record<string, string> = cors ? { 'access-control-allow-origin': '*' } : {};
+  if ('location' in answer) {
+    response.writeHead(302, { ...headers, location: answer.location }).end();
+    return;
+  }
+  response
+    .writeHead(answer.status, {
+      ...headers,
+      'content-type': 'application/json',
+      'request-id': newId('req'),
+    })
+    .end(JSON.stringify(answer.json));
+}
+
+createServer((request, response) => {
+  const url = new URL(request.url ?? '/', origin);
+  // The browser pays from the platform's address (e2e): the test paths answer any origin.
+  const cors = url.pathname.startsWith('/test/');
+  if (url.pathname === '/health') {
+    response.writeHead(200).end('ok');
+    return;
+  }
+  if (request.method === 'OPTIONS' && cors) {
+    response
+      .writeHead(204, {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, POST',
+        // The e2e browsers send their own headers (e.g. x-forwarded-for) with every request.
+        'access-control-allow-headers':
+          request.headers['access-control-request-headers'] ?? 'content-type',
+      })
+      .end();
+    return;
+  }
+  bodyOf(request)
+    .then((body) => route(request, url, body))
+    .then((answer) => send(response, answer, cors))
+    .catch((error: unknown) => {
+      const status = error instanceof Refusal ? error.status : 500;
+      const message = error instanceof Error ? error.message : 'Stub failure';
+      send(response, { status, json: { error: { type: 'invalid_request_error', message } } }, cors);
+    });
+}).listen(port, () => {
+  console.log(`Stripe stub listening on ${origin}`);
+});

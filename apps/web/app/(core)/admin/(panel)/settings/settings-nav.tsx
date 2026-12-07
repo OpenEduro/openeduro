@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
  * modules (PLAN 1.7).
  */
 const SECTIONS = [
+  { id: 'payments', href: '/admin/settings/payments' },
   { id: 'video', href: '/admin/settings/video' },
   { id: 'data', href: '/admin/settings/data' },
 ] as const;

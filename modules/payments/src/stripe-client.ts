@@ -1,0 +1,327 @@
+import Stripe from 'stripe';
+import {
+  StripeRefused,
+  StripeUnreachable,
+  type CheckoutView,
+  type StripeGateway,
+  type StripeScope,
+} from './gateway';
+import { installmentsEnd, type StripeAccountView } from './rules';
+
+/**
+ * The Stripe gateway over the `stripe` package (ADR 0030): the installation's Connect platform key with the
+ * `Stripe-Account` header for connected accounts, or a platform's own secret key. `apiUrl` points it at a local stub
+ * (e2e only). Every charge is a direct charge on the creator's account, with no application fee.
+ */
+export function createStripeGateway({
+  platformSecretKey,
+  apiUrl = null,
+}: {
+  /** STRIPE_SECRET_KEY: the installation's Connect platform; null without one. */
+  platformSecretKey: string | null;
+  apiUrl?: string | null;
+}): StripeGateway {
+  const clients = new Map<string, Stripe>();
+  const server = apiUrl ? new URL(apiUrl) : null;
+  const client = (key: string): Stripe => {
+    let found = clients.get(key);
+    if (!found) {
+      found = new Stripe(key, {
+        httpClient: Stripe.createFetchHttpClient(),
+        maxNetworkRetries: 2,
+        ...(server
+          ? {
+              host: server.hostname,
+              port: server.port,
+              protocol: server.protocol === 'https:' ? 'https' : 'http',
+            }
+          : {}),
+      });
+      clients.set(key, found);
+    }
+    return found;
+  };
+  const platform = (): Stripe => {
+    if (!platformSecretKey) throw new StripeRefused('The installation is no Connect platform');
+    return client(platformSecretKey);
+  };
+  /** The client and request options of a scope. */
+  const of = (scope: StripeScope): [Stripe, Stripe.RequestOptions] =>
+    scope.mode === 'connect'
+      ? [platform(), { stripeAccount: scope.account }]
+      : [client(scope.secretKey), {}];
+
+  async function call<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (
+        error instanceof Stripe.errors.StripeConnectionError ||
+        error instanceof Stripe.errors.StripeAPIError ||
+        error instanceof Stripe.errors.StripeRateLimitError
+      ) {
+        throw new StripeUnreachable(error.message);
+      }
+      if (error instanceof Stripe.errors.StripeError) throw new StripeRefused(error.message);
+      throw error;
+    }
+  }
+
+  const idOf = (value: string | { id: string } | null | undefined): string | null =>
+    typeof value === 'string' ? value : (value?.id ?? null);
+
+  const accountView = (account: Stripe.Account): StripeAccountView => ({
+    id: account.id,
+    tenantId: account.metadata?.tenant_id ?? null,
+    detailsSubmitted: account.details_submitted ?? false,
+    chargesEnabled: account.charges_enabled ?? false,
+    payoutsEnabled: account.payouts_enabled ?? false,
+    currentlyDue: account.requirements?.currently_due ?? [],
+    pastDue: account.requirements?.past_due ?? [],
+    pendingVerification: account.requirements?.pending_verification ?? [],
+    disabledReason: account.requirements?.disabled_reason ?? null,
+    capabilities: Object.fromEntries(
+      Object.entries(account.capabilities ?? {}).map(([name, status]) => [name, String(status)]),
+    ),
+  });
+
+  /** The payment intent of an invoice's payment (Stripe's invoice payments, API 2025 onwards). */
+  const invoicePaymentIntent = (invoice: Stripe.Invoice): string | null => {
+    const payment = invoice.payments?.data.find((item) => item.status === 'paid');
+    return idOf(payment?.payment.payment_intent);
+  };
+
+  const sessionView = async (
+    stripe: Stripe,
+    options: Stripe.RequestOptions,
+    session: Stripe.Checkout.Session,
+  ): Promise<CheckoutView> => {
+    let paymentIntentId = idOf(session.payment_intent);
+    const subscriptionId = idOf(session.subscription);
+    const paid = session.payment_status === 'paid';
+    if (paid && !paymentIntentId && subscriptionId) {
+      const subscription = await stripe.subscriptions.retrieve(subscriptionId, {}, options);
+      const invoiceId = idOf(subscription.latest_invoice);
+      if (invoiceId) {
+        const invoice = await stripe.invoices.retrieve(
+          invoiceId,
+          { expand: ['payments'] },
+          options,
+        );
+        paymentIntentId = invoicePaymentIntent(invoice);
+      }
+    }
+    return {
+      id: session.id,
+      clientSecret: session.client_secret ?? null,
+      status:
+        session.status === 'complete'
+          ? 'complete'
+          : session.status === 'expired'
+            ? 'expired'
+            : 'open',
+      paid,
+      orderId: session.metadata?.order_id ?? null,
+      paymentIntentId,
+      subscriptionId,
+      amountPaid: paid ? (session.amount_total ?? 0) : 0,
+    };
+  };
+
+  return {
+    createAccount: ({ tenantId, email }) =>
+      call(async () => {
+        const account = await platform().accounts.create({
+          // The creator's own account: full dashboard, fees and losses theirs (ADR 0030).
+          controller: {
+            fees: { payer: 'account' },
+            losses: { payments: 'stripe' },
+            stripe_dashboard: { type: 'full' },
+          },
+          ...(email ? { email } : {}),
+          capabilities: {
+            card_payments: { requested: true },
+            blik_payments: { requested: true },
+            p24_payments: { requested: true },
+          },
+          metadata: { tenant_id: tenantId },
+        });
+        return { id: account.id };
+      }),
+    accountLink: (account, urls) =>
+      call(async () => {
+        const link = await platform().accountLinks.create({
+          account,
+          refresh_url: urls.refresh,
+          return_url: urls.return,
+          type: 'account_onboarding',
+        });
+        return link.url;
+      }),
+    retrieveAccount: (scope) =>
+      call(async () => {
+        if (scope.mode === 'connect') {
+          return accountView(await platform().accounts.retrieve(scope.account));
+        }
+        // A platform's own keys: its own account.
+        return accountView(await client(scope.secretKey).accounts.retrieveCurrent());
+      }),
+    createCheckout: (scope, request) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const currency = request.currency.toLowerCase();
+        const product = { name: request.name };
+        const metadata = { order_id: request.orderId, tenant_id: request.tenantId };
+        const base = {
+          ui_mode: 'elements' as const,
+          customer_email: request.email,
+          payment_method_types: [...request.methods],
+          metadata,
+          return_url: request.returnUrl,
+        };
+        const plan = request.installments;
+        const session = plan
+          ? await stripe.checkout.sessions.create(
+              {
+                ...base,
+                mode: 'subscription',
+                line_items: [
+                  {
+                    price_data: {
+                      currency,
+                      unit_amount: plan.rest,
+                      recurring: { interval: 'month' },
+                      product_data: product,
+                    },
+                    quantity: 1,
+                  },
+                  // What does not divide is paid with the first installment.
+                  ...(plan.first > plan.rest
+                    ? [
+                        {
+                          price_data: {
+                            currency,
+                            unit_amount: plan.first - plan.rest,
+                            product_data: product,
+                          },
+                          quantity: 1,
+                        },
+                      ]
+                    : []),
+                ],
+                subscription_data: { metadata },
+              },
+              options,
+            )
+          : await stripe.checkout.sessions.create(
+              {
+                ...base,
+                mode: 'payment',
+                line_items: [
+                  {
+                    price_data: { currency, unit_amount: request.amount, product_data: product },
+                    quantity: 1,
+                  },
+                ],
+                payment_intent_data: { metadata },
+              },
+              options,
+            );
+        return sessionView(stripe, options, session);
+      }),
+    retrieveCheckout: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        return sessionView(
+          stripe,
+          options,
+          await stripe.checkout.sessions.retrieve(id, {}, options),
+        );
+      }),
+    limitInstallments: (scope, subscriptionId, count) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId, {}, options);
+        // Ends halfway into the month after the last installment: no further invoice, no proration.
+        const anchor = subscription.billing_cycle_anchor || subscription.start_date;
+        const end = installmentsEnd(new Date(anchor * 1000), count);
+        await stripe.subscriptions.update(
+          subscriptionId,
+          { cancel_at: Math.floor(end.getTime() / 1000), proration_behavior: 'none' },
+          options,
+        );
+      }),
+    refund: (scope, paymentIntentId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        await stripe.refunds.create({ payment_intent: paymentIntentId }, options);
+      }),
+    cancelSubscription: (scope, subscriptionId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        await stripe.subscriptions.cancel(subscriptionId, {}, options);
+      }),
+    retrieveEvent: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const event = await stripe.events.retrieve(id, {}, options);
+        const object = event.data.object as { id?: string };
+        return { id: event.id, type: event.type, objectId: object.id ?? '' };
+      }),
+    retrieveCharge: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const charge = await stripe.charges.retrieve(id, {}, options);
+        return {
+          paymentIntentId: idOf(charge.payment_intent),
+          amount: charge.amount,
+          amountRefunded: charge.amount_refunded,
+        };
+      }),
+    retrieveSubscription: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const subscription = await stripe.subscriptions.retrieve(id, {}, options);
+        return { id: subscription.id, status: subscription.status };
+      }),
+    retrieveInvoice: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const invoice = await stripe.invoices.retrieve(id, { expand: ['payments'] }, options);
+        return {
+          id: invoice.id ?? id,
+          subscriptionId: idOf(invoice.parent?.subscription_details?.subscription),
+          paymentIntentId: invoicePaymentIntent(invoice),
+          amountPaid: invoice.amount_paid,
+          paid: invoice.status === 'paid',
+        };
+      }),
+  };
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The installation's Stripe gateway from its environment: STRIPE_SECRET_KEY makes it a Connect platform (none: each
+ * platform uses its own keys); STRIPE_API_URL points it at a local stub for e2e, and nothing else, so no key ever
+ * goes to another address.
+ */
+export function stripeGatewayFromEnv(env: Record<string, string | undefined> = process.env): {
+  gateway: StripeGateway;
+  connect: boolean;
+} {
+  const platformSecretKey = env.STRIPE_SECRET_KEY?.trim() || null;
+  const override = env.STRIPE_API_URL;
+  let apiUrl: string | null = null;
+  if (override) {
+    const url = URL.canParse(override) ? new URL(override) : null;
+    if (!url || url.protocol !== 'http:' || !LOOPBACK.has(url.hostname)) {
+      throw new Error('STRIPE_API_URL may only point at a local stub (http://localhost:<port>)');
+    }
+    apiUrl = url.origin;
+  }
+  return {
+    gateway: createStripeGateway({ platformSecretKey, apiUrl }),
+    connect: platformSecretKey !== null,
+  };
+}

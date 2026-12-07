@@ -63,7 +63,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
    - Amounts are stored as integer minor units together with a currency (PLN, EUR).
    - Timestamps are stored in UTC and displayed in the user's time zone with `Intl`.
 9. **Payments and limits.**
-   - Creator revenue flows only through the creator's Stripe Connect account; OpenEduro takes no application fee.
+   - Creator revenue flows only to the creator's own Stripe account: through the installation's Stripe Connect platform, or with the platform's own Stripe keys on an installation without one (ADR 0030). OpenEduro takes no application fee.
    - The open-source app is never limited; only OpenEduro Cloud limits its own installations (ADR 0018). The extension point is `usageLimits` in `defineModule`, and no module in this repository sets it.
    - A module function that creates a limited thing (`LimitedCreation` in `@openeduro/platform`) takes a `UsageGate` and awaits `assertCanCreate` before it creates, in the same transaction. Only creating can be limited: hitting a limit must never cut off access, so never call the gate on a read or access path.
 10. **Data minimization.**

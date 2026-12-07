@@ -1,6 +1,7 @@
 export { Course, CourseLesson, CourseLessonFile, CourseModule } from './entity';
 export { CourseError, type CourseErrorCode } from './errors';
 export {
+  coursePrice,
   createCourse,
   exportCourses,
   getCourse,
@@ -8,9 +9,12 @@ export {
   listCourses,
   publishCourse,
   searchCourses,
+  setCoursePrice,
   unpublishCourse,
   updateCourseSettings,
   type CourseDetail,
+  type CoursePrice,
+  type CourseSale,
   type ExportedCourse,
   type CourseSummary,
   type LessonSummary,
@@ -38,12 +42,14 @@ export {
 } from './media';
 export { coursesModule } from './module';
 export {
+  COURSE_PRICE_SCHEMA,
   COURSE_SETTINGS_SCHEMA,
   DELETE_MODULE_SCHEMA,
   LESSON_SCHEMA,
   MODULE_SCHEMA,
   NEW_COURSE_SCHEMA,
   NEW_LESSON_SCHEMA,
+  type CoursePriceInput,
   type CourseSettingsInput,
   type DeleteModuleInput,
   type LessonInput,

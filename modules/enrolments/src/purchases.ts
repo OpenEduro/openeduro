@@ -1,0 +1,74 @@
+import { getCourse } from '@openeduro/courses';
+import type { EventBus, TenantContext } from '@openeduro/platform';
+import { lockCourse } from './enrolments';
+import { Enrolment } from './entity';
+import { studentEnrolled } from './events';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A course a buyer bought, as payments sees it now (ADR 0030). */
+export interface PurchasedAccess {
+  courseId: string;
+  userId: string;
+  /** When the latest order that still pays for the course was paid; null when none does any more. */
+  paidAt: Date | null;
+}
+
+/** The later of two ends of access; null is without an end. */
+const later = (a: Date | null, b: Date | null): Date | null =>
+  a === null || b === null ? null : a > b ? a : b;
+
+/**
+ * Follows a purchase of a course (ADR 0030), run by the jobs of the payments' order events, so again and in any
+ * order:
+ * - a course paid for opens to its buyer (`purchase`, with the welcome) for the course's access days from the
+ *   payment, or extends the access they have; the capacity is not checked, as the course is paid;
+ * - a course nothing pays for any more closes at `now` when a purchase opened it; access the creator gave stays.
+ * The buyer is a student of the platform already: the checkout made them one.
+ */
+export async function followPurchase(
+  context: TenantContext,
+  events: EventBus,
+  { courseId, userId, paidAt }: PurchasedAccess,
+  now: Date = new Date(),
+): Promise<void> {
+  const course = await getCourse(context, courseId);
+  if (!course) return;
+  await lockCourse(context, course.id);
+  const { em, tenantId } = context;
+  const enrolment = await em.findOne(Enrolment, { courseId: course.id, userId });
+
+  if (paidAt === null) {
+    if (enrolment?.source !== 'purchase') return;
+    const until = enrolment.accessUntil ?? null;
+    if (until === null || until > now) {
+      enrolment.accessUntil = now;
+      await em.flush();
+    }
+    return;
+  }
+
+  const accessUntil =
+    course.accessDays === null ? null : new Date(paidAt.getTime() + course.accessDays * DAY_MS);
+  if (enrolment) {
+    const extended = later(enrolment.accessUntil ?? null, accessUntil);
+    if (extended?.getTime() !== enrolment.accessUntil?.getTime()) {
+      enrolment.accessUntil = extended;
+      await em.flush();
+    }
+    return;
+  }
+  const created = em.create(Enrolment, {
+    tenantId,
+    courseId: course.id,
+    userId,
+    accessUntil,
+    source: 'purchase',
+    enrolledAt: paidAt,
+    startedAt: null,
+    completedAt: null,
+    lastActivityAt: null,
+  });
+  await em.flush();
+  await events.emit(context, studentEnrolled, { enrolmentId: created.id, welcome: true });
+}

@@ -1,0 +1,279 @@
+import { LockMode, UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
+import type { MikroORM } from '@mikro-orm/postgresql';
+import { withTenant } from '@openeduro/db';
+import type { EventBus, TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
+import { refreshPaymentAccount, stripeScope, type PaymentDeps } from './accounts';
+import { PaymentAccount, PaymentCharge, PaymentEvent, PaymentOrder } from './entity';
+import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
+import { StripeRefused, type StripeScope } from './gateway';
+import { CHECKOUT_SESSION_ID, askStripe } from './orders';
+
+type OrderRow = InferEntity<typeof PaymentOrder>;
+
+const UUID = z.uuid();
+
+/**
+ * The platform a connected account belongs to, for the installation's Connect webhook (ADR 0030): the platform named
+ * in the account's metadata (set by the installation when it created the account), and only if that platform has
+ * the account. Null for any other account.
+ */
+export async function tenantOfStripeAccount(
+  orm: MikroORM,
+  deps: PaymentDeps,
+  account: string,
+): Promise<string | null> {
+  const view = await deps.gateway
+    .retrieveAccount({ mode: 'connect', account })
+    .catch((error: unknown) => {
+      if (error instanceof StripeRefused) return null;
+      throw error;
+    });
+  const tenantId = view?.tenantId;
+  if (!tenantId || !UUID.safeParse(tenantId).success) return null;
+  const owns = await withTenant(orm, tenantId, (em) =>
+    em.count(PaymentAccount, { mode: 'connect', stripeAccountId: account }),
+  );
+  return owns > 0 ? tenantId : null;
+}
+
+/** An event not handled this long after it arrived lost its job (its retries ran out): a new delivery queues another. */
+const STUCK_AFTER_MS = 60_000;
+
+/**
+ * A Stripe event arrived for the platform (its webhook checked the signature): kept once, then handled in the
+ * background (`stripeEventReceived`). Null when the event was already received, as Stripe delivers again; but an
+ * event still not handled a minute after it arrived is handed to a new job, so Stripe's retries can finish it.
+ */
+export async function receiveStripeEvent(
+  context: TenantContext,
+  events: EventBus,
+  { stripeEventId, type }: { stripeEventId: string; type: string },
+): Promise<string | null> {
+  const { em, tenantId } = context;
+  const known = await em.findOne(PaymentEvent, { stripeEventId });
+  if (known) {
+    if (known.processedAt || known.createdAt.getTime() > Date.now() - STUCK_AFTER_MS) return null;
+    await events.emit(context, stripeEventReceived, { eventId: known.id });
+    return known.id;
+  }
+  const row = em.create(PaymentEvent, {
+    tenantId,
+    stripeEventId: stripeEventId.slice(0, 255),
+    type: type.slice(0, 100),
+    processedAt: null,
+  });
+  try {
+    await em.flush();
+  } catch (error) {
+    // Received meanwhile by another delivery.
+    if (error instanceof UniqueConstraintViolationException) return null;
+    throw error;
+  }
+  await events.emit(context, stripeEventReceived, { eventId: row.id });
+  return row.id;
+}
+
+async function recordCharge(
+  { em, tenantId }: TenantContext,
+  order: OrderRow,
+  paymentIntentId: string,
+  amount: number,
+): Promise<boolean> {
+  if ((await em.count(PaymentCharge, { paymentIntentId })) > 0) return false;
+  em.create(PaymentCharge, { tenantId, order, paymentIntentId, amount, refunded: 0 });
+  return true;
+}
+
+/** The checkout was paid (at once, or its first installment): the order is paid, once. */
+async function checkoutPaid(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  checkoutId: string,
+): Promise<void> {
+  const view = await askStripe(() => deps.gateway.retrieveCheckout(scope, checkoutId));
+  if (!view.paid || !view.orderId || !UUID.safeParse(view.orderId).success) return;
+  // Locked: the buyer's return (confirmCheckout) and Stripe's event may confirm the same checkout at once.
+  const order = await context.em.findOne(
+    PaymentOrder,
+    { id: view.orderId, checkoutSessionId: checkoutId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  if (order?.status !== 'pending') return;
+  order.status = 'paid';
+  order.paidAt = new Date();
+  order.paidInstallments = 1;
+  order.subscriptionId = view.subscriptionId;
+  if (view.paymentIntentId) {
+    await recordCharge(context, order, view.paymentIntentId, view.amountPaid);
+  }
+  await context.em.flush();
+  // The order's own job limits an installment plan (`limitOrderInstallments`), after this commits.
+  await events.emit(context, orderPaid, { orderId: order.id });
+}
+
+const lockedOrder = (context: TenantContext, where: { subscriptionId: string }) =>
+  context.em.findOne(PaymentOrder, where, {
+    lockMode: LockMode.PESSIMISTIC_WRITE,
+    refresh: true,
+  });
+
+/** Stops a plan whose installments are all paid, in case Stripe could not limit it (`limitOrderInstallments`). */
+async function endPaidPlan(
+  deps: PaymentDeps,
+  scope: StripeScope,
+  subscriptionId: string,
+): Promise<void> {
+  const subscription = await askStripe(() =>
+    deps.gateway.retrieveSubscription(scope, subscriptionId),
+  );
+  if (subscription.status === 'canceled') return;
+  await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
+}
+
+/**
+ * The buyer came back from paying (the ThankYou page): the order is paid now if Stripe says so, without waiting for
+ * Stripe's event. Read from Stripe like the event, so the buyer's return proves nothing by itself; a session that is
+ * no order's of the platform does nothing.
+ */
+export async function confirmCheckout(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  checkoutSessionId: string,
+): Promise<void> {
+  if (!CHECKOUT_SESSION_ID.safeParse(checkoutSessionId).success) return;
+  const order = await context.em.findOne(PaymentOrder, { checkoutSessionId });
+  if (order?.status !== 'pending') return;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return;
+  await checkoutPaid(context, deps, events, scope, checkoutSessionId);
+}
+
+/** Stripe charged an installment. */
+async function invoicePaid(
+  context: TenantContext,
+  deps: PaymentDeps,
+  scope: StripeScope,
+  invoiceId: string,
+): Promise<void> {
+  const invoice = await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId));
+  const { subscriptionId, paymentIntentId } = invoice;
+  if (!invoice.paid || !subscriptionId || !paymentIntentId) return;
+  // Locked: two invoices' jobs may count at once.
+  const order = await lockedOrder(context, { subscriptionId });
+  if (!order || order.status === 'pending') return;
+  // The first installment is counted with the checkout; its invoice only brings its payment when the checkout had none.
+  const first = (await context.em.count(PaymentCharge, { order: order.id })) === 0;
+  if (!(await recordCharge(context, order, paymentIntentId, invoice.amountPaid))) return;
+  if (!first) order.paidInstallments = Math.min(order.installments, order.paidInstallments + 1);
+  await context.em.flush();
+  if (order.paidInstallments >= order.installments) await endPaidPlan(deps, scope, subscriptionId);
+}
+
+/** Whether every payment of the order is refunded and nothing more will be paid: the order is refunded whole. */
+async function refundedWhole({ em }: TenantContext, order: OrderRow): Promise<boolean> {
+  const charges = await em.find(PaymentCharge, { order: order.id });
+  const paid = charges.reduce((sum, item) => sum + item.amount, 0);
+  const refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
+  const planEnded = order.status === 'canceled' || order.paidInstallments >= order.installments;
+  return paid > 0 && refunded >= paid && planEnded;
+}
+
+/** A charge was refunded (here or in Stripe's dashboard): the order follows; a whole refund closes its courses. */
+async function chargeRefunded(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  chargeId: string,
+): Promise<void> {
+  const charge = await askStripe(() => deps.gateway.retrieveCharge(scope, chargeId));
+  if (!charge.paymentIntentId) return;
+  const { em } = context;
+  const row = await em.findOne(PaymentCharge, { paymentIntentId: charge.paymentIntentId });
+  if (!row) return;
+  row.refunded = Math.min(row.amount, charge.amountRefunded);
+  await em.flush();
+  const order = await em.findOneOrFail(
+    PaymentOrder,
+    { id: row.order.id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  const charges = await em.find(PaymentCharge, { order: order.id });
+  order.refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
+  const wasRefunded = order.status === 'refunded';
+  if (await refundedWhole(context, order)) order.status = 'refunded';
+  else if (order.refunded > 0 && order.status === 'paid') order.status = 'partially-refunded';
+  await em.flush();
+  if (order.status === 'refunded' && !wasRefunded) {
+    await events.emit(context, orderRefunded, { orderId: order.id });
+  }
+}
+
+/** An installment plan ended: complete, or given up unpaid (its courses close). */
+async function subscriptionEnded(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  subscriptionId: string,
+): Promise<void> {
+  const subscription = await askStripe(() =>
+    deps.gateway.retrieveSubscription(scope, subscriptionId),
+  );
+  if (subscription.status !== 'canceled') return;
+  const order = await lockedOrder(context, { subscriptionId });
+  if (!order || order.paidInstallments >= order.installments) return;
+  if (order.status !== 'paid' && order.status !== 'partially-refunded') return;
+  order.status = 'canceled';
+  // Stopped by a whole refund (`refundOrder`), whose refunds Stripe confirmed first: the order is refunded.
+  if (await refundedWhole(context, order)) order.status = 'refunded';
+  await context.em.flush();
+  await events.emit(context, order.status === 'refunded' ? orderRefunded : orderCanceled, {
+    orderId: order.id,
+  });
+}
+
+/**
+ * Handles a received Stripe event in the background (the job of `stripeEventReceived`): the event and its object are
+ * read from Stripe again, never trusted from the delivery, and handled once.
+ */
+export async function handleStripeEvent(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  eventId: string,
+): Promise<void> {
+  const row = await context.em.findOne(PaymentEvent, { id: eventId });
+  if (!row || row.processedAt) return;
+  const scope = await stripeScope(context, deps);
+  if (scope) {
+    const event = await askStripe(() => deps.gateway.retrieveEvent(scope, row.stripeEventId));
+    const id = event.objectId;
+    switch (event.type) {
+      case 'account.updated':
+        await refreshPaymentAccount(context, deps);
+        break;
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
+        await checkoutPaid(context, deps, events, scope, id);
+        break;
+      case 'invoice.paid':
+        await invoicePaid(context, deps, scope, id);
+        break;
+      case 'charge.refunded':
+        await chargeRefunded(context, deps, events, scope, id);
+        break;
+      case 'customer.subscription.deleted':
+        await subscriptionEnded(context, deps, events, scope, id);
+        break;
+      default:
+        break;
+    }
+  }
+  row.processedAt = new Date();
+  await context.em.flush();
+}

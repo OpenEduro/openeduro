@@ -68,6 +68,12 @@ export ENABLE_UI_SHOWCASE=1
 export ENCRYPTION_KEY="$(node -e "process.stdout.write(require('node:crypto').createHash('sha256').update('openeduro-e2e-database').digest('base64'))")"
 # Bunny Stream's API is the e2e stub (apps/web/e2e/stubs/bunny.ts), started by Playwright.
 export BUNNY_STREAM_API_URL="http://localhost:${E2E_BUNNY_PORT:-3102}"
+# Stripe's API is the e2e stub (apps/web/e2e/stubs/stripe.ts), started by Playwright: a Connect platform with fake
+# test keys, never real ones. The stub signs its webhooks with the same secret.
+export STRIPE_API_URL="http://localhost:${E2E_STRIPE_PORT:-3103}"
+export STRIPE_SECRET_KEY="sk_test_e2e"
+export STRIPE_PUBLISHABLE_KEY="pk_test_e2e"
+export STRIPE_WEBHOOK_SECRET="whsec_e2e"
 # Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.
 export S3_ENDPOINT="http://localhost:${S3_PORT:-8333}"
 export S3_REGION="us-east-1"

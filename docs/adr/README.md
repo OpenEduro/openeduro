@@ -33,6 +33,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0027](0027-pages-module.md)                             | Pages module                                                          | Accepted                                              |
 | [0028](0028-student-accounts-and-access.md)              | Student accounts and access                                           | Accepted                                              |
 | [0029](0029-learning-progress-and-lesson-comments.md)    | Learning progress and lesson comments                                 | Accepted                                              |
+| [0030](0030-payments-stripe-connect.md)                  | Payments: Stripe Connect, own keys and course sales                   | Accepted                                              |
 
 ## Writing a new ADR
 
