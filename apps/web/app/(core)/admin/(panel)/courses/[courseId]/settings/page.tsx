@@ -1,10 +1,12 @@
-import { listCourses } from '@openeduro/courses';
+import { coursePrice, listCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import type { TenantContext } from '@openeduro/platform';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { courseSettingsValues } from '../../../../../../../lib/course-forms';
 import { getOrm } from '../../../../../../../lib/db';
+import { platformProfile } from '../../../../../../../lib/platform';
+import { coursePriceValues } from '../../../../../../../lib/price-forms';
 import { platformHost } from '../../platform-host';
 import { loadCourse } from '../course';
 import { CourseHeader } from '../course-header';
@@ -32,18 +34,25 @@ async function allCourses(context: TenantContext): Promise<{ id: string; title: 
 }
 
 /**
- * Mockup `CourseSettings`, tab "Ustawienia": the address and the visibility (PLAN 2.1) and the access (PLAN 2.3a).
- * Price, the certificate, the community and languages come with their modules.
+ * Mockup `CourseSettings`, tab "Ustawienia": the address and the visibility (PLAN 2.1), the price (PLAN 3) and the
+ * access (PLAN 2.3a). The certificate, the community and languages come with their modules.
  */
 export default async function CourseSettingsPage({ params }: { params: Params }) {
   const { tenantId, course } = await loadCourse((await params).courseId);
-  const courses = await withTenant(await getOrm(), tenantId, (em) => allCourses({ em, tenantId }));
+  const { courses, sale } = await withTenant(await getOrm(), tenantId, async (em) => ({
+    courses: await allCourses({ em, tenantId }),
+    sale: await coursePrice({ em, tenantId }, course.id),
+  }));
+  const { currency } = await platformProfile(tenantId);
   return (
     <div className="flex flex-col gap-6">
       <CourseHeader course={course} tab="settings" />
       <CourseSettingsForm
         courseId={course.id}
-        initial={courseSettingsValues(course)}
+        initial={{
+          ...courseSettingsValues(course),
+          ...coursePriceValues(sale?.price ?? null, currency ?? undefined),
+        }}
         otherCourses={courses.filter((other) => other.id !== course.id)}
         platformHost={await platformHost(tenantId)}
       />

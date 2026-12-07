@@ -890,6 +890,17 @@
         "noPrerequisite": "None",
         "capacity": "Seat limit (optional)",
         "capacityHint": "Empty = no limit."
+      },
+      "price": {
+        "section": "Price",
+        "amount": "Price",
+        "amountHint": "Empty or 0 = the course is not for sale.",
+        "currency": "Currency",
+        "compareAt": "Compare-at price (optional)",
+        "compareAtHint": "Must be higher than the price.",
+        "installments": "Installments",
+        "installmentsHint": "Empty = no installments; 2–12, card only.",
+        "payments": "Prices include tax. You take payments once Stripe is connected in <link>Payments</link>."
       }
     },
     "errors": {
@@ -915,7 +926,11 @@
       "limitReached": "Your plan's course limit is reached.",
       "unexpected": "We could not save. Check your connection and try again.",
       "notFound": "This item no longer exists. Refresh the page.",
-      "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again."
+      "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
+      "price": "Enter an amount, e.g. 497 or 497.50.",
+      "priceMin": "The lowest price is {min, number}.",
+      "compareAtLow": "The compare-at price must be higher than the price.",
+      "installmentTooSmall": "An installment cannot be less than {min, number}."
     }
   },
   "students": {

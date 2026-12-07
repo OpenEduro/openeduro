@@ -890,6 +890,17 @@
         "noPrerequisite": "Brak",
         "capacity": "Limit miejsc (opcjonalnie)",
         "capacityHint": "Puste = bez limitu."
+      },
+      "price": {
+        "section": "Cena",
+        "amount": "Cena",
+        "amountHint": "Pusta albo 0 = kurs nie jest sprzedawany.",
+        "currency": "Waluta",
+        "compareAt": "Cena przekreślona (opcjonalnie)",
+        "compareAtHint": "Musi być wyższa od ceny.",
+        "installments": "Raty",
+        "installmentsHint": "Puste = brak rat; 2–12, tylko kartą.",
+        "payments": "Ceny są brutto. Płatności przyjmiesz po połączeniu Stripe w <link>Płatnościach</link>."
       }
     },
     "errors": {
@@ -915,7 +926,11 @@
       "limitReached": "Osiągnięto limit kursów w planie.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
       "notFound": "Tego elementu już nie ma. Odśwież stronę.",
-      "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie."
+      "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie.",
+      "price": "Wpisz kwotę, np. 497 albo 497,50.",
+      "priceMin": "Najniższa cena to {min, number}.",
+      "compareAtLow": "Cena przekreślona musi być wyższa od ceny.",
+      "installmentTooSmall": "Rata nie może być niższa niż {min, number}."
     }
   },
   "students": {
