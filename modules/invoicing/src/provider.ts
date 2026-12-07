@@ -35,7 +35,7 @@ export interface DocumentVat {
   exemption: ExemptionBasis | null;
 }
 
-/** An invoice or a bill for an order: one line per item, gross amounts in minor units, paid at once. */
+/** An invoice or a bill for an order: one line per paid item (free ones are left out), gross amounts in minor units, paid at once. */
 export interface IssueRequest {
   /** Our idempotency key (the document's id): the service never creates the same document twice. */
   key: string;

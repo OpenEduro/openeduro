@@ -106,10 +106,7 @@ async function create(
 const documentsOf = ({ em }: TenantContext, orderId: string) =>
   em.find(InvoicingDocument, { orderId }, { orderBy: { sequence: 'asc' } });
 
-/**
- * The paid lines of an invoice as they stand after its corrections: what the next correction starts from. Free lines
- * are never corrected.
- */
+/** The lines of an invoice as they stand after its corrections: what the next correction starts from. */
 function currentLines(documents: DocumentRow[]): { title: string; amount: number }[] {
   const [invoice, ...corrections] = documents;
   const last = corrections.at(-1);
@@ -120,9 +117,10 @@ function currentLines(documents: DocumentRow[]): { title: string; amount: number
     }));
   }
   if (!invoice) return [];
-  return INVOICE_CONTENT.parse(invoice.content)
-    .lines.filter((line) => line.gross > 0)
-    .map(({ title, gross }) => ({ title, amount: gross }));
+  return INVOICE_CONTENT.parse(invoice.content).lines.map(({ title, gross }) => ({
+    title,
+    amount: gross,
+  }));
 }
 
 async function queueCorrection(
@@ -196,7 +194,11 @@ export async function queueOrderInvoice(
   const content: InvoiceContent = {
     buyer,
     sellDate: localDate(order.paidAt, timeZone),
-    lines: order.items.map((item) => ({ title: item.title, gross: item.amount })),
+    // Free items are left out here, for every service and so for their corrections too: not every service takes a
+    // line at 0 (inFakt, wFirma), and the documents of one order look the same wherever they are issued.
+    lines: order.items
+      .filter((item) => item.amount > 0)
+      .map((item) => ({ title: item.title, gross: item.amount })),
     vatExempt: seller.vatStatus === 'exempt',
     vat: null,
   };

@@ -178,8 +178,8 @@ export function createWfirmaClient({
 
     issue(credentials, request: IssueRequest) {
       const bill = request.kind === 'bill';
-      // Free items are left out: wFirma is not known to take a line at 0.
-      const lines = request.lines.filter((line) => line.gross > 0);
+      // Free items never get here (the queue leaves them out): wFirma is not known to take a line at 0.
+      const { lines } = request;
       const total = lines.reduce((sum, line) => sum + line.gross, 0);
       return add(credentials, request.key, {
         contractor: contractor(request.buyer),

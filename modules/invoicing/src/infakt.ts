@@ -144,15 +144,13 @@ export function createInfaktClient({
           ...(exempt && request.vat.exemption === 'art113'
             ? { vat_exemption_reason: ART_113_EXEMPTION_ID }
             : {}),
-          // Free items are left out: inFakt is not known to take a line at 0.
-          services: request.lines
-            .filter((line) => line.gross > 0)
-            .map((line) => ({
-              name: line.title,
-              quantity: 1,
-              gross_price: line.gross,
-              tax_symbol: request.vat.code,
-            })),
+          // Free items never get here (the queue leaves them out): inFakt is not known to take a line at 0.
+          services: request.lines.map((line) => ({
+            name: line.title,
+            quantity: 1,
+            gross_price: line.gross,
+            tax_symbol: request.vat.code,
+          })),
         },
       });
     },

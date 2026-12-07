@@ -40,10 +40,8 @@ const invoiceOf = (fields: Partial<IssueRequest> = {}): IssueRequest => ({
   currency: 'PLN',
   sellDate: '2026-12-07',
   buyer: company,
-  lines: [
-    { title: 'Pewność siebie', gross: 49_700 },
-    { title: 'Bonus', gross: 0 },
-  ],
+  // Free items never reach the services: the queue leaves them out.
+  lines: [{ title: 'Pewność siebie', gross: 49_700 }],
   vat: VAT_23,
   ...fields,
 });
@@ -128,10 +126,8 @@ describe('Fakturownia', () => {
           sum: 'keep_gross',
           invoice_form_price_kind: 'gross',
         },
-        // Free items stay on Fakturownia's invoices at 0.
         positions: [
           { name: 'Pewność siebie', quantity: 1, total_price_gross: '497.00', tax: '23' },
-          { name: 'Bonus', quantity: 1, total_price_gross: '0.00', tax: '23' },
         ],
       },
     });
@@ -154,10 +150,7 @@ describe('Fakturownia', () => {
       buyer_last_name: 'Nowak',
       exempt_tax_kind:
         'Zwolnienie ze względu na nieprzekroczenie limitu obrotu (art. 113 ust 1 i 9 ustawy o VAT)',
-      positions: [
-        { name: 'Pewność siebie', quantity: 1, total_price_gross: '497.00', tax: 'zw' },
-        { name: 'Bonus', quantity: 1, total_price_gross: '0.00', tax: 'zw' },
-      ],
+      positions: [{ name: 'Pewność siebie', quantity: 1, total_price_gross: '497.00', tax: 'zw' }],
     });
     expect(exempt).not.toHaveProperty('buyer_tax_no');
 
@@ -172,10 +165,7 @@ describe('Fakturownia', () => {
     const bill = (fake.requests.at(-1)?.body as { invoice: Record<string, unknown> }).invoice;
     expect(bill).toMatchObject({
       kind: 'bill',
-      positions: [
-        { name: 'Pewność siebie', quantity: 1, total_price_gross: '497.00' },
-        { name: 'Bonus', quantity: 1, total_price_gross: '0.00' },
-      ],
+      positions: [{ name: 'Pewność siebie', quantity: 1, total_price_gross: '497.00' }],
     });
     expect(bill).not.toHaveProperty('exempt_tax_kind');
     expect((bill.positions as Record<string, unknown>[])[0]).not.toHaveProperty('tax');
@@ -333,7 +323,6 @@ describe('inFakt', () => {
           client_post_code: '00-001',
           client_city: 'Warszawa',
           client_country: 'PL',
-          // inFakt gets no free item (not known to take a line at 0).
           services: [
             { name: 'Pewność siebie', quantity: 1, gross_price: 49_700, tax_symbol: '23' },
           ],
@@ -522,7 +511,6 @@ describe('wFirma', () => {
       alreadypaid_initial: '497.00',
       currency: 'PLN',
       id_external: '7d1f6c55-1111-4a8b-9c1d-000000000001',
-      // wFirma gets no free item (not known to take a line at 0).
       invoicecontents: {
         0: {
           invoicecontent: {
