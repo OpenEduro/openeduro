@@ -33,6 +33,7 @@ export {
   exportOrders,
   type ExportedOrder,
   getOrder,
+  ordersByIds,
   limitOrderInstallments,
   paidAtFor,
   paidOrders,
