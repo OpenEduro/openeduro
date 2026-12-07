@@ -25,6 +25,10 @@ describe('file rules (mockups LessonEditor, Onboarding brand step; ADR 0025)', (
     expect(Object.keys(FILE_RULES.image.types)).toEqual(['jpg', 'jpeg', 'png', 'webp']);
     expect(FILE_RULES.image.maxBytes).toBe(10 * MB);
     expect(FILE_RULES.image.multipart).toBe(false);
+    // A lesson's image (PLAN 2.3c): the same formats and limits, but its own purpose, so it is never public.
+    expect(FILE_RULES['lesson-image']).toEqual(FILE_RULES.image);
+    expect(fileTypeFor('lesson-image', 'schemat.webp')?.contentType).toBe('image/webp');
+    expect(fileTypeFor('lesson-image', 'schemat.svg')).toBeNull();
   });
 
   it("knows a downloadable product's formats: PDF, EPUB, ZIP and MP3, up to 2 GB, sent in parts (PLAN 3)", () => {

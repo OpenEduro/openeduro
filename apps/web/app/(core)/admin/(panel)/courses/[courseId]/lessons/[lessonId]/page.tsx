@@ -1,4 +1,10 @@
-import { getCourse, getLesson, type LessonDetail } from '@openeduro/courses';
+import {
+  getCourse,
+  getLesson,
+  getLessonContent,
+  hasLessonContent,
+  type LessonDetail,
+} from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -28,19 +34,24 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * Mockup `LessonEditor` (PLAN 2.1, 2.2, 2.3b): a full-screen editor for the lesson's title, kind, video or audio, files
- * to download, release, completion and free preview, with "Podgląd" in the student area. Its content comes with the
- * page builder.
+ * Mockup `LessonEditor` (PLAN 2.1, 2.2, 2.3b, 2.3c): a full-screen editor for the lesson's title, kind, video or audio,
+ * its content's state with the way to its own full-screen editor (ADR 0031), files to download, release, completion
+ * and free preview, with "Podgląd" in the student area.
  */
 export default async function LessonPage({ params }: { params: Params }) {
   const { courseId, lessonId } = await params;
   const lesson = await loadLesson(courseId, lessonId);
   const { tenantId } = await requirePlatform();
-  const { media, slug } = await withTenant(await getOrm(), tenantId, async (em) => {
+  const { media, slug, content } = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
+    const saved = await getLessonContent(context, lesson.id);
     return {
       media: await lessonMediaView(context, lesson.media),
       slug: (await getCourse(context, courseId))?.slug ?? '',
+      content: {
+        filled: hasLessonContent(saved?.document ?? null),
+        savedAt: saved?.savedAt?.toISOString() ?? null,
+      },
     };
   });
   // "Podgląd": the lesson on the platform's own address, where its owners and admins see it as students do.
@@ -51,6 +62,7 @@ export default async function LessonPage({ params }: { params: Params }) {
     <LessonEditor
       lesson={lesson}
       media={media}
+      content={content}
       previewUrl={`${origin}${lessonPagePath(slug, lesson.id)}`}
     />
   );

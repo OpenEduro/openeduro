@@ -68,6 +68,7 @@ import {
 } from './list-controls';
 import { blockPatch, setLivePatch, type LivePatch } from './live-styles';
 import { useEditedDevice, useEditedState, usePanelState, usePuck } from './panel-state';
+import { useBuilderText } from '../editor-fields';
 
 /** The box model's properties: one drawing edits the three (`box-model.tsx`). */
 const BOX_MODEL: ReadonlySet<PropertyName> = new Set(['margin', 'borderWidth', 'padding']);
@@ -167,7 +168,7 @@ function PropertyField<P extends FieldProperty>({
   state,
   onChange,
 }: FieldContext & { property: P }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const labelId = useId();
   const noteId = useId();
   const statusOf = useStatus();

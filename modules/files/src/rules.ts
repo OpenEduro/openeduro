@@ -2,8 +2,19 @@
  * What can be uploaded, per purpose (mockups LessonEditor and the onboarding brand step, ADR 0025; products, PLAN 3).
  * Browser-safe: the screens check a file before sending it, and the module checks it again.
  */
-export const FILE_PURPOSES = ['attachment', 'audio', 'image', 'logo', 'product', 'video'] as const;
+export const FILE_PURPOSES = [
+  'attachment',
+  'audio',
+  'image',
+  'lesson-image',
+  'logo',
+  'product',
+  'video',
+] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
+
+/** Purposes whose files are images with a size in pixels, shown by the page builder. */
+export type ImagePurpose = Extract<FilePurpose, 'image' | 'lesson-image'>;
 
 export const FILE_STATUSES = ['pending', 'ready', 'discarded'] as const;
 export type FileStatus = (typeof FILE_STATUSES)[number];
@@ -17,6 +28,13 @@ export interface FileRule {
   /** Sent in parts, so a large file can resume. */
   multipart: boolean;
 }
+
+/** Images shown in a builder document: formats every browser shows and none that can hold a script (no SVG). */
+const BUILDER_IMAGE: FileRule = {
+  types: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' },
+  maxBytes: 10 * MB,
+  multipart: false,
+};
 
 export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
   attachment: {
@@ -32,13 +50,11 @@ export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
     multipart: false,
   },
   audio: { types: { mp3: 'audio/mpeg' }, maxBytes: 500 * MB, multipart: false },
-  // A page's image (PLAN 4, ADR 0027): shown on public pages, so only formats every browser shows and none that can
-  // hold a script (no SVG).
-  image: {
-    types: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' },
-    maxBytes: 10 * MB,
-    multipart: false,
-  },
+  // A page's image (PLAN 4, ADR 0027): public under `/media`, since published pages show it to anyone.
+  image: BUILDER_IMAGE,
+  // A lesson's image (ADR 0031): the same files, but its own purpose, so `/media` never serves it; students reach it
+  // through their access to its lesson (signed, short-lived links, CLAUDE.md invariant 11).
+  'lesson-image': BUILDER_IMAGE,
   logo: { types: { png: 'image/png', svg: 'image/svg+xml' }, maxBytes: 2 * MB, multipart: false },
   // A downloadable product's file (PLAN 3): never public, downloaded only through a signed, short-lived link.
   product: {

@@ -10,7 +10,7 @@ import {
 } from './courses';
 import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
-import { lessonMedia, mediaOf, releaseMedia, type LessonMedia } from './media';
+import { lessonMedia, lockMedia, mediaOf, releaseMedia, type LessonMedia } from './media';
 import { completionsFor } from './rules';
 import {
   DELETE_MODULE_SCHEMA,
@@ -144,6 +144,9 @@ export async function deleteModule(
 ): Promise<void> {
   const choice = DELETE_MODULE_SCHEMA.parse(input);
   const { em } = context;
+  // Media first, then the program and the lessons (the order of every media change): an image attached meanwhile
+  // is either refused or seen here and released with its lesson.
+  await lockMedia(context);
   const module = await requireModule(context, moduleId);
   await lockProgram(context, module.course.id);
   const lessons = await lessonsOf(context, module.id);
@@ -236,6 +239,8 @@ export async function deleteLesson(
   events: EventBus,
   id: string,
 ): Promise<void> {
+  // Media first, then the program and the lesson, as in `deleteModule`.
+  await lockMedia(context);
   const lesson = await requireLesson(context, id);
   const moduleId = lesson.module.id;
   await lockProgram(context, (await requireModule(context, moduleId)).course.id);

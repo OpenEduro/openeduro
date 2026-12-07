@@ -202,6 +202,8 @@ const NOTICES: Readonly<Record<string, Readonly<Record<string, MediaNotice>>>> =
     'not-found': 'notFound',
     'invalid-media': 'notFound',
     'too-many-files': 'tooManyFiles',
+    // An upload that is not a ready image of the lesson's content (PLAN 2.3c).
+    'invalid-image': 'invalidFile',
   },
 };
 

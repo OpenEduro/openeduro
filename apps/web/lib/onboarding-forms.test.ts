@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { CourseError, FIRST_COURSE_SCHEMA } from '@openeduro/courses';
 import { ABOUT_SCHEMA, SELLER_SCHEMA } from '@openeduro/organization';
+import { UsageLimitReached } from '@openeduro/platform';
 import {
   aboutErrors,
   aboutPayload,
   brandErrors,
+  firstCourseErrors,
+  firstCourseFailure,
+  firstCoursePayload,
   sellerErrors,
   sellerPayload,
   localeErrors,
@@ -207,5 +212,46 @@ describe('sellerPayload (what the invoice step sends)', () => {
     expect(SELLER_SCHEMA.safeParse(sellerPayload(seller)).success).toBe(
       Object.keys(sellerErrors(seller)).length === 0,
     );
+  });
+});
+
+describe('the "Pierwszy kurs" step (PLAN 2.3c, ADR 0014)', () => {
+  it('accepts a name of 3 to 120 characters for either start', () => {
+    expect(firstCourseErrors({ start: 'video', title: 'Asertywna komunikacja' })).toEqual({});
+    expect(firstCourseErrors({ start: 'empty', title: '  Abc  ' })).toEqual({});
+  });
+
+  it('asks for the name, at least 3 and at most 120 characters', () => {
+    expect(firstCourseErrors({ start: 'video', title: '   ' })).toEqual({
+      title: { key: 'required' },
+    });
+    expect(firstCourseErrors({ start: 'video', title: 'Ab' })).toEqual({
+      title: { key: 'minLength', values: { min: 3 } },
+    });
+    expect(firstCourseErrors({ start: 'empty', title: 'x'.repeat(121) })).toEqual({
+      title: { key: 'maxLength', values: { max: 120, count: 121 } },
+    });
+  });
+
+  it('sends the trimmed name and a start the courses module accepts', () => {
+    const video = firstCoursePayload({ start: 'video', title: ' Mój kurs ' });
+    expect(video).toEqual({ start: 'video', title: 'Mój kurs' });
+    expect(FIRST_COURSE_SCHEMA.safeParse(video).success).toBe(true);
+    expect(firstCoursePayload({ start: 'empty', title: 'Mój kurs' })).toEqual({
+      start: 'empty',
+      title: 'Mój kurs',
+    });
+    // Anything else the client sent starts the template, the step's default.
+    expect(firstCoursePayload({ start: 'copy', title: 'Mój kurs' }).start).toBe('video');
+  });
+
+  it('shows the plan’s course limit with its numbers, and any other refusal as the generic notice', () => {
+    expect(firstCourseFailure(new UsageLimitReached({ kind: 'course', amount: 1 }, 3, 3))).toEqual({
+      failure: 'courseLimit',
+      used: 3,
+      limit: 3,
+    });
+    expect(firstCourseFailure(new CourseError('slug-taken'))).toEqual({ failure: 'unexpected' });
+    expect(firstCourseFailure(new Error('connection lost'))).toEqual({ failure: 'unexpected' });
   });
 });

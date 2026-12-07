@@ -15,11 +15,13 @@ import {
   CourseError,
   CourseLesson,
   CourseLessonFile,
+  CourseLessonImage,
   CourseModule,
   addLesson,
   addModule,
   createCourse,
   exportCourses,
+  freeCourseSlug,
   getCourse,
   hasCourses,
   listCourses,
@@ -28,6 +30,8 @@ import {
   setCoursePrice,
   unpublishCourse,
   updateCourseSettings,
+  COURSE_SLUG,
+  COURSE_SLUG_MAX_LENGTH,
 } from '../src/index';
 
 let db: TestDatabase;
@@ -36,7 +40,7 @@ const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [Course, CourseModule, CourseLesson, CourseLessonFile],
+    entities: [Course, CourseModule, CourseLesson, CourseLessonFile, CourseLessonImage],
   });
 });
 
@@ -371,5 +375,38 @@ describe('courses (mockups CourseList, NewCourse, CourseSettings; ADR 0023)', ()
         completion: 'button',
       }),
     });
+  });
+});
+
+describe('an address from a course name (onboarding "Pierwszy kurs", PLAN 2.3c)', () => {
+  it("derives the address from the name, numbered past the platform's own addresses", async () => {
+    const anna = randomUUID();
+    const free = (title: string) => inTenant(anna, (ctx) => freeCourseSlug(ctx, title));
+
+    expect(await free('Pewność siebie w pracy')).toBe('pewnosc-siebie-w-pracy');
+    await inTenant(anna, async (ctx) => {
+      await createCourse(ctx, usage, newCourse('Pierwszy', 'pewnosc-siebie-w-pracy'));
+      await createCourse(ctx, usage, newCourse('Drugi', 'pewnosc-siebie-w-pracy-2'));
+    });
+    expect(await free('Pewność siebie w pracy')).toBe('pewnosc-siebie-w-pracy-3');
+    // Another platform's addresses do not count.
+    expect(
+      await inTenant(randomUUID(), (ctx) => freeCourseSlug(ctx, 'Pewność siebie w pracy')),
+    ).toBe('pewnosc-siebie-w-pracy');
+  });
+
+  it('gives a name without letters or digits a plain address, and keeps a long one within the limit', async () => {
+    const anna = randomUUID();
+    const long = 'abc '.repeat(30);
+    await inTenant(anna, async (ctx) => {
+      await createCourse(ctx, usage, newCourse('Pierwszy', 'course'));
+      await createCourse(ctx, usage, newCourse('Długi', await freeCourseSlug(ctx, long)));
+    });
+
+    expect(await inTenant(anna, (ctx) => freeCourseSlug(ctx, '!!! ???'))).toBe('course-2');
+    const numbered = await inTenant(anna, (ctx) => freeCourseSlug(ctx, long));
+    expect(numbered.endsWith('-2')).toBe(true);
+    expect(numbered.length).toBeLessThanOrEqual(COURSE_SLUG_MAX_LENGTH);
+    expect(COURSE_SLUG.test(numbered)).toBe(true);
   });
 });

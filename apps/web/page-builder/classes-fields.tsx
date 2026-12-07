@@ -18,6 +18,7 @@ import { mapBlocks, walkBlocks } from '@openeduro/page-document/walk';
 import { rootPatch } from './styles/live-styles';
 import { usePanelState, usePuck } from './styles/panel-state';
 import { StylesField } from './styles/style-panel';
+import { useBuilderText } from './editor-fields';
 
 /** What a class may style: every property but a table's sizes, which belong to one table. */
 const CLASS_PROPERTIES = PROPERTY_NAMES.filter(
@@ -79,7 +80,7 @@ export function ClassPicker({
   value: unknown;
   onChange: (ids: string[]) => void;
 }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const { announce } = usePanelState();
   const getPuck = useGetPuck();
   const labelId = useId();
@@ -354,7 +355,7 @@ export function ClassesManager({
   value: unknown;
   onChange: (classes: StyleClass[]) => void;
 }) {
-  const t = useTranslations('web.builder');
+  const t = useBuilderText();
   const { announce } = usePanelState();
   const getPuck = useGetPuck();
   const titleId = useId();

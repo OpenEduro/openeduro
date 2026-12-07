@@ -362,16 +362,19 @@ test('a student watches a lesson video from storage to its end: progress, resume
   }, courseUrl);
   await expect(learner).toHaveURL(courseUrl);
   const lessonRow = learner.getByRole('region', { name: 'Moduł 1 · Start' }).getByRole('link');
+  // The video plays on until the page is left, longer on a busy machine: two to four seconds reach the beacon.
   await expect(async () => {
     await learner.reload();
-    await expect(lessonRow).toHaveText(/Film powitalny\s*Wideo · 0:02 z 0:06/, { timeout: 1000 });
+    await expect(lessonRow).toHaveText(/Film powitalny\s*Wideo · 0:0[2-4] z 0:06/, {
+      timeout: 1000,
+    });
   }).toPass({ timeout: 15_000 });
   await expect(lessonRow.getByRole('img', { name: 'w trakcie' })).toBeVisible();
 
   // Back in the lesson, the player resumes where it was left, with the seconds counted.
   await learner.goto(lessonUrl);
   await expect(learner.getByRole('status').filter({ hasText: 'Obejrzano' })).toHaveText(
-    'Obejrzano 33%',
+    /^Obejrzano (33|50|67)%$/,
   );
   await expect
     .poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime))

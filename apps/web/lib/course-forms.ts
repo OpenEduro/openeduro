@@ -5,6 +5,7 @@ import type {
   DeleteModuleInput,
   LessonInput,
   ModuleInput,
+  NamedLesson,
   NewCourseInput,
 } from '@openeduro/courses';
 import {
@@ -408,11 +409,22 @@ export function withKind(values: LessonValues, kind: LessonKind): LessonValues {
 
 export type CourseNotice = 'noLessons' | 'notFound' | 'unexpected';
 
-/** How a refused save is shown: under fields, as a hosted edition's limit, or as a notice above the form. */
+/**
+ * Refusals of a lesson's content (PLAN 2.3c, ADR 0031), whose texts the courses module ships (`courses.errors`): it
+ * was saved elsewhere, it breaks the lesson's rules, or an image is not one of the lesson's.
+ */
+export type LessonContentRefusal = 'conflict' | 'invalidDocument' | 'invalidImage';
+
+/**
+ * How a refused save is shown: under fields, as a hosted edition's limit, as a notice above the form, as a refusal of
+ * a lesson's content, or as the text lessons to fill before the course is published.
+ */
 export type CourseFailure =
   | { kind: 'fields'; fields: FieldErrors }
   | { kind: 'limit'; used: number; limit: number }
-  | { kind: 'notice'; notice: CourseNotice };
+  | { kind: 'notice'; notice: CourseNotice }
+  | { kind: 'refused'; refusal: LessonContentRefusal }
+  | { kind: 'emptyTextLessons'; lessons: NamedLesson[] };
 
 const UNEXPECTED: CourseFailure = { kind: 'notice', notice: 'unexpected' };
 
@@ -425,6 +437,30 @@ export function errorNamed(error: unknown, name: string): Record<string, unknown
   return error instanceof Error && error.name === name
     ? (error as Error & Record<string, unknown>)
     : null;
+}
+
+const CONTENT_REFUSALS: Readonly<Record<string, LessonContentRefusal>> = {
+  conflict: 'conflict',
+  'invalid-document': 'invalidDocument',
+  'invalid-image': 'invalidImage',
+};
+
+/** A lesson a refusal names (the module's `NamedLesson`), as it arrived: an id and a title. */
+function isNamedLesson(value: unknown): value is NamedLesson {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'title' in value &&
+    typeof value.title === 'string'
+  );
+}
+
+/** The lessons a refusal names that can be shown, each with its id and title only. */
+function namedLessons(value: unknown): NamedLesson[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isNamedLesson).map(({ id, title }) => ({ id, title }));
 }
 
 /** The issues of a Zod error. */
@@ -445,7 +481,14 @@ export function courseFailure(error: unknown): CourseFailure {
     }
     if (refusal.code === 'no-lessons') return { kind: 'notice', notice: 'noLessons' };
     if (refusal.code === 'not-found') return { kind: 'notice', notice: 'notFound' };
-    return UNEXPECTED;
+    if (refusal.code === 'empty-text-lessons') {
+      return { kind: 'emptyTextLessons', lessons: namedLessons(refusal.lessons) };
+    }
+    const content =
+      typeof refusal.code === 'string' && Object.hasOwn(CONTENT_REFUSALS, refusal.code)
+        ? CONTENT_REFUSALS[refusal.code]
+        : undefined;
+    return content ? { kind: 'refused', refusal: content } : UNEXPECTED;
   }
   const limit = errorNamed(error, 'UsageLimitReached');
   if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
@@ -462,6 +505,26 @@ export function courseFailure(error: unknown): CourseFailure {
     return Object.keys(fields).length > 0 ? { kind: 'fields', fields } : UNEXPECTED;
   }
   return UNEXPECTED;
+}
+
+// ---- A lesson's content (PLAN 2.3c, ADR 0031) ------------------------------------------------------------------
+
+/** The lesson's editor (mockup LessonEditor). */
+export function lessonEditorPath(courseId: string, lessonId: string): string {
+  return `/admin/courses/${courseId}/lessons/${lessonId}`;
+}
+
+/** The full-screen editor of the lesson's content (the page builder's lesson variant). */
+export function lessonContentPath(courseId: string, lessonId: string): string {
+  return `${lessonEditorPath(courseId, lessonId)}/content`;
+}
+
+/**
+ * Where the lesson's images are served: `/learn/media/<lesson>/<file>` sends whoever may see the lesson to a short-lived
+ * signed link (CLAUDE.md invariant 11); unlike a page's images, never the public `/media`.
+ */
+export function lessonMediaBase(lessonId: string): string {
+  return `/learn/media/${lessonId}`;
 }
 
 // ---- Lists and the program -------------------------------------------------------------------------------------

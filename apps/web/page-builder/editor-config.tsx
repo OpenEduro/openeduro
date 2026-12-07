@@ -1,4 +1,9 @@
-import type { CustomField, RichtextField } from '@puckeditor/core';
+import {
+  LESSON_BLOCK_TYPES,
+  LESSON_HEADING_LEVELS,
+  LESSON_ROOT_FIELDS,
+} from '@openeduro/courses/rules';
+import type { CustomField, Fields, RichtextField } from '@puckeditor/core';
 import { ICON_NAMES, type IconName } from './icons';
 import {
   CONTAINER_TAGS,
@@ -19,7 +24,15 @@ import {
   type StyleGroup,
 } from '@openeduro/page-document/styles/properties';
 import type { Sides } from '@openeduro/page-document/styles/values';
-import { BASE_LOOK, renderConfig, type BlockType, type BuilderConfig } from './blocks';
+import {
+  BASE_LOOK,
+  renderConfig,
+  variantBlocks,
+  type BlockType,
+  type BuilderConfig,
+  type BuilderVariant,
+  type RootProps,
+} from './blocks';
 import { AreaLabelField } from './editor-fields';
 import { ClassPicker, ClassesManager } from './classes-fields';
 import { BlockCssField, PageCssField } from './custom-css-field';
@@ -171,10 +184,11 @@ const padding = (all: number): Sides => ({
  * The editor's configuration (PLAN 1.9 and 1.10, ADR 0019, 0020 and 0022): the blocks' rendering plus their fields,
  * labels, defaults and the categories of the block list. Text shown on the page is edited in place in the preview
  * (`contentEditable`); styles are edited in the panel. Only the editor imports it, so the fields and Puck's editor
- * stay out of the public page.
+ * stay out of the public page. `variant` `lesson` gives a lesson's editor (`lessonConfig`).
  */
-export function editorConfig(t: Translate): BuilderConfig {
-  const { root, components } = renderConfig();
+export function editorConfig(t: Translate, variant: BuilderVariant = 'page'): BuilderConfig {
+  const { root, components } = renderConfig(variant);
+  const headingLevels = variant === 'lesson' ? LESSON_HEADING_LEVELS : HEADING_LEVELS;
   const yesNo = (label: string) => ({
     type: 'radio' as const,
     label,
@@ -183,7 +197,7 @@ export function editorConfig(t: Translate): BuilderConfig {
       { label: t('yes'), value: true },
     ],
   });
-  return {
+  const config: BuilderConfig = {
     root: {
       ...root,
       fields: {
@@ -263,7 +277,7 @@ export function editorConfig(t: Translate): BuilderConfig {
           level: {
             type: 'select',
             label: t('fields.level'),
-            options: HEADING_LEVELS.map((level) => ({ label: t(`levels.${level}`), value: level })),
+            options: headingLevels.map((level) => ({ label: t(`levels.${level}`), value: level })),
           },
           styles: stylesField('Heading'),
           classes: classesField,
@@ -449,5 +463,34 @@ export function editorConfig(t: Translate): BuilderConfig {
         defaultProps: { image: null, alt: '', decorative: false, styles: {} },
       },
     },
+  };
+  return variant === 'lesson' ? lessonConfig(config) : config;
+}
+
+/**
+ * A lesson's editor (ADR 0031): only the settings a lesson keeps (its classes and CSS; its course's pages carry the
+ * search engine fields) and only the blocks lessons allow, in the block list and its categories, so a block added to
+ * pages later reaches lessons only through `LESSON_BLOCK_TYPES`.
+ */
+function lessonConfig(config: BuilderConfig): BuilderConfig {
+  const kept: readonly string[] = LESSON_ROOT_FIELDS;
+  const allowed: readonly string[] = LESSON_BLOCK_TYPES;
+  const fields = Object.fromEntries(
+    Object.entries(config.root?.fields ?? {}).filter(([name]) => kept.includes(name)),
+  ) as Fields<RootProps>;
+  const categories = Object.fromEntries(
+    Object.entries(config.categories ?? {}).map(([id, category]) => [
+      id,
+      {
+        ...category,
+        components: (category.components ?? []).filter((type) => allowed.includes(type)),
+      },
+    ]),
+  );
+  return {
+    ...config,
+    root: { ...config.root, fields },
+    categories,
+    components: variantBlocks(config.components, 'lesson'),
   };
 }

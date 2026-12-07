@@ -13,10 +13,11 @@ import {
   pngImage,
 } from '../support';
 
-// PLAN items 1.6 and 1.7 on an empty installation: a second server with its own database, because the open-source
-// app allows one platform per installation (ADR 0014). The onboarding wizard (mockups Onboarding1–8) creates the
-// platform; its owner then changes the account (mockup Account), turns on two-step verification and schedules the
-// deletion (mockup DataPrivacy). The tests share that installation and its owner, so they run in order.
+// PLAN items 1.6, 1.7 and 2.3c on an empty installation: a second server with its own database, because the
+// open-source app allows one platform per installation (ADR 0014). The onboarding wizard (mockups Onboarding1–8)
+// creates the platform and, in its "Pierwszy kurs" step, a first course; its owner then changes the account (mockup
+// Account), turns on two-step verification and schedules the deletion (mockup DataPrivacy). The tests share that
+// installation and its owner, so they run in order.
 test.describe.configure({ mode: 'serial' });
 test.use({ locale: 'pl-PL' });
 
@@ -69,10 +70,12 @@ const steps = (page: Page) => page.getByRole('navigation', { name: 'Kroki konfig
 const alerts = (page: Page) =>
   page.getByRole('alert').and(page.locator(':not(#__next-route-announcer__)'));
 
-test('a new creator sets up the platform with skips, and the dashboard lists what is left', async ({
+test('a new creator sets up the platform with skips, the dashboard lists what is left, and a second tab creates the first course', async ({
   page,
   baseURL,
 }) => {
+  // The wizard runs once per installation, so the skips and the first course share this journey.
+  test.setTimeout(120_000);
   const host = new URL(baseURL ?? '').host;
   owner.email = await newCreator(page, baseURL ?? '', 'Ewa Testowa');
 
@@ -81,7 +84,7 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await expect(page).toHaveURL(/\/admin\/onboarding$/);
   await expect(page).toHaveTitle('Konfiguracja platformy · OpenEduro');
   await expect(heading(page)).toHaveText('O Tobie');
-  await expect(page.getByText('Krok 1 z 6')).toBeVisible();
+  await expect(page.getByText('Krok 1 z 7')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toBeVisible();
   await expectAccessible(page, 'about');
 
@@ -168,6 +171,12 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/onboarding$/);
   await expect(heading(page)).toHaveText('Język i waluta');
+  // A second tab on the wizard stays here while this one goes on; below, once the setup is finished, it goes on too
+  // and creates the first course, as a creator with two tabs open would.
+  const secondTab = await page.context().newPage();
+  await secondTab.goto('/admin/onboarding');
+  await expect(heading(secondTab)).toHaveText('Język i waluta');
+  await page.bringToFront();
   await page.getByRole('button', { name: 'Wstecz' }).click();
   await expect(color).toHaveValue('#0F766E');
   await expect(page.getByText('logo-akademia.png · 300×300 px')).toBeVisible();
@@ -192,7 +201,7 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
 
   // "Dane do faktur": optional; a private person sells without a NIP. Skipped for now.
   await expect(heading(page)).toHaveText('Dane do faktur');
-  await expect(page.getByText('Krok 5 z 6')).toBeVisible();
+  await expect(page.getByText('Krok 5 z 7')).toBeVisible();
   await page.getByRole('radio', { name: 'Osoba prywatna (działalność nierejestrowana)' }).click();
   await expect(page.getByRole('textbox', { name: 'NIP' })).toHaveCount(0);
   await expect(page.getByText(/^Działalność nierejestrowana:/)).toBeVisible();
@@ -201,15 +210,35 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
 
   // "Płatności" (PLAN 3): optional; the installation is a Stripe Connect platform (the e2e stub). Skipped for now.
   await expect(heading(page)).toHaveText('Płatności');
-  await expect(page.getByText('Krok 6 z 6')).toBeVisible();
+  await expect(page.getByText('Krok 6 z 7')).toBeVisible();
   await expect(page.getByText('Nie połączono')).toBeVisible();
   await expect(page.getByText(/^Pieniądze od kursantów trafiają bezpośrednio/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Połącz Stripe' })).toBeVisible();
   await expectAccessible(page, 'payments');
   await page.getByRole('button', { name: 'Pomiń na razie' }).click();
 
-  // "Gotowe" lists what was skipped.
+  // "Pierwszy kurs" (PLAN 2.3c): optional, two ways to start and a name checked inline. Skipped here.
+  await expect(heading(page)).toHaveText('Pierwszy kurs');
+  await expect(page.getByText('Krok 7 z 7')).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: /^Kurs wideo/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Pusty kurs/ })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Zakończ' }).click();
+  const courseName = page.getByRole('textbox', { name: 'Nazwa kursu' });
+  await expect(courseName).toBeFocused();
+  await expect(alerts(page)).toHaveCount(0);
+  await expect(courseName).toHaveAccessibleDescription('To pole jest wymagane.');
+  await courseName.fill('Ab');
+  await expect(courseName).toHaveAccessibleDescription('Minimum 3 znaki.');
+  await expectAccessible(page, 'first course with an error');
+  await page.getByRole('button', { name: 'Pomiń na razie' }).click();
+
+  // "Gotowe" lists what was skipped; no course to open.
   await expect(heading(page)).toHaveText('Gotowe');
+  await expect(steps(page).getByRole('listitem').nth(5)).toContainText('pominięty');
+  await expect(steps(page).getByRole('listitem').nth(6)).toContainText('pominięty');
+  await expect(page.getByText('Utwórz pierwszy kurs')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Otwórz kurs' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(
     `✓ ${PLATFORM.name} jest gotowa`,
   );
@@ -278,13 +307,8 @@ test('a new creator sets up the platform with skips, and the dashboard lists wha
   // A finished setup does not show the wizard again.
   await page.goto('/admin/onboarding');
   await expect(page).toHaveURL(/\/admin$/);
-});
 
-test('a new platform has no courses yet: the empty course list and dashboard card', async ({
-  page,
-  baseURL,
-}) => {
-  await signInAsOwner(page, baseURL);
+  // A new platform has no courses yet: the empty course list and dashboard card.
   await page.goto('/admin');
   const courses = page.getByRole('region', { name: 'Twoje kursy' });
   await expect(courses.getByRole('heading', { level: 3 })).toHaveText('Nie masz jeszcze kursów');
@@ -323,6 +347,34 @@ test('a new platform has no courses yet: the empty course list and dashboard car
   await expect(page).toHaveURL(/\/admin\/courses\/new$/);
   // Nothing to copy yet.
   await expect(page.getByRole('radio', { name: /^Kopia kursu/ })).toBeDisabled();
+
+  // The second tab, still on "Język i waluta", goes on and creates a video course in "Pierwszy kurs".
+  await secondTab.bringToFront();
+  await hydrated(secondTab.getByRole('button', { name: 'Dalej' }));
+  await secondTab.getByRole('combobox', { name: 'Język domyślny' }).selectOption('pl');
+  await secondTab.getByRole('combobox', { name: 'Waluta' }).selectOption('PLN');
+  await secondTab.getByRole('button', { name: 'Dalej' }).click();
+  await expect(heading(secondTab)).toHaveText('Dane do faktur');
+  await secondTab.getByRole('button', { name: 'Pomiń na razie' }).click();
+  await expect(heading(secondTab)).toHaveText('Płatności');
+  await secondTab.getByRole('button', { name: 'Pomiń na razie' }).click();
+  await expect(heading(secondTab)).toHaveText('Pierwszy kurs');
+  await secondTab.getByRole('textbox', { name: 'Nazwa kursu' }).fill('Asertywna komunikacja');
+  await expectAccessible(secondTab, 'first course');
+  await secondTab.getByRole('button', { name: 'Zakończ' }).click();
+  await expect(heading(secondTab)).toHaveText('Gotowe');
+  await expect(steps(secondTab).getByRole('listitem').nth(6)).toContainText('ukończony');
+  await expectAccessible(secondTab, 'done with a first course');
+  await secondTab.getByRole('link', { name: 'Otwórz kurs' }).click();
+  await expect(secondTab).toHaveURL(/\/admin\/courses\/[0-9a-f-]{36}$/);
+  await expect(heading(secondTab)).toHaveText('Asertywna komunikacja');
+  // The template's three modules and six lessons, as a draft; one course, created once.
+  await expect(secondTab.getByText(/^Kurs online · szkic · 3 moduły · 6 lekcji$/)).toBeVisible();
+  await secondTab.goto('/admin/courses');
+  await expect(
+    secondTab.getByRole('main').getByRole('link', { name: 'Asertywna komunikacja' }),
+  ).toHaveCount(1);
+  await secondTab.close();
 });
 
 test('a second creator cannot create another platform on this installation', async ({

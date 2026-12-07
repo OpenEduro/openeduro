@@ -1,10 +1,14 @@
 'use client';
 
-import type { CourseDetail } from '@openeduro/courses';
+import type { CourseDetail, NamedLesson } from '@openeduro/courses';
 import { Alert, Breadcrumbs, Button, cn, Link, useSnackbar } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
-import { courseBadge, type CourseNotice } from '../../../../../../lib/course-forms';
+import {
+  courseBadge,
+  lessonContentPath,
+  type CourseNotice,
+} from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
 
 export type CourseTab = 'program' | 'students' | 'settings';
@@ -28,6 +32,8 @@ export function CourseHeader({
   const t = useTranslations('web.courses');
   const snackbar = useSnackbar();
   const [notice, setNotice] = useState<CourseNotice>();
+  // The text lessons to fill before the course can be published (PLAN 2.3c).
+  const [emptyLessons, setEmptyLessons] = useState<NamedLesson[]>([]);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const published = course.status === 'published';
@@ -43,6 +49,7 @@ export function CourseHeader({
     pendingRef.current = true;
     setPending(true);
     setNotice(undefined);
+    setEmptyLessons([]);
     const result = await setCoursePublishedAction(course.id, !published).catch(() => null);
     pendingRef.current = false;
     setPending(false);
@@ -50,7 +57,12 @@ export function CourseHeader({
       snackbar.show(t(published ? 'header.unpublished' : 'header.published'));
       return;
     }
-    setNotice(result?.failure.kind === 'notice' ? result.failure.notice : 'unexpected');
+    const failure = result?.failure;
+    if (failure?.kind === 'emptyTextLessons' && failure.lessons.length > 0) {
+      setEmptyLessons(failure.lessons);
+      return;
+    }
+    setNotice(failure?.kind === 'notice' ? failure.notice : 'unexpected');
   }
 
   return (
@@ -83,6 +95,9 @@ export function CourseHeader({
         </div>
       </div>
       {notice ? <Alert tone="error">{t(`errors.${notice}`)}</Alert> : null}
+      {emptyLessons.length > 0 ? (
+        <EmptyLessonsAlert courseId={course.id} lessons={emptyLessons} />
+      ) : null}
       <nav aria-label={t('header.tabs')}>
         <ul className="flex gap-1 border-b border-border">
           {tabs.map((item) => (
@@ -105,5 +120,30 @@ export function CourseHeader({
         </ul>
       </nav>
     </div>
+  );
+}
+
+/**
+ * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031): why, then the lessons the
+ * courses module's refusal names, each once, as a link to its content editor.
+ */
+function EmptyLessonsAlert({ courseId, lessons }: { courseId: string; lessons: NamedLesson[] }) {
+  const t = useTranslations('web.courses.header');
+  return (
+    <Alert tone="error" className="flex flex-col gap-2">
+      <p>{t('emptyTextLessons')}</p>
+      <ul className="flex flex-col gap-1">
+        {lessons.map((lesson) => (
+          <li key={lesson.id}>
+            <Link
+              href={lessonContentPath(courseId, lesson.id)}
+              className={cn('font-medium underline underline-offset-2', focusRing)}
+            >
+              {t('fillContent', { title: lesson.title })}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Alert>
   );
 }

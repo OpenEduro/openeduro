@@ -81,7 +81,7 @@ function recordingBus(): EventBus & { emitted: { name: string; payload: unknown 
 
 async function uploaded(
   tenantId: string,
-  purpose: 'attachment' | 'logo' | 'audio' | 'image',
+  purpose: 'attachment' | 'logo' | 'audio' | 'image' | 'lesson-image',
   name: string,
   body: Uint8Array | string,
 ) {
@@ -505,13 +505,52 @@ describe('files (ADR 0025)', () => {
     const anna = newTenant();
     const image = await uploaded(anna, 'image', 'a.png', png(10, 20));
     const attachment = await uploaded(anna, 'attachment', 'b.pdf', 'x');
+    const lessonImage = await uploaded(anna, 'lesson-image', 'c.png', png(30, 40));
 
     const found = await inTenant(anna, (ctx) =>
-      readyImages(ctx, [image.id, attachment.id, 'not-a-uuid', randomUUID()]),
+      readyImages(ctx, [image.id, attachment.id, lessonImage.id, 'not-a-uuid', randomUUID()]),
     );
     expect(found.map(({ id, width, height }) => ({ id, width, height }))).toEqual([
       { id: image.id, width: 10, height: 20 },
     ]);
+  });
+
+  it("checks a lesson's image like a page image (PLAN 2.3c)", async () => {
+    const anna = newTenant();
+
+    expect(await uploaded(anna, 'lesson-image', 'Schemat.JPG', jpeg(1200, 800))).toMatchObject({
+      purpose: 'lesson-image',
+      contentType: 'image/jpeg',
+      status: 'ready',
+      width: 1200,
+      height: 800,
+    });
+    for (const [name, body] of [
+      ['fake.jpg', png(10, 10)],
+      ['bomb.png', png(10_000, 10_000)],
+    ] as const) {
+      await expect(uploaded(anna, 'lesson-image', name, body)).rejects.toMatchObject({
+        code: 'invalid-file',
+      });
+    }
+    await expect(uploaded(anna, 'lesson-image', 'a.svg', '<svg/>')).rejects.toMatchObject({
+      code: 'invalid-type',
+    });
+  });
+
+  it('finds the ready lesson images among ids when asked for them, and never serves them publicly', async () => {
+    const anna = newTenant();
+    const lessonImage = await uploaded(anna, 'lesson-image', 'a.png', png(30, 40));
+    const pageImage = await uploaded(anna, 'image', 'b.png', png(10, 20));
+
+    const found = await inTenant(anna, (ctx) =>
+      readyImages(ctx, [lessonImage.id, pageImage.id], 'lesson-image'),
+    );
+    expect(found.map(({ id, width, height }) => ({ id, width, height }))).toEqual([
+      { id: lessonImage.id, width: 30, height: 40 },
+    ]);
+    // `/media` serves page images only: a lesson's image is reached through its lesson's access check.
+    expect(await inTenant(anna, (ctx) => openImage(ctx, storage, lessonImage.id))).toBeNull();
   });
 
   it('lets another module require a ready file of a purpose', async () => {

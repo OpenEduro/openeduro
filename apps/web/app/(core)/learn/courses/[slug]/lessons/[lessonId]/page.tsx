@@ -1,17 +1,24 @@
 import { listComments } from '@openeduro/comments';
-import { getLesson, type CourseDetail } from '@openeduro/courses';
+import {
+  getLesson,
+  getLessonContent,
+  hasLessonContent,
+  type CourseDetail,
+} from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
   courseProgress,
   type LessonAvailability,
   type LessonProgressSummary,
 } from '@openeduro/enrolments';
+import type { PageDocument } from '@openeduro/page-document/document';
 import { cn, Link } from '@openeduro/ui';
 import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { lessonMediaBase } from '../../../../../../../lib/course-forms';
 import { getOrm } from '../../../../../../../lib/db';
 import {
   COMMENTS_PAGE_SIZE,
@@ -37,6 +44,8 @@ import {
 import { lessonMediaView } from '../../../../../../../lib/lesson-media';
 import { formatBytes, type StoredFileView } from '../../../../../../../lib/media-forms';
 import type { StudentPlatform } from '../../../../../../../lib/student-platform';
+import '../../../../../../../page-builder/builder.css';
+import { PageView } from '../../../../../../../page-builder/page-view';
 import {
   focusRing,
   LessonMarkIcon,
@@ -51,9 +60,16 @@ import { LessonStage, type StageMedia } from './lesson-stage';
 
 type Params = Promise<{ slug: string; lessonId: string }>;
 
-/** What an open lesson shows: its media with signed links, its files and its comments. */
+/** A lesson's own content (PLAN 2.3c, ADR 0031): its builder document and the stylesheet compiled when it was saved. */
+interface LessonAbout {
+  document: PageDocument;
+  css: string;
+}
+
+/** What an open lesson shows: its media with signed links, its content, its files and its comments. */
 interface LessonContent {
   media: StageMedia | null;
+  about: LessonAbout | null;
   files: StoredFileView[];
   comments: CommentView[];
   commentTotal: number;
@@ -133,9 +149,14 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
     if (availability.state === 'available') {
       const detail = await getLesson(context, place.lesson.id);
       const view = detail ? await lessonMediaView(context, detail.media) : null;
+      const saved = await getLessonContent(context, place.lesson.id);
       const comments = await listComments(context, place.lesson.id, { limit: COMMENTS_PAGE_SIZE });
       content = {
         media: view ? stageMedia(place.lesson.kind, view) : null,
+        about:
+          saved?.document && hasLessonContent(saved.document)
+            ? { document: saved.document, css: saved.css }
+            : null,
         files: view?.files ?? [],
         commentTotal: comments.total,
         raw: comments,
@@ -161,6 +182,7 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
     content: content
       ? {
           media: content.media,
+          about: content.about,
           files: content.files,
           commentTotal: content.commentTotal,
           comments: await commentViews(learner, content.raw.items),
@@ -198,10 +220,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * Mockups `Lesson` and `LessonMobile` (PLAN 2.3b): the lesson's video (storage or Bunny) or audio, its place in the
- * course, completion, files to download and comments, beside the module's program. A lesson that is not open yet,
- * needs another course first, or is not the student's shows why instead. "O lekcji" comes with the lesson's content
- * (PLAN 2.3c). The platform's owners and admins preview any lesson and may comment as the course's author.
+ * Mockups `Lesson` and `LessonMobile` (PLAN 2.3b, 2.3c): the lesson's video (storage or Bunny) or audio, its place in
+ * the course, completion, "O lekcji" (its content, then its files to download) and comments, beside the module's
+ * program. A lesson that is not open yet, needs another course first, or is not the student's shows why instead. The
+ * platform's owners and admins preview any lesson and may comment as the course's author.
  */
 export default async function StudentLessonPage({ params }: { params: Params }) {
   const { slug, lessonId } = await params;
@@ -268,7 +290,11 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
         previousHref={place.previousId ? lessonPagePath(course.slug, place.previousId) : null}
         nextHref={place.nextId ? lessonPagePath(course.slug, place.nextId) : null}
       />
-      {content.files.length > 0 ? <LessonFiles files={content.files} /> : null}
+      {content.about ? (
+        <AboutLesson lessonId={place.lesson.id} about={content.about} files={content.files} />
+      ) : content.files.length > 0 ? (
+        <LessonFiles files={content.files} />
+      ) : null}
       <LessonComments
         courseId={course.id}
         lessonId={place.lesson.id}
@@ -281,10 +307,47 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
   );
 }
 
+/**
+ * "O lekcji" (mockups Lesson, LessonMobile; PLAN 2.3c, ADR 0031): the lesson's content as the builder renders it, with
+ * the stylesheet compiled when it was saved, then the files to download. The content sits in a plain container (the
+ * student area has its main landmark) in a wrapper that paints nothing outside its box (`contain: paint`, with its
+ * headings' scale, student-area.css), and its images come from `/learn/media/<lesson>`, which checks the student's
+ * access again.
+ */
+async function AboutLesson({
+  lessonId,
+  about,
+  files,
+}: {
+  lessonId: string;
+  about: LessonAbout;
+  files: StoredFileView[];
+}) {
+  const t = await getTranslations('web.learn.lesson');
+  return (
+    <section
+      aria-labelledby="lesson-about"
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-border p-5"
+    >
+      <h2 id="lesson-about" className="text-base font-semibold">
+        {t('about')}
+      </h2>
+      <div className="oe-lesson-content min-w-0">
+        <PageView
+          variant="lesson"
+          document={about.document}
+          css={about.css}
+          mediaBase={lessonMediaBase(lessonId)}
+        />
+      </div>
+      {files.length > 0 ? <FileLinks files={files} label={t('files')} /> : null}
+    </section>
+  );
+}
+
 /** "Materiały do pobrania": signed links to the lesson's files, with their names and sizes. */
 async function LessonFiles({ files }: { files: StoredFileView[] }) {
   const t = await getTranslations('web.learn.lesson');
-  const locale = await getLocale();
   return (
     <section
       aria-labelledby="lesson-files"
@@ -293,24 +356,33 @@ async function LessonFiles({ files }: { files: StoredFileView[] }) {
       <h2 id="lesson-files" className="text-base font-semibold">
         {t('files')}
       </h2>
-      <ul className="flex flex-wrap gap-2">
-        {files.map((file) => (
-          <li key={file.id}>
-            <a
-              href={file.url}
-              download={file.name}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 font-medium text-primary hover:bg-surface-muted',
-                focusRing,
-              )}
-            >
-              <Download className="size-4" aria-hidden="true" />
-              {t('file', { name: file.name, size: formatBytes(file.size, locale) })}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <FileLinks files={files} />
     </section>
+  );
+}
+
+/** The links to the lesson's files; named by `label` when no heading names them. */
+async function FileLinks({ files, label }: { files: StoredFileView[]; label?: string }) {
+  const t = await getTranslations('web.learn.lesson');
+  const locale = await getLocale();
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-2">
+      {files.map((file) => (
+        <li key={file.id}>
+          <a
+            href={file.url}
+            download={file.name}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 font-medium text-primary hover:bg-surface-muted',
+              focusRing,
+            )}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            {t('file', { name: file.name, size: formatBytes(file.size, locale) })}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
