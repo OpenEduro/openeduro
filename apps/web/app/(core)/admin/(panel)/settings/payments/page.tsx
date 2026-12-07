@@ -187,7 +187,9 @@ export default async function PaymentSettingsPage({
         className="scroll-mt-20"
       >
         <CardHeader>
-          <CardTitle id="invoicing-service-title">{tInvoicing('service.title')}</CardTitle>
+          <CardTitle id="invoicing-service-title" tabIndex={-1} className="outline-none">
+            {tInvoicing('service.title')}
+          </CardTitle>
           <p className="text-sm text-text-secondary">{tInvoicing('service.description')}</p>
         </CardHeader>
         <CardContent>

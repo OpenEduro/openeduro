@@ -14,15 +14,17 @@ import {
   FormField,
   Input,
   RadioCards,
+  SaveBar,
   useFocusFirstInvalid,
   useSnackbar,
 } from '@openeduro/ui';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   CONNECTION_FIELDS,
   connectionErrors,
   emptyConnection,
+  withProvider,
   type ConnectionErrors,
   type ConnectionField,
   type ConnectionNotice,
@@ -41,6 +43,9 @@ export interface ConnectionView {
 }
 
 const SECRET_FIELDS = new Set<ConnectionField>(Object.values(PROVIDER_SECRETS).flat());
+
+/** The section's heading (page.tsx, focusable): the focus goes there once the service is disconnected. */
+const HEADING_ID = 'invoicing-service-title';
 
 /**
  * "Program do faktur" (PLAN 3 invoicing, ADR 0033): the invoicing service that issues the platform's documents
@@ -62,7 +67,24 @@ export function InvoicingService({
   const format = useFormatter();
   const [editing, setEditing] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  // Kept while the dialog closes, when the connection may be gone already.
+  const [disconnectedProvider, setDisconnectedProvider] = useState('');
   const changeButton = useRef<HTMLButtonElement>(null);
+  const disconnectButton = useRef<HTMLButtonElement>(null);
+  // Where the focus goes once the section shows the connected service again (after connecting or cancelling).
+  const focusChange = useRef(false);
+
+  // The page's new data may come after the action's answer: the button gets the focus once it is there.
+  useEffect(() => {
+    if (!focusChange.current || !changeButton.current) return;
+    focusChange.current = false;
+    changeButton.current.focus();
+  }, [connection, editing]);
+
+  const showConnected = () => {
+    focusChange.current = true;
+    setEditing(false);
+  };
   return (
     <div className="flex flex-col gap-4">
       {connection && !editing ? (
@@ -87,32 +109,38 @@ export function InvoicingService({
             <Button ref={changeButton} variant="outline" onClick={() => setEditing(true)}>
               {t('change')}
             </Button>
-            <Button variant="ghost" onClick={() => setDisconnecting(true)}>
+            <Button
+              ref={disconnectButton}
+              variant="ghost"
+              onClick={() => {
+                setDisconnectedProvider(tInvoicing(`providers.${connection.provider}`));
+                setDisconnecting(true);
+              }}
+            >
               {t('disconnect')}
             </Button>
           </div>
-          <DisconnectDialog
-            open={disconnecting}
-            onOpenChange={setDisconnecting}
-            provider={tInvoicing(`providers.${connection.provider}`)}
-          />
         </div>
       ) : (
         <ConnectionForm
           saved={connection}
           sellerIssuesBills={sellerIssuesBills}
-          onCancel={
-            connection
-              ? () => {
-                  setEditing(false);
-                  // Back on the connected state: the focus returns to the button that opened the form.
-                  requestAnimationFrame(() => changeButton.current?.focus());
-                }
-              : null
-          }
-          onConnected={() => setEditing(false)}
+          // Back on the connected state: the focus returns to the button that opened the form.
+          onCancel={connection ? showConnected : null}
+          // Connected: the focus goes to "Zmień dane dostępu", where the form was.
+          onConnected={showConnected}
         />
       )}
+      <DisconnectDialog
+        open={disconnecting}
+        onOpenChange={setDisconnecting}
+        provider={disconnectedProvider}
+        returnFocus={(disconnected) => {
+          // Disconnected: the form replaces the button, so the focus goes to the section's heading.
+          if (disconnected) document.getElementById(HEADING_ID)?.focus();
+          else disconnectButton.current?.focus();
+        }}
+      />
       <p className="text-sm text-text-secondary">{t('ksef')}</p>
     </div>
   );
@@ -159,7 +187,11 @@ function ConnectionForm({
   const keysKept = saved !== null && saved.provider === provider;
 
   function change(next: Partial<ConnectionValues>) {
-    setValues((current) => ({ ...current, ...next }));
+    // Another service: the keys typed for the one before are not kept.
+    setValues((current) => ({
+      ...(next.provider === undefined ? current : withProvider(current, next.provider)),
+      ...next,
+    }));
     setServerErrors({});
     setNotice(undefined);
   }
@@ -199,7 +231,7 @@ function ConnectionForm({
       noValidate
       onSubmit={submit}
       aria-busy={pending || undefined}
-      aria-labelledby="invoicing-service-title"
+      aria-labelledby={HEADING_ID}
       className="flex flex-col gap-4"
     >
       {notice ? (
@@ -213,6 +245,7 @@ function ConnectionForm({
         </legend>
         <RadioCards
           aria-labelledby={`${ids}-provider`}
+          aria-required
           aria-invalid={providerError ? true : undefined}
           aria-describedby={providerError ? `${ids}-provider-error` : undefined}
           value={provider}
@@ -253,7 +286,8 @@ function ConnectionForm({
                     {...props}
                     type={secret ? 'password' : 'text'}
                     required={!optional}
-                    autoComplete="off"
+                    // Keys are never saved by the browser, nor filled in from another site's password.
+                    autoComplete={secret ? 'new-password' : 'off'}
                     spellCheck={false}
                     inputMode={field === 'companyId' ? 'numeric' : undefined}
                     className="font-mono"
@@ -284,16 +318,18 @@ function ConnectionForm({
           </p>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" aria-disabled={pending || undefined}>
-          {t('connect')}
-        </Button>
-        {onCancel ? (
-          <Button variant="ghost" onClick={onCancel}>
-            {t('cancel')}
-          </Button>
-        ) : null}
-      </div>
+      <SaveBar
+        saveLabel={t('connect')}
+        {...(onCancel
+          ? {
+              extra: (
+                <Button variant="ghost" onClick={onCancel}>
+                  {t('cancel')}
+                </Button>
+              ),
+            }
+          : {})}
+      />
     </form>
   );
 }
@@ -302,23 +338,37 @@ function DisconnectDialog({
   open,
   onOpenChange,
   provider,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   provider: string;
+  /** The dialog has no trigger: it gives the focus back itself, told whether the service was disconnected. */
+  returnFocus: (disconnected: boolean) => void;
 }) {
   const t = useTranslations('web.settings.invoicing.service');
   const snackbar = useSnackbar();
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const disconnected = useRef(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  // Each opening starts without the last one's failure.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setFailed(false);
+  }
 
   async function disconnect() {
-    if (pending) return;
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     setPending(true);
     setFailed(false);
     const result = await disconnectInvoicingAction().catch(() => null);
+    pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
+      disconnected.current = true;
       onOpenChange(false);
       snackbar.show(t('disconnected'));
       return;
@@ -333,6 +383,12 @@ function DisconnectDialog({
       title={t('disconnectTitle', { provider })}
       description={t('disconnectDescription')}
       closeLabel={t('close')}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        const done = disconnected.current;
+        disconnected.current = false;
+        returnFocus(done);
+      }}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>

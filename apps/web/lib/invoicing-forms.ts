@@ -72,6 +72,19 @@ export function emptyConnection(): ConnectionValues {
   };
 }
 
+/** The keys of every service: switching the service forgets those typed for another one. */
+const ALL_SECRETS = [...new Set(Object.values(PROVIDER_SECRETS).flat())];
+
+/** The form with another service chosen: keys typed for a different service are not kept in the form. */
+export function withProvider(
+  values: ConnectionValues,
+  provider: InvoicingProvider | '',
+): ConnectionValues {
+  if (provider === values.provider) return values;
+  const forgotten = Object.fromEntries(ALL_SECRETS.map((field) => [field, '']));
+  return { ...values, ...forgotten, provider };
+}
+
 /** The account of a Fakturownia address, however it is pasted: `anna`, `anna.fakturownia.pl` or its full URL. */
 export function fakturowniaPrefix(value: string): string {
   return value
