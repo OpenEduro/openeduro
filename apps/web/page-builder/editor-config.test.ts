@@ -5,8 +5,10 @@ import {
 } from '@openeduro/courses/rules';
 import { HEADING_LEVELS } from '@openeduro/page-document/content';
 import { describe, expect, it } from 'vitest';
+import en from '../messages/en.json';
+import pl from '../messages/pl.json';
 import { editorConfig } from './editor-config';
-import { builderOutline } from './editor-fields';
+import { builderOutline, variantKey } from './editor-fields';
 
 // PLAN 2.3c, ADR 0031: the editor's lesson variant. A lesson keeps only its classes and CSS (its course's pages carry
 // the search engine fields), starts its headings at h2 (the lesson's title is the h1) and offers only the blocks
@@ -100,5 +102,42 @@ describe('the heading outline of each variant', () => {
       content: [heading('A', 'h1', 'A'), heading('B', 'h1', 'B')],
     };
     expect(builderOutline(twoH1, 'lesson').warnings).toEqual([]);
+  });
+});
+
+describe('the builder’s wording of each variant', () => {
+  /** The dotted paths of a message tree's texts. */
+  const leaves = (node: unknown, path: string[] = []): string[] =>
+    typeof node === 'object' && node !== null
+      ? Object.entries(node).flatMap(([key, value]) => leaves(value, [...path, key]))
+      : [path.join('.')];
+  const hasIn = (messages: unknown) => (key: string) => leaves(messages).includes(key);
+
+  it('says “lekcja” where a page says “strona”, and keeps every other text', () => {
+    const has = hasIn(pl.builder);
+    for (const key of [
+      'puck.label-page',
+      'customCss.page',
+      'customCss.pageHint',
+      'insert.end',
+      'insert.hint',
+      'classes.pageTitle',
+      'outline.none',
+      'a11y.previewTitle',
+    ]) {
+      expect(variantKey(key, 'lesson', has)).toBe(`lesson.${key}`);
+      expect(variantKey(key, 'page', has)).toBe(key);
+    }
+    expect(variantKey('insert.after', 'lesson', has)).toBe('insert.after');
+    expect(pl.builder.lesson.customCss.page).toBe('CSS lekcji');
+    expect(en.builder.lesson.customCss.page).toBe('Lesson CSS');
+  });
+
+  it('words a lesson only in texts a page has, in both languages', () => {
+    for (const messages of [pl.builder, en.builder]) {
+      const own = leaves(messages.lesson);
+      expect(own.filter((key) => !hasIn(messages)(key))).toEqual([]);
+      expect(own.sort()).toEqual(leaves(pl.builder.lesson).sort());
+    }
   });
 });
