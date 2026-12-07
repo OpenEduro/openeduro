@@ -105,6 +105,10 @@
       "firstCourse": {
         "title": "Create your first course",
         "description": "Start from a template or an empty course."
+      },
+      "payments": {
+        "title": "Connect Stripe",
+        "description": "Without it, students cannot pay for courses."
       }
     }
   },
@@ -229,6 +233,10 @@
       },
       "done": {
         "title": "Done"
+      },
+      "payments": {
+        "title": "Payments",
+        "description": "Connect Stripe to take payments for your courses."
       }
     },
     "about": {
@@ -505,7 +513,8 @@
     "nav": "Settings sections",
     "sections": {
       "data": "Data and privacy",
-      "video": "Video"
+      "video": "Video",
+      "payments": "Payments"
     },
     "video": {
       "title": "Video",
@@ -556,6 +565,73 @@
         "bunnyUnreachable": "Could not connect to Bunny. Try again in a moment.",
         "unexpected": "Could not save. Check your connection and try again."
       }
+    },
+    "payments": {
+      "title": "Payments",
+      "stripe": "Stripe",
+      "states": {
+        "not-connected": "Not connected",
+        "verifying": "Being verified by Stripe",
+        "connected": "Connected · payouts active",
+        "needs-action": "Action needed in Stripe"
+      },
+      "noFee": "Students' money goes straight to your own Stripe account. OpenEduro takes no commission (0%). You pay Stripe's fees to Stripe.",
+      "connect": {
+        "not-connected": "Connect Stripe",
+        "verifying": "Check the verification in Stripe",
+        "needs-action": "Finish the verification in Stripe"
+      },
+      "connectHint": "You go to Stripe and come back here when you finish. Until then you can build courses, but you cannot take payments.",
+      "dashboard": "Open the Stripe dashboard",
+      "methods": {
+        "title": "Payment methods at checkout",
+        "card": "Cards and wallets (Apple Pay, Google Pay)",
+        "blik": "BLIK",
+        "p24": "Przelewy24",
+        "active": "(active)",
+        "inactive": "(inactive)",
+        "blikHint": "Does not support recurring payments (installments).",
+        "hint": "You turn methods on in the Stripe dashboard. The checkout shows only active ones; installments are card only."
+      },
+      "notices": {
+        "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+        "noPlatform": "This installation is not a Stripe Connect platform. Enter your own Stripe keys.",
+        "linked": "The platform is linked to Stripe through Connect. Your own keys cannot replace it.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "keys": {
+        "title": "Your own Stripe keys",
+        "hint": "This installation has no Stripe Connect platform: paste the keys from your Stripe dashboard (Developers → API keys). We store them encrypted.",
+        "savedHint": "Your keys are saved and not shown. To change them, enter all three again.",
+        "secretKey": "Secret key",
+        "secretKeyHint": "Starts with sk_test_ or sk_live_.",
+        "publishableKey": "Publishable key",
+        "publishableKeyHint": "Starts with pk_test_ or pk_live_, in the same mode as the secret key.",
+        "webhookSecret": "Webhook signing secret",
+        "webhookSecretHint": "Starts with whsec_. Stripe shows it after you add a webhook with the address below.",
+        "webhook": "Webhook address",
+        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events.",
+        "copy": "Copy",
+        "copied": "Address copied",
+        "copyFailed": "Could not copy. Select the address and copy it yourself.",
+        "save": "Save keys",
+        "saved": "Keys saved",
+        "errors": {
+          "required": "This field is required.",
+          "secretKey": "A secret key starts with sk_test_ or sk_live_.",
+          "publishableKey": "A publishable key starts with pk_test_ or pk_live_.",
+          "webhookSecret": "A webhook signing secret starts with whsec_.",
+          "keyModes": "Both keys must be test keys, or both live keys.",
+          "keysRejected": "Stripe did not accept this key. Check that it is current."
+        },
+        "notices": {
+          "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+          "noPlatform": "This installation is not a Stripe Connect platform.",
+          "linked": "The platform is linked to Stripe through Connect. Your own keys cannot replace it.",
+          "unexpected": "The keys could not be saved. Try again."
+        }
+      },
+      "ownKeysInSettings": "This installation has no Stripe Connect platform. Paste your own Stripe keys in <link>Settings → Payments</link>."
     }
   },
   "privacy": {

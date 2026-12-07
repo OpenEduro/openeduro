@@ -9,9 +9,12 @@ import type { ReactNode } from 'react';
 import { getAuth } from '../../../../lib/auth';
 import { getOrm } from '../../../../lib/db';
 import type { AboutValues, PlatformValues } from '../../../../lib/onboarding-forms';
+import { paymentNoticeOf } from '../../../../lib/payment-forms';
+import { currentPaymentSettings, getPaymentDeps } from '../../../../lib/payments';
 import { DATA_SETTINGS_PATH, leaveIfStudent, platformProfile } from '../../../../lib/platform';
 import { platformDomain } from '../../../../lib/platform-domain';
 import { requireSession } from '../../../../lib/session';
+import { NO_STRIPE_ACCOUNT } from '../payments-ui';
 import { logoView } from './logo-view';
 import { OnboardingWizard } from './onboarding-wizard';
 import { SignOutButton } from './sign-out-button';
@@ -24,16 +27,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Steps the dashboard's setup list can open on their own once the platform is set up (ADR 0014). */
-const SINGLE_STEPS = new Set(['brand', 'invoice'] as const);
-type SingleStep = 'brand' | 'invoice';
+const SINGLE_STEPS = new Set(['brand', 'invoice', 'payments'] as const);
+type SingleStep = 'brand' | 'invoice' | 'payments';
 
 function singleStep(value: string | string[] | undefined): SingleStep | undefined {
   return SINGLE_STEPS.has(value as SingleStep) ? (value as SingleStep) : undefined;
 }
 
 /**
- * Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). With `?step=brand|invoice` a
- * set-up platform gets that one step, opened from the dashboard's "Dokończ konfigurację" list.
+ * Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). With `?step=brand|invoice|payments`
+ * a set-up platform gets that one step, opened from the dashboard's "Dokończ konfigurację" list or on the way back
+ * from Stripe's onboarding (PLAN 3).
  */
 export default async function OnboardingPage({
   searchParams,
@@ -43,7 +47,13 @@ export default async function OnboardingPage({
   const session = await requireSession();
   const tenantId = tenantIdOf(session);
   const frame = (content: ReactNode) => <Frame email={session.user.email}>{content}</Frame>;
-  const shared = { domain: platformDomain(), timeZones: timeZones() };
+  const query = await searchParams;
+  const connect = getPaymentDeps().connect;
+  const shared = {
+    domain: platformDomain(),
+    timeZones: timeZones(),
+    paymentNotice: paymentNoticeOf(query.notice),
+  };
 
   if (!tenantId) {
     // The open-source app has one platform per installation (ADR 0002); later users wait for an invitation.
@@ -57,6 +67,7 @@ export default async function OnboardingPage({
         brandColor={null}
         logo={null}
         seller={null}
+        payments={{ ...NO_STRIPE_ACCOUNT, connect }}
       />,
     );
   }
@@ -66,7 +77,7 @@ export default async function OnboardingPage({
   const profile = await platformProfile(tenantId);
   // A platform waiting for its deletion is closed, its setup included (ADR 0015).
   if (profile.deletionDueAt) redirect(DATA_SETTINGS_PATH);
-  const only = singleStep((await searchParams).step);
+  const only = singleStep(query.step);
   if (isSetUp(profile) && !only) redirect('/admin');
   const requestHeaders = await headers();
   // Only owners and admins can change the setup; other members (or a removed one) wait for them.
@@ -77,11 +88,12 @@ export default async function OnboardingPage({
     headers: requestHeaders,
     query: { organizationId: tenantId },
   });
-  const { seller, logo } = await withTenant(await getOrm(), tenantId, async (em) => {
+  const { seller, logo, payments } = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     return {
       seller: await getSeller(context),
       logo: profile.logoFileId ? await logoView(context, profile.logoFileId) : null,
+      payments: await currentPaymentSettings(context),
     };
   });
   const platform: PlatformValues | null = organization
@@ -104,6 +116,7 @@ export default async function OnboardingPage({
       about={about}
       brandColor={profile.brandColor}
       logo={logo}
+      payments={{ ...payments, connect }}
       seller={
         seller
           ? {

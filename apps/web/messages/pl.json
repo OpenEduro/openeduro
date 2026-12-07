@@ -105,6 +105,10 @@
       "firstCourse": {
         "title": "Utwórz pierwszy kurs",
         "description": "Zacznij od szablonu albo pustego kursu."
+      },
+      "payments": {
+        "title": "Połącz Stripe",
+        "description": "Bez tego kursanci nie zapłacą za kursy."
       }
     }
   },
@@ -229,6 +233,10 @@
       },
       "done": {
         "title": "Gotowe"
+      },
+      "payments": {
+        "title": "Płatności",
+        "description": "Połącz Stripe, żeby przyjmować płatności za kursy."
       }
     },
     "about": {
@@ -505,7 +513,8 @@
     "nav": "Sekcje ustawień",
     "sections": {
       "data": "Dane i RODO",
-      "video": "Wideo"
+      "video": "Wideo",
+      "payments": "Płatności"
     },
     "video": {
       "title": "Wideo",
@@ -556,6 +565,73 @@
         "bunnyUnreachable": "Nie udało się połączyć z Bunny. Spróbuj ponownie za chwilę.",
         "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
       }
+    },
+    "payments": {
+      "title": "Płatności",
+      "stripe": "Stripe",
+      "states": {
+        "not-connected": "Nie połączono",
+        "verifying": "Weryfikacja w Stripe",
+        "connected": "Połączono · wypłaty aktywne",
+        "needs-action": "Wymaga działania w Stripe"
+      },
+      "noFee": "Pieniądze od kursantów trafiają bezpośrednio na Twoje konto Stripe. OpenEduro nie pobiera prowizji (0%). Opłaty Stripe płacisz Stripe.",
+      "connect": {
+        "not-connected": "Połącz Stripe",
+        "verifying": "Sprawdź weryfikację w Stripe",
+        "needs-action": "Dokończ weryfikację w Stripe"
+      },
+      "connectHint": "Przejdziesz do Stripe. Po zakończeniu wrócisz tutaj. Do czasu połączenia możesz budować kursy, ale nie przyjmiesz płatności.",
+      "dashboard": "Otwórz panel Stripe",
+      "methods": {
+        "title": "Metody płatności w checkoucie",
+        "card": "Karty i portfele (Apple Pay, Google Pay)",
+        "blik": "BLIK",
+        "p24": "Przelewy24",
+        "active": "(aktywna)",
+        "inactive": "(nieaktywna)",
+        "blikHint": "Nie obsługuje płatności cyklicznych (rat).",
+        "hint": "Metody włączasz w panelu Stripe. Checkout pokazuje tylko aktywne; raty są tylko kartą."
+      },
+      "notices": {
+        "stripeUnreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
+        "noPlatform": "Ta instalacja nie jest platformą Stripe Connect. Wpisz własne klucze Stripe.",
+        "linked": "Platforma jest połączona ze Stripe przez Connect. Własne klucze nie mogą jej zastąpić.",
+        "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+      },
+      "keys": {
+        "title": "Własne klucze Stripe",
+        "hint": "Ta instalacja nie ma platformy Stripe Connect: wklej klucze ze swojego panelu Stripe (Programiści → Klucze API). Zapiszemy je zaszyfrowane.",
+        "savedHint": "Klucze są zapisane i nie są pokazywane. Aby je zmienić, wpisz wszystkie trzy ponownie.",
+        "secretKey": "Klucz tajny",
+        "secretKeyHint": "Zaczyna się od sk_test_ albo sk_live_.",
+        "publishableKey": "Klucz publiczny",
+        "publishableKeyHint": "Zaczyna się od pk_test_ albo pk_live_, w tym samym trybie co klucz tajny.",
+        "webhookSecret": "Sekret webhooka",
+        "webhookSecretHint": "Zaczyna się od whsec_. Pokaże go Stripe po dodaniu webhooka z adresem poniżej.",
+        "webhook": "Adres webhooka",
+        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji.",
+        "copy": "Kopiuj",
+        "copied": "Skopiowano adres",
+        "copyFailed": "Nie udało się skopiować. Zaznacz adres i skopiuj go ręcznie.",
+        "save": "Zapisz klucze",
+        "saved": "Zapisano klucze",
+        "errors": {
+          "required": "To pole jest wymagane.",
+          "secretKey": "Klucz tajny zaczyna się od sk_test_ albo sk_live_.",
+          "publishableKey": "Klucz publiczny zaczyna się od pk_test_ albo pk_live_.",
+          "webhookSecret": "Sekret webhooka zaczyna się od whsec_.",
+          "keyModes": "Oba klucze muszą być testowe albo oba produkcyjne.",
+          "keysRejected": "Stripe nie przyjął tego klucza. Sprawdź, czy jest aktualny."
+        },
+        "notices": {
+          "stripeUnreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
+          "noPlatform": "Ta instalacja nie jest platformą Stripe Connect.",
+          "linked": "Platforma jest połączona ze Stripe przez Connect. Własne klucze nie mogą jej zastąpić.",
+          "unexpected": "Nie udało się zapisać kluczy. Spróbuj ponownie."
+        }
+      },
+      "ownKeysInSettings": "Ta instalacja nie ma platformy Stripe Connect. Własne klucze Stripe wkleisz w <link>Ustawieniach → Płatności</link>."
     }
   },
   "privacy": {

@@ -423,7 +423,7 @@ interface SchemaIssue {
 }
 
 /** An error's own fields, when it is the named error (checked by name: this file cannot import the classes). */
-function errorNamed(error: unknown, name: string): Record<string, unknown> | null {
+export function errorNamed(error: unknown, name: string): Record<string, unknown> | null {
   return error instanceof Error && error.name === name
     ? (error as Error & Record<string, unknown>)
     : null;

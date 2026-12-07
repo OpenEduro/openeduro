@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  COURSE_ACCESSES,
-  COURSE_CURRENCIES,
-  COURSE_VISIBILITIES,
-} from '@openeduro/courses/rules';
+import { COURSE_ACCESSES, COURSE_CURRENCIES, COURSE_VISIBILITIES } from '@openeduro/courses/rules';
 import {
   Alert,
   Button,
@@ -217,7 +213,10 @@ export function CourseSettingsForm({
                 />
               )}
             </FormField>
-            <FormField id="price-currency" label={<RequiredLabel>{t('price.currency')}</RequiredLabel>}>
+            <FormField
+              id="price-currency"
+              label={<RequiredLabel>{t('price.currency')}</RequiredLabel>}
+            >
               {(field) => (
                 <Select
                   {...field}

@@ -1,5 +1,11 @@
-import { stripeGatewayFromEnv, type PaymentDeps } from '@openeduro/payments';
-import { secretBoxFromEnv } from '@openeduro/platform';
+import {
+  paymentSettings,
+  refreshPaymentAccount,
+  stripeGatewayFromEnv,
+  type PaymentDeps,
+  type PaymentSettings,
+} from '@openeduro/payments';
+import { secretBoxFromEnv, type TenantContext } from '@openeduro/platform';
 
 // Kept on globalThis like the database: Next.js re-evaluates modules on hot reload.
 const store = globalThis as typeof globalThis & { openeduroPayments?: PaymentDeps };
@@ -28,4 +34,15 @@ export function stripeStubUrl(): string | null {
   if (!url) return null;
   getPaymentDeps();
   return new URL(url).origin;
+}
+
+/**
+ * The platform's payment settings for the screens that show them. Until the account takes payments, they are read
+ * from Stripe again (the creator comes back from Stripe's onboarding to these screens); when Stripe does not answer,
+ * the screen opens with the state it knew.
+ */
+export async function currentPaymentSettings(context: TenantContext): Promise<PaymentSettings> {
+  const saved = await paymentSettings(context);
+  if (!saved.mode || saved.state === 'connected') return saved;
+  return refreshPaymentAccount(context, getPaymentDeps()).catch(() => saved);
 }
