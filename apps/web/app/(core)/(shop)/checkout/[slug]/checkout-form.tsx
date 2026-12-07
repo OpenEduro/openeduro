@@ -52,9 +52,17 @@ export function CheckoutForm({
   const [serverErrors, setServerErrors] = useState<CheckoutErrors>({});
   const [notice, setNotice] = useState<CheckoutNotice>();
   const [payment, setPayment] = useState<PaymentStart | null>(null);
+  const [backFromPayment, setBackFromPayment] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+
+  // Back from the payment step ("Zmień dane"): the focus goes to the details' first field, not the page's start.
+  useEffect(() => {
+    if (!backFromPayment || payment) return;
+    formRef.current?.querySelector('input')?.focus();
+    setBackFromPayment(false);
+  }, [backFromPayment, payment, formRef]);
   const course = { installments: installments?.count ?? null };
   const errors: CheckoutErrors = {
     ...(submitted ? checkoutErrors(values, course) : {}),
@@ -102,7 +110,10 @@ export function CheckoutForm({
         payment={payment}
         due={payment.installments > 1 && installments ? installments.first : total}
         buyer={values}
-        onChange={() => setPayment(null)}
+        onChange={() => {
+          setPayment(null);
+          setBackFromPayment(true);
+        }}
       />
     );
   }
@@ -228,10 +239,16 @@ function PaymentStep({
   const locale = useLocale();
   const ids = useId();
   const mount = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const sdk = useRef<StripeCheckoutElementsSdk | null>(null);
   const [ready, setReady] = useState(payment.stubUrl !== null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // The details' form is gone: the focus moves to this step's heading, so screen readers announce it.
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (payment.stubUrl) return;
@@ -286,7 +303,12 @@ function PaymentStep({
       aria-labelledby={`${ids}-payment`}
       className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 sm:p-6"
     >
-      <h2 id={`${ids}-payment`} className="text-lg font-semibold">
+      <h2
+        ref={heading}
+        id={`${ids}-payment`}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
         {t('payment')}
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

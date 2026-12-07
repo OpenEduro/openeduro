@@ -108,7 +108,7 @@ test('a creator links Stripe and sells a course; a buyer pays and the course ope
   const summary = buyer.getByRole('region', { name: 'Podsumowanie' });
   await expect(summary).toContainText(title);
   await expect(summary).toContainText('Kurs online · dostęp bez limitu czasu');
-  await expect(summary.getByRole('deletion')).toHaveText(/697,00\szł/);
+  await expect(summary.locator('s')).toHaveText(/^Cena przed obniżką:\s*697,00\szł$/);
   await expect(summary).toContainText(/Do zapłaty\s*497,00\szł/);
   await buyer.getByRole('button', { name: 'Dalej' }).click();
   const email = buyer.getByRole('textbox', { name: 'E-mail' });
@@ -124,7 +124,8 @@ test('a creator links Stripe and sells a course; a buyer pays and the course ope
   await expectAccessible(buyer, 'checkout details');
   await buyer.getByRole('button', { name: 'Dalej' }).click();
 
-  // Stripe's payment form (the stub's test payment), then the ThankYou page.
+  // Stripe's payment form (the stub's test payment), then the ThankYou page. The focus follows the step.
+  await expect(buyer.getByRole('heading', { level: 2, name: 'Płatność' })).toBeFocused();
   const pay = buyer.getByRole('button', { name: /^Zapłać 497,00\szł$/ });
   await expect(buyer.getByRole('region', { name: 'Płatność' })).toContainText(student.email);
   await expectAccessible(buyer, 'checkout payment');

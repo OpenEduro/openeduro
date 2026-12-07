@@ -40,7 +40,7 @@ export async function connectStripeAction(form: FormData): Promise<void> {
   const tenantId = await managedPlatform();
   if (!tenantId) redirect(withNotice(back, 'unexpected'));
   const appUrl = (process.env.BETTER_AUTH_URL ?? '').replace(/\/+$/, '');
-  let link: string;
+  let link: string | null;
   try {
     link = await withTenant(await getOrm(), tenantId, (em) =>
       connectStripe({ em, tenantId }, getPaymentDeps(), {
@@ -57,7 +57,8 @@ export async function connectStripeAction(form: FormData): Promise<void> {
     }
     redirect(withNotice(back, notice));
   }
-  redirect(link);
+  // The account is kept; Stripe gave no onboarding link now.
+  redirect(link ?? withNotice(back, 'stripeUnreachable'));
 }
 
 export type StripeKeysResult = { ok: true } | { ok: false; failure: PaymentFailure };
