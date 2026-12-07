@@ -211,6 +211,8 @@ export async function queueOrderInvoice(
     currency: order.currency,
     content,
   });
+  // Refunded before it was invoiced: its correction is queued now too, behind the invoice. What it says is left out on
+  // purpose: the order's result is its invoice, and a refund that needs no correction (e.g. already covered) skips.
   if (order.refunded > 0) await queueCorrection(context, events, order, timeZone);
   return queued;
 }

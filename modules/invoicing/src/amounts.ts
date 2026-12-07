@@ -2,6 +2,8 @@
 
 const BASIS_POINTS = 10_000;
 
+const compareBig = (a: bigint, b: bigint): number => (a > b ? 1 : a < b ? -1 : 0);
+
 /**
  * Splits `amount` over `weights` in proportion, by the largest remainder: the parts sum to `amount` exactly, and ties
  * go to the earlier weight. A part never exceeds its weight while `amount` is at most the weights' sum.
@@ -16,13 +18,17 @@ export function allocate(amount: number, weights: readonly number[]): number[] {
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   if (amount === 0) return weights.map(() => 0);
   if (total === 0) throw new RangeError('Nothing to split the amount over');
-  // Integer arithmetic: the quota of each weight is amount × weight / total.
-  const floors = weights.map((weight) => Math.floor((amount * weight) / total));
-  const remainders = weights.map((weight, index) => amount * weight - (floors[index] ?? 0) * total);
-  let left = amount - floors.reduce((sum, part) => sum + part, 0);
+  // The quota of each weight is amount × weight / total, in BigInt: the product can pass 2^53, where floating point
+  // would round it and misorder the remainders.
+  const sum = BigInt(total);
+  const products = weights.map((weight) => BigInt(amount) * BigInt(weight));
+  const quotas = products.map((product) => product / sum);
+  const remainders = products.map((product, index) => product - (quotas[index] ?? 0n) * sum);
+  const floors = quotas.map(Number);
+  let left = amount - floors.reduce((added, part) => added + part, 0);
   const order = weights
     .map((_, index) => index)
-    .sort((a, b) => (remainders[b] ?? 0) - (remainders[a] ?? 0) || a - b);
+    .sort((a, b) => compareBig(remainders[b] ?? 0n, remainders[a] ?? 0n) || a - b);
   const parts = [...floors];
   for (const index of order) {
     if (left === 0) break;
@@ -57,7 +63,11 @@ export function localDate(at: Date, timeZone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((each) => each.type === type)?.value ?? '';
+  const part = (type: Intl.DateTimeFormatPartTypes) => {
+    const value = parts.find((each) => each.type === type)?.value;
+    // A document is never dated with a broken day.
+    if (!value) throw new RangeError(`No ${type} in the calendar day of ${timeZone}`);
+    return value;
+  };
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

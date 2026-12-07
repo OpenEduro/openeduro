@@ -17,6 +17,7 @@ import {
   type VatRate,
 } from './rules';
 import { getInvoicingSettings, type InvoicingSettingsView } from './settings';
+import { oneOf } from './values';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
 
@@ -43,9 +44,6 @@ export interface DocumentSummary {
   createdAt: Date;
   issuedAt: Date | null;
 }
-
-const oneOf = <T extends string>(values: readonly T[], value: string | null | undefined) =>
-  values.find((each) => each === value) ?? null;
 
 function summary(row: DocumentRow): DocumentSummary {
   return {

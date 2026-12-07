@@ -1,6 +1,6 @@
 import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
 import type { SecretBox, TenantContext } from '@openeduro/platform';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { InvoicingConnection, InvoicingSettings, InvoicingVatRate } from './entity';
 import { InvoicingError } from './errors';
 import { bindClient, type Credentials, type ProviderClients } from './provider';
@@ -57,20 +57,33 @@ const sealContext = (tenantId: string, provider: InvoicingProvider) =>
 const providerOf = (value: string): InvoicingProvider | null =>
   INVOICING_PROVIDERS.find((provider) => provider === value) ?? null;
 
-/** The secret fields of a service, as strings (empty when absent). */
-function secretsOf(source: object, provider: InvoicingProvider): Record<ProviderSecret, string> {
-  const fields = source as Record<string, unknown>;
-  const pairs = PROVIDER_SECRETS[provider].map((field) => {
-    const value = fields[field];
-    return [field, typeof value === 'string' ? value : ''] as const;
-  });
-  return Object.fromEntries(pairs) as Record<ProviderSecret, string>;
+type Secrets = Record<ProviderSecret, string>;
+
+/** The secret fields of a service, as strings (empty when absent); the other services' fields stay empty. */
+function secretsOf(
+  source: Readonly<Record<string, unknown>>,
+  provider: InvoicingProvider,
+): Secrets {
+  const field = (name: ProviderSecret) => {
+    const value = PROVIDER_SECRETS[provider].some((each) => each === name) ? source[name] : '';
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    apiToken: field('apiToken'),
+    apiKey: field('apiKey'),
+    accessKey: field('accessKey'),
+    secretKey: field('secretKey'),
+    appKey: field('appKey'),
+  };
 }
+
+/** The sealed secrets, opened: a JSON object of strings. */
+const OPENED_SECRETS = z.record(z.string(), z.unknown());
 
 function credentialsOf(
   provider: InvoicingProvider,
   { account, sandbox }: { account: string | null; sandbox: boolean },
-  secrets: Record<ProviderSecret, string>,
+  secrets: Secrets,
 ): Credentials {
   switch (provider) {
     case 'fakturownia':
@@ -112,14 +125,14 @@ export async function openConnection(
   const provider = row ? providerOf(row.provider) : null;
   if (!row || !provider) return null;
   try {
-    const secrets = JSON.parse(
-      box.open(row.credentials, sealContext(context.tenantId, provider)),
-    ) as unknown;
-    if (typeof secrets !== 'object' || secrets === null) return null;
+    const secrets = OPENED_SECRETS.safeParse(
+      JSON.parse(box.open(row.credentials, sealContext(context.tenantId, provider))),
+    );
+    if (!secrets.success) return null;
     return credentialsOf(
       provider,
       { account: row.account ?? null, sandbox: row.sandbox },
-      secretsOf(secrets, provider),
+      secretsOf(secrets.data, provider),
     );
   } catch {
     return null;
@@ -140,9 +153,15 @@ export async function connectInvoicing(
   const given = secretsOf(data, data.provider);
   const kept = saved?.provider === data.provider ? secretsOf(saved, data.provider) : null;
   const fields = PROVIDER_SECRETS[data.provider];
-  const secrets = Object.fromEntries(
-    fields.map((field) => [field, given[field] || kept?.[field] || '']),
-  ) as Record<ProviderSecret, string>;
+  const pick = (field: ProviderSecret) =>
+    fields.some((each) => each === field) ? given[field] || kept?.[field] || '' : '';
+  const secrets: Secrets = {
+    apiToken: pick('apiToken'),
+    apiKey: pick('apiKey'),
+    accessKey: pick('accessKey'),
+    secretKey: pick('secretKey'),
+    appKey: pick('appKey'),
+  };
   const missing = fields.filter((field) => !secrets[field]);
   if (missing.length > 0) throw new InvoicingError('credentials-required', missing);
 
@@ -154,7 +173,8 @@ export async function connectInvoicing(
   if (check !== 'ok') throw new InvoicingError(check);
 
   const sealed = deps.box.seal(
-    JSON.stringify(secrets),
+    // The service's own fields only.
+    JSON.stringify(Object.fromEntries(fields.map((field) => [field, secrets[field]]))),
     sealContext(context.tenantId, data.provider),
   );
   const fieldsToSave = {

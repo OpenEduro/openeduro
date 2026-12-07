@@ -12,8 +12,15 @@ import {
   type DocumentVat,
   type ProviderResult,
 } from './provider';
-import { EXEMPT_RATE, VAT_PERCENT_SCALE, type DocumentError, type DocumentKind } from './rules';
+import {
+  DOCUMENT_KINDS,
+  EXEMPT_RATE,
+  VAT_PERCENT_SCALE,
+  type DocumentError,
+  type DocumentKind,
+} from './rules';
 import { openConnection, vatRate, vatSettings, type InvoicingDeps } from './settings';
+import { oneOf } from './values';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
 
@@ -48,6 +55,13 @@ async function next(
     { documentId: document.id },
     delayMs > 0 ? { startAfter: new Date(Date.now() + delayMs) } : {},
   );
+}
+
+/** The document's kind; a row of any other kind is broken data, never sent anywhere. */
+function kindOf(document: DocumentRow): DocumentKind {
+  const kind = oneOf(DOCUMENT_KINDS, document.kind);
+  if (!kind) throw new Error('A document of an unknown kind');
+  return kind;
 }
 
 function fail(document: DocumentRow, code: DocumentError): void {
@@ -211,7 +225,7 @@ async function issueStep(
   else document.attempts += 1;
   try {
     const result = polling
-      ? await client.poll(document.providerTask ?? '', document.kind as DocumentKind)
+      ? await client.poll(document.providerTask ?? '', kindOf(document))
       : await create(context, client, document);
     if (typeof result === 'object' && 'error' in result) {
       fail(document, result.error);
@@ -262,7 +276,7 @@ async function emailStep(
   document.emailAttempts += 1;
   try {
     await bindClient(deps.clients, credentials).email(
-      { id: document.providerDocumentId, kind: document.kind as DocumentKind },
+      { id: document.providerDocumentId, kind: kindOf(document) },
       buyer.email,
     );
     document.emailStatus = 'sent';
