@@ -431,8 +431,9 @@ describe('publishing a course with text lessons (PLAN 2.3c)', () => {
         revision: 2,
         document: documentWith({ type: 'Divider', props: { id: 'D-1' } }),
       });
-      await publishCourse(ctx, courseId);
     });
+    // In a transaction of its own: the content is read from the database, not from the saves above.
+    await inTenant(tenant, (ctx) => publishCourse(ctx, courseId));
     expect(await status()).toBe('published');
   });
 });

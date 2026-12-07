@@ -3,7 +3,7 @@ import type { PageDocument } from '@openeduro/page-document/document';
 import type { SearchHit, SearchOptions, TenantContext, UsageGate } from '@openeduro/platform';
 import { z } from 'zod';
 import { Course, CourseLesson, CourseLessonFile, CourseLessonImage, CourseModule } from './entity';
-import { CourseError, assertId } from './errors';
+import { CourseError, assertId, type NamedLesson } from './errors';
 import { imagesOf, lockMedia } from './media';
 import {
   COURSE_LANGUAGES,
@@ -13,6 +13,7 @@ import {
   LESSON_KINDS,
   VIDEO_TEMPLATE,
   completionsFor,
+  hasLessonContent,
   searchKey,
   type CourseLanguage,
   type CourseStatus,
@@ -424,11 +425,28 @@ export async function updateCourseSettings(
   await flushCourse(context);
 }
 
-/** Publishes a course; a course without lessons has nothing to open, so it is refused (`no-lessons`). */
+/** The course's text lessons without content (no document, or one without blocks), in program order. */
+async function emptyTextLessons(context: TenantContext, courseId: string): Promise<NamedLesson[]> {
+  const { modules, lessons } = await outlineOf(context, courseId);
+  const textLessons = modules
+    .flatMap((module) => lessons.get(module.id) ?? [])
+    .filter((lesson) => lesson.kind === 'text');
+  await context.em.populate(textLessons, ['content']);
+  return textLessons
+    .filter((lesson) => !hasLessonContent(lesson.content ?? null))
+    .map((lesson) => ({ id: lesson.id, title: lesson.title }));
+}
+
+/**
+ * Publishes a course. A course without lessons has nothing to open (`no-lessons`), and a text lesson without content
+ * would open empty (`empty-text-lessons`, naming the lessons to fill; ADR 0031).
+ */
 export async function publishCourse(context: TenantContext, id: string): Promise<void> {
   const course = await requireCourse(context, id);
   const lessons = await context.em.count(CourseLesson, { module: { course: course.id } });
   if (lessons === 0) throw new CourseError('no-lessons');
+  const empty = await emptyTextLessons(context, course.id);
+  if (empty.length > 0) throw new CourseError('empty-text-lessons', { lessons: empty });
   course.status = 'published';
   await context.em.flush();
 }

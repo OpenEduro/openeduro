@@ -1,5 +1,10 @@
 export { Course, CourseLesson, CourseLessonFile, CourseLessonImage, CourseModule } from './entity';
-export { CourseError, type CourseErrorCode, type CourseErrorDetails } from './errors';
+export {
+  CourseError,
+  type CourseErrorCode,
+  type CourseErrorDetails,
+  type NamedLesson,
+} from './errors';
 export {
   createCourse,
   exportCourses,
