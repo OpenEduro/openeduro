@@ -1,0 +1,42 @@
+export {
+  followProductPurchase,
+  grantFreeProduct,
+  grantProductAccess,
+  hasProductAccess,
+  productFileForStudent,
+  studentProducts,
+  type PurchasedProduct,
+  type StudentProduct,
+} from './access';
+export {
+  confirmFreeClaim,
+  requestFreeClaim,
+  type ConfirmedClaim,
+  type FreeClaimResult,
+} from './claims';
+export {
+  addProductFile,
+  moveProductFile,
+  removeProductFile,
+  renameProductFile,
+  setBundleItems,
+} from './content';
+export { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
+export { ProductError, type ProductErrorCode } from './errors';
+export { productAccessGranted } from './events';
+export { productsModule } from './module';
+export {
+  createProduct,
+  getProduct,
+  listProducts,
+  productSale,
+  productSaleBySlug,
+  setProductStatus,
+  updateProduct,
+  type ProductDetail,
+  type ProductSale,
+  type ProductSummary,
+} from './products';
+export type { BundleItem, ProductFileSummary, ProductPrice } from './rows';
+export * from './rules';
+export * from './schemas';

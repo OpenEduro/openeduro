@@ -27,6 +27,7 @@
     "@openeduro/pages": "workspace:*",
     "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
+    "@openeduro/products": "workspace:*",
     "@openeduro/video": "workspace:*"
   },
   "devDependencies": {

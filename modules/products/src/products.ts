@@ -1,0 +1,291 @@
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import { searchKey } from '@openeduro/courses/rules';
+import { FileError, requireReadyFile } from '@openeduro/files';
+import type { TenantContext, UsageGate } from '@openeduro/platform';
+import { z } from 'zod';
+import { Product, ProductBundleItem } from './entity';
+import { ProductError } from './errors';
+import {
+  BUNDLE_ITEMS_MIN,
+  PRODUCT_KINDS,
+  PRODUCT_STATUSES,
+  type ProductKind,
+  type ProductStatus,
+} from './rules';
+import {
+  bundleItems,
+  fileSummary,
+  findProduct,
+  itemSummary,
+  oneOf,
+  onSale,
+  priceOf,
+  productFiles,
+  requireProduct,
+  type BundleItem,
+  type ProductFileSummary,
+  type ProductPrice,
+  type ProductRow,
+} from './rows';
+import {
+  LIST_PRODUCTS_SCHEMA,
+  NEW_PRODUCT_SCHEMA,
+  PRODUCT_SCHEMA,
+  type ListProductsInput,
+  type NewProductInput,
+  type ProductInput,
+} from './schemas';
+
+export interface ProductDetail {
+  id: string;
+  kind: ProductKind;
+  title: string;
+  slug: string;
+  description: string | null;
+  status: ProductStatus;
+  /** Null while the product has no price. */
+  price: ProductPrice | null;
+  leadMagnet: boolean;
+  requireConfirmation: boolean;
+  saleStartsAt: Date | null;
+  saleEndsAt: Date | null;
+  /** A file product's files, in order. */
+  files: ProductFileSummary[];
+  /** A bundle's items, in order. */
+  items: BundleItem[];
+}
+
+export interface ProductSummary {
+  id: string;
+  kind: ProductKind;
+  title: string;
+  slug: string;
+  status: ProductStatus;
+  leadMagnet: boolean;
+  price: ProductPrice | null;
+}
+
+/** What the catalogue and the checkout read of a product to show and sell it. */
+export interface ProductSale {
+  productId: string;
+  kind: ProductKind;
+  title: string;
+  slug: string;
+  description: string | null;
+  status: ProductStatus;
+  /** Active, with a price, within its sale window, at the time asked. */
+  forSale: boolean;
+  leadMagnet: boolean;
+  requireConfirmation: boolean;
+  price: ProductPrice | null;
+  /** A bundle's courses and file products, in order. */
+  items?: BundleItem[];
+}
+
+type ProductFields = z.output<typeof PRODUCT_SCHEMA>;
+
+/** Writes the editor's fields onto the row. */
+function apply(row: ProductRow, data: ProductFields): void {
+  row.title = data.title;
+  row.searchKey = searchKey(data.title);
+  row.slug = data.slug;
+  row.description = data.description;
+  row.priceAmount = data.price?.amount ?? null;
+  row.priceCurrency = data.price?.currency ?? null;
+  row.compareAtAmount = data.price?.compareAt ?? null;
+  row.installments = data.price?.installments ?? null;
+  row.leadMagnet = data.leadMagnet;
+  row.requireConfirmation = data.requireConfirmation;
+  row.saleStartsAt = data.saleStartsAt;
+  row.saleEndsAt = data.saleEndsAt;
+}
+
+async function assertSlugFree(
+  { em }: TenantContext,
+  slug: string,
+  exceptId?: string,
+): Promise<void> {
+  const taken = await em.count(Product, { slug, ...(exceptId ? { id: { $ne: exceptId } } : {}) });
+  if (taken > 0) throw new ProductError('slug-taken');
+}
+
+/** Flushes, turning a lost race for the same address into `slug-taken`. */
+async function flushProduct({ em }: TenantContext): Promise<void> {
+  try {
+    await em.flush();
+  } catch (error) {
+    if (error instanceof UniqueConstraintViolationException) throw new ProductError('slug-taken');
+    throw error;
+  }
+}
+
+/** Creates a draft product. The usage gate is asked first, in the same transaction (ADR 0018). */
+export async function createProduct(
+  context: TenantContext,
+  usage: UsageGate,
+  input: NewProductInput,
+): Promise<string> {
+  const { kind, ...data } = NEW_PRODUCT_SCHEMA.parse(input);
+  await usage.assertCanCreate(context, 'product');
+  await assertSlugFree(context, data.slug);
+  const { em, tenantId } = context;
+  const row = em.create(Product, {
+    tenantId,
+    kind,
+    title: data.title,
+    slug: data.slug,
+    searchKey: searchKey(data.title),
+    status: 'draft',
+  });
+  apply(row, data);
+  await flushProduct(context);
+  return row.id;
+}
+
+/** Saves the editor's form; the kind stays. An active product keeps a price (`not-ready`). */
+export async function updateProduct(
+  context: TenantContext,
+  id: string,
+  input: ProductInput,
+): Promise<void> {
+  const data = PRODUCT_SCHEMA.parse(input);
+  const row = await requireProduct(context, id, { lock: true });
+  if (row.status === 'active' && data.price === null) throw new ProductError('not-ready');
+  await assertSlugFree(context, data.slug, row.id);
+  apply(row, data);
+  await flushProduct(context);
+}
+
+/** Whether a file product still has a ready file of its own (the files module may have discarded one). */
+async function hasReadyFile(context: TenantContext, row: ProductRow): Promise<boolean> {
+  for (const file of await productFiles(context, [row.id])) {
+    const ready = await requireReadyFile(context, file.fileId, 'product').then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof FileError) return false;
+        throw error;
+      },
+    );
+    if (ready) return true;
+  }
+  return false;
+}
+
+/** An active product sells: it needs a price, and a ready file or two bundle items (`not-ready`). */
+async function assertSellable(context: TenantContext, row: ProductRow): Promise<void> {
+  const ready =
+    priceOf(row) !== null &&
+    (row.kind === 'bundle'
+      ? (await context.em.count(ProductBundleItem, { bundle: row.id })) >= BUNDLE_ITEMS_MIN
+      : await hasReadyFile(context, row));
+  if (!ready) throw new ProductError('not-ready');
+}
+
+/** Moves a product to draft, active (when it can sell) or retired. Access already given stays. */
+export async function setProductStatus(
+  context: TenantContext,
+  id: string,
+  status: ProductStatus,
+): Promise<void> {
+  const next = z.enum(PRODUCT_STATUSES).parse(status);
+  const row = await requireProduct(context, id, { lock: true });
+  if (next === 'active') await assertSellable(context, row);
+  row.status = next;
+  await context.em.flush();
+}
+
+function summaryOf(row: ProductRow): ProductSummary {
+  return {
+    id: row.id,
+    kind: oneOf(PRODUCT_KINDS, row.kind),
+    title: row.title,
+    slug: row.slug,
+    status: oneOf(PRODUCT_STATUSES, row.status),
+    leadMagnet: row.leadMagnet,
+    price: priceOf(row),
+  };
+}
+
+/** The product with its files and bundle items, or null when the platform has no such product. */
+export async function getProduct(
+  context: TenantContext,
+  id: string,
+): Promise<ProductDetail | null> {
+  const row = await findProduct(context, id);
+  if (!row) return null;
+  return {
+    ...summaryOf(row),
+    description: row.description ?? null,
+    requireConfirmation: row.requireConfirmation,
+    saleStartsAt: row.saleStartsAt ?? null,
+    saleEndsAt: row.saleEndsAt ?? null,
+    files: (await productFiles(context, [row.id])).map(fileSummary),
+    items: (await bundleItems(context, [row.id])).map(itemSummary),
+  };
+}
+
+/** A NUL cannot be in a title, and PostgreSQL refuses it in a text parameter: such a query matches nothing. */
+const matchesNothing = (query: string) => query.includes('\u0000');
+
+/** `query` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */
+const containsPattern = (query: string) => `%${searchKey(query).replace(/[\\%_]/g, '\\$&')}%`;
+
+/** The platform's products by kind, status and title (without case or diacritics), a page at a time. */
+export async function listProducts(
+  context: TenantContext,
+  options: ListProductsInput,
+): Promise<{ products: ProductSummary[]; total: number }> {
+  const { kind, status, query, page, pageSize } = LIST_PRODUCTS_SCHEMA.parse(options);
+  if (query && matchesNothing(query)) return { products: [], total: 0 };
+  const text = query?.trim();
+  const [rows, total] = await context.em.findAndCount(
+    Product,
+    {
+      ...(kind ? { kind } : {}),
+      ...(status ? { status } : {}),
+      ...(text ? { searchKey: { $ilike: containsPattern(text) } } : {}),
+    },
+    { orderBy: { searchKey: 'asc', id: 'asc' }, limit: pageSize, offset: (page - 1) * pageSize },
+  );
+  return { products: rows.map(summaryOf), total };
+}
+
+async function saleOf(context: TenantContext, row: ProductRow, now: Date): Promise<ProductSale> {
+  const kind = oneOf(PRODUCT_KINDS, row.kind);
+  return {
+    productId: row.id,
+    kind,
+    title: row.title,
+    slug: row.slug,
+    description: row.description ?? null,
+    status: oneOf(PRODUCT_STATUSES, row.status),
+    forSale: onSale(row, now),
+    leadMagnet: row.leadMagnet,
+    requireConfirmation: row.requireConfirmation,
+    price: priceOf(row),
+    ...(kind === 'bundle'
+      ? { items: (await bundleItems(context, [row.id])).map(itemSummary) }
+      : {}),
+  };
+}
+
+/** The product as the catalogue and checkout sell it at `now`, or null when the platform has no such product. */
+export async function productSale(
+  context: TenantContext,
+  id: string,
+  now: Date = new Date(),
+): Promise<ProductSale | null> {
+  const row = await findProduct(context, id);
+  return row ? saleOf(context, row, now) : null;
+}
+
+/** The product at its address, as `productSale`. */
+export async function productSaleBySlug(
+  context: TenantContext,
+  slug: string,
+  now: Date = new Date(),
+): Promise<ProductSale | null> {
+  if (matchesNothing(slug)) return null;
+  const row = await context.em.findOne(Product, { slug });
+  return row ? saleOf(context, row, now) : null;
+}

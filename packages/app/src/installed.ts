@@ -20,6 +20,7 @@ import {
   type ModuleDefinition,
   type Registry,
 } from '@openeduro/platform';
+import { productsModule } from '@openeduro/products';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { platformDeletionModule } from './platform-deletion';
 import { purchaseAccessModule } from './purchases';
@@ -64,6 +65,7 @@ export const installedModules: ModuleDefinition[] = [
   commentsModule,
   studentWelcomeModule({ auth: authInstance }),
   pagesModule,
+  productsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
   platformDeletionModule({

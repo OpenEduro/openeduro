@@ -17,7 +17,6 @@
     "@mikro-orm/core": "^7.2.13",
     "@mikro-orm/migrations": "^7.2.13",
     "@mikro-orm/postgresql": "^7.2.13",
-    "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/platform": "workspace:*",

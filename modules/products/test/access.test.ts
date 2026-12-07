@@ -1,0 +1,267 @@
+import { randomUUID } from 'node:crypto';
+import type { TenantContext } from '@openeduro/platform';
+import { expectTenantIsolation } from '@openeduro/testing';
+import { describe, expect, it } from 'vitest';
+import {
+  ProductAccess,
+  ProductError,
+  addProductFile,
+  followProductPurchase,
+  grantFreeProduct,
+  grantProductAccess,
+  hasProductAccess,
+  productAccessGranted,
+  productFileForStudent,
+  setBundleItems,
+  setProductStatus,
+  studentProducts,
+} from '../src/index';
+import {
+  PLN,
+  course,
+  product,
+  productsDatabase,
+  recordingBus,
+  storedFile,
+  type RecordingBus,
+} from './harness';
+
+const { orm, inTenant } = productsDatabase();
+
+const PAID = new Date('2027-01-04T12:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+const days = (count: number) => new Date(PAID.getTime() + count * DAY);
+
+const codeOf = (work: Promise<unknown>) =>
+  work.then(
+    () => 'resolved',
+    (error: unknown) => (error instanceof ProductError ? error.code : error),
+  );
+
+/** An active file product of `tenantId` with one file, at `price`. */
+async function fileProduct(
+  tenantId: string,
+  price = PLN(4900),
+): Promise<{ productId: string; fileId: string }> {
+  return inTenant(tenantId, async (ctx) => {
+    const productId = await product(ctx, { kind: 'file', title: 'Ebook', price });
+    const fileId = await storedFile(ctx, { name: 'ebook.pdf' });
+    await addProductFile(ctx, productId, { fileId });
+    await setProductStatus(ctx, productId, 'active');
+    return { productId, fileId };
+  });
+}
+
+const follow = (
+  tenantId: string,
+  input: { productId: string; userId: string; paidAt: Date | null },
+  { events = recordingBus(), now = PAID }: { events?: RecordingBus; now?: Date } = {},
+) => inTenant(tenantId, (ctx) => followProductPurchase(ctx, events, input, now));
+
+const accessOf = (tenantId: string, productId: string, userId: string) =>
+  inTenant(tenantId, ({ em }: TenantContext) =>
+    em.find(ProductAccess, { product: productId, userId }),
+  );
+
+const granted = (events: RecordingBus) =>
+  events.emitted.map(({ name, payload }) => {
+    expect(name).toBe(productAccessGranted.name);
+    return (payload as { accessId: string }).accessId;
+  });
+
+describe('access from purchases (PLAN 3, mirroring enrolments)', () => {
+  it('opens a bought product to its buyer for good, announced once, whatever is delivered again', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const userId = randomUUID();
+    const events = recordingBus();
+
+    await follow(tenant, { productId, userId, paidAt: PAID }, { events });
+    await follow(tenant, { productId, userId, paidAt: days(1) }, { events, now: days(1) });
+
+    const rows = await accessOf(tenant, productId, userId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ source: 'purchase', grantedAt: PAID, accessUntil: null });
+    expect(granted(events)).toEqual([rows[0]?.id]);
+  });
+
+  it('closes a product nothing pays for any more, opens it again when bought again, and leaves other access alone', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const buyer = randomUUID();
+    const events = recordingBus();
+    await follow(tenant, { productId, userId: buyer, paidAt: PAID }, { events });
+
+    await follow(tenant, { productId, userId: buyer, paidAt: null }, { now: days(3) });
+    await follow(tenant, { productId, userId: buyer, paidAt: null }, { now: days(5) });
+    expect(await accessOf(tenant, productId, buyer)).toMatchObject([{ accessUntil: days(3) }]);
+    expect(await inTenant(tenant, (ctx) => hasProductAccess(ctx, productId, buyer, days(4)))).toBe(
+      false,
+    );
+
+    await follow(tenant, { productId, userId: buyer, paidAt: days(6) }, { events, now: days(6) });
+    expect(await accessOf(tenant, productId, buyer)).toMatchObject([{ accessUntil: null }]);
+    expect(events.emitted).toHaveLength(1);
+
+    // Access the creator gave, or a free claim, is not a purchase's to close.
+    const added = randomUUID();
+    await inTenant(tenant, (ctx) =>
+      grantProductAccess(ctx, recordingBus(), { productId, userId: added }, PAID),
+    );
+    await follow(tenant, { productId, userId: added, paidAt: null });
+    expect(await accessOf(tenant, productId, added)).toMatchObject([
+      { source: 'manual', accessUntil: null },
+    ]);
+    // Nobody to close.
+    await follow(tenant, { productId, userId: randomUUID(), paidAt: null });
+  });
+
+  it('opens nothing for a product the platform does not have', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(randomUUID());
+    const events = recordingBus();
+    const userId = randomUUID();
+
+    await follow(tenant, { productId, userId, paidAt: PAID }, { events });
+    await follow(tenant, { productId: 'not-an-id', userId, paidAt: PAID }, { events });
+
+    expect(await accessOf(tenant, productId, userId)).toEqual([]);
+    expect(events.emitted).toEqual([]);
+  });
+});
+
+describe('access given by the creator and by free claims (mockup ProductBuyers)', () => {
+  it('gives access by hand to any product, once while it lasts, and again after a purchase closed', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const draft = await inTenant(tenant, (ctx) => product(ctx, { kind: 'file' }));
+    const userId = randomUUID();
+    const events = recordingBus();
+    const grant = (id: string, user = userId, now = PAID) =>
+      inTenant(tenant, (ctx) =>
+        grantProductAccess(ctx, events, { productId: id, userId: user }, now),
+      );
+
+    const accessId = await grant(draft);
+    expect(await codeOf(grant(draft))).toBe('has-access');
+    expect(await codeOf(grant(randomUUID()))).toBe('not-found');
+
+    const buyer = randomUUID();
+    await follow(tenant, { productId, userId: buyer, paidAt: PAID }, { events });
+    await follow(tenant, { productId, userId: buyer, paidAt: null }, { now: days(1) });
+    const reopened = await grant(productId, buyer, days(2));
+    expect(await accessOf(tenant, productId, buyer)).toMatchObject([
+      { id: reopened, source: 'manual', accessUntil: null },
+    ]);
+    expect(granted(events)).toEqual([accessId, expect.any(String), reopened]);
+  });
+
+  it('gives a free product that is for sale, once', async () => {
+    const tenant = randomUUID();
+    const free = await fileProduct(tenant, PLN(0));
+    const paid = await fileProduct(tenant, PLN(100));
+    const draft = await inTenant(tenant, (ctx) => product(ctx, { kind: 'file', price: PLN(0) }));
+    const userId = randomUUID();
+    const events = recordingBus();
+    const claim = (productId: string) =>
+      inTenant(tenant, (ctx) => grantFreeProduct(ctx, events, { productId, userId }, PAID));
+
+    const accessId = await claim(free.productId);
+    expect(await claim(free.productId)).toBe(accessId);
+    expect(await accessOf(tenant, free.productId, userId)).toMatchObject([{ source: 'free' }]);
+    expect(granted(events)).toEqual([accessId]);
+
+    expect(await codeOf(claim(paid.productId))).toBe('not-for-sale');
+    expect(await codeOf(claim(draft))).toBe('not-for-sale');
+    expect(await codeOf(claim(randomUUID()))).toBe('not-found');
+  });
+
+  it('isolates access between platforms (CLAUDE.md invariant 3)', async () => {
+    const owner = randomUUID();
+    const productId = await inTenant(owner, (ctx) => product(ctx, { kind: 'file' }));
+    await expectTenantIsolation({
+      orm: orm(),
+      entity: ProductAccess,
+      owner,
+      makeData: () => ({
+        product: productId,
+        userId: randomUUID(),
+        source: 'manual',
+        grantedAt: new Date(),
+      }),
+    });
+  });
+});
+
+describe('the student area (PLAN 3)', () => {
+  it("lists the student's file products with their files, also those of a bundle they have", async () => {
+    const tenant = randomUUID();
+    const ebook = await fileProduct(tenant);
+    const audio = await fileProduct(tenant);
+    const unrelated = await fileProduct(tenant);
+    const bundle = await inTenant(tenant, async (ctx) => {
+      const id = await product(ctx, { kind: 'bundle', title: 'Pakiet', price: PLN(9900) });
+      await setBundleItems(ctx, id, [
+        { kind: 'course', refId: await course(ctx) },
+        { kind: 'product', refId: audio.productId },
+      ]);
+      return id;
+    });
+    const userId = randomUUID();
+    await follow(tenant, { productId: ebook.productId, userId, paidAt: PAID });
+    await follow(tenant, { productId: bundle, userId, paidAt: PAID });
+    const mine = () => inTenant(tenant, (ctx) => studentProducts(ctx, userId, PAID));
+
+    expect(await mine()).toEqual(
+      [
+        {
+          productId: ebook.productId,
+          title: 'Ebook',
+          slug: expect.any(String),
+          files: [{ fileId: ebook.fileId, name: 'ebook.pdf' }],
+        },
+        {
+          productId: audio.productId,
+          title: 'Ebook',
+          slug: expect.any(String),
+          files: [{ fileId: audio.fileId, name: 'ebook.pdf' }],
+        },
+      ].sort((a, b) => (a.productId < b.productId ? -1 : 1)),
+    );
+    expect(
+      await inTenant(tenant, (ctx) => hasProductAccess(ctx, audio.productId, userId, PAID)),
+    ).toBe(true);
+    expect(
+      await inTenant(tenant, (ctx) => hasProductAccess(ctx, unrelated.productId, userId, PAID)),
+    ).toBe(false);
+
+    // The bundle refunded: its products close with it.
+    await follow(tenant, { productId: bundle, userId, paidAt: null }, { now: days(1) });
+    expect(
+      (await inTenant(tenant, (ctx) => studentProducts(ctx, userId, days(2)))).map(
+        (row) => row.productId,
+      ),
+    ).toEqual([ebook.productId]);
+    expect(await inTenant(randomUUID(), (ctx) => studentProducts(ctx, userId, PAID))).toEqual([]);
+  });
+
+  it("hands out a product's file only to a student with access, and only a file of that product", async () => {
+    const tenant = randomUUID();
+    const ebook = await fileProduct(tenant);
+    const other = await fileProduct(tenant);
+    const userId = randomUUID();
+    await follow(tenant, { productId: ebook.productId, userId, paidAt: PAID });
+    const file = (productId: string, fileId: string, user = userId, now = PAID) =>
+      inTenant(tenant, (ctx) => productFileForStudent(ctx, productId, fileId, user, now));
+
+    expect(await file(ebook.productId, ebook.fileId)).toBe(ebook.fileId);
+    expect(await file(ebook.productId, other.fileId)).toBeNull();
+    expect(await file(other.productId, other.fileId)).toBeNull();
+    expect(await file(ebook.productId, ebook.fileId, randomUUID())).toBeNull();
+    expect(await file('not-an-id', ebook.fileId)).toBeNull();
+    expect(await file(ebook.productId, 'not-an-id')).toBeNull();
+
+    await follow(tenant, { productId: ebook.productId, userId, paidAt: null }, { now: days(1) });
+    expect(await file(ebook.productId, ebook.fileId, userId, days(1))).toBeNull();
+  });
+});
