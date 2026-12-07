@@ -759,6 +759,7 @@ describe('documents for the panel and the data export', () => {
       sequence: 0,
       kind: 'invoice',
       provider: 'fakturownia',
+      providerAccount: null,
       status: 'pending',
       number: null,
       link: null,
@@ -779,6 +780,20 @@ describe('documents for the panel and the data export', () => {
       documents: [],
       total: 0,
     });
+  });
+
+  it('names the service account each document was sent to, as the settings name it', async () => {
+    const accountOfList = async (connection: keyof typeof FAKE_CONNECTIONS) => {
+      const { tenant, order } = await platformWith(connection);
+      await invoice(tenant, order);
+      await runJobs(tenant);
+      const { documents } = await inTenant(tenant, (ctx) => listDocuments(ctx, {}));
+      return documents[0]?.providerAccount;
+    };
+    expect(await accountOfList('fakturownia')).toBe(FAKE_CONNECTIONS.fakturownia.prefix);
+    expect(await accountOfList('wfirma')).toBe(FAKE_CONNECTIONS.wfirma.companyId);
+    // inFakt's key names no account (the settings show none either).
+    expect(await accountOfList('infakt')).toBeNull();
   });
 
   it('exports the platform’s invoicing data, never the service’s keys', async () => {
