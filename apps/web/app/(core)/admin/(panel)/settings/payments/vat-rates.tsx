@@ -47,6 +47,8 @@ export function VatRates({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<VatRate | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  // The dialogs have no trigger: they give the focus back to the button that opened them.
+  const removeButton = useRef<HTMLElement | null>(null);
   return (
     <div className="flex flex-col gap-4">
       <ul aria-label={t('list')} className="divide-y divide-border rounded-lg border border-border">
@@ -65,7 +67,10 @@ export function VatRates({
                 variant="ghost"
                 size="sm"
                 aria-label={t('removeLabel', { code: rate.code })}
-                onClick={() => setRemoving(rate)}
+                onClick={(event) => {
+                  removeButton.current = event.currentTarget;
+                  setRemoving(rate);
+                }}
               >
                 {t('remove')}
               </Button>
@@ -82,16 +87,19 @@ export function VatRates({
         {t('add')}
       </Button>
       <AddRateDialog
-        // A new form each time it opens.
-        key={adding ? 'open' : 'closed'}
         open={adding}
         onOpenChange={setAdding}
         rates={rates}
+        returnFocus={() => addButton.current?.focus()}
       />
       <RemoveRateDialog
         rate={removing}
         onClose={() => setRemoving(null)}
-        afterRemove={() => addButton.current?.focus()}
+        returnFocus={(removed) => {
+          // The deleted rate's button is gone: the focus goes to "Dodaj stawkę".
+          if (!removed && removeButton.current?.isConnected) removeButton.current.focus();
+          else addButton.current?.focus();
+        }}
       />
     </div>
   );
@@ -103,10 +111,12 @@ function AddRateDialog({
   open,
   onOpenChange,
   rates,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   rates: readonly VatRate[];
+  returnFocus: () => void;
 }) {
   const t = useTranslations('web.settings.invoicing.rates');
   const tInvoicing = useTranslations('invoicing');
@@ -118,7 +128,19 @@ function AddRateDialog({
   const [serverErrors, setServerErrors] = useState<VatRateErrors>({});
   const [notice, setNotice] = useState<RateNotice>();
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [wasOpen, setWasOpen] = useState(open);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  // A new form each time it opens.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setValues(EMPTY);
+      setSubmitted(false);
+      setServerErrors({});
+      setNotice(undefined);
+    }
+  }
   const errors: VatRateErrors = {
     ...(submitted ? vatRateErrors(values, rates) : {}),
     ...serverErrors,
@@ -133,15 +155,17 @@ function AddRateDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pendingRef.current) return;
     setSubmitted(true);
     setNotice(undefined);
     if (Object.keys(vatRateErrors(values, rates)).length > 0) {
       focusFirstInvalid();
       return;
     }
+    pendingRef.current = true;
     setPending(true);
     const result = await addVatRateAction(values).catch(() => null);
+    pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
       onOpenChange(false);
@@ -168,7 +192,12 @@ function AddRateDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t('addTitle')}
+      description={t('addDescription')}
       closeLabel={t('close')}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        returnFocus();
+      }}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -233,25 +262,39 @@ function AddRateDialog({
 function RemoveRateDialog({
   rate,
   onClose,
-  afterRemove,
+  returnFocus,
 }: {
   rate: VatRate | null;
   onClose: () => void;
-  afterRemove: () => void;
+  /** The dialog has no trigger: it gives the focus back itself, told whether the rate was deleted. */
+  returnFocus: (removed: boolean) => void;
 }) {
   const t = useTranslations('web.settings.invoicing.rates');
   const noticeText = useNoticeText();
   const snackbar = useSnackbar();
   const [notice, setNotice] = useState<RateNotice>();
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
   const removed = useRef(false);
-  const code = rate?.code ?? '';
+  // The rate asked about stays while the dialog closes, so its title does not empty.
+  const [shown, setShown] = useState(rate);
+  const open = rate !== null;
+  const [wasOpen, setWasOpen] = useState(open);
+  // Each opening starts without the last one's refusal.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setNotice(undefined);
+  }
+  if (rate && rate !== shown) setShown(rate);
+  const code = shown?.code ?? '';
 
   async function remove() {
-    if (pending || !rate) return;
+    if (pendingRef.current || !rate) return;
+    pendingRef.current = true;
     setPending(true);
     setNotice(undefined);
     const result = await deleteVatRateAction(rate.code).catch(() => null);
+    pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
       removed.current = true;
@@ -265,21 +308,18 @@ function RemoveRateDialog({
 
   return (
     <Dialog
-      open={rate !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        setNotice(undefined);
-        onClose();
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
       }}
       title={t('removeTitle', { code })}
       description={t('removeDescription')}
       closeLabel={t('close')}
       onCloseAutoFocus={(event) => {
-        // The deleted rate's button is gone: the focus goes to "Dodaj stawkę".
-        if (!removed.current) return;
-        removed.current = false;
         event.preventDefault();
-        afterRemove();
+        const done = removed.current;
+        removed.current = false;
+        returnFocus(done);
       }}
       footer={
         <>

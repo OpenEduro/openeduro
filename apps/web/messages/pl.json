@@ -688,6 +688,7 @@
         "default": "domyślna",
         "add": "Dodaj stawkę",
         "addTitle": "Nowa stawka VAT",
+        "addDescription": "Własna stawka pojawi się na liście stawek i do wyboru jako domyślna w danych do faktur.",
         "codeLabel": "Kod stawki",
         "codeHint": "Tak stawka trafi do programu do faktur, np. 7 albo np.",
         "percentLabel": "Stawka (%)",

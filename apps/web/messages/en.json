@@ -688,6 +688,7 @@
         "default": "default",
         "add": "Add a rate",
         "addTitle": "New VAT rate",
+        "addDescription": "Your own rate joins the list of rates and can be chosen as the default in the invoice details.",
         "codeLabel": "Rate code",
         "codeHint": "What the invoicing service receives, e.g. 7 or np.",
         "percentLabel": "Rate (%)",
