@@ -343,7 +343,8 @@
       "name": "Course name",
       "namePlaceholder": "e.g. Assertive communication",
       "nameHint": "The course starts as a draft. Change its address and other settings in the course editor.",
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "created": "The course is already created as a draft. You can change it in the course editor."
     },
     "done": {
       "ready": "{name} is ready",

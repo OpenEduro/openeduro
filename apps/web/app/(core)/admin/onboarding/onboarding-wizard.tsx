@@ -32,6 +32,7 @@ import {
 import {
   AboutStep,
   BrandStep,
+  FirstCourseCreated,
   FirstCourseStep,
   InvoiceStep,
   LocaleStep,
@@ -341,7 +342,10 @@ export function OnboardingWizard({
       {step.id === 'invoice' ? (
         <InvoiceStep values={sellerValues} onChange={change(setSellerValues)} errors={errors} />
       ) : null}
-      {step.id === 'firstCourse' ? (
+      {step.id === 'firstCourse' && firstCourseId ? (
+        <FirstCourseCreated title={firstCourseValues.title.trim()} courseId={firstCourseId} />
+      ) : null}
+      {step.id === 'firstCourse' && !firstCourseId ? (
         <FirstCourseStep
           values={firstCourseValues}
           onChange={change(setFirstCourseValues)}
@@ -371,7 +375,8 @@ export function OnboardingWizard({
             </Button>
           ) : null}
           <span className="flex-1" />
-          {step.optional && !only ? (
+          {/* A course the step created is not skipped any more: "Dalej" goes on. */}
+          {step.optional && !only && !(step.id === 'firstCourse' && firstCourseId) ? (
             <Button variant="outline" onClick={skip}>
               {t('skip')}
             </Button>

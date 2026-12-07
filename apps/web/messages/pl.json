@@ -343,7 +343,8 @@
       "name": "Nazwa kursu",
       "namePlaceholder": "np. Asertywna komunikacja",
       "nameHint": "Kurs powstanie jako szkic. Adres i resztę ustawień zmienisz w edytorze kursu.",
-      "counter": "{count}/{max}"
+      "counter": "{count}/{max}",
+      "created": "Kurs jest już utworzony jako szkic. Zmienisz go w edytorze kursu."
     },
     "done": {
       "ready": "{name} jest gotowa",

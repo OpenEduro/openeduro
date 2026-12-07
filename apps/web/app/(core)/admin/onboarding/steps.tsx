@@ -17,7 +17,7 @@ import {
   contrastWithWhite,
   isHexColor,
 } from '@openeduro/organization/rules';
-import { cn, Checkbox, FormField, Input, RadioCards, Select } from '@openeduro/ui';
+import { Button, cn, Checkbox, FormField, Input, Link, RadioCards, Select } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 import {
@@ -597,5 +597,22 @@ export function FirstCourseStep({ values, onChange, errors }: StepProps<FirstCou
         )}
       </FormField>
     </>
+  );
+}
+
+/**
+ * "Pierwszy kurs" once the step created the course (going back to it): the course as it is, to open, as sending the
+ * step again creates nothing and changes nothing.
+ */
+export function FirstCourseCreated({ title, courseId }: { title: string; courseId: string }) {
+  const t = useTranslations('web.onboarding');
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+      <p className="text-sm text-text-secondary">{t('firstCourse.created')}</p>
+      <p className="font-medium text-pretty break-words">{title}</p>
+      <Button asChild variant="outline" className="self-start">
+        <Link href={`/admin/courses/${courseId}`}>{t('done.openCourse')}</Link>
+      </Button>
+    </div>
   );
 }
