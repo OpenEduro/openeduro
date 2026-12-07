@@ -56,6 +56,7 @@ import {
   PAID_ORDERS_CSV_MAX_ROWS,
   paidOrdersCsv,
   salesRecord,
+  salesRecordCsv,
   startOfLocalDay,
   type PaidOrdersCsv,
 } from '../src/sales-records';
@@ -464,6 +465,43 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
     await expect(
       inTenant(tenantId, (ctx) => salesRecord(ctx, { year: 2026, quarter: 5 })),
     ).rejects.toThrow();
+  });
+
+  it('writes the sales record as CSV for a seller outside VAT registration only, safe for spreadsheets', async () => {
+    const { tenantId, courseId } = await invoicingPlatform({ connect: false });
+    const headers = {
+      currency: 'Waluta',
+      date: 'Dzień',
+      amount: 'Sprzedaż dnia',
+      total: '=Narastająco',
+    };
+    const quarter = { year: 2026, quarter: 4 };
+    const csvOf = () => inTenant(tenantId, (ctx) => salesRecordCsv(ctx, quarter, { headers }));
+    // A company does its books in its invoicing service: it keeps no sales record.
+    expect(await csvOf()).toEqual({ status: 'not-available' });
+
+    await inTenant(tenantId, (ctx) =>
+      saveSeller(ctx, {
+        kind: 'private',
+        name: 'Anna Nowak',
+        street: 'Długa 1',
+        postalCode: '00-950',
+        city: 'Warszawa',
+      }),
+    );
+    const first = await buy(tenantId, courseId, null);
+    await paidAt(tenantId, first.orderId, '2026-10-01T10:00:00Z');
+    const second = await buy(tenantId, courseId, null);
+    await paidAt(tenantId, second.orderId, '2026-11-15T10:00:00Z');
+    expect(await csvOf()).toEqual({
+      status: 'ready',
+      csv: `\uFEFF${[
+        '"Waluta","Dzień","Sprzedaż dnia","\'=Narastająco"',
+        '"PLN","2026-10-01","497.00","497.00"',
+        '"PLN","2026-11-15","497.00","994.00"',
+        '',
+      ].join('\r\n')}`,
+    });
   });
 
   it('exports the paid orders of a period as CSV, with billing data and documents, safe for spreadsheets', async () => {
