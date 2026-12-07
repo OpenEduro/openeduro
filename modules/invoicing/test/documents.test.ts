@@ -290,6 +290,35 @@ describe('issuing a paid order’s document', () => {
     });
   });
 
+  it('never issues zw by default: a missing default rate or exemption basis fails the document', async () => {
+    const { tenant, order } = await platformWith();
+    // The default rate no longer exists (e.g. a custom rate removed behind the settings' back).
+    await inTenant(tenant, async ({ em }) => {
+      em.create(InvoicingSettings, { tenantId: tenant, defaultRate: '9.9', exemptionBasis: null });
+      await em.flush();
+    });
+    await invoice(tenant, order);
+    await runJobs(tenant);
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'failed',
+      errorCode: 'rate-missing',
+      vatRate: null,
+    });
+
+    // A VAT-exempt seller who saved no exemption basis.
+    const exempt = orderOf();
+    await inTenant(tenant, (ctx) => saveOrderBilling(ctx, exempt.id, COMPANY));
+    await invoice(tenant, exempt, { kind: 'sole_trader', vatStatus: 'exempt' });
+    await runJobs(tenant);
+    expect((await documentsOf(tenant)).find((doc) => doc.orderId === exempt.id)).toMatchObject({
+      status: 'failed',
+      errorCode: 'exemption-basis-missing',
+    });
+    expect(services.fakturownia.requests.filter((request) => request.method === 'POST')).toEqual(
+      [],
+    );
+  });
+
   it('goes to the service connected when it is sent, if the platform switched meanwhile', async () => {
     const { tenant, order } = await platformWith();
     await invoice(tenant, order);
