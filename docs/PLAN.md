@@ -197,12 +197,13 @@ Developer's decisions (ADR 0028): 2.3 ships as 2.3a, 2.3b and 2.3c; students are
 
 ## Phase 3 — Sales → private beta (weeks 18–22)
 
-- [ ] **Payments module.**
+- [x] **Payments module** (ADR 0030).
   - Stripe Connect onboarding with states (not connected / verifying / connected / needs action).
   - The onboarding step "Płatności" and the setup list item "Połącz Stripe" (ADR 0014).
   - Listens to `organization.deletion-scheduled` (emitted when the deletion is requested): cancels the students' active subscriptions (ADR 0015, 0017).
   - Checkout with card, BLIK and Przelewy24. BLIK cannot be used for recurring payments.
   - Refunds, plus subscriptions and installments with card.
+  - Developer's decisions (ADR 0030): full-dashboard Stripe accounts through Connect, or a platform's own keys on an installation without a Connect platform; the course's price is what is sold until the products module; our own checkout page with Stripe's Payment Element (no own BLIK field or bank picker); installments by card as a subscription that ends; the refund dialog comes with the creator screens.
 - [ ] **Products module.** Ebook/file, bundle, subscription and consultation package. Lead magnet (price 0).
 - [ ] **Coupons**, and the **"Dodaj do koszyka teraz"** offers under the checkout summary: at most 2 offers, added to the same payment.
 - [ ] **Invoicing.** Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
