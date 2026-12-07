@@ -39,8 +39,9 @@ export async function send(
 
 /** A refusal by HTTP status: keys refused, the service busy or failing (retried), or the request refused. */
 export function statusError(status: number): ProviderError {
-  if (status === 401 || status === 403)
+  if (status === 401 || status === 403) {
     return new ProviderError('invalid-credentials', `HTTP ${status}`);
+  }
   if (status === 408 || status === 429 || status >= 500) {
     return new ProviderError('unreachable', `HTTP ${status}`);
   }
