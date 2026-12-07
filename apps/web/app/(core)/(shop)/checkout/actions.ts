@@ -3,6 +3,18 @@
 import { saleItems, type CatalogRef } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { startCheckout } from '@openeduro/payments';
+import {
+  ProductError,
+  confirmFreeClaim,
+  grantFreeProduct,
+  productSaleBySlug,
+  requestFreeClaim,
+} from '@openeduro/products';
+import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { getBus } from '../../../../lib/bus';
+import { takeClaim } from '../../../../lib/claim-limit';
+import { getMailer } from '../../../../lib/mailer';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
 import { CART_KINDS, CART_MAX, type CartRef } from '../../../../lib/cart';
@@ -92,7 +104,8 @@ export async function resolveCartAddAction(
       const course = await courseBySlug({ em, tenantId }, slug.data);
       return course ? { kind: 'course', id: course.id } : null;
     }
-    return null;
+    const product = await productSaleBySlug({ em, tenantId }, slug.data);
+    return product?.forSale ? { kind: 'product', id: product.productId } : null;
   });
 }
 
@@ -175,5 +188,119 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       console.error('Starting a checkout failed:', error instanceof Error ? error.name : 'unknown');
     }
     return { ok: false, notice };
+  }
+}
+
+export type FreeClaimResult =
+  | { ok: true; status: 'confirm' | 'granted' }
+  | { ok: false; fields: CheckoutErrors }
+  | { ok: false; notice: CheckoutNotice | 'tooMany' };
+
+const FREE_VALUES = z.object({ email: z.string().max(400), name: z.string().max(400) });
+
+/** The client's address as the proxy in front of the app passes it, for the claims' limit. */
+async function clientOf(): Promise<string> {
+  const forwarded = (await headers()).get('x-forwarded-for') ?? '';
+  return forwarded.split(',')[0]?.trim() || 'unknown';
+}
+
+/**
+ * "Odbierz" for a cart of free products (D7, ADR 0032): no payment. A product asking for a confirmation (double
+ * opt-in, the default) is emailed as a link; the others open at once to the person with this email (a new student
+ * account, or theirs), whose access email brings the sign-in link. Limited per email (products module) and per client.
+ */
+export async function claimFreeAction(refs: unknown, values: unknown): Promise<FreeClaimResult> {
+  const cartRefs = REFS.safeParse(refs);
+  const input = FREE_VALUES.safeParse(values);
+  if (!cartRefs.success || !input.success) return { ok: false, notice: 'unexpected' };
+  const fields = checkoutErrors(
+    { ...input.data, plan: 'once', waiver: true },
+    { installments: null },
+  );
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
+  const area = await openPlatform();
+  if (!area) return { ok: false, notice: 'notForSale' };
+  if (!takeClaim(await clientOf())) return { ok: false, notice: 'tooMany' };
+  const tenantId = area.platform.id;
+  const orm = await getOrm();
+  const email = input.data.email.trim().toLowerCase();
+  const name = input.data.name.trim();
+  try {
+    const cart = await withTenant(orm, tenantId, (em) =>
+      saleItems({ em, tenantId }, cartRefs.data as CatalogRef[]),
+    );
+    if (cart.unavailable.length > 0) return { ok: false, notice: 'changed' };
+    if (
+      cart.items.length === 0 ||
+      cart.items.some((item) => item.kind !== 'product' || item.amount > 0)
+    ) {
+      return { ok: false, notice: 'notForSale' };
+    }
+    const auth = getAuth();
+    const origin = auth.studentAreaOrigin(area.platform);
+    const t = await getTranslations('web.freeClaim.email');
+    let confirm = false;
+    for (const item of cart.items) {
+      const claim = await withTenant(orm, tenantId, (em) =>
+        requestFreeClaim({ em, tenantId }, { productId: item.refId, email, name, now: new Date() }),
+      );
+      if (claim.status === 'confirm') {
+        confirm = true;
+        await getMailer().send({
+          to: email,
+          fromName: area.platform.name,
+          subject: t('subject', { product: item.title }),
+          text: t('text', {
+            name,
+            product: item.title,
+            platform: area.platform.name,
+            url: `${origin}/checkout/confirm?token=${encodeURIComponent(claim.token)}`,
+          }),
+        });
+        continue;
+      }
+      const { userId } = await auth.ensureStudent(tenantId, email);
+      const bus = await getBus();
+      await withTenant(orm, tenantId, (em) =>
+        grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId }),
+      );
+    }
+    return { ok: true, status: confirm ? 'confirm' : 'granted' };
+  } catch (error) {
+    if (error instanceof ProductError && error.code === 'too-many-claims') {
+      return { ok: false, notice: 'tooMany' };
+    }
+    console.error('A free claim failed:', error instanceof Error ? error.name : 'unknown');
+    return { ok: false, notice: 'unexpected' };
+  }
+}
+
+/**
+ * "Potwierdź" on the link a free claim emailed (D7): a button, not the link itself, so mail scanners that open links
+ * confirm nothing. The product opens to the email's owner; their access email brings the sign-in link.
+ */
+export async function confirmFreeClaimAction(token: unknown): Promise<'granted' | 'invalid'> {
+  const value = z.string().min(16).max(200).safeParse(token);
+  const area = await openPlatform();
+  if (!value.success || !area) return 'invalid';
+  const tenantId = area.platform.id;
+  const orm = await getOrm();
+  try {
+    const claim = await withTenant(orm, tenantId, (em) =>
+      confirmFreeClaim({ em, tenantId }, value.data),
+    );
+    if (!claim) return 'invalid';
+    const { userId } = await getAuth().ensureStudent(tenantId, claim.email);
+    const bus = await getBus();
+    await withTenant(orm, tenantId, (em) =>
+      grantFreeProduct({ em, tenantId }, bus, { productId: claim.productId, userId }),
+    );
+    return 'granted';
+  } catch (error) {
+    console.error(
+      'Confirming a free claim failed:',
+      error instanceof Error ? error.name : 'unknown',
+    );
+    return 'invalid';
   }
 }

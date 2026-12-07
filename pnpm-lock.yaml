@@ -217,6 +217,9 @@ importers:
       '@openeduro/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@openeduro/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@openeduro/enrolments':
         specifier: workspace:*
         version: link:../../modules/enrolments
@@ -241,6 +244,9 @@ importers:
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@openeduro/products':
+        specifier: workspace:*
+        version: link:../../modules/products
       '@openeduro/ui':
         specifier: workspace:*
         version: link:../../packages/ui

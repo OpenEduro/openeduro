@@ -2060,6 +2060,10 @@
       "older": "Show older",
       "olderFailed": "Older comments could not be loaded. Please try again.",
       "loaded": "{count, plural, one {Loaded # comment} other {Loaded # comments}}"
+    },
+    "products": {
+      "title": "Your products",
+      "download": "Download the file {file}"
     }
   },
   "pages": {
@@ -2274,5 +2278,41 @@
     "refresh": "Check again",
     "signIn": "You sign in with the link from the email, no password needed.",
     "productItem": "Product: {title}"
+  },
+  "freeClaim": {
+    "title": "Get it for free",
+    "emailHint": "We send the access to the files here.",
+    "submit": "Get it",
+    "done": {
+      "confirm": {
+        "title": "Check your inbox",
+        "text": "We sent a link to {email}. Click it and confirm to get the files."
+      },
+      "granted": {
+        "title": "Done!",
+        "text": "We sent the access to the files to {email}."
+      }
+    },
+    "notices": {
+      "tooMany": "Too many attempts. Try again in an hour.",
+      "changed": "The cart changed: an item is no longer available. Check it again.",
+      "notForSale": "These products cannot be claimed right now.",
+      "notReady": "These products cannot be claimed right now.",
+      "stripeUnreachable": "Something went wrong. Try again.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "email": {
+      "subject": "Confirm: {product}",
+      "text": "Hi {name},\n\nsomeone (hopefully you) wants to get “{product}” on {platform}. Confirm here:\n{url}\n\nThe link works for 24 hours. If it was not you, ignore this message."
+    },
+    "confirm": {
+      "title": "Confirm",
+      "text": "Press the button and we will send the access to the files to your email.",
+      "button": "Confirm",
+      "granted": "Done!",
+      "grantedText": "We sent the access to the files to your email. You also find them in “Your products”.",
+      "invalid": "This link has expired or was already used.",
+      "toProducts": "Go to your products"
+    }
   }
 }

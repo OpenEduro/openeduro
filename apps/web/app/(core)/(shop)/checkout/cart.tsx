@@ -15,6 +15,7 @@ import {
 import { formatMoney } from '../../../../lib/price-forms';
 import { quoteCartAction, resolveCartAddAction, type CartQuote } from './actions';
 import { CheckoutForm } from './checkout-form';
+import { FreeClaimForm } from './free-claim-form';
 
 type CartNotice = 'removed' | 'currency' | 'notFound' | 'unexpected';
 
@@ -124,7 +125,7 @@ export function CartCheckout({
       {alerts}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
         {total === 0 ? (
-          <Alert tone="info">{t('cart.free')}</Alert>
+          <FreeClaimForm cart={cart} />
         ) : ready ? (
           <CheckoutForm
             cart={cart}

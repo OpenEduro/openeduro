@@ -2060,6 +2060,10 @@
       "older": "Pokaż starsze",
       "olderFailed": "Nie udało się wczytać starszych komentarzy. Spróbuj ponownie.",
       "loaded": "{count, plural, one {Załadowano # komentarz} few {Załadowano # komentarze} many {Załadowano # komentarzy} other {Załadowano # komentarza}}"
+    },
+    "products": {
+      "title": "Twoje produkty",
+      "download": "Pobierz plik {file}"
     }
   },
   "pages": {
@@ -2274,5 +2278,41 @@
     "refresh": "Sprawdź ponownie",
     "signIn": "Zalogujesz się linkiem z e-maila, bez hasła.",
     "productItem": "Produkt: {title}"
+  },
+  "freeClaim": {
+    "title": "Odbierz za darmo",
+    "emailHint": "Tu wyślemy dostęp do plików.",
+    "submit": "Odbierz",
+    "done": {
+      "confirm": {
+        "title": "Sprawdź skrzynkę",
+        "text": "Wysłaliśmy link na {email}. Kliknij go i potwierdź, żeby dostać pliki."
+      },
+      "granted": {
+        "title": "Gotowe!",
+        "text": "Dostęp do plików wysłaliśmy na {email}."
+      }
+    },
+    "notices": {
+      "tooMany": "Za dużo prób. Spróbuj za godzinę.",
+      "changed": "Koszyk zmienił się: któraś pozycja nie jest już dostępna. Sprawdź go jeszcze raz.",
+      "notForSale": "Tych produktów nie da się teraz odebrać.",
+      "notReady": "Tych produktów nie da się teraz odebrać.",
+      "stripeUnreachable": "Coś poszło nie tak. Spróbuj ponownie.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    },
+    "email": {
+      "subject": "Potwierdź odbiór: {product}",
+      "text": "Cześć {name},\n\nktoś (mamy nadzieję, że Ty) chce odebrać „{product}” na platformie {platform}. Potwierdź tutaj:\n{url}\n\nLink działa 24 godziny. Jeśli to nie Ty — zignoruj tę wiadomość."
+    },
+    "confirm": {
+      "title": "Potwierdź odbiór",
+      "text": "Naciśnij przycisk, a dostęp do plików wyślemy na Twój e-mail.",
+      "button": "Potwierdzam",
+      "granted": "Gotowe!",
+      "grantedText": "Dostęp do plików wysłaliśmy na Twój e-mail. Pliki znajdziesz też w „Twoich produktach”.",
+      "invalid": "Ten link wygasł albo został już użyty.",
+      "toProducts": "Przejdź do swoich produktów"
+    }
   }
 }
