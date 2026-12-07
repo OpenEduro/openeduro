@@ -182,7 +182,11 @@ async function refundedWhole({ em }: TenantContext, order: OrderRow): Promise<bo
   return paid > 0 && refunded >= paid && planEnded;
 }
 
-/** A charge was refunded (here or in Stripe's dashboard): the order follows; a whole refund closes its courses. */
+/**
+ * A charge was refunded (here or in Stripe's dashboard): the order follows; a whole refund closes its courses. Every
+ * refund that adds to the order's refunded amount is announced, in part too: invoicing corrects the invoice by it
+ * (ADR 0033), and the purchase access reads the order again.
+ */
 async function chargeRefunded(
   context: TenantContext,
   deps: PaymentDeps,
@@ -203,12 +207,14 @@ async function chargeRefunded(
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
   const charges = await em.find(PaymentCharge, { order: order.id });
+  const refundedBefore = order.refunded;
   order.refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
   const wasRefunded = order.status === 'refunded';
   if (await refundedWhole(context, order)) order.status = 'refunded';
   else if (order.refunded > 0 && order.status === 'paid') order.status = 'partially-refunded';
   await em.flush();
-  if (order.status === 'refunded' && !wasRefunded) {
+  const becameRefunded = order.status === 'refunded' && !wasRefunded;
+  if (becameRefunded || order.refunded > refundedBefore) {
     await events.emit(context, orderRefunded, { orderId: order.id });
   }
 }
