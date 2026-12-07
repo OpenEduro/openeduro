@@ -22,6 +22,7 @@ import {
   getCourse,
   getLessonContent,
   isLessonImage,
+  publishCourse,
   saveLessonContent,
 } from '../src/index';
 
@@ -384,5 +385,54 @@ describe("a lesson's content and images through the program (PLAN 2.3c)", () => 
       },
       { title: 'Bez treści', content: null, imageIds: [] },
     ]);
+  });
+});
+
+describe('publishing a course with text lessons (PLAN 2.3c)', () => {
+  it('refuses while a text lesson has no content, naming each such lesson in program order', async () => {
+    const tenant = randomUUID();
+    const { courseId, moduleId, lessonId } = await courseIn(tenant);
+    const emptied = await inTenant(tenant, async (ctx) => {
+      // Video and audio lessons have their media; content is optional for them.
+      await addLesson(ctx, moduleId, { title: 'Wideo bez opisu', kind: 'video' });
+      const next = await addModule(ctx, courseId, { title: 'Dalej', release: 'immediately' });
+      await addLesson(ctx, next, { title: 'Nagranie', kind: 'audio' });
+      const id = await addLesson(ctx, next, { title: 'Pusta strona', kind: 'text' });
+      // Saved, then emptied: a document without blocks is no content.
+      await saveLessonContent(ctx, id, {
+        revision: 0,
+        document: documentWith(heading('H-1', 'x')),
+      });
+      await saveLessonContent(ctx, id, { revision: 1, document: documentWith() });
+      return id;
+    });
+    const status = async () => (await inTenant(tenant, (ctx) => getCourse(ctx, courseId)))?.status;
+
+    const refused = await inTenant(tenant, (ctx) => publishCourse(ctx, courseId)).catch(
+      (error: unknown) => error,
+    );
+
+    expect(refused).toBeInstanceOf(CourseError);
+    expect(refused).toMatchObject({
+      code: 'empty-text-lessons',
+      lessons: [
+        { id: lessonId, title: 'Pierwsza lekcja' },
+        { id: emptied, title: 'Pusta strona' },
+      ],
+    });
+    expect(await status()).toBe('draft');
+
+    await inTenant(tenant, async (ctx) => {
+      await saveLessonContent(ctx, lessonId, {
+        revision: 0,
+        document: documentWith(heading('H-1', 'Wstęp')),
+      });
+      await saveLessonContent(ctx, emptied, {
+        revision: 2,
+        document: documentWith({ type: 'Divider', props: { id: 'D-1' } }),
+      });
+      await publishCourse(ctx, courseId);
+    });
+    expect(await status()).toBe('published');
   });
 });
