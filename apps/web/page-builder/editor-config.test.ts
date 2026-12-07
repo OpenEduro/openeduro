@@ -6,6 +6,7 @@ import {
 import { HEADING_LEVELS } from '@openeduro/page-document/content';
 import { describe, expect, it } from 'vitest';
 import { editorConfig } from './editor-config';
+import { builderOutline } from './editor-fields';
 
 // PLAN 2.3c, ADR 0031: the editor's lesson variant. A lesson keeps only its classes and CSS (its course's pages carry
 // the search engine fields), starts its headings at h2 (the lesson's title is the h1) and offers only the blocks
@@ -63,5 +64,41 @@ describe('editorConfig, lesson variant', () => {
     expect(components.filter((type) => !allowed.includes(type))).toEqual([]);
     expect(categories.filter((type) => !allowed.includes(type))).toEqual([]);
     expect(categories.sort()).toEqual([...LESSON_BLOCK_TYPES].sort());
+  });
+});
+
+describe('the heading outline of each variant', () => {
+  const heading = (id: string, level: string, text: string) => ({
+    type: 'Heading',
+    props: { id, level, text },
+  });
+  const data = {
+    root: { props: {} },
+    content: [heading('A', 'h1', 'Wstęp'), heading('B', 'h3', 'Szczegół')],
+  };
+
+  it('checks a page as it is: its h1 and the levels below it', () => {
+    expect(builderOutline(data, 'page')).toEqual({
+      headings: [
+        { id: 'A', level: 1, text: 'Wstęp' },
+        { id: 'B', level: 3, text: 'Szczegół' },
+      ],
+      warnings: [{ kind: 'skippedLevel', id: 'B', from: 1, to: 3 }],
+    });
+  });
+
+  it('checks a lesson as its students get it: a stored h1 shows as h2, under the lesson’s title', () => {
+    expect(builderOutline(data, 'lesson')).toEqual({
+      headings: [
+        { id: 'A', level: 2, text: 'Wstęp' },
+        { id: 'B', level: 3, text: 'Szczegół' },
+      ],
+      warnings: [],
+    });
+    const twoH1 = {
+      root: { props: {} },
+      content: [heading('A', 'h1', 'A'), heading('B', 'h1', 'B')],
+    };
+    expect(builderOutline(twoH1, 'lesson').warnings).toEqual([]);
   });
 });
