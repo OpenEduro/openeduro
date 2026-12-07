@@ -115,9 +115,10 @@ export async function attachLessonImage(
   id: string,
   fileId: string,
 ): Promise<{ fileId: string; width: number; height: number }> {
-  // Before the file is read: a media change discarding it waits, or has already discarded it.
+  // Media first, then the lesson (the order of every media change): a media change discarding the file, or a
+  // deletion of the lesson, waits for this one or has already ended, and a deleted lesson is not found.
   await lockMedia(context);
-  const lesson = await requireLesson(context, id);
+  const lesson = await requireLesson(context, id, { lock: true });
   const [file] = await readyImages(context, [fileId], 'lesson-image');
   if (!file?.width || !file.height) throw new CourseError('invalid-image');
   const { em, tenantId } = context;

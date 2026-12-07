@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import { FileError, discardFile, requireReadyFile } from '@openeduro/files';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { VideoError, discardVideo, requireVideo } from '@openeduro/video';
@@ -22,7 +23,8 @@ interface Released {
 /**
  * Media changes of one platform run one after another until their transactions end. A copy of a course shares its
  * media across courses, so counting a video's lessons before discarding it, and attaching it to a lesson, must never
- * interleave: either could otherwise discard a video a lesson still uses, or keep one nothing uses.
+ * interleave: either could otherwise discard a video a lesson still uses, or keep one nothing uses. Take it before
+ * any lesson row (deleting lessons and modules too), so that no two transactions wait for each other.
  */
 export async function lockMedia({ em, tenantId }: TenantContext): Promise<void> {
   await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
@@ -30,9 +32,17 @@ export async function lockMedia({ em, tenantId }: TenantContext): Promise<void> 
   ]);
 }
 
+/**
+ * The lesson, locked for this transaction and read again from the database. Media changes take `lockMedia` first and
+ * the lesson's row after it, as deleting a lesson or module does, so a lesson deleted meanwhile is not found.
+ */
 async function requireLessonRow({ em }: TenantContext, id: string): Promise<LessonRow> {
   assertId(id);
-  const lesson = await em.findOne(CourseLesson, { id });
+  const lesson = await em.findOne(
+    CourseLesson,
+    { id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
   if (!lesson) throw new CourseError('not-found');
   return lesson;
 }
