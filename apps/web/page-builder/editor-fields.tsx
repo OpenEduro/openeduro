@@ -5,6 +5,7 @@ import { createUsePuck } from '@puckeditor/core';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useId, useMemo } from 'react';
 import { headingOutline } from '@openeduro/page-document/outline';
+import { mapBlocks } from '@openeduro/page-document/walk';
 import type { BuilderVariant } from './blocks';
 
 const usePuck = createUsePuck();
@@ -58,9 +59,25 @@ export function AreaLabelField({
 export const BuilderVariantContext = createContext<BuilderVariant>('page');
 
 /**
+ * The document's headings as readers get them, with what they would miss. A page is checked as it is. A lesson's
+ * content shows a stored h1 as an h2 (blocks.tsx), under the lesson's title, its h1: it is checked that way, and its
+ * missing h1 is no warning.
+ */
+export function builderOutline(
+  data: unknown,
+  variant: BuilderVariant,
+): ReturnType<typeof headingOutline> {
+  if (variant === 'page') return headingOutline(data);
+  const shown = mapBlocks(data, ({ type, props }) =>
+    type === 'Heading' && props.level === 'h1' ? { ...props, level: 'h2' } : props,
+  );
+  const outline = headingOutline(shown);
+  return { ...outline, warnings: outline.warnings.filter((warning) => warning.kind !== 'noH1') };
+}
+
+/**
  * The page's headings in order, with what search engines and screen readers would miss (PLAN 1.10 B2): shown for the
- * page and for a selected heading, as the level of a heading is chosen there. A lesson's content has no h1 of its own:
- * the lesson's title is it, so its missing h1 is no warning.
+ * page and for a selected heading, as the level of a heading is chosen there (`builderOutline`).
  */
 export function HeadingOutlinePanel() {
   const t = useTranslations('web.builder');
@@ -68,12 +85,7 @@ export function HeadingOutlinePanel() {
   const variant = useContext(BuilderVariantContext);
   const data = usePuck((puck) => puck.appState.data);
   const selectedType = usePuck((puck) => puck.selectedItem?.type);
-  const { headings, warnings } = useMemo(() => {
-    const outline = headingOutline(data);
-    return variant === 'lesson'
-      ? { ...outline, warnings: outline.warnings.filter((warning) => warning.kind !== 'noH1') }
-      : outline;
-  }, [data, variant]);
+  const { headings, warnings } = useMemo(() => builderOutline(data, variant), [data, variant]);
   if (selectedType !== undefined && selectedType !== 'Heading') return null;
   const textOf = (id: string) => headings.find((heading) => heading.id === id)?.text ?? '';
   return (
