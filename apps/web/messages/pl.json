@@ -670,7 +670,8 @@
       "publish": "Opublikuj",
       "unpublish": "Cofnij publikację",
       "published": "Kurs jest opublikowany.",
-      "unpublished": "Kurs wrócił do szkiców."
+      "unpublished": "Kurs wrócił do szkiców.",
+      "fillContent": "Uzupełnij treść: {title}"
     },
     "program": {
       "addModule": "+ Moduł",
@@ -795,6 +796,14 @@
       "date": "Data udostępnienia",
       "freePreview": "Darmowy podgląd",
       "freePreviewHint": "Lekcja widoczna na stronie sprzedażowej przed zakupem.",
+      "content": {
+        "title": "Treść",
+        "empty": "Lekcja nie ma jeszcze treści.",
+        "saved": "Treść zapisana {date}.",
+        "description": "Nagłówki, tekst, obrazy, tabele i przyciski układasz w pełnoekranowym edytorze.",
+        "required": "Lekcja tekstowa potrzebuje treści, zanim opublikujesz kurs.",
+        "edit": "Edytuj treść"
+      },
       "video": {
         "title": "Wideo",
         "description": "Odtwarzanie tylko dla kursantów z dostępem (podpisane, krótkotrwałe linki).",
@@ -848,6 +857,21 @@
       "deleteTitle": "Usunąć lekcję?",
       "deleteDescription": "Lekcja „{title}” zniknie z programu kursu. Tej operacji nie można cofnąć.",
       "deleted": "Usunięto lekcję."
+    },
+    "content": {
+      "context": "{course} · {module} · Treść lekcji",
+      "saved": "Zapisano {when}",
+      "saving": "Zapisywanie…",
+      "autosave": "Zmiany zapisują się same",
+      "saveFailed": "Nie udało się zapisać zmian.",
+      "retry": "Spróbuj ponownie",
+      "close": "Zamknij i wróć: Lekcja",
+      "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
+      "conflict": {
+        "title": "Treść lekcji zmieniła się w innym miejscu",
+        "short": "Zmieniona gdzie indziej",
+        "reload": "Wczytaj ponownie"
+      }
     },
     "settings": {
       "section": "Adres i widoczność",

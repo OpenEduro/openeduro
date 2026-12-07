@@ -670,7 +670,8 @@
       "publish": "Publish",
       "unpublish": "Unpublish",
       "published": "The course is published.",
-      "unpublished": "The course is a draft again."
+      "unpublished": "The course is a draft again.",
+      "fillContent": "Fill in the content: {title}"
     },
     "program": {
       "addModule": "+ Module",
@@ -795,6 +796,14 @@
       "date": "Release date",
       "freePreview": "Free preview",
       "freePreviewHint": "The lesson is visible on the sales page before purchase.",
+      "content": {
+        "title": "Content",
+        "empty": "This lesson has no content yet.",
+        "saved": "Content saved {date}.",
+        "description": "Arrange headings, text, images, tables and buttons in the full-screen editor.",
+        "required": "A text lesson needs content before you publish the course.",
+        "edit": "Edit content"
+      },
       "video": {
         "title": "Video",
         "description": "Plays only for students with access (signed, short-lived links).",
@@ -848,6 +857,21 @@
       "deleteTitle": "Delete the lesson?",
       "deleteDescription": "The lesson “{title}” will disappear from the course program. This cannot be undone.",
       "deleted": "Lesson deleted."
+    },
+    "content": {
+      "context": "{course} · {module} · Lesson content",
+      "saved": "Saved {when}",
+      "saving": "Saving…",
+      "autosave": "Changes save automatically",
+      "saveFailed": "Your changes couldn't be saved.",
+      "retry": "Try again",
+      "close": "Close and return: Lesson",
+      "closeFailed": "Your changes aren't saved, so the editor stays open. Try saving again.",
+      "conflict": {
+        "title": "The lesson content changed elsewhere",
+        "short": "Changed elsewhere",
+        "reload": "Load again"
+      }
     },
     "settings": {
       "section": "Address and visibility",
