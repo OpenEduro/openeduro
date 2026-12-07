@@ -9,18 +9,36 @@ export {
   type CourseStudent,
   type EnrolmentSummary,
   type ExportedEnrolment,
+  type ExportedLessonProgress,
   type StudentCourse,
 } from './enrolments';
-export { Enrolment, StudentActivity } from './entity';
+export { Enrolment, LessonProgress, StudentActivity } from './entity';
+export {
+  completeLesson,
+  courseProgress,
+  lessonAvailability,
+  recordWatch,
+  uncompleteLesson,
+  type CourseProgress,
+  type LessonAvailability,
+  type LessonProgressSummary,
+  type WatchResult,
+} from './learning';
 export { EnrolmentError, type EnrolmentErrorCode } from './errors';
 export { studentEnrolled } from './events';
 export { enrolmentsModule } from './module';
 export { followPurchase, type PurchasedAccess } from './purchases';
 export {
+  COURSE_PROGRESS_SCHEMA,
   COURSE_STUDENTS_SCHEMA,
   ENROL_SCHEMA,
+  LESSON_STEP_SCHEMA,
   MONTH_SCHEMA,
+  WATCH_SCHEMA,
+  type CourseProgressInput,
   type CourseStudentsOptions,
   type EnrolInput,
+  type LessonStepInput,
+  type WatchInput,
 } from './schemas';
 export * from './rules';

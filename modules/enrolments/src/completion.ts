@@ -1,0 +1,100 @@
+import { raw, type InferEntity } from '@mikro-orm/core';
+import { getCourse } from '@openeduro/courses';
+import type { TenantContext } from '@openeduro/platform';
+import { Enrolment, LessonProgress } from './entity';
+
+type ProgressRow = InferEntity<typeof LessonProgress>;
+
+/**
+ * A course is completed when every lesson of its current program (at least one) is completed, from the moment the
+ * last of them was: lessons added later make it incomplete again, deleted ones stop counting, without the student
+ * doing anything (ADR 0029).
+ */
+export interface ProgramCompletion {
+  /** Lessons of the program the student completed. */
+  count: number;
+  completedAt: Date | null;
+}
+
+/** The ids of the lessons of the course's current program; none when the platform has no such course. */
+export async function programLessonIds(
+  context: TenantContext,
+  courseId: string,
+): Promise<string[]> {
+  const course = await getCourse(context, courseId);
+  return (course?.modules ?? []).flatMap((module) => module.lessons.map((lesson) => lesson.id));
+}
+
+/** When each lesson of `rows` was completed, by lesson id. */
+export function completionDates(rows: readonly ProgressRow[]): Map<string, Date> {
+  return new Map(
+    rows.flatMap((row) => (row.completedAt ? [[row.lessonId, row.completedAt] as const] : [])),
+  );
+}
+
+/** How far a student is in a program, from when they completed which lesson. */
+export function programCompletion(
+  lessonIds: readonly string[],
+  completed: ReadonlyMap<string, Date> = new Map(),
+): ProgramCompletion {
+  const dates = lessonIds.flatMap((id) => {
+    const date = completed.get(id);
+    return date ? [date] : [];
+  });
+  const whole = lessonIds.length > 0 && dates.length === lessonIds.length;
+  return {
+    count: dates.length,
+    completedAt: whole ? new Date(Math.max(...dates.map((date) => date.getTime()))) : null,
+  };
+}
+
+/** The completed lessons of each of these enrolments, in one query. */
+export async function completedLessons(
+  { em }: TenantContext,
+  enrolmentIds: readonly string[],
+): Promise<Map<string, Map<string, Date>>> {
+  if (enrolmentIds.length === 0) return new Map();
+  const rows = await em.find(LessonProgress, {
+    enrolment: { $in: [...enrolmentIds] },
+    completedAt: { $ne: null },
+  });
+  return new Map(
+    [...Map.groupBy(rows, (row) => row.enrolment.id)].map(([id, each]) => [
+      id,
+      completionDates(each),
+    ]),
+  );
+}
+
+/** How many of `lessonIds` each enrolment completed, counted by the database; enrolments with none are left out. */
+export async function completedCounts(
+  { em }: TenantContext,
+  enrolmentIds: readonly string[],
+  lessonIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (enrolmentIds.length === 0 || lessonIds.length === 0) return new Map();
+  const rows = await em
+    .createQueryBuilder(LessonProgress, 'progress')
+    .select(['progress.enrolment', raw('count(*)::int as completed')])
+    .where({
+      enrolment: { $in: [...enrolmentIds] },
+      lessonId: { $in: [...lessonIds] },
+      completedAt: { $ne: null },
+    })
+    .groupBy('progress.enrolment')
+    .execute<{ enrolment: string; completed: number }[]>();
+  return new Map(rows.map((row) => [row.enrolment, row.completed]));
+}
+
+/** Whether the user completed the course's current program (the prerequisite of another course). */
+export async function hasCompletedCourse(
+  context: TenantContext,
+  userId: string,
+  courseId: string,
+): Promise<boolean> {
+  const enrolment = await context.em.findOne(Enrolment, { courseId, userId });
+  if (!enrolment) return false;
+  const lessonIds = await programLessonIds(context, courseId);
+  const completed = await completedLessons(context, [enrolment.id]);
+  return programCompletion(lessonIds, completed.get(enrolment.id)).completedAt !== null;
+}

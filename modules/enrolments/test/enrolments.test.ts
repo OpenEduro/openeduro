@@ -4,6 +4,8 @@ import {
   CourseLesson,
   CourseLessonFile,
   CourseModule,
+  addLesson,
+  addModule,
   createCourse,
   updateCourseSettings,
 } from '@openeduro/courses';
@@ -15,6 +17,7 @@ import { ZodError } from 'zod';
 import {
   Enrolment,
   EnrolmentError,
+  LessonProgress,
   StudentActivity,
   courseStudents,
   enrolStudent,
@@ -32,7 +35,15 @@ const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [Course, CourseModule, CourseLesson, CourseLessonFile, Enrolment, StudentActivity],
+    entities: [
+      Course,
+      CourseModule,
+      CourseLesson,
+      CourseLessonFile,
+      Enrolment,
+      StudentActivity,
+      LessonProgress,
+    ],
   });
 });
 
@@ -113,6 +124,36 @@ const progress = (
   id: string,
   facts: { startedAt?: Date | null; completedAt?: Date | null; lastActivityAt?: Date | null },
 ) => inTenant(tenantId, (ctx) => ctx.em.nativeUpdate(Enrolment, { id }, facts));
+
+/** Adds `count` lessons to the course, in a new module; returns their ids in order. */
+const lessonsIn = (tenantId: string, courseId: string, count: number) =>
+  inTenant(tenantId, async (ctx) => {
+    const moduleId = await addModule(ctx, courseId, { title: 'Moduł', release: 'immediately' });
+    const ids: string[] = [];
+    for (let index = 0; index < count; index++) {
+      ids.push(await addLesson(ctx, moduleId, { title: `Lekcja ${index + 1}`, kind: 'text' }));
+    }
+    return ids;
+  });
+
+/** Lesson progress the student area records, set directly here. */
+const lessonDone = (
+  tenantId: string,
+  enrolmentId: string,
+  lessonId: string,
+  facts: { completedAt?: Date | null; watchedSeconds?: number; positionSeconds?: number } = {},
+) =>
+  inTenant(tenantId, (ctx) =>
+    ctx.em.insert(LessonProgress, {
+      id: randomUUID(),
+      tenantId,
+      enrolment: enrolmentId,
+      lessonId,
+      completedAt: NOW,
+      updatedAt: NOW,
+      ...facts,
+    }),
+  );
 
 describe('adding a student to a course (mockup CourseStudents "Dodaj kursanta")', () => {
   it('enrols the student and announces it with ids only, in the same transaction', async () => {
@@ -292,6 +333,29 @@ describe("a course's students (mockup CourseStudents)", () => {
     });
   });
 
+  it("shows each student's progress in the course's current program", async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    const lessons = await lessonsIn(tenant, courseId, 3);
+    const anna = await enrol(tenant, courseId, { now: days(-2) });
+    const bob = await enrol(tenant, courseId, { now: days(-1) });
+    await lessonDone(tenant, anna, lessons[0] ?? '');
+    await lessonDone(tenant, anna, lessons[2] ?? '');
+    // Watched but not completed, and a lesson the course no longer has: neither counts.
+    await lessonDone(tenant, anna, lessons[1] ?? '', { completedAt: null, watchedSeconds: 50 });
+    await lessonDone(tenant, anna, randomUUID());
+    await lessonDone(tenant, bob, lessons[1] ?? '', { completedAt: null });
+
+    const { items } = await inTenant(tenant, (ctx) =>
+      courseStudents(ctx, courseId, { page: 1, pageSize: 10, now: NOW }),
+    );
+
+    expect(items.map(({ enrolmentId, progress }) => [enrolmentId, progress])).toEqual([
+      [bob, 0],
+      [anna, 66],
+    ]);
+  });
+
   it('keeps only the students the caller found by name or email', async () => {
     const tenant = randomUUID();
     const courseId = await course(tenant);
@@ -361,16 +425,42 @@ describe("a student's courses and access", () => {
       await course(tenant),
     ];
     const userId = randomUUID();
-    await enrol(tenant, lifetime, { userId, now: days(-10) });
-    await enrol(tenant, ended, { userId, now: days(-5), accessUntil: days(-4) });
+    const [first, second] = await lessonsIn(tenant, lifetime, 2);
+    await lessonsIn(tenant, ended, 1);
+    const lifetimeId = await enrol(tenant, lifetime, { userId, now: days(-10) });
+    const endedId = await enrol(tenant, ended, { userId, now: days(-5), accessUntil: days(-4) });
     await enrol(tenant, other);
+    await lessonDone(tenant, lifetimeId, first ?? '');
+    await lessonDone(tenant, lifetimeId, second ?? '', { completedAt: null });
+    await progress(tenant, lifetimeId, { startedAt: days(-9), completedAt: null });
 
     const courses = await inTenant(tenant, (ctx) => studentCourses(ctx, userId, { now: NOW }));
 
     expect(courses).toEqual([
-      { enrolmentId: expect.any(String), courseId: ended, accessUntil: days(-4), hasAccess: false },
-      { enrolmentId: expect.any(String), courseId: lifetime, accessUntil: null, hasAccess: true },
+      {
+        enrolmentId: endedId,
+        courseId: ended,
+        accessUntil: days(-4),
+        hasAccess: false,
+        percent: 0,
+        completedAt: null,
+      },
+      {
+        enrolmentId: lifetimeId,
+        courseId: lifetime,
+        accessUntil: null,
+        hasAccess: true,
+        percent: 50,
+        completedAt: null,
+      },
     ]);
+    // A completion stored on the enrolment does not count while a lesson of the current program is not completed;
+    // a completed lesson the course no longer has does not either.
+    await lessonDone(tenant, endedId, randomUUID());
+    await progress(tenant, endedId, { completedAt: days(-4.5) });
+    expect(
+      (await inTenant(tenant, (ctx) => studentCourses(ctx, userId, { now: NOW })))[0],
+    ).toMatchObject({ percent: 0, completedAt: null });
     expect(await inTenant(tenant, (ctx) => studentCourses(ctx, 'nie-uuid'))).toEqual([]);
   });
 
@@ -412,6 +502,12 @@ describe('enrolments in the data export (ADR 0015)', () => {
     const ended = await enrol(tenant, courseId, { accessUntil: days(-5), now: days(-10) });
     const foreign = randomUUID();
     await enrol(foreign, await course(foreign));
+    const lessonId = randomUUID();
+    await lessonDone(tenant, id, lessonId, {
+      completedAt: null,
+      watchedSeconds: 120,
+      positionSeconds: 95,
+    });
 
     const exported = await inTenant(tenant, exportEnrolments);
 
@@ -428,8 +524,18 @@ describe('enrolments in the data export (ADR 0015)', () => {
         completedAt: null,
         lastActivityAt: null,
         status: 'not-started',
+        lessons: [
+          {
+            lessonId,
+            watchedSeconds: 120,
+            positionSeconds: 95,
+            completedAt: null,
+            updatedAt: NOW,
+          },
+        ],
       },
     ]);
+    expect(exported[0]?.lessons).toEqual([]);
   });
 });
 
@@ -438,7 +544,7 @@ describe('the enrolments module', () => {
     expect(enrolmentsModule).toMatchObject({
       id: 'enrolments',
       dependsOn: ['courses'],
-      entities: [Enrolment, StudentActivity],
+      entities: [Enrolment, StudentActivity, LessonProgress],
       emits: [studentEnrolled],
       listens: [],
     });

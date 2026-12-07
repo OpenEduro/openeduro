@@ -2,12 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  addStudentDialog,
   alertBox,
-  clientIp,
   demoStudentArea,
   emailWithSubject,
   expectAccessible,
   hydrated,
+  newBrowser,
+  newCourse,
+  newStudent as newStudentOf,
+  publishCourse,
   signInAsAnna,
   TOMASZ,
 } from './support';
@@ -20,7 +24,6 @@ import {
 test.use({ locale: 'pl-PL' });
 
 const run = randomUUID().slice(0, 8);
-const COURSE_URL = /\/admin\/courses\/[0-9a-f-]{36}$/;
 const MAGIC_LINK = /\/api\/auth\/magic-link\/verify\?/;
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -30,37 +33,9 @@ const snackbar = (page: Page, text: string) =>
 const studentRow = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email });
 
 /** A new address for this run; a student's name starts as the part before the @. */
-function newStudent(name: string): { email: string; name: string } {
-  const local = `${name}-${run}-${randomUUID().slice(0, 4)}`;
-  return { email: `${local}@example.com`, name: local };
-}
+const newStudent = (name: string) => newStudentOf(run, name);
 
-/** Creates a course through the NewCourse screen ("Kurs wideo": 3 modules, 6 lessons) and returns its id. */
-async function newCourse(
-  page: Page,
-  title: string,
-  slug: string,
-  start: 'empty' | 'video' = 'empty',
-): Promise<string> {
-  await page.goto('/admin/courses/new');
-  const create = page.getByRole('button', { name: 'Utwórz kurs' });
-  await hydrated(create);
-  await page.getByRole('textbox', { name: 'Nazwa kursu' }).fill(title);
-  await page.getByRole('textbox', { name: 'Adres kursu' }).fill(slug);
-  if (start === 'video') await page.getByRole('radio', { name: /^Kurs wideo/ }).click();
-  await create.click();
-  await expect(page).toHaveURL(COURSE_URL);
-  return new URL(page.url()).pathname.split('/').at(-1) ?? '';
-}
-
-async function publish(page: Page): Promise<void> {
-  const publishButton = page.getByRole('button', { name: 'Opublikuj' });
-  await hydrated(publishButton);
-  await publishButton.click();
-  await expect(snackbar(page, 'Kurs jest opublikowany.')).toBeVisible();
-}
-
-const addDialog = (page: Page) => page.getByRole('dialog', { name: 'Dodaj kursanta do kursu' });
+const addDialog = addStudentDialog;
 
 async function openAddDialog(page: Page): Promise<void> {
   const open = page.getByRole('button', { name: '+ Dodaj kursanta' });
@@ -92,14 +67,8 @@ async function addStudent(
 }
 
 /** A browser of its own for the student, with its own client address for the sign-in rate limits. */
-async function studentBrowser(browser: Browser, baseURL: string | undefined): Promise<Page> {
-  const context = await browser.newContext({
-    locale: 'pl-PL',
-    ...(baseURL ? { baseURL } : {}),
-    extraHTTPHeaders: { 'x-forwarded-for': clientIp() },
-  });
-  return context.newPage();
-}
+const studentBrowser = (browser: Browser, baseURL: string | undefined) =>
+  newBrowser(browser, baseURL);
 
 /** Signs in on the student area's login page with a password. */
 async function signInWithPassword(page: Page, email: string, password: string): Promise<void> {
@@ -123,7 +92,7 @@ test('the creator adds a student with the welcome email, whose link signs them i
 }) => {
   const title = `Kurs z kursantami ${run}`;
   const courseId = await newCourse(page, title, `kursanci-${run}`, 'video');
-  await publish(page);
+  await publishCourse(page);
   const tabs = page.getByRole('navigation', { name: 'Sekcje kursu' });
   await expect(tabs.getByRole('link')).toHaveText(['Program', 'Kursanci', 'Ustawienia']);
   await tabs.getByRole('link', { name: 'Kursanci' }).click();
@@ -217,9 +186,11 @@ test('the creator adds a student with the welcome email, whose link signs them i
   await expect(heading(learner)).toHaveText(`Dzień dobry, ${student.name}`);
   await expect(learner).toHaveTitle('Moje kursy · Akademia Anny');
   await expect(learner.getByRole('banner')).toContainText('Akademia Anny');
+  // Its card opens the course (PLAN 2.3b).
   const card = learner.getByRole('listitem').filter({ hasText: title });
   await expect(card).toContainText('3 moduły · 6 lekcji');
-  await expect(card.getByRole('link')).toHaveCount(0);
+  await expect(card).toContainText('0% · następna: „Powitanie”');
+  await expect(card.getByRole('link')).toHaveText(title);
   await expectAccessible(learner, 'student home');
 
   // The student area is private: no search engine indexes it.

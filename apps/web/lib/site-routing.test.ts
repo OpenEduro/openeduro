@@ -23,6 +23,9 @@ describe('site routing (PLAN 4 pages, ADR 0027)', () => {
     for (const path of [
       '/learn',
       '/learn/login',
+      // The student's course and lesson pages, and their server actions, posted to the same paths (PLAN 2.3b).
+      '/learn/courses/pewnosc-siebie',
+      '/learn/courses/pewnosc-siebie/lessons/0b9f6c3e-5d8a-4c55-9a9e-3f2d1c0b7a61',
       '/api/auth/session',
       '/media/a/b',
       '/admin',

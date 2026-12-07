@@ -1,6 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type APIRequestContext,
+  type Browser,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
@@ -197,4 +205,160 @@ export function pngImage(width: number, height: number): Buffer {
     pngChunk('IDAT', deflateSync(pixels)),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+// ---- Courses and students (PLAN 2.3) ------------------------------------------------------------------------------
+
+const COURSE_URL = /\/admin\/courses\/[0-9a-f-]{36}$/;
+const LESSON_EDITOR_URL = /\/lessons\/[0-9a-f-]{36}$/;
+
+/** A new address for this run; a student's name starts as the part before the @. */
+export function newStudent(run: string, name: string): { email: string; name: string } {
+  const local = `${name}-${run}-${randomUUID().slice(0, 4)}`;
+  return { email: `${local}@example.com`, name: local };
+}
+
+/** Creates a course through the NewCourse screen ("Kurs wideo": 3 modules, 6 lessons) and returns its id. */
+export async function newCourse(
+  page: Page,
+  title: string,
+  slug: string,
+  start: 'empty' | 'video' = 'empty',
+): Promise<string> {
+  await page.goto('/admin/courses/new');
+  const create = page.getByRole('button', { name: 'Utwórz kurs' });
+  await hydrated(create);
+  await page.getByRole('textbox', { name: 'Nazwa kursu' }).fill(title);
+  await page.getByRole('textbox', { name: 'Adres kursu' }).fill(slug);
+  if (start === 'video') await page.getByRole('radio', { name: /^Kurs wideo/ }).click();
+  await create.click();
+  await expect(page).toHaveURL(COURSE_URL);
+  return new URL(page.url()).pathname.split('/').at(-1) ?? '';
+}
+
+export const lessonList = (page: Page, moduleTitle: string) =>
+  page.getByRole('list', { name: `Lekcje modułu ${moduleTitle}` });
+
+/** Adds a module through the "+ Moduł" dialog of the program. */
+export async function addModule(page: Page, title: string): Promise<void> {
+  const add = page.getByRole('button', { name: '+ Moduł' });
+  await hydrated(add);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Nowy moduł' });
+  await dialog.getByRole('textbox', { name: 'Nazwa modułu' }).fill(title);
+  await dialog.getByRole('button', { name: 'Dodaj moduł' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('region', { name: title })).toBeVisible();
+}
+
+/**
+ * Adds a lesson through a module's "+ Dodaj lekcję" dialog, which opens its editor; `edit` runs there (the editor's
+ * dialog, hydrated) before it is closed again. Returns the lesson's id.
+ */
+export async function addLesson(
+  page: Page,
+  moduleTitle: string,
+  title: string,
+  kind: 'Wideo' | 'Tekst' | 'Audio',
+  edit?: (editor: Locator) => Promise<void>,
+): Promise<string> {
+  const add = page.getByRole('button', { name: `Dodaj lekcję do modułu ${moduleTitle}` });
+  await hydrated(add);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Nowa lekcja' });
+  await dialog.getByRole('textbox', { name: 'Tytuł lekcji' }).fill(title);
+  await dialog.getByRole('radio', { name: kind }).click();
+  await dialog.getByRole('button', { name: 'Dodaj lekcję' }).click();
+  await expect(page).toHaveURL(LESSON_EDITOR_URL);
+  const lessonId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  const close = page.getByRole('button', { name: 'Zamknij i wróć: Program kursu' });
+  await hydrated(page.getByRole('button', { name: 'Zapisz lekcję' }));
+  if (edit) await edit(page.getByRole('dialog'));
+  await close.click();
+  await expect(page).toHaveURL(COURSE_URL);
+  await expect(
+    lessonList(page, moduleTitle).getByRole('link', { name: new RegExp(title) }),
+  ).toBeVisible();
+  return lessonId;
+}
+
+/** "Opublikuj" on the course's page. */
+export async function publishCourse(page: Page): Promise<void> {
+  const publishButton = page.getByRole('button', { name: 'Opublikuj' });
+  await hydrated(publishButton);
+  await publishButton.click();
+  await expect(
+    page.getByRole('status').getByText('Kurs jest opublikowany.', { exact: true }).last(),
+  ).toBeVisible();
+}
+
+export const addStudentDialog = (page: Page) =>
+  page.getByRole('dialog', { name: 'Dodaj kursanta do kursu' });
+
+/** Opens the course's "Kursanci" tab and adds a student through its dialog. */
+export async function addStudent(
+  page: Page,
+  courseId: string,
+  email: string,
+  { welcome = false }: { welcome?: boolean } = {},
+): Promise<void> {
+  if (!new URL(page.url()).pathname.endsWith(`/admin/courses/${courseId}/students`)) {
+    await page.goto(`/admin/courses/${courseId}/students`);
+  }
+  const open = page.getByRole('button', { name: '+ Dodaj kursanta' });
+  await hydrated(open);
+  await open.click();
+  const dialog = addStudentDialog(page);
+  await dialog.getByRole('textbox', { name: 'E-mail kursanta' }).fill(email);
+  if (!welcome) await dialog.getByRole('checkbox', { name: 'Wyślij e-mail powitalny' }).click();
+  await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: email })).toBeVisible();
+}
+
+/** A browser of its own for a student (or the creator in the student area), with its own client address. */
+export async function newBrowser(
+  browser: Browser,
+  baseURL: string | undefined,
+  options: Pick<BrowserContextOptions, 'viewport' | 'storageState'> = {},
+): Promise<Page> {
+  const context = await browser.newContext({
+    locale: 'pl-PL',
+    ...(baseURL ? { baseURL } : {}),
+    ...options,
+    extraHTTPHeaders: { 'x-forwarded-for': clientIp() },
+  });
+  return context.newPage();
+}
+
+/** Signs a student in on the platform's address with a link from the login page, and lands on their courses. */
+export async function signInWithLink(
+  learner: Page,
+  request: APIRequestContext,
+  area: string,
+  email: string,
+): Promise<void> {
+  await learner.goto(`${area}/learn/login`);
+  const send = learner.getByRole('button', { name: 'Wyślij link do logowania' });
+  await hydrated(send);
+  await learner.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await send.click();
+  await expect(learner.getByRole('status').filter({ hasText: 'Wysłaliśmy link' })).toBeVisible();
+  const login = await emailWithSubject(request, email, /^Twój link do logowania$/);
+  await learner.goto(login.link);
+  await expect(learner).toHaveURL(`${area}/learn`);
+}
+
+/** The calendar day `days` from today in the demo platform's time zone, as the student area writes it: "08.12". */
+export function dayFromToday(days: number): string {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) + days, 12));
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'UTC',
+  }).format(date);
 }
