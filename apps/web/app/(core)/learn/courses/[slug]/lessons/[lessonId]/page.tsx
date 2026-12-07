@@ -310,8 +310,9 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
 /**
  * "O lekcji" (mockups Lesson, LessonMobile; PLAN 2.3c, ADR 0031): the lesson's content as the builder renders it, with
  * the stylesheet compiled when it was saved, then the files to download. The content sits in a plain container (the
- * student area has its main landmark) that paints nothing outside its box (`contain: paint`, student-area.css), and
- * its images come from `/learn/media/<lesson>`, which checks the student's access again.
+ * student area has its main landmark) in a wrapper that paints nothing outside its box (`contain: paint`, with its
+ * headings' scale, student-area.css), and its images come from `/learn/media/<lesson>`, which checks the student's
+ * access again.
  */
 async function AboutLesson({
   lessonId,

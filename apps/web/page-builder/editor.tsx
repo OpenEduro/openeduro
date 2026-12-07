@@ -62,13 +62,36 @@ function PublishAction() {
   );
 }
 
-/** The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. */
+/**
+ * A lesson's default heading sizes, smaller than the lesson's title, as the student area sets them (`student-area.css`,
+ * ADR 0031): keep the two in step. Only the variable `builder.css` sizes headings with, without specificity, so the
+ * creator's own sizes win over it.
+ */
+const LESSON_HEADING_SCALE = [
+  ':where(.oe-page h2.oe-heading){--oe-heading-size:20px}',
+  ':where(.oe-page h3.oe-heading){--oe-heading-size:18px}',
+  ':where(.oe-page :is(h4,h5,h6).oe-heading){--oe-heading-size:16px}',
+  '@media (width < 40rem){',
+  ':where(.oe-page h2.oe-heading){--oe-heading-size:18px}',
+  ':where(.oe-page h3.oe-heading){--oe-heading-size:16px}}',
+].join('');
+
+/**
+ * The page's compiled stylesheet in the preview, recompiled on every change, exactly as the public page gets it. A
+ * lesson's content gets the student area's heading sizes too.
+ */
 function PreviewStyles() {
+  const variant = useContext(BuilderVariantContext);
   const data = usePuck((state) => state.appState.data);
   const live = useLivePatch();
   // A change still in progress (a colour being picked, CSS being typed) is shown here only; the page changes once.
   const css = useMemo(() => compilePageCss(live ? live(data) : data), [data, live]);
-  return <style data-oe-page-styles="">{css}</style>;
+  return (
+    <>
+      {variant === 'lesson' ? <style data-oe-lesson-styles="">{LESSON_HEADING_SCALE}</style> : null}
+      <style data-oe-page-styles="">{css}</style>
+    </>
+  );
 }
 
 /** The top bar's actions of the page being edited; the sandbox shows its JSON instead. */

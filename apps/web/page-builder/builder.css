@@ -26,7 +26,9 @@
 
 :where(.oe-heading) {
   margin: 0 0 16px;
-  font-size: 32px;
+  /* A lesson's content sets a smaller scale under the lesson's title (ADR 0031: student-area.css and the lesson
+     editor's preview); a page's headings stay 32px. */
+  font-size: var(--oe-heading-size, 32px);
   font-weight: 700;
   line-height: 1.2;
 }

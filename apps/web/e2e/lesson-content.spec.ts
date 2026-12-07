@@ -115,6 +115,11 @@ test('a text lesson’s content: written in its editor, required to publish, sho
   await expect(builderPreview(page).getByRole('heading', { level: 2 })).toHaveText(
     'Trzy zdania o Twoim sukcesie',
   );
+  // Smaller than the lesson's title, as its students get it.
+  await expect(builderPreview(page).getByRole('heading', { level: 2 })).toHaveCSS(
+    'font-size',
+    '20px',
+  );
 
   await insert(page, 'Text', 'Tekst');
   await expect(announcer(page)).toHaveText('Wstawiono Tekst za: Nagłówek.');
@@ -182,10 +187,17 @@ test('a text lesson’s content: written in its editor, required to publish, sho
   await expect
     .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBe(640);
-  // The content paints only inside its own box, under the student area's header.
-  await expect(about.locator('.oe-lesson-content')).toHaveCSS('contain', 'paint');
-  await expect(about.locator('.oe-page')).toHaveCSS('contain', 'paint');
+  // The content paints only inside its own box, under the student area's header, with room for focus rings at its
+  // edge; its headings are smaller than the lesson's title.
+  const box = about.locator('.oe-lesson-content');
+  await expect(box).toHaveCSS('contain', 'paint');
+  await expect(box).toHaveCSS('padding-left', '4px');
   await expect(learner.getByRole('banner')).toHaveCSS('z-index', '1');
+  await expect(learner.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
+  await expect(about.getByRole('heading', { name: 'Trzy zdania o Twoim sukcesie' })).toHaveCSS(
+    'font-size',
+    '20px',
+  );
   await expectAccessible(learner, 'lesson with its content');
 
   // The image's address sends the student on to a short-lived link; anyone else gets nothing.
@@ -314,4 +326,32 @@ test('saves a change made just before going back, without waiting for the autosa
       return builderPreview(page).getByRole('heading', { level: 2 }).textContent();
     })
     .toBe('Zapisany przy powrocie');
+});
+
+test('sizes the content’s headings below the lesson’s title, unless the creator sizes them', async ({
+  page,
+}) => {
+  const courseId = await newCourse(page, `Nagłówki ${run}`, `naglowki-${run}`);
+  await addModule(page, 'Moduł');
+  const lessonId = await addLesson(page, 'Moduł', 'Lekcja z nagłówkami', 'Tekst');
+  await page.goto(`/admin/courses/${courseId}/lessons/${lessonId}/content`);
+  await hydrated(page.getByTestId('drawer-item:Heading').getByTitle('Wstaw: Nagłówek'));
+  await insert(page, 'Heading', 'Nagłówek');
+  await page
+    .getByRole('tabpanel', { name: 'Treść' })
+    .getByRole('textbox', { name: 'Tekst' })
+    .fill('Szczegół');
+  await page.getByRole('combobox', { name: 'Poziom nagłówka' }).selectOption('h3');
+  const heading = builderPreview(page).getByRole('heading', { level: 3, name: 'Szczegół' });
+  await expect(heading).toHaveCSS('font-size', '18px');
+
+  // The lesson's CSS (nothing selected: a click beside the preview) sizes it as the creator wants.
+  await page
+    .locator('[class*="_PuckCanvas_"]')
+    .first()
+    .click({ position: { x: 8, y: 300 } });
+  const css = page.getByRole('textbox', { name: 'CSS lekcji' });
+  await css.fill('h3 { font-size: 30px }');
+  await css.press('Tab');
+  await expect(heading).toHaveCSS('font-size', '30px');
 });
