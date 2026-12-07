@@ -3,6 +3,7 @@ import {
   accountStateOf,
   activeMethods,
   installmentAmounts,
+  installmentsEnd,
   methodsFor,
   type StripeAccountView,
 } from '../src/rules';
@@ -60,5 +61,20 @@ describe('payment rules (PLAN 3, ADR 0030)', () => {
     expect(installmentAmounts(49_700, 3)).toEqual([16_568, 16_566, 16_566]);
     expect(installmentAmounts(60_000, 4)).toEqual([15_000, 15_000, 15_000, 15_000]);
     expect(installmentAmounts(49_700, 3).reduce((sum, part) => sum + part, 0)).toBe(49_700);
+  });
+});
+
+describe('installmentsEnd', () => {
+  it('ends a plan halfway into the month after its last installment, whatever the month’s length', () => {
+    // Started on the 31st: Stripe renews on the last day of shorter months; the 7th renewal (28 Feb) never comes.
+    expect(installmentsEnd(new Date('2026-08-31T10:00:00Z'), 6)).toEqual(
+      new Date('2027-02-15T10:00:00Z'),
+    );
+    expect(installmentsEnd(new Date('2026-01-31T10:00:00Z'), 2)).toEqual(
+      new Date('2026-03-15T10:00:00Z'),
+    );
+    expect(installmentsEnd(new Date('2026-01-15T10:00:00Z'), 3)).toEqual(
+      new Date('2026-03-30T10:00:00Z'),
+    );
   });
 });

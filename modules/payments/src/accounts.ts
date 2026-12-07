@@ -57,6 +57,13 @@ async function accountRow({ em }: TenantContext): Promise<AccountRow | null> {
   return em.findOne(PaymentAccount, {});
 }
 
+/** The platform's account is set up one request at a time (two presses would create two Stripe accounts). */
+async function lockAccount({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `payments-account:${tenantId}`,
+  ]);
+}
+
 function settingsOf(row: AccountRow | null): PaymentSettings {
   if (!row) {
     return {
@@ -112,14 +119,16 @@ export async function paymentSettings(context: TenantContext): Promise<PaymentSe
 
 /**
  * Stripe's onboarding for the platform's account under the installation's Connect platform: the account is created
- * the first time (the creator's own, full-dashboard account), and every call gives a new onboarding link.
+ * the first time (the creator's own, full-dashboard account), and every call gives a new onboarding link. Null when
+ * Stripe gave no link now: the account is kept, and the next call asks again.
  */
 export async function connectStripe(
   context: TenantContext,
   deps: PaymentDeps,
   { email, returnUrl, refreshUrl }: { email: string | null; returnUrl: string; refreshUrl: string },
-): Promise<string> {
+): Promise<string | null> {
   if (!deps.connect) throw new PaymentError('no-platform');
+  await lockAccount(context);
   const existing = await accountRow(context);
   if (existing && existing.mode !== 'connect') throw new PaymentError('not-ready');
   const row = existing ?? newRow(context, 'connect');
@@ -133,10 +142,13 @@ export async function connectStripe(
     await context.em.flush();
   }
   const account = row.stripeAccountId;
-  return asked(
-    () => deps.gateway.accountLink(account, { refresh: refreshUrl, return: returnUrl }),
-    new PaymentError('stripe-unreachable'),
-  );
+  // A failed link must not roll the new account back: it would be lost, and the next press would make another.
+  return deps.gateway
+    .accountLink(account, { refresh: refreshUrl, return: returnUrl })
+    .catch((error: unknown) => {
+      if (error instanceof StripeRefused || error instanceof StripeUnreachable) return null;
+      throw error;
+    });
 }
 
 function scopeOf(row: AccountRow, deps: PaymentDeps, tenantId: string): StripeScope | null {
@@ -180,6 +192,7 @@ export async function saveStripeKeys(
   const keys = KEYS_SCHEMA.safeParse(input);
   if (!keys.success) throw new PaymentError('invalid-keys');
   const { secretKey, publishableKey, webhookSecret: secret } = keys.data;
+  await lockAccount(context);
   const existing = await accountRow(context);
   // A linked Connect account stays: its orders are refunded and followed on it.
   if (existing?.mode === 'connect' && existing.stripeAccountId) {

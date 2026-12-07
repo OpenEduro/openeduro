@@ -12,6 +12,7 @@ import {
   connectStripe,
   receiveConnectWebhook,
   receiveKeysWebhook,
+  receiveStripeEvent,
   saveStripeKeys,
   signStripePayload,
   stripeEventReceived,
@@ -146,6 +147,32 @@ describe('Stripe webhooks (PLAN 3, ADR 0030, invariant 11)', () => {
     expect(await receive(delivery(event, PLATFORM_SECRET))).toBe('invalid-signature');
     expect(await receive(delivery(event, KEYS.webhookSecret))).toBe('received');
     expect((await receivedIn(tenant)).map(({ stripeEventId }) => stripeEventId)).toEqual(['evt_6']);
+  });
+
+  it('hands an event Stripe delivers again to a new job when the earlier one never finished', async () => {
+    const tenant = randomUUID();
+    const receive = () =>
+      inTenant(tenant, (ctx) =>
+        receiveStripeEvent(ctx, bus, { stripeEventId: 'evt_stuck', type: 'invoice.paid' }),
+      );
+    const first = await receive();
+    // Delivered again at once: the first job may still be running.
+    expect(await receive()).toBeNull();
+    // Still not handled a minute later: its job gave up (e.g. Stripe was down through its retries).
+    await inTenant(tenant, ({ em }) =>
+      em.nativeUpdate(
+        PaymentEvent,
+        { id: first ?? '' },
+        { createdAt: new Date(Date.now() - 120_000) },
+      ),
+    );
+    expect(await receive()).toBe(first);
+    expect(bus.emitted.filter(({ name }) => name === stripeEventReceived.name)).toHaveLength(2);
+    // Handled: never again.
+    await inTenant(tenant, ({ em }) =>
+      em.nativeUpdate(PaymentEvent, { id: first ?? '' }, { processedAt: new Date() }),
+    );
+    expect(await receive()).toBeNull();
   });
 
   it('answers a platform without its own keys like a wrong signature', async () => {

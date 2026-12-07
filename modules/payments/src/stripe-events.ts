@@ -37,9 +37,13 @@ export async function tenantOfStripeAccount(
   return owns > 0 ? tenantId : null;
 }
 
+/** An event not handled this long after it arrived lost its job (its retries ran out): a new delivery queues another. */
+const STUCK_AFTER_MS = 60_000;
+
 /**
  * A Stripe event arrived for the platform (its webhook checked the signature): kept once, then handled in the
- * background (`stripeEventReceived`). Null when the event was already received, as Stripe delivers again.
+ * background (`stripeEventReceived`). Null when the event was already received, as Stripe delivers again; but an
+ * event still not handled a minute after it arrived is handed to a new job, so Stripe's retries can finish it.
  */
 export async function receiveStripeEvent(
   context: TenantContext,
@@ -47,7 +51,12 @@ export async function receiveStripeEvent(
   { stripeEventId, type }: { stripeEventId: string; type: string },
 ): Promise<string | null> {
   const { em, tenantId } = context;
-  if ((await em.count(PaymentEvent, { stripeEventId })) > 0) return null;
+  const known = await em.findOne(PaymentEvent, { stripeEventId });
+  if (known) {
+    if (known.processedAt || known.createdAt.getTime() > Date.now() - STUCK_AFTER_MS) return null;
+    await events.emit(context, stripeEventReceived, { eventId: known.id });
+    return known.id;
+  }
   const row = em.create(PaymentEvent, {
     tenantId,
     stripeEventId: stripeEventId.slice(0, 255),
@@ -101,13 +110,27 @@ async function checkoutPaid(
     await recordCharge(context, order, view.paymentIntentId, view.amountPaid);
   }
   await context.em.flush();
-  const subscriptionId = view.subscriptionId;
-  if (subscriptionId && order.installments > 1) {
-    await askStripe(() =>
-      deps.gateway.limitInstallments(scope, subscriptionId, order.installments),
-    );
-  }
+  // The order's own job limits an installment plan (`limitOrderInstallments`), after this commits.
   await events.emit(context, orderPaid, { orderId: order.id });
+}
+
+const lockedOrder = (context: TenantContext, where: { subscriptionId: string }) =>
+  context.em.findOne(PaymentOrder, where, {
+    lockMode: LockMode.PESSIMISTIC_WRITE,
+    refresh: true,
+  });
+
+/** Stops a plan whose installments are all paid, in case Stripe could not limit it (`limitOrderInstallments`). */
+async function endPaidPlan(
+  deps: PaymentDeps,
+  scope: StripeScope,
+  subscriptionId: string,
+): Promise<void> {
+  const subscription = await askStripe(() =>
+    deps.gateway.retrieveSubscription(scope, subscriptionId),
+  );
+  if (subscription.status === 'canceled') return;
+  await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
 }
 
 /**
@@ -137,14 +160,26 @@ async function invoicePaid(
   invoiceId: string,
 ): Promise<void> {
   const invoice = await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId));
-  if (!invoice.paid || !invoice.subscriptionId || !invoice.paymentIntentId) return;
-  const order = await context.em.findOne(PaymentOrder, {
-    subscriptionId: invoice.subscriptionId,
-  });
+  const { subscriptionId, paymentIntentId } = invoice;
+  if (!invoice.paid || !subscriptionId || !paymentIntentId) return;
+  // Locked: two invoices' jobs may count at once.
+  const order = await lockedOrder(context, { subscriptionId });
   if (!order || order.status === 'pending') return;
-  if (!(await recordCharge(context, order, invoice.paymentIntentId, invoice.amountPaid))) return;
-  order.paidInstallments = Math.min(order.installments, order.paidInstallments + 1);
+  // The first installment is counted with the checkout; its invoice only brings its payment when the checkout had none.
+  const first = (await context.em.count(PaymentCharge, { order: order.id })) === 0;
+  if (!(await recordCharge(context, order, paymentIntentId, invoice.amountPaid))) return;
+  if (!first) order.paidInstallments = Math.min(order.installments, order.paidInstallments + 1);
   await context.em.flush();
+  if (order.paidInstallments >= order.installments) await endPaidPlan(deps, scope, subscriptionId);
+}
+
+/** Whether every payment of the order is refunded and nothing more will be paid: the order is refunded whole. */
+async function refundedWhole({ em }: TenantContext, order: OrderRow): Promise<boolean> {
+  const charges = await em.find(PaymentCharge, { order: order.id });
+  const paid = charges.reduce((sum, item) => sum + item.amount, 0);
+  const refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
+  const planEnded = order.status === 'canceled' || order.paidInstallments >= order.installments;
+  return paid > 0 && refunded >= paid && planEnded;
 }
 
 /** A charge was refunded (here or in Stripe's dashboard): the order follows; a whole refund closes its courses. */
@@ -161,11 +196,16 @@ async function chargeRefunded(
   const row = await em.findOne(PaymentCharge, { paymentIntentId: charge.paymentIntentId });
   if (!row) return;
   row.refunded = Math.min(row.amount, charge.amountRefunded);
-  const order = await em.findOneOrFail(PaymentOrder, { id: row.order.id });
+  await em.flush();
+  const order = await em.findOneOrFail(
+    PaymentOrder,
+    { id: row.order.id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
   const charges = await em.find(PaymentCharge, { order: order.id });
   order.refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
   const wasRefunded = order.status === 'refunded';
-  if (order.refunded >= order.total) order.status = 'refunded';
+  if (await refundedWhole(context, order)) order.status = 'refunded';
   else if (order.refunded > 0 && order.status === 'paid') order.status = 'partially-refunded';
   await em.flush();
   if (order.status === 'refunded' && !wasRefunded) {
@@ -185,12 +225,16 @@ async function subscriptionEnded(
     deps.gateway.retrieveSubscription(scope, subscriptionId),
   );
   if (subscription.status !== 'canceled') return;
-  const order = await context.em.findOne(PaymentOrder, { subscriptionId });
+  const order = await lockedOrder(context, { subscriptionId });
   if (!order || order.paidInstallments >= order.installments) return;
   if (order.status !== 'paid' && order.status !== 'partially-refunded') return;
   order.status = 'canceled';
+  // Stopped by a whole refund (`refundOrder`), whose refunds Stripe confirmed first: the order is refunded.
+  if (await refundedWhole(context, order)) order.status = 'refunded';
   await context.em.flush();
-  await events.emit(context, orderCanceled, { orderId: order.id });
+  await events.emit(context, order.status === 'refunded' ? orderRefunded : orderCanceled, {
+    orderId: order.id,
+  });
 }
 
 /**

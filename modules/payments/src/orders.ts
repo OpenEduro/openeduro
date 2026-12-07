@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { InferEntity } from '@mikro-orm/core';
 import { coursePrice } from '@openeduro/courses';
 import type { TenantContext } from '@openeduro/platform';
@@ -115,10 +116,27 @@ export async function startCourseCheckout(
   const offered = methodsFor(methods, price.currency, installments);
   if (offered.length === 0) throw new PaymentError('not-ready');
 
-  await lockNumbers(context);
+  // Stripe first, then the order's number: the platform's numbering lock is never held while Stripe answers.
   const { em, tenantId } = context;
+  const orderId = randomUUID();
+  const [first = 0, rest = 0] = installmentAmounts(price.amount, installments);
+  const session = await askStripe(() =>
+    deps.gateway.createCheckout(scope, {
+      orderId,
+      tenantId,
+      currency: price.currency,
+      email: buyer.email,
+      name: sale.title,
+      amount: price.amount,
+      installments: installments > 1 ? { count: installments, first, rest } : null,
+      methods: offered,
+      returnUrl,
+    }),
+  );
+  await lockNumbers(context);
   const last = await em.findOne(PaymentOrder, {}, { orderBy: { number: 'desc' } });
   const order = em.create(PaymentOrder, {
+    id: orderId,
     tenantId,
     number: (last?.number ?? 0) + 1,
     status: 'pending',
@@ -130,7 +148,7 @@ export async function startCourseCheckout(
     buyerUserId: buyer.userId,
     buyerEmail: buyer.email,
     buyerName: buyer.name,
-    checkoutSessionId: null,
+    checkoutSessionId: session.id,
     subscriptionId: null,
     paidAt: null,
   });
@@ -142,23 +160,6 @@ export async function startCourseCheckout(
     title: sale.title,
     amount: price.amount,
   });
-  await em.flush();
-
-  const [first = 0, rest = 0] = installmentAmounts(price.amount, installments);
-  const session = await askStripe(() =>
-    deps.gateway.createCheckout(scope, {
-      orderId: order.id,
-      tenantId,
-      currency: price.currency,
-      email: buyer.email,
-      name: sale.title,
-      amount: price.amount,
-      installments: installments > 1 ? { count: installments, first, rest } : null,
-      methods: offered,
-      returnUrl,
-    }),
-  );
-  order.checkoutSessionId = session.id;
   await em.flush();
   return {
     orderId: order.id,
@@ -272,9 +273,13 @@ export async function purchasedCourses(
   return courses;
 }
 
+/** Orders whose payments can be refunded: paid, refunded in part, or an installment plan given up. */
+const REFUNDABLE: OrderStatus[] = ['paid', 'partially-refunded', 'canceled'];
+
 /**
- * Refunds a paid order whole through Stripe (the dialog of mockup OrderDetail): every charge not refunded yet, and
- * an installment plan stops. The order changes when Stripe confirms the refunds (`charge.refunded`).
+ * Refunds an order whole through Stripe (the dialog of mockup OrderDetail): every charge not refunded yet, then an
+ * unfinished installment plan stops. Refunds go first, so an order whose refund failed can be refunded again. The
+ * order changes when Stripe confirms (`charge.refunded`, `customer.subscription.deleted`).
  */
 export async function refundOrder(
   context: TenantContext,
@@ -282,19 +287,43 @@ export async function refundOrder(
   orderId: string,
 ): Promise<void> {
   const order = await requireOrder(context, orderId);
-  if (order.status !== 'paid' && order.status !== 'partially-refunded') {
+  const charges = (await context.em.find(PaymentCharge, { order: order.id })).filter(
+    (item) => item.refunded < item.amount,
+  );
+  if (!REFUNDABLE.includes(statusOf(order.status)) || charges.length === 0) {
     throw new PaymentError('not-refundable');
   }
   const scope: StripeScope | null = await stripeScope(context, deps);
   if (!scope) throw new PaymentError('not-ready');
-  const subscriptionId = order.subscriptionId;
-  if (subscriptionId && order.paidInstallments < order.installments) {
-    await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
-  }
-  const charges = await context.em.find(PaymentCharge, { order: order.id });
-  for (const charge of charges.filter((item) => item.refunded < item.amount)) {
+  for (const charge of charges) {
     await askStripe(() => deps.gateway.refund(scope, charge.paymentIntentId));
   }
+  const subscriptionId = order.subscriptionId;
+  if (subscriptionId && order.paidInstallments < order.installments) {
+    const subscription = await askStripe(() =>
+      deps.gateway.retrieveSubscription(scope, subscriptionId),
+    );
+    if (subscription.status !== 'canceled') {
+      await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
+    }
+  }
+}
+
+/**
+ * Limits a paid order's installment plan to its count (the job of `orderPaid`): Stripe ends it after the last
+ * installment. Run after the payment is kept, so Stripe's answer never undoes it; again when it fails.
+ */
+export async function limitOrderInstallments(
+  context: TenantContext,
+  deps: PaymentDeps,
+  orderId: string,
+): Promise<void> {
+  const order = await requireOrder(context, orderId);
+  const subscriptionId = order.subscriptionId;
+  if (!subscriptionId || order.installments <= 1 || order.status !== 'paid') return;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return;
+  await askStripe(() => deps.gateway.limitInstallments(scope, subscriptionId, order.installments));
 }
 
 /**
@@ -314,6 +343,11 @@ export async function cancelPlatformSubscriptions(
   for (const order of orders) {
     const subscriptionId = order.subscriptionId;
     if (!subscriptionId || order.paidInstallments >= order.installments) continue;
-    await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
+    // A plan Stripe refuses to cancel (e.g. cancelled already) does not keep the others charging.
+    await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId)).catch(
+      (error: unknown) => {
+        if (!(error instanceof PaymentError && error.code === 'not-ready')) throw error;
+      },
+    );
   }
 }

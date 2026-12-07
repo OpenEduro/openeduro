@@ -33,6 +33,7 @@ import {
   connectStripe,
   getOrder,
   handleStripeEvent,
+  limitOrderInstallments,
   orderCanceled,
   orderPaid,
   orderRefunded,
@@ -42,6 +43,8 @@ import {
   refundOrder,
   startCourseCheckout,
   stripeEventReceived,
+  StripeRefused,
+  StripeUnreachable,
   tenantOfStripeAccount,
   type PaymentDeps,
 } from '../src/index';
@@ -311,6 +314,10 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     const paid = stripe.pay(checkoutId ?? '');
     await deliver(tenant, 'checkout.session.completed', checkoutId ?? '');
     const subscriptionId = paid.subscriptionId ?? '';
+    // The order's job limits the plan, after the payment is kept: Stripe's answer cannot undo it.
+    expect(stripe.subscriptions.get(subscriptionId)?.limit).toBeNull();
+    await inTenant(tenant, (ctx) => limitOrderInstallments(ctx, deps, started.orderId));
+    await inTenant(tenant, (ctx) => limitOrderInstallments(ctx, deps, started.orderId));
     expect(stripe.subscriptions.get(subscriptionId)?.limit).toBe(3);
 
     for (let index = 0; index < 2; index += 1) {
@@ -324,6 +331,38 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       paidInstallments: 3,
     });
     expect(emittedNames()).not.toContain(orderCanceled.name);
+  });
+
+  it('stops a plan at its last installment when Stripe could not limit it, counting the first one once', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    const started = await checkout(tenant, courseId, 3);
+    const paid = stripe.pay(started.checkoutSessionId);
+    // Stripe's session did not name the first payment: the first invoice's event brings it.
+    const retrieveCheckout = stripe.retrieveCheckout;
+    stripe.retrieveCheckout = async (scope, id) => ({
+      ...(await retrieveCheckout(scope, id)),
+      paymentIntentId: null,
+    });
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    stripe.retrieveCheckout = retrieveCheckout;
+    const [firstInvoice] = [...stripe.invoices.values()];
+    await deliver(tenant, 'invoice.paid', firstInvoice?.id ?? '');
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      paidInstallments: 1,
+    });
+
+    const subscriptionId = paid.subscriptionId ?? '';
+    for (let index = 0; index < 2; index += 1) {
+      expect(stripe.subscriptions.get(subscriptionId)?.status).toBe('active');
+      const invoice = stripe.payInvoice(subscriptionId, 16_566);
+      await deliver(tenant, 'invoice.paid', invoice.id);
+    }
+    expect(stripe.subscriptions.get(subscriptionId)?.status).toBe('canceled');
+    await deliver(tenant, 'customer.subscription.deleted', subscriptionId);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'paid',
+      paidInstallments: 3,
+    });
   });
 
   it('ends access when an installment plan stops unpaid', async () => {
@@ -346,6 +385,87 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     expect(await purchased(tenant, started.orderId)).toEqual([
       { courseId, userId: BUYER.userId, paidAt: null },
     ]);
+
+    // What was paid can still be refunded.
+    await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
+    expect(stripe.refunds).toEqual([paid.paymentIntentId]);
+    const [charge] = [...stripe.charges.values()];
+    await deliver(tenant, 'charge.refunded', charge?.id ?? '');
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      status: 'refunded',
+      refunded: 16_568,
+    });
+  });
+
+  it('refunds an installment plan: the payments first, then the plan stops; it ends refunded', async () => {
+    for (const eventsOrder of [
+      ['charge.refunded', 'customer.subscription.deleted'],
+      ['customer.subscription.deleted', 'charge.refunded'],
+    ]) {
+      stripe = fakeStripe();
+      deps = { gateway: stripe, box, connect: true };
+      const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+      const started = await checkout(tenant, courseId, 3);
+      const paid = stripe.pay(started.checkoutSessionId);
+      await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+      const subscriptionId = paid.subscriptionId ?? '';
+
+      // Stripe does not answer: nothing changed, and the refund can be tried again.
+      const refund = stripe.refund;
+      stripe.refund = () => Promise.reject(new StripeUnreachable());
+      await expect(
+        inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
+      ).rejects.toMatchObject({ code: 'stripe-unreachable' });
+      stripe.refund = refund;
+      expect(stripe.subscriptions.get(subscriptionId)?.status).toBe('active');
+
+      await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
+      expect(stripe.subscriptions.get(subscriptionId)?.status).toBe('canceled');
+      const charge = [...stripe.charges.values()].find(
+        (item) => item.paymentIntentId === paid.paymentIntentId,
+      );
+      for (const type of eventsOrder) {
+        await deliver(
+          tenant,
+          type,
+          type === 'charge.refunded' ? (charge?.id ?? '') : subscriptionId,
+        );
+      }
+      expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+        status: 'refunded',
+        refunded: 16_568,
+      });
+      expect(await purchased(tenant, started.orderId)).toEqual([
+        { courseId, userId: BUYER.userId, paidAt: null },
+      ]);
+    }
+  });
+
+  it('refuses to refund an order with no payment on record', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const started = await checkout(tenant, courseId);
+    stripe.pay(started.checkoutSessionId);
+    const retrieveCheckout = stripe.retrieveCheckout;
+    stripe.retrieveCheckout = async (scope, id) => ({
+      ...(await retrieveCheckout(scope, id)),
+      paymentIntentId: null,
+    });
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    stripe.retrieveCheckout = retrieveCheckout;
+
+    await expect(
+      inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
+    ).rejects.toMatchObject({ code: 'not-refundable' });
+  });
+
+  it('starts no order when Stripe does not answer', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const createCheckout = stripe.createCheckout;
+    stripe.createCheckout = () => Promise.reject(new StripeUnreachable());
+    await expect(checkout(tenant, courseId)).rejects.toMatchObject({ code: 'stripe-unreachable' });
+    stripe.createCheckout = createCheckout;
+    expect(await inTenant(tenant, ({ em }) => em.count(PaymentOrder, {}))).toBe(0);
+    expect((await checkout(tenant, courseId)).number).toBe(1);
   });
 
   it('refunds an order through Stripe; a refund from the dashboard counts too', async () => {
@@ -419,6 +539,23 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
 
     await inTenant(tenant, (ctx) => cancelPlatformSubscriptions(ctx, deps));
     expect(stripe.subscriptions.get(paid.subscriptionId ?? '')?.status).toBe('canceled');
+  });
+
+  it('cancels the other plans when Stripe refuses one (e.g. already cancelled)', async () => {
+    const { tenant, courseId } = await sellingPlatform({ installments: 3 });
+    const plans: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      const started = await checkout(tenant, courseId, 3);
+      plans.push(stripe.pay(started.checkoutSessionId).subscriptionId ?? '');
+      await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    }
+    const cancelSubscription = stripe.cancelSubscription;
+    stripe.cancelSubscription = (scope, id) =>
+      id === plans[0] ? Promise.reject(new StripeRefused()) : cancelSubscription(scope, id);
+
+    await inTenant(tenant, (ctx) => cancelPlatformSubscriptions(ctx, deps));
+    stripe.cancelSubscription = cancelSubscription;
+    expect(stripe.subscriptions.get(plans[1] ?? '')?.status).toBe('canceled');
   });
 
   it('finds the platform of a connected account for Stripe’s webhook, and nothing else', async () => {

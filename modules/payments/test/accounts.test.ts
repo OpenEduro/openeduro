@@ -15,6 +15,7 @@ import {
   saveStripeKeys,
   stripeScope,
   webhookSecret,
+  StripeUnreachable,
   type PaymentDeps,
 } from '../src/index';
 import { fakeStripe, type FakeStripe } from '../src/testing';
@@ -124,6 +125,30 @@ describe('payment accounts (PLAN 3, ADR 0030)', () => {
       secretKey: KEYS.secretKey,
     });
     expect(await inTenant(tenant, (ctx) => webhookSecret(ctx, deps))).toBe(KEYS.webhookSecret);
+  });
+
+  it('links one account when the creator presses twice, and keeps it when Stripe gives no link', async () => {
+    const tenant = randomUUID();
+    const connect = () =>
+      inTenant(tenant, (ctx) => connectStripe(ctx, deps, { email: null, ...urls }));
+    const [one, two] = await Promise.all([connect(), connect()]);
+    expect(stripe.accounts.size).toBe(1);
+    expect(one).toBe(two);
+
+    const other = randomUUID();
+    const accountLink = stripe.accountLink;
+    stripe.accountLink = () => Promise.reject(new StripeUnreachable());
+    expect(
+      await inTenant(other, (ctx) => connectStripe(ctx, deps, { email: null, ...urls })),
+    ).toBeNull();
+    stripe.accountLink = accountLink;
+    expect(stripe.accounts.size).toBe(2);
+    expect(await inTenant(other, (ctx) => paymentSettings(ctx))).toMatchObject({
+      mode: 'connect',
+      state: 'needs-action',
+    });
+    await inTenant(other, (ctx) => connectStripe(ctx, deps, { email: null, ...urls }));
+    expect(stripe.accounts.size).toBe(2);
   });
 
   it('keeps a platform linked through Connect on its account: own keys would leave its orders behind', async () => {

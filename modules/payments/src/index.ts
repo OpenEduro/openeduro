@@ -31,6 +31,7 @@ export {
   cancelPlatformSubscriptions,
   checkoutOrder,
   getOrder,
+  limitOrderInstallments,
   purchasedCourses,
   refundOrder,
   startCourseCheckout,

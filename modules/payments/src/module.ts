@@ -9,7 +9,7 @@ import {
   PaymentOrderItem,
 } from './entity';
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
-import { cancelPlatformSubscriptions } from './orders';
+import { cancelPlatformSubscriptions, limitOrderInstallments } from './orders';
 import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
 import { handleStripeEvent } from './stripe-events';
 
@@ -39,6 +39,10 @@ export function paymentsModule({
     listens: [
       on(stripeEventReceived, 'job', async ({ eventId }, context) =>
         handleStripeEvent(context, deps(), await events(), eventId),
+      ),
+      // A paid installment plan ends after its last installment (ADR 0030).
+      on(orderPaid, 'job', ({ orderId }, context) =>
+        limitOrderInstallments(context, deps(), orderId),
       ),
       // ADR 0015, 0017: a platform waiting for its deletion charges its students no more.
       on(deletionScheduled, 'job', (_payload, context) =>

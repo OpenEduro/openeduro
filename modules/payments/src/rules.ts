@@ -105,3 +105,23 @@ export function installmentAmounts(total: number, count: number): number[] {
   const first = total - part * (count - 1);
   return [first, ...Array.from({ length: count - 1 }, () => part)];
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far into the month after the last installment a plan ends: past that renewal, well before the next one. */
+const PLAN_END_DAYS = 15;
+
+/**
+ * When an installment plan started at `start` ends (Stripe's `cancel_at`): halfway into the month after its last
+ * installment. Stripe renews on the start's day, or the last day of a shorter month, so adding whole months to the
+ * 29th–31st would overflow into the next month and let one more installment through.
+ */
+export function installmentsEnd(start: Date, count: number): Date {
+  const last = new Date(start);
+  last.setUTCDate(1);
+  last.setUTCMonth(last.getUTCMonth() + count - 1);
+  const daysInMonth = new Date(
+    Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  last.setUTCDate(Math.min(start.getUTCDate(), daysInMonth));
+  return new Date(last.getTime() + PLAN_END_DAYS * DAY_MS);
+}

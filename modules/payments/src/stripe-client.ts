@@ -6,7 +6,7 @@ import {
   type StripeGateway,
   type StripeScope,
 } from './gateway';
-import type { StripeAccountView } from './rules';
+import { installmentsEnd, type StripeAccountView } from './rules';
 
 /**
  * The Stripe gateway over the `stripe` package (ADR 0030): the installation's Connect platform key with the
@@ -242,9 +242,9 @@ export function createStripeGateway({
       call(async () => {
         const [stripe, options] = of(scope);
         const subscription = await stripe.subscriptions.retrieve(subscriptionId, {}, options);
-        // Ends at the start of the month after the last installment: no further invoice, no proration.
-        const end = new Date(subscription.start_date * 1000);
-        end.setUTCMonth(end.getUTCMonth() + count);
+        // Ends halfway into the month after the last installment: no further invoice, no proration.
+        const anchor = subscription.billing_cycle_anchor || subscription.start_date;
+        const end = installmentsEnd(new Date(anchor * 1000), count);
         await stripe.subscriptions.update(
           subscriptionId,
           { cancel_at: Math.floor(end.getTime() / 1000), proration_behavior: 'none' },
