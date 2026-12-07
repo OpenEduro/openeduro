@@ -196,6 +196,7 @@ export function CheckoutForm({
         <div className="flex items-start gap-2">
           <Checkbox
             id={`${ids}-waiver`}
+            className="mt-0.5"
             checked={values.waiver}
             aria-invalid={waiverError ? true : undefined}
             aria-describedby={waiverError ? `${ids}-waiver-error` : `${ids}-waiver-hint`}

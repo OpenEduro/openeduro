@@ -77,7 +77,8 @@ export default async function CheckoutPage({ params }: { params: Params }) {
         )}
         <section
           aria-labelledby="checkout-summary"
-          className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
+          // Below lg the summary comes first: what is bought and its price, before the form.
+          className="order-first flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6 lg:order-none"
         >
           <h2 id="checkout-summary" className="text-lg font-semibold">
             {t('summary')}

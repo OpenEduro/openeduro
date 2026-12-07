@@ -271,7 +271,11 @@ export function CourseSettingsForm({
           </div>
           <p className="text-sm text-text-secondary">
             {t.rich('price.payments', {
-              link: (chunks) => <Link href="/admin/settings/payments">{chunks}</Link>,
+              link: (chunks) => (
+                <Link href="/admin/settings/payments" className="underline underline-offset-2">
+                  {chunks}
+                </Link>
+              ),
             })}
           </p>
         </CardContent>

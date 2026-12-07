@@ -93,16 +93,23 @@ export function StripeStatus({
             {PAYMENT_METHODS.map((method) => {
               const active = view.methods.includes(method);
               return (
-                <li key={method} className="flex flex-col">
-                  <span className={cn(!active && 'text-text-secondary')}>
-                    <span aria-hidden="true">{active ? '✓ ' : '– '}</span>
+                <li
+                  key={method}
+                  className={cn(
+                    'grid grid-cols-[1rem_1fr] gap-x-1',
+                    !active && 'text-text-secondary',
+                  )}
+                >
+                  <span aria-hidden="true">{active ? '✓' : '–'}</span>
+                  <span>
                     {t(`methods.${method}`)}
                     <span className="sr-only">
+                      {' '}
                       {active ? t('methods.active') : t('methods.inactive')}
                     </span>
                   </span>
                   {method === 'blik' ? (
-                    <span className="text-text-secondary">{t('methods.blikHint')}</span>
+                    <span className="col-start-2 text-text-secondary">{t('methods.blikHint')}</span>
                   ) : null}
                 </li>
               );
