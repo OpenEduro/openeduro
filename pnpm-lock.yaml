@@ -397,6 +397,9 @@ importers:
       '@openeduro/files':
         specifier: workspace:*
         version: link:../files
+      '@openeduro/page-document':
+        specifier: workspace:*
+        version: link:../../packages/page-document
       '@openeduro/platform':
         specifier: workspace:*
         version: link:../../packages/platform

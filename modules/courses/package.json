@@ -18,6 +18,7 @@
     "@mikro-orm/postgresql": "^7.2.13",
     "@openeduro/db": "workspace:*",
     "@openeduro/files": "workspace:*",
+    "@openeduro/page-document": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/video": "workspace:*",
     "zod": "^4.6.7"
