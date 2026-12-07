@@ -155,7 +155,8 @@ export function createFakturowniaClient({
     const found = parsed(z.array(z.unknown()), body, 'a search').find(
       (item) => INVOICE.safeParse(item).data?.oid === key,
     );
-    if (!found) throw new ProviderError('rejected', 'the key is taken by no document found');
+    // The key is taken, yet no document has it (yet): tried again later, never created anew.
+    if (!found) throw new ProviderError('unreachable', 'the key is taken by no document found yet');
     return issued(credentials, found);
   }
 
@@ -176,7 +177,7 @@ export function createFakturowniaClient({
         return byKey(credentials, key);
       }
     }
-    if (status < 200 || status >= 300) throw statusError(status);
+    if (status < 200 || status >= 300) throw statusError(status, 'POST');
     if (error.success) throw new ProviderError('rejected', 'error in a successful answer');
     return issued(credentials, body);
   }
@@ -248,7 +249,7 @@ export function createFakturowniaClient({
           method: 'POST',
         },
       );
-      if (status < 200 || status >= 300) throw statusError(status);
+      if (status < 200 || status >= 300) throw statusError(status, 'POST');
       // HTTP 200 with "status":"error": e.g. a company's invoice before KSeF numbered it (KSeF.md).
       if (ERROR_BODY.safeParse(body).success) throw new ProviderError('not-ready', 'e-mail');
     },

@@ -10,6 +10,7 @@ import { documentQueued } from './events';
 import { processDocument } from './jobs';
 import en from './messages/en.json' with { type: 'json' };
 import { Migration20261207140555InvoicingInit } from './migrations/Migration20261207140555InvoicingInit';
+import { Migration20261207211849DocumentInFlight } from './migrations/Migration20261207211849DocumentInFlight';
 import pl from './messages/pl.json' with { type: 'json' };
 import type { InvoicingDeps } from './settings';
 
@@ -42,10 +43,15 @@ export function invoicingModule({
     ],
     migrations: [
       { name: 'Migration20261207140555InvoicingInit', class: Migration20261207140555InvoicingInit },
+      {
+        name: 'Migration20261207211849DocumentInFlight',
+        class: Migration20261207211849DocumentInFlight,
+      },
     ],
     emits: [documentQueued],
     listens: [
-      // Each step counts its own tries and queues the next one; pg-boss's retries only cover crashes.
+      // Each step counts its own tries and queues the next one; pg-boss's retries only cover crashes. The step's
+      // writes commit in transactions of their own (`processDocument`): this job's transaction is left untouched.
       on(documentQueued, 'job', async ({ documentId }, context) =>
         processDocument(context, deps(), await events(), documentId),
       ),

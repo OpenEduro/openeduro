@@ -123,6 +123,12 @@ export const InvoicingDocument = defineEntity({
     /** The service's public page of the document, built from its answer (Fakturownia). */
     link: p.string().length(300).nullable(),
     errorCode: p.string().length(32).nullable(),
+    /**
+     * When the step now at the service (creating, polling or e-mailing the document) was claimed, in a transaction
+     * committed before the service is called; cleared when its answer is recorded. A claim older than the longest a
+     * step takes was cut off (ADR 0033).
+     */
+    inFlightAt: p.datetime().nullable(),
     /** Tries to create the document at the service, and polls of its task. */
     attempts: p.smallint().default(0),
     polls: p.smallint().default(0),

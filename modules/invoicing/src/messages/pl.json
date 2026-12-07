@@ -9,6 +9,7 @@
     "too-many-rates": "Osiągnięto limit własnych stawek VAT.",
     "not-found": "Nie znaleziono dokumentu.",
     "not-retryable": "Tego dokumentu nie trzeba ponawiać.",
+    "confirmation-required": "Najpierw sprawdź w serwisie do faktur, czy dokument nie został już wystawiony, i potwierdź ponowienie.",
     "already-invoiced": "Dokument do tego zamówienia został już wystawiony."
   },
   "documentErrors": {
@@ -20,7 +21,8 @@
     "timeout": "Serwis do faktur nie dokończył dokumentu.",
     "previous-not-issued": "Najpierw musi zostać wystawiona faktura (lub wcześniejsza korekta).",
     "rate-missing": "Domyślna stawka VAT nie istnieje. Wybierz ją w ustawieniach i ponów.",
-    "exemption-basis-missing": "Brakuje podstawy zwolnienia z VAT. Uzupełnij ją w danych do faktur i ponów."
+    "exemption-basis-missing": "Brakuje podstawy zwolnienia z VAT. Uzupełnij ją w danych do faktur i ponów.",
+    "unconfirmed": "Nie wiadomo, czy serwis do faktur utworzył dokument. Sprawdź w serwisie, czy go wystawił, zanim ponowisz."
   },
   "documents": {
     "correctionReason": "Zwrot",
@@ -36,6 +38,7 @@
     },
     "emailStatuses": {
       "pending": "Wysyłka w toku",
+      "sending": "Wysyłanie",
       "sent": "Wysłany do kupującego",
       "failed": "Nie wysłano"
     }

@@ -839,6 +839,20 @@ describe('each step at the service, outside any transaction', () => {
     });
   });
 
+  it('keeps the step’s own transactions to the job’s platform: another platform’s document is never reached', async () => {
+    const { tenant, order } = await platformWith();
+    await invoice(tenant, order);
+    const id = (await documentsOf(tenant))[0]?.id ?? '';
+    queue = [];
+    await inTenant(randomUUID(), (ctx) => processDocument(ctx, deps, bus, id));
+    expect((await documentsOf(tenant))[0]).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      inFlightAt: null,
+    });
+    expect(queue).toEqual([]);
+  });
+
   it('never creates an inFakt document twice: an answer in doubt asks the creator to check first', async () => {
     const { tenant, order } = await platformWith('infakt');
     await invoice(tenant, order);

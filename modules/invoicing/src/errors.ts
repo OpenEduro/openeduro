@@ -11,6 +11,8 @@ import type { ProviderSecret } from './rules';
  * - `too-many-rates`: the platform has the most custom rates it may;
  * - `not-found`: no such document on this platform;
  * - `not-retryable`: the document neither failed nor failed to be e-mailed;
+ * - `confirmation-required`: the service may have created the document (`unconfirmed`): the creator confirms they
+ *   checked in the service that it was not, then retries with `confirmed`;
  * - `already-invoiced`: the order's billing data cannot change once it has a document.
  */
 export type InvoicingErrorCode =
@@ -23,6 +25,7 @@ export type InvoicingErrorCode =
   | 'too-many-rates'
   | 'not-found'
   | 'not-retryable'
+  | 'confirmation-required'
   | 'already-invoiced';
 
 export class InvoicingError extends Error {

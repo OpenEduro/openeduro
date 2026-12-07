@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { InvoicingConnection, InvoicingSettings, InvoicingVatRate } from './entity';
 import { InvoicingError } from './errors';
 import { bindClient, type Credentials, type ProviderClients } from './provider';
+import type { TenantTransactions } from './transactions';
 import {
   BUILT_IN_VAT_RATES,
   CUSTOM_VAT_RATES_MAX,
@@ -141,15 +142,17 @@ export async function openConnection(
 
 /**
  * Connects the platform's invoicing service (ADR 0033): its keys are checked with the service, then sealed and saved;
- * keys left empty keep the saved ones of the same service. Owners and admins only (the caller checks).
+ * keys left empty keep the saved ones of the same service. The saved keys are read in one short transaction and the
+ * new ones saved in another: the service is asked with no transaction open (`transactions` opens them, e.g.
+ * `withTenant`). Owners and admins only (the caller checks).
  */
 export async function connectInvoicing(
-  context: TenantContext,
+  transactions: TenantTransactions,
   deps: InvoicingDeps,
   input: ConnectionInput,
 ): Promise<void> {
   const data = CONNECTION_SCHEMA.parse(input);
-  const saved = await openConnection(context, deps);
+  const saved = await transactions((context) => openConnection(context, deps));
   const given = secretsOf(data, data.provider);
   const kept = saved?.provider === data.provider ? secretsOf(saved, data.provider) : null;
   const fields = PROVIDER_SECRETS[data.provider];
@@ -172,21 +175,23 @@ export async function connectInvoicing(
   ).verify();
   if (check !== 'ok') throw new InvoicingError(check);
 
-  const sealed = deps.box.seal(
-    // The service's own fields only.
-    JSON.stringify(Object.fromEntries(fields.map((field) => [field, secrets[field]]))),
-    sealContext(context.tenantId, data.provider),
-  );
-  const fieldsToSave = {
-    provider: data.provider,
-    ...visible,
-    credentials: sealed,
-    verifiedAt: new Date(),
-  };
-  const row = await context.em.findOne(InvoicingConnection, {});
-  if (row) Object.assign(row, fieldsToSave);
-  else context.em.create(InvoicingConnection, { tenantId: context.tenantId, ...fieldsToSave });
-  await context.em.flush();
+  await transactions(async (context) => {
+    const sealed = deps.box.seal(
+      // The service's own fields only.
+      JSON.stringify(Object.fromEntries(fields.map((field) => [field, secrets[field]]))),
+      sealContext(context.tenantId, data.provider),
+    );
+    const fieldsToSave = {
+      provider: data.provider,
+      ...visible,
+      credentials: sealed,
+      verifiedAt: new Date(),
+    };
+    const row = await context.em.findOne(InvoicingConnection, {});
+    if (row) Object.assign(row, fieldsToSave);
+    else context.em.create(InvoicingConnection, { tenantId: context.tenantId, ...fieldsToSave });
+    await context.em.flush();
+  });
 }
 
 /** Disconnects the service: its keys are deleted. Documents already issued stay at the service. */

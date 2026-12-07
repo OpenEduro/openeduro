@@ -142,9 +142,15 @@ async function invoicingPlatform({ connect = true }: { connect?: boolean } = {})
       city: 'Warszawa',
     });
     await saveLocaleSettings(ctx, { locale: 'pl', currency: 'PLN', timeZone: 'Europe/Warsaw' });
-    if (connect) await connectInvoicing(ctx, invoicing, FAKE_CONNECTIONS.fakturownia);
     return id;
   });
+  if (connect) {
+    await connectInvoicing(
+      (work) => inTenant(tenantId, work),
+      invoicing,
+      FAKE_CONNECTIONS.fakturownia,
+    );
+  }
   // The account this platform just created (a test may have several platforms).
   stripe.setAccount([...stripe.accounts.keys()].at(-1) ?? '');
   await inTenant(tenantId, (ctx) => refreshPaymentAccount(ctx, payments));

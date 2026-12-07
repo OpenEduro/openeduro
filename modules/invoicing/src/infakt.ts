@@ -101,7 +101,9 @@ export function createInfaktClient({
       ...init,
       headers: { 'x-infakt-apikey': credentials.apiKey },
     });
-    if (response.status < 200 || response.status >= 300) throw statusError(response.status);
+    if (response.status < 200 || response.status >= 300) {
+      throw statusError(response.status, init.method);
+    }
     return bodyOf(response);
   }
 

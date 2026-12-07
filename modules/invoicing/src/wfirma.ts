@@ -99,8 +99,9 @@ export function createWfirmaClient({
       outputFormat: 'json',
       company_id: credentials.companyId,
     });
+    const method = body === undefined ? 'GET' : 'POST';
     const response = await send(fetch, `${base}${path}?${query}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: {
         accessKey: credentials.accessKey,
         secretKey: credentials.secretKey,
@@ -108,7 +109,7 @@ export function createWfirmaClient({
       },
       body,
     });
-    if (response.status !== 200) throw statusError(response.status);
+    if (response.status !== 200) throw statusError(response.status, method);
     const answer = (await bodyOf(response)) as Record<string, unknown> | null;
     const code = parsed(ANSWER, answer, 'a request').status.code;
     if (code === 'OK') return answer ?? {};

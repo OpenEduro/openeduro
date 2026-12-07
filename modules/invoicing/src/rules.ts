@@ -23,8 +23,8 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export const DOCUMENT_STATUSES = ['pending', 'issued', 'failed'] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
-/** Whether the service e-mailed an issued document to the buyer. */
-export const EMAIL_STATUSES = ['pending', 'sent', 'failed'] as const;
+/** Whether the service e-mailed an issued document to the buyer; `sending` while it is being asked to. */
+export const EMAIL_STATUSES = ['pending', 'sending', 'sent', 'failed'] as const;
 export type EmailStatus = (typeof EMAIL_STATUSES)[number];
 
 /**
@@ -37,7 +37,9 @@ export type EmailStatus = (typeof EMAIL_STATUSES)[number];
  * - `timeout`: the service never finished the document it accepted;
  * - `previous-not-issued`: a correction whose invoice (or earlier correction) was not issued;
  * - `rate-missing`: the platform's default VAT rate does not exist (an invoice is never issued as `zw` instead);
- * - `exemption-basis-missing`: a `zw` invoice (a VAT-exempt seller's) without the exemption basis in the settings.
+ * - `exemption-basis-missing`: a `zw` invoice (a VAT-exempt seller's) without the exemption basis in the settings;
+ * - `unconfirmed`: the service may have created the document, but its answer never came (inFakt, which cannot be asked
+ *   by our key): the creator checks in the service before retrying, so it is never created twice.
  */
 export const DOCUMENT_ERRORS = [
   'no-connection',
@@ -49,6 +51,7 @@ export const DOCUMENT_ERRORS = [
   'previous-not-issued',
   'rate-missing',
   'exemption-basis-missing',
+  'unconfirmed',
 ] as const;
 export type DocumentError = (typeof DOCUMENT_ERRORS)[number];
 
@@ -112,6 +115,20 @@ const ISSUES_BILLS: Readonly<Record<InvoicingProvider, boolean>> = {
 };
 export function providerIssuesBills(provider: InvoicingProvider): boolean {
   return ISSUES_BILLS[provider];
+}
+
+/**
+ * Whether the service finds a document by our key (Fakturownia's `oid` with `oid_unique`, wFirma's `id_external`), so
+ * one whose creation may have reached it is sent again safely. inFakt has no such key: a creation in doubt is never
+ * sent again on its own (`unconfirmed`).
+ */
+const FINDS_BY_KEY: Readonly<Record<InvoicingProvider, boolean>> = {
+  fakturownia: true,
+  infakt: false,
+  wfirma: true,
+};
+export function providerFindsByKey(provider: InvoicingProvider): boolean {
+  return FINDS_BY_KEY[provider];
 }
 
 /** Buyers at checkout: a company (with its NIP) or a person, who may ask for an invoice. */

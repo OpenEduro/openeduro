@@ -75,6 +75,9 @@ export type ProviderResult =
  * - `unreachable`: no answer, a timeout or its own failure (retried);
  * - `not-supported`: the service has no such document (inFakt's bill; not retried);
  * - `not-ready`: it cannot e-mail the document yet, e.g. before KSeF numbered it (retried).
+ * `ambiguous` says that a request which creates something may have been handled all the same: it reached the service
+ * and no answer came back (a timeout, a reset connection, an error after it was handled). A request that never left
+ * (a refused connection, an unknown host) or that the service turned away (busy, too many requests) is not.
  * Its message never quotes the service's answer, which can hold personal data.
  */
 export type ProviderErrorCode =
@@ -82,11 +85,13 @@ export type ProviderErrorCode =
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode;
+  readonly ambiguous: boolean;
 
-  constructor(code: ProviderErrorCode, detail = '') {
+  constructor(code: ProviderErrorCode, detail = '', { ambiguous = false } = {}) {
     super(`Invoicing service: ${code}${detail ? ` (${detail})` : ''}`);
     this.name = 'ProviderError';
     this.code = code;
+    this.ambiguous = ambiguous;
   }
 
   get retryable(): boolean {

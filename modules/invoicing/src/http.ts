@@ -6,10 +6,36 @@ export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 /** How long a service may take to answer one request. */
 const TIMEOUT_MS = 15_000;
 
+/** Codes of a connection that failed before the request was sent: nothing reached the service. */
+const NOT_SENT = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'CERT_HAS_EXPIRED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+
+/** Whether fetch failed before sending: its TypeError's cause carries the socket's code. */
+function notSent(error: unknown): boolean {
+  const cause: unknown = error instanceof Error ? error.cause : undefined;
+  const code: unknown =
+    typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : undefined;
+  return typeof code === 'string' && NOT_SENT.has(code);
+}
+
+/** A request that creates or changes something; a read (GET) never does, so it is never in doubt. */
+const writes = (method: string) => method.toUpperCase() !== 'GET';
+
 /**
  * One request to an invoicing service. Redirects are not followed (a redirect would carry the keys elsewhere); no
- * answer or a timeout is `unreachable`. Nothing of the request or the answer is logged: they hold keys and personal
- * data (invariant 11).
+ * answer or a timeout is `unreachable`, ambiguous for a write unless the request never left (ProviderError). Nothing
+ * of the request or the answer is logged: they hold keys and personal data (invariant 11).
  */
 export async function send(
   fetch: Fetch,
@@ -32,18 +58,28 @@ export async function send(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
-    throw new ProviderError('unreachable', 'no answer');
+  } catch (error) {
+    throw new ProviderError('unreachable', 'no answer', {
+      ambiguous: writes(method) && !notSent(error),
+    });
   }
 }
 
-/** A refusal by HTTP status: keys refused, the service busy or failing (retried), or the request refused. */
-export function statusError(status: number): ProviderError {
+/** Failures of the service that may come after it handled the request (a gateway's timeout, an error on the way out). */
+const MAYBE_HANDLED = new Set([500, 502, 504]);
+
+/**
+ * A refusal by HTTP status: keys refused, the service busy or failing (retried), or the request refused. A write
+ * answered 500, 502 or 504 may have been handled: ambiguous.
+ */
+export function statusError(status: number, method = 'GET'): ProviderError {
   if (status === 401 || status === 403) {
     return new ProviderError('invalid-credentials', `HTTP ${status}`);
   }
   if (status === 408 || status === 429 || status >= 500) {
-    return new ProviderError('unreachable', `HTTP ${status}`);
+    return new ProviderError('unreachable', `HTTP ${status}`, {
+      ambiguous: writes(method) && MAYBE_HANDLED.has(status),
+    });
   }
   return new ProviderError('rejected', `HTTP ${status}`);
 }

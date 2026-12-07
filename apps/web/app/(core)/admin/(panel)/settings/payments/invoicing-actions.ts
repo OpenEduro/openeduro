@@ -12,6 +12,7 @@ import {
   getInvoicingSettings,
   retryDocument,
   saveInvoicingSettings,
+  type TenantTransactions,
 } from '@openeduro/invoicing';
 import { SELLER_SCHEMA, saveSeller } from '@openeduro/organization';
 import type { TenantContext } from '@openeduro/platform';
@@ -51,9 +52,16 @@ function logFailure(what: string, error: unknown): void {
 
 /** Runs in the platform's transaction for its owners and admins; null for anyone else. */
 async function inPlatform<T>(work: (context: TenantContext) => Promise<T>): Promise<T | null> {
+  const transactions = await platformTransactions();
+  return transactions ? transactions(work) : null;
+}
+
+/** The platform's transactions for its owners and admins, a new one each call; null for anyone else. */
+async function platformTransactions(): Promise<TenantTransactions | null> {
   const tenantId = await managedPlatform();
   if (!tenantId) return null;
-  return withTenant(await getOrm(), tenantId, (em) => work({ em, tenantId }));
+  const orm = await getOrm();
+  return (work) => withTenant(orm, tenantId, (em) => work({ em, tenantId }));
 }
 
 /* ------------------------------------------------------------------------------------- invoice data */
@@ -189,18 +197,17 @@ export async function connectInvoicingAction(values: unknown): Promise<Connectio
   const input = CONNECTION_VALUES.safeParse(values);
   if (!input.success) return CONNECTION_UNEXPECTED;
   try {
-    const result = await inPlatform(async (context): Promise<ConnectionResult> => {
-      const { connection } = await getInvoicingSettings(context);
-      const fields = connectionErrors(input.data, connection);
-      if (Object.keys(fields).length > 0) return { ok: false, failure: { kind: 'fields', fields } };
-      const payload = CONNECTION_SCHEMA.safeParse(connectionPayload(input.data));
-      if (!payload.success) return CONNECTION_UNEXPECTED;
-      await connectInvoicing(context, getInvoicingDeps(), payload.data);
-      return { ok: true };
-    });
-    if (!result) return CONNECTION_UNEXPECTED;
-    if (result.ok) revalidatePath(PAYMENT_SETTINGS_PATH);
-    return result;
+    const transactions = await platformTransactions();
+    if (!transactions) return CONNECTION_UNEXPECTED;
+    const { connection } = await transactions(getInvoicingSettings);
+    const fields = connectionErrors(input.data, connection);
+    if (Object.keys(fields).length > 0) return { ok: false, failure: { kind: 'fields', fields } };
+    const payload = CONNECTION_SCHEMA.safeParse(connectionPayload(input.data));
+    if (!payload.success) return CONNECTION_UNEXPECTED;
+    // The module opens its own short transactions: none is open while the service checks the keys.
+    await connectInvoicing(transactions, getInvoicingDeps(), payload.data);
+    revalidatePath(PAYMENT_SETTINGS_PATH);
+    return { ok: true };
   } catch (error) {
     const failure = connectionFailure(error);
     if (failure.kind === 'notice' && failure.notice === 'unexpected') {
