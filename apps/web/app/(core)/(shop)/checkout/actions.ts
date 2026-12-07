@@ -102,7 +102,10 @@ export async function resolveCartAddAction(
   return withTenant(await getOrm(), tenantId, async (em) => {
     if (which.data === 'course') {
       const course = await courseBySlug({ em, tenantId }, slug.data);
-      return course ? { kind: 'course', id: course.id } : null;
+      if (!course) return null;
+      // Only a course for sale goes into the cart.
+      const cart = await saleItems({ em, tenantId }, [{ kind: 'course', id: course.id }]);
+      return cart.items.length > 0 ? { kind: 'course', id: course.id } : null;
     }
     const product = await productSaleBySlug({ em, tenantId }, slug.data);
     return product?.forSale ? { kind: 'product', id: product.productId } : null;

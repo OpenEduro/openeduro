@@ -106,10 +106,10 @@ test('lists a course with its type, price, sales and status, filtered by type', 
   await tab(/^Ebooki i pliki \(0\)$/).click();
   await expect(page).toHaveURL(/type=files/);
   await expect(tab(/^Ebooki i pliki/)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('main').getByText(title)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(0);
   await tab(/^Pakiety \(0\)$/).click();
   await expect(page).toHaveURL(/type=bundles/);
-  await expect(page.getByRole('main').getByText(title)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(0);
 
   await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
   await rows(page).getByRole('link', { name: title }).click();
@@ -118,10 +118,10 @@ test('lists a course with its type, price, sales and status, filtered by type', 
 });
 
 test('sorts by every column, both ways, from its header', async ({ page }) => {
-  await newCourse(page, `Sortowanie A ${run}`, `sortowanie-a-${run}`);
-  await newCourse(page, `Sortowanie B ${run}`, `sortowanie-b-${run}`);
+  await newCourse(page, `Sortowanie ${run} A`, `sortowanie-a-${run}`);
+  await newCourse(page, `Sortowanie ${run} B`, `sortowanie-b-${run}`);
   await page.goto(`/admin/products?q=${encodeURIComponent(`sortowanie ${run}`)}`);
-  const titles = [new RegExp(`Sortowanie A ${run}`), new RegExp(`Sortowanie B ${run}`)];
+  const titles = [new RegExp(`Sortowanie ${run} A`), new RegExp(`Sortowanie ${run} B`)];
 
   // By name from A, at first.
   await expect(rows(page)).toHaveText(titles);
@@ -176,7 +176,9 @@ test('search: no results and clearing the search', async ({ page }) => {
   await search.fill(`brak-${run}`);
   await expect(page).toHaveURL(new RegExp(`q=brak-${run}`));
   await expect(table(page)).toHaveCount(0);
-  await expect(page.getByRole('main').getByText(`Brak wyników dla „brak-${run}”`)).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('heading', { name: `Brak wyników dla „brak-${run}”` }),
+  ).toBeVisible();
   await expectAccessible(page, 'product list without results');
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();
   await expect(search).toHaveValue('');

@@ -21,7 +21,7 @@ import {
   useFocusFirstInvalid,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   errorCountByTab,
   firstTabWithError,
@@ -119,6 +119,13 @@ export function ProductEditor({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  // The errors' tab and fields render first; then the focus moves to the first invalid one.
+  const [focusPending, setFocusPending] = useState(false);
+  useEffect(() => {
+    if (!focusPending) return;
+    setFocusPending(false);
+    focusFirstInvalid();
+  }, [focusPending, focusFirstInvalid]);
   const content: ProductContent = {
     kind,
     files: files.length,
@@ -143,7 +150,7 @@ export function ProductEditor({
   /** Shows the errors: the first tab with one opens, and its first invalid field gets the focus. */
   function showErrors(found: ProductFieldErrors) {
     setTab((current) => firstTabWithError(found) ?? current);
-    focusFirstInvalid();
+    setFocusPending(true);
   }
 
   function cancel() {
