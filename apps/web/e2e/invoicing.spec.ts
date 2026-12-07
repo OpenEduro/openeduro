@@ -32,6 +32,7 @@ test.use({ locale: 'pl-PL' });
 const run = randomUUID().slice(0, 8);
 const SETTINGS = '/admin/settings/payments';
 const FAKTUROWNIA = `http://localhost:${process.env.E2E_FAKTUROWNIA_PORT ?? 3104}`;
+const INFAKT = `http://localhost:${process.env.E2E_INFAKT_PORT ?? 3105}`;
 const STRIPE = `http://localhost:${process.env.E2E_STRIPE_PORT ?? 3103}`;
 /** NIP with a valid check digit (and the same one with a wrong one). */
 const NIP = '5260001246';
@@ -123,6 +124,19 @@ async function fakturowniaDocuments(
 const rejectNewDocuments = (request: APIRequestContext, on: boolean) =>
   request.post(`${FAKTUROWNIA}/test/reject`, { data: { on } });
 
+/** "Program do faktur" connected to the stub's Fakturownia account, whatever is connected now. */
+async function connectFakturownia(page: Page): Promise<void> {
+  await openSettings(page);
+  const service = region(page, 'Program do faktur');
+  const change = service.getByRole('button', { name: 'Zmień dane dostępu' });
+  if ((await change.count()) > 0) await change.click();
+  await service.getByRole('radio', { name: /^Fakturownia/ }).click();
+  await service.getByRole('textbox', { name: 'Adres konta Fakturowni' }).fill('akademia-anny');
+  await service.getByLabel('Kod autoryzacyjny API').fill(FAKE_CONNECTIONS.fakturownia.apiToken);
+  await service.getByRole('button', { name: 'Połącz', exact: true }).click();
+  await expect(service).toContainText('Połączono: Fakturownia');
+}
+
 test('the owner fills in the invoice data, manages VAT rates and connects an invoicing service', async ({
   page,
   baseURL,
@@ -165,6 +179,9 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   const rates = region(page, 'Stawki VAT');
   await rates.getByRole('button', { name: 'Dodaj stawkę' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nowa stawka VAT' });
+  await expect(dialog).toHaveAccessibleDescription(
+    'Własna stawka pojawi się na liście stawek i do wyboru jako domyślna w danych do faktur.',
+  );
   const code = dialog.getByRole('textbox', { name: 'Kod stawki' });
   const percent = dialog.getByRole('textbox', { name: 'Stawka (%)' });
   await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click();
@@ -181,6 +198,7 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(`Dodano stawkę ${RATE}.`)).toBeVisible();
+  await expect(rates.getByRole('button', { name: 'Dodaj stawkę' })).toBeFocused();
   const ownRate = rates.getByRole('listitem').filter({ hasText: `kod ${RATE}` });
   await expect(ownRate).toHaveText(new RegExp(`^8,5% · kod ${RATE}`));
 
@@ -195,10 +213,15 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
     'To domyślna stawka VAT. Wybierz inną domyślną, zanim ją usuniesz.',
   );
   await remove.getByRole('button', { name: 'Anuluj' }).click();
+  // The dialog has no trigger: it gives the focus back to the rate's "Usuń".
+  await expect(ownRate.getByRole('button', { name: `Usuń stawkę ${RATE}` })).toBeFocused();
   await defaultRate.selectOption('23');
   await data.getByRole('button', { name: 'Zapisz zmiany' }).click();
   await expect(data.getByRole('status')).toHaveText('✓ Zapisano zmiany');
   await ownRate.getByRole('button', { name: `Usuń stawkę ${RATE}` }).click();
+  // Opened again, it no longer shows the earlier refusal.
+  await expect(remove).toHaveAccessibleName(`Usunąć stawkę ${RATE}?`);
+  await expect(remove.getByRole('alert')).toHaveCount(0);
   await remove.getByRole('button', { name: 'Usuń', exact: true }).click();
   await expect(page.getByText(`Usunięto stawkę ${RATE}.`)).toBeVisible();
   await expect(ownRate).toHaveCount(0);
@@ -212,6 +235,10 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
     const confirm = page.getByRole('dialog', { name: /^Odłączyć program/ });
     await confirm.getByRole('button', { name: 'Odłącz' }).click();
     await expect(page.getByText('Odłączono program do faktur.')).toBeVisible();
+    // The form replaces the connected service: the focus goes to the section's heading.
+    await expect(
+      page.getByRole('heading', { name: 'Program do faktur', exact: true }),
+    ).toBeFocused();
   }
   await expect(service).toContainText('OpenEduro nie łączy się z KSeF.');
   // Until a service is connected, the dashboard's setup list asks for one.
@@ -226,7 +253,16 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   await connect.click();
   await expect(service.getByRole('alert')).toHaveCount(0);
   await expect(service.getByText('Wybierz program do faktur.')).toBeVisible();
-  await service.getByRole('radio', { name: /^Fakturownia/ }).click();
+  // The group's error is read with the radio that takes the focus.
+  const fakturownia = service.getByRole('radio', { name: /^Fakturownia/ });
+  await expect(fakturownia).toBeFocused();
+  await expect(fakturownia).toHaveAccessibleDescription('Wybierz program do faktur.');
+  await expect(service.getByRole('radiogroup', { name: 'Program' })).toHaveAttribute(
+    'aria-required',
+    'true',
+  );
+  await expectAccessible(page, 'invoicing service without a service chosen');
+  await fakturownia.click();
   const prefix = service.getByRole('textbox', { name: 'Adres konta Fakturowni' });
   const token = service.getByLabel('Kod autoryzacyjny API');
   await connect.click();
@@ -239,6 +275,12 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   await expect(service.getByRole('alert')).toHaveText(
     'Serwis nie przyjął tych danych dostępowych. Sprawdź je i spróbuj ponownie.',
   );
+  await expect(token).toHaveAttribute('autocomplete', 'new-password');
+  // Another service, then back: the key typed for the first one is not kept.
+  await service.getByRole('radio', { name: /^inFakt/ }).click();
+  await fakturownia.click();
+  await expect(token).toHaveValue('');
+  await expect(prefix).toHaveValue('https://akademia-anny.fakturownia.pl');
 
   // inFakt and wFirma connect against their stubs too.
   await service.getByRole('radio', { name: /^inFakt/ }).click();
@@ -248,6 +290,8 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   ).not.toBeChecked();
   await connect.click();
   await expect(service).toContainText('Połączono: inFakt');
+  // Connected: the focus goes to "Zmień dane dostępu", where the form's button was.
+  await expect(service.getByRole('button', { name: 'Zmień dane dostępu' })).toBeFocused();
   await service.getByRole('button', { name: 'Zmień dane dostępu' }).click();
   await service.getByRole('radio', { name: /^wFirma/ }).click();
   await service.getByRole('textbox', { name: 'ID firmy' }).fill(FAKE_CONNECTIONS.wfirma.companyId);
@@ -305,9 +349,17 @@ test('a company buys a course: the invoice is issued and e-mailed, a partial ref
   const buyer = newStudent(run, 'firma');
   const companyBuyer = await checkout(browser, baseURL);
   await fillBuyer(companyBuyer, { email: buyer.email, name: 'Marta Firmowa' });
+  // A person's invoice starts from the buyer's name; a company never takes that name as its own.
+  await companyBuyer.getByRole('checkbox', { name: 'Chcę fakturę' }).click();
+  await expect(
+    companyBuyer.getByRole('textbox', { name: 'Imię i nazwisko na fakturze' }),
+  ).toHaveValue('Marta Firmowa');
   await companyBuyer.getByRole('radio', { name: /^Firma/ }).click();
+  await expect(companyBuyer.getByRole('textbox', { name: 'Nazwa firmy' })).toHaveValue('');
   await companyBuyer.getByRole('textbox', { name: 'Nazwa firmy' }).fill(COMPANY);
   const nip = companyBuyer.getByRole('textbox', { name: 'NIP' });
+  // A NIP may be typed with its PL prefix or dashes.
+  await expect(nip).toHaveAttribute('inputmode', 'text');
   await nip.fill('5260001247');
   await companyBuyer.getByRole('button', { name: 'Dalej' }).click();
   await expect(nip).toHaveAccessibleDescription('Nieprawidłowy NIP (błędna cyfra kontrolna).');
@@ -386,6 +438,29 @@ test('a company buys a course: the invoice is issued and e-mailed, a partial ref
   expect(companyLine).toContain(number);
   const personLine = csv.split('\r\n').find((line) => line.startsWith(`"${personOrder.order}",`));
   expect(personLine).toContain(`"${person.email}","person","","",""`);
+  await expect(exportForm.getByRole('status')).toHaveText('Pobieranie rozpoczęte.');
+
+  // The route's refusals show in place, the page stays (answers stubbed: a real period over 10 000 orders is not
+  // made here, and only owners and admins reach the page).
+  const csvRoute = /\/admin\/settings\/payments\/paid-orders\?/;
+  await page.route(csvRoute, (route) => route.fulfill({ status: 403 }));
+  await exportForm.getByRole('button', { name: 'Pobierz CSV' }).click();
+  await expect(exportForm.getByRole('alert')).toHaveText(
+    'Pliki CSV pobierają tylko właściciel i administratorzy platformy.',
+  );
+  await page.unroute(csvRoute);
+  await page.route(csvRoute, (route) =>
+    route.fulfill({ status: 422, json: { error: 'too-many-orders', max: 10_000 } }),
+  );
+  await exportForm.getByRole('button', { name: 'Pobierz CSV' }).click();
+  const to = exportForm.locator('input[name="to"]');
+  await expect(to).toHaveAccessibleDescription(
+    /^Jeden plik mieści najwyżej 10\s000 opłaconych zamówień, a w tym okresie jest ich więcej\./,
+  );
+  await expect(to).toBeFocused();
+  await expect(exportForm.getByRole('alert')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${SETTINGS}`));
+  await page.unroute(csvRoute);
 });
 
 test('a document the service refused shows why, and "Ponów" issues it once the service takes it', async ({
@@ -421,6 +496,10 @@ test('a document the service refused shows why, and "Ponów" issues it once the 
     await expect(region(page, 'Dokumenty').getByRole('combobox', { name: 'Status' })).toHaveValue(
       'failed',
     );
+    const table = region(page, 'Dokumenty').getByRole('table', {
+      name: 'Dokumenty z programu do faktur',
+    });
+    await expect(table.getByRole('rowheader', { name: `#${order}` })).toBeVisible();
     await rejectNewDocuments(request, false);
     const retry = region(page, 'Dokumenty').getByRole('button', {
       name: `Ponów: Faktura bez numeru do zamówienia #${order}`,
@@ -430,6 +509,8 @@ test('a document the service refused shows why, and "Ponów" issues it once the 
     await expect(
       page.getByText('Ponowiono. Status zmieni się, gdy program do faktur odpowie.'),
     ).toBeVisible();
+    // The retried row loses its button: the focus goes to the section's heading.
+    await expect(page.getByRole('heading', { name: 'Dokumenty', exact: true })).toBeFocused();
   } finally {
     await rejectNewDocuments(request, false);
   }
@@ -438,6 +519,14 @@ test('a document the service refused shows why, and "Ponów" issues it once the 
     await expect(rows).toContainText('E-mail: Wysłany do kupującego', { timeout: 1_000 });
   });
   expect(await fakturowniaDocuments(request, company)).toHaveLength(1);
+
+  // The filter shows the status asked for at once, while the list is read for it.
+  const filter = region(page, 'Dokumenty').getByRole('combobox', { name: 'Status' });
+  await hydrated(filter);
+  await filter.selectOption('issued');
+  await expect(filter).toHaveValue('issued');
+  await expect(page).toHaveURL(/documents=issued/);
+  await expect(filter).toHaveValue('issued');
 
   // The filter's empty result offers the whole list back.
   await page.goto(`${SETTINGS}?documents=pending#documents`);
@@ -448,6 +537,87 @@ test('a document the service refused shows why, and "Ponów" issues it once the 
     await showAll.click();
     await expect(page).toHaveURL(/\/admin\/settings\/payments#documents$/);
     await expect(documents.getByRole('row').filter({ hasText: buyer.email })).toBeVisible();
+  }
+});
+
+test('a document inFakt may have created waits until the creator checks there, then "Ponów" issues it once', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(240_000);
+  await signInAsAnna(page, baseURL);
+  await openSettings(page);
+  const service = region(page, 'Program do faktur');
+  await service.getByRole('button', { name: 'Zmień dane dostępu' }).click();
+  await service.getByRole('radio', { name: /^inFakt/ }).click();
+  await service.getByLabel('Klucz API').fill(FAKE_CONNECTIONS.infakt.apiKey);
+  await service.getByRole('button', { name: 'Połącz', exact: true }).click();
+  await expect(service).toContainText('Połączono: inFakt');
+  const buyer = newStudent(run, 'niepewna');
+  const company = `Firma Niepewna ${run}`;
+  try {
+    // inFakt cannot be asked by our key whether it created a document: an answer in doubt is never sent again alone.
+    expect((await request.post(`${INFAKT}/test/ambiguous`)).ok()).toBe(true);
+    const companyBuyer = await checkout(browser, baseURL);
+    await fillBuyer(companyBuyer, { email: buyer.email, name: 'Ewa Niepewna' });
+    await fillCompany(companyBuyer, company);
+    const { order } = await pay(companyBuyer);
+
+    await expectDocuments(
+      page,
+      buyer.email,
+      async (rows) => {
+        await expect(rows).toContainText('Nie wystawiono', { timeout: 1_000 });
+        await expect(rows).toContainText(
+          'Nie wiadomo, czy serwis do faktur utworzył dokument. Sprawdź w serwisie, czy go wystawił, zanim ponowisz.',
+          { timeout: 1_000 },
+        );
+      },
+      `${SETTINGS}?documents=failed`,
+    );
+    const retry = region(page, 'Dokumenty').getByRole('button', {
+      name: `Ponów: Faktura bez numeru do zamówienia #${order}`,
+    });
+    await hydrated(retry);
+    await retry.click();
+    const confirm = page.getByRole('dialog', { name: 'Ponowić: Faktura bez numeru?' });
+    await expect(confirm).toHaveAccessibleDescription(
+      /Sprawdź w inFakt, czy dokument nie został już wystawiony/,
+    );
+    const checked = confirm.getByRole('checkbox', {
+      name: 'Sprawdzono w inFakt: tego dokumentu tam nie ma',
+    });
+    await confirm.getByRole('button', { name: 'Ponów', exact: true }).click();
+    await expect(checked).toHaveAccessibleDescription(
+      'Potwierdź, że dokumentu nie ma w programie do faktur.',
+    );
+    await expect(checked).toBeFocused();
+    await expectAccessible(page, 'retry confirmation dialog');
+    // Cancelled: the focus goes back to the row's "Ponów"; nothing was sent.
+    await confirm.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(retry).toBeFocused();
+    await retry.click();
+    await expect(checked).not.toBeChecked();
+    await checked.click();
+    await confirm.getByRole('button', { name: 'Ponów', exact: true }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(
+      page.getByText('Ponowiono. Status zmieni się, gdy program do faktur odpowie.'),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dokumenty', exact: true })).toBeFocused();
+    await expectDocuments(page, buyer.email, async (rows) => {
+      await expect(rows).toContainText('Wystawiona', { timeout: 1_000 });
+    });
+    const issued = (await (await request.get(`${INFAKT}/test/documents`)).json()) as Record<
+      string,
+      unknown
+    >[];
+    expect(issued.filter((document) => document.client_company_name === company)).toHaveLength(1);
+  } finally {
+    // Fakturownia again for the specs after this one.
+    await connectFakturownia(page);
   }
 });
 

@@ -3,7 +3,8 @@
 // a small HTTP server that the app and the worker reach through FAKTUROWNIA_API_URL, INFAKT_API_URL or WFIRMA_API_URL
 // (accepted on this machine only). Playwright starts them (playwright.config.ts) and waits for /health. They accept the
 // fakes' test keys (FAKE_CONNECTIONS) and never see a real one. The e2e-only paths under /test/ stand in for what a
-// spec cannot do through the app: read what the service issued, and make it refuse new documents for a while.
+// spec cannot do through the app: read what the service issued, make it refuse new documents for a while, and leave
+// the next creation in doubt (a 502 that may have come after the service handled it).
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
   FAKE_CONNECTIONS,
@@ -54,6 +55,8 @@ const fake = service.create();
 const origin = `http://localhost:${service.port}`;
 /** While on, new documents are refused as the service refuses them (`POST /test/reject`). */
 let rejecting = false;
+/** The next creation is answered 502 and creates nothing (`POST /test/ambiguous`): the app cannot tell. */
+let ambiguousNext = false;
 
 /** What the service issued so far, for the specs: its invoices (and inFakt's corrections). */
 function issued(): unknown[] {
@@ -79,7 +82,15 @@ async function answer(request: IncomingMessage): Promise<Response> {
     rejecting = (JSON.parse(body.toString('utf8') || '{}') as { on?: unknown }).on === true;
     return json({ rejecting });
   }
+  if (url.pathname === '/test/ambiguous' && method === 'POST') {
+    ambiguousNext = true;
+    return json({ ambiguousNext });
+  }
   if (rejecting && service.creates(method, url.pathname)) return service.refusal();
+  if (ambiguousNext && service.creates(method, url.pathname)) {
+    ambiguousNext = false;
+    return json({ error: 'Bad Gateway (e2e)' }, 502);
+  }
   const headers = new Headers();
   for (const [header, value] of Object.entries(request.headers)) {
     if (typeof value === 'string') headers.set(header, value);

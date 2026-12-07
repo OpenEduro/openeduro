@@ -500,12 +500,15 @@ test('an unregistered seller issues bills: no company at checkout, "Chcę rachun
   );
   await expect(table.getByRole('row').filter({ hasText: day })).toContainText(/497,00\szł/);
   await expectAccessible(page, 'settings of an unregistered seller');
+  // Saved without leaving the page; every cell quoted, as in the CSV of paid orders.
+  await hydrated(record.getByRole('button', { name: 'Pobierz CSV' }));
   const downloading = page.waitForEvent('download');
-  await record.getByRole('link', { name: 'Pobierz CSV' }).click();
+  await record.getByRole('button', { name: 'Pobierz CSV' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe(`sales-record-${year}-${quarter}.csv`);
   const csv = await readFile((await download.path()) ?? '', 'utf8');
-  expect(csv).toContain(`PLN,${today},497.00,497.00`);
+  expect(csv).toContain(`"PLN","${today}","497.00","497.00"`);
+  await expect(record.getByRole('status')).toHaveText('Pobieranie rozpoczęte.');
   await buyer.context().close();
 });
 
