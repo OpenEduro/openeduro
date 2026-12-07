@@ -43,6 +43,12 @@ export {
 export { signStripePayload, verifyStripeSignature } from './signature';
 export { createStripeGateway, stripeGatewayFromEnv } from './stripe-client';
 export {
+  receiveConnectWebhook,
+  receiveKeysWebhook,
+  type StripeDelivery,
+  type StripeWebhookResult,
+} from './stripe-webhooks';
+export {
   confirmCheckout,
   handleStripeEvent,
   receiveStripeEvent,

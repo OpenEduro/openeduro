@@ -126,6 +126,20 @@ describe('payment accounts (PLAN 3, ADR 0030)', () => {
     expect(await inTenant(tenant, (ctx) => webhookSecret(ctx, deps))).toBe(KEYS.webhookSecret);
   });
 
+  it('keeps a platform linked through Connect on its account: own keys would leave its orders behind', async () => {
+    const tenant = randomUUID();
+    stripe.setAccount('acct_own');
+    stripe.keys.set(KEYS.secretKey, 'acct_own');
+    await inTenant(tenant, (ctx) => connectStripe(ctx, deps, { email: null, ...urls }));
+
+    await expect(inTenant(tenant, (ctx) => saveStripeKeys(ctx, deps, KEYS))).rejects.toMatchObject({
+      code: 'not-ready',
+    });
+    expect(await inTenant(tenant, (ctx) => paymentSettings(ctx))).toMatchObject({
+      mode: 'connect',
+    });
+  });
+
   it('has no scope or webhook secret without an account', async () => {
     const tenant = randomUUID();
     expect(await inTenant(tenant, (ctx) => stripeScope(ctx, deps))).toBeNull();

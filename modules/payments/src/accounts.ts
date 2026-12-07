@@ -180,12 +180,17 @@ export async function saveStripeKeys(
   const keys = KEYS_SCHEMA.safeParse(input);
   if (!keys.success) throw new PaymentError('invalid-keys');
   const { secretKey, publishableKey, webhookSecret: secret } = keys.data;
+  const existing = await accountRow(context);
+  // A linked Connect account stays: its orders are refunded and followed on it.
+  if (existing?.mode === 'connect' && existing.stripeAccountId) {
+    throw new PaymentError('not-ready');
+  }
   const account = await asked(
     () => deps.gateway.retrieveAccount({ mode: 'keys', secretKey }),
     new PaymentError('invalid-keys'),
   );
   const { tenantId } = context;
-  const row = (await accountRow(context)) ?? newRow(context, 'keys');
+  const row = existing ?? newRow(context, 'keys');
   row.mode = 'keys';
   row.stripeAccountId = account.id;
   row.publishableKey = publishableKey;
