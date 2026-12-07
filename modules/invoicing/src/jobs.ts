@@ -5,6 +5,7 @@ import { CORRECTION_CONTENT, INVOICE_CONTENT, VAT } from './content';
 import { InvoicingDocument } from './entity';
 import { InvoicingError } from './errors';
 import { documentQueued } from './events';
+import { lockOrder } from './locks';
 import {
   ProviderError,
   bindClient,
@@ -29,7 +30,7 @@ import { oneOf } from './values';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
 
-/** Tries to create a document (or to wait for the invoice a correction corrects), then it fails. */
+/** Tries to create a document, then it fails. A correction waiting for its invoice uses none. */
 export const ISSUE_ATTEMPTS_MAX = 5;
 /** Polls of an accepted task (inFakt), about an hour in all, then it fails with `timeout`. */
 export const POLLS_MAX = 20;
@@ -212,9 +213,53 @@ async function clientFor(
   return bindClient(deps.clients, credentials);
 }
 
-/** The document's row, locked until the transaction ends, as committed by now. */
-const lockDocument = ({ em }: TenantContext, id: string) =>
-  em.findOne(InvoicingDocument, { id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+/** The document's row, locked with its order until the transaction ends, as committed by now. */
+async function lockDocument(context: TenantContext, id: string): Promise<DocumentRow | null> {
+  const found = await context.em.findOne(InvoicingDocument, { id });
+  if (!found) return null;
+  await lockOrder(context, found.orderId);
+  return context.em.findOne(
+    InvoicingDocument,
+    { id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+}
+
+/** The documents after this one in its order: the corrections that follow it. */
+const laterDocuments = ({ em }: TenantContext, document: DocumentRow) =>
+  em.find(
+    InvoicingDocument,
+    { orderId: document.orderId, sequence: { $gt: document.sequence } },
+    { orderBy: { sequence: 'asc' } },
+  );
+
+/**
+ * What follows a document that was just issued or failed: once issued, the corrections after it are queued (those
+ * that failed because it was not issued go back to pending); once failed, those waiting for it fail too
+ * (`previous-not-issued`), to follow it again once it is retried and issued.
+ */
+async function settleLater(
+  context: TenantContext,
+  events: EventBus,
+  document: DocumentRow,
+  before: string,
+): Promise<void> {
+  if (document.status === before) return;
+  const later = await laterDocuments(context, document);
+  if (document.status === 'failed') {
+    for (const each of later) if (each.status === 'pending') fail(each, 'previous-not-issued');
+    return;
+  }
+  if (document.status !== 'issued') return;
+  for (const each of later) {
+    if (each.status === 'failed' && each.errorCode === 'previous-not-issued') {
+      each.status = 'pending';
+      each.errorCode = null;
+      each.attempts = 0;
+    }
+    if (each.status === 'pending') await next(context, events, each);
+  }
+}
 
 /** Creates the document at the service, or polls its task: claimed with its try counted. */
 async function claimIssue(
@@ -242,12 +287,10 @@ async function claimIssue(
     fail(document, call.error);
     return null;
   }
+  // A correction whose invoice is in progress waits, with no try counted and no job: the invoice's step that issues
+  // or fails it queues or fails the correction (settleLater).
+  if (call === 'waiting') return null;
   document.attempts += 1;
-  if (call === 'waiting') {
-    if (document.attempts >= ISSUE_ATTEMPTS_MAX) fail(document, 'previous-not-issued');
-    else await next(context, events, document, issueDelay(document.attempts));
-    return null;
-  }
   return { at, client, call };
 }
 
@@ -303,7 +346,20 @@ async function claimStep(
   documentId: string,
 ): Promise<Claim | null> {
   const document = await lockDocument(context, documentId);
-  if (!document || document.status === 'failed') return null;
+  if (!document) return null;
+  const before = document.status;
+  const claim = await claimOf(context, deps, events, document);
+  await settleLater(context, events, document, before);
+  return claim;
+}
+
+async function claimOf(
+  context: TenantContext,
+  deps: InvoicingDeps,
+  events: EventBus,
+  document: DocumentRow,
+): Promise<Claim | null> {
+  if (document.status === 'failed') return null;
   if (document.inFlightAt) {
     const age = Date.now() - document.inFlightAt.getTime();
     if (age < IN_FLIGHT_STALE_MS) {
@@ -423,6 +479,18 @@ async function recordStep(
 ): Promise<void> {
   const document = await lockDocument(context, documentId);
   if (!document) return;
+  const before = document.status;
+  await recordOutcome(context, events, document, claim, outcome);
+  await settleLater(context, events, document, before);
+}
+
+async function recordOutcome(
+  context: TenantContext,
+  events: EventBus,
+  document: DocumentRow,
+  claim: Claim,
+  outcome: Outcome,
+): Promise<void> {
   const ours = document.inFlightAt?.getTime() === claim.at.getTime();
   if (ours) document.inFlightAt = null;
   if (claim.call.step === 'email') {

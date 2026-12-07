@@ -10,6 +10,7 @@ import {
 } from './content';
 import { InvoicingConnection, InvoicingDocument } from './entity';
 import { documentQueued } from './events';
+import { lockOrder } from './locks';
 import type { DocumentBuyer } from './provider';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
@@ -63,13 +64,6 @@ export type QueueResult =
   { status: 'queued'; documentId: string } | { status: 'skipped'; reason: SkipReason };
 
 const skipped = (reason: SkipReason): QueueResult => ({ status: 'skipped', reason });
-
-/** One order's documents are queued one at a time: an invoice's job and a refund's job never interleave. */
-async function lockOrder({ em, tenantId }: TenantContext, orderId: string): Promise<void> {
-  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
-    `invoicing-order:${tenantId}:${orderId}`,
-  ]);
-}
 
 function buyerOf(billing: BuyerBilling, email: string): DocumentBuyer | null {
   if (billing.kind === 'person' && !billing.wantsInvoice) return null;
