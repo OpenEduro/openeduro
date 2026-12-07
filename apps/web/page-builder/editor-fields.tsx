@@ -3,8 +3,9 @@
 import { Input } from '@openeduro/ui';
 import { createUsePuck } from '@puckeditor/core';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo } from 'react';
+import { createContext, useContext, useId, useMemo } from 'react';
 import { headingOutline } from '@openeduro/page-document/outline';
+import type { BuilderVariant } from './blocks';
 
 const usePuck = createUsePuck();
 
@@ -53,16 +54,26 @@ export function AreaLabelField({
   );
 }
 
+/** What the editor edits: a page, or a lesson's content (ADR 0031), whose h1 is the lesson's title. */
+export const BuilderVariantContext = createContext<BuilderVariant>('page');
+
 /**
  * The page's headings in order, with what search engines and screen readers would miss (PLAN 1.10 B2): shown for the
- * page and for a selected heading, as the level of a heading is chosen there.
+ * page and for a selected heading, as the level of a heading is chosen there. A lesson's content has no h1 of its own:
+ * the lesson's title is it, so its missing h1 is no warning.
  */
 export function HeadingOutlinePanel() {
   const t = useTranslations('web.builder');
   const titleId = useId();
+  const variant = useContext(BuilderVariantContext);
   const data = usePuck((puck) => puck.appState.data);
   const selectedType = usePuck((puck) => puck.selectedItem?.type);
-  const { headings, warnings } = useMemo(() => headingOutline(data), [data]);
+  const { headings, warnings } = useMemo(() => {
+    const outline = headingOutline(data);
+    return variant === 'lesson'
+      ? { ...outline, warnings: outline.warnings.filter((warning) => warning.kind !== 'noH1') }
+      : outline;
+  }, [data, variant]);
   if (selectedType !== undefined && selectedType !== 'Heading') return null;
   const textOf = (id: string) => headings.find((heading) => heading.id === id)?.text ?? '';
   return (

@@ -16,10 +16,11 @@ import {
 import { createPortal } from 'react-dom';
 import { compilePageCss } from '@openeduro/page-document/styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '@openeduro/page-document/styles/devices';
-import type { BuilderData, PageMetadata } from './blocks';
+import type { BuilderData, BuilderVariant, PageMetadata } from './blocks';
 import { editorConfig } from './editor-config';
 import { BlockActionBar, InsertableDrawerItem } from './block-actions';
 import { EditorAccessibility } from './editor-a11y';
+import { BuilderVariantContext } from './editor-fields';
 import { PageImagesContext, type PageImages } from './image-field';
 import { PanelFields } from './panel-tabs';
 import { useLivePatch } from './styles/live-styles';
@@ -134,6 +135,7 @@ export function BuilderEditor({
   onChange,
   metadata,
   images = null,
+  variant = 'page',
 }: {
   data: BuilderData;
   /** The top bar's title: the page's name (the sandbox's own title by default). */
@@ -148,9 +150,11 @@ export function BuilderEditor({
   metadata?: PageMetadata;
   /** How images are uploaded; without it image fields say they are not available. */
   images?: PageImages | null;
+  /** A page (the default) or a lesson's content (ADR 0031): its settings, heading levels and blocks. */
+  variant?: BuilderVariant;
 }) {
   const t = useTranslations('web.builder');
-  const config = useMemo(() => editorConfig((key) => t(key)), [t]);
+  const config = useMemo(() => editorConfig((key) => t(key), variant), [t, variant]);
   const viewports = useMemo(
     () =>
       DEVICES.map((device) => ({
@@ -164,7 +168,7 @@ export function BuilderEditor({
   // Raw templates (our own messages, all strings): Puck fills in its placeholders such as {label} itself.
   const dictionary = useMemo(() => t.raw('puck') as Record<string, string>, [t]);
   useLightEditor();
-  return (
+  const editor = (
     <PanelStateProvider>
       <PageImagesContext.Provider value={images}>
         <HeaderActionsContext.Provider value={actions ?? null}>
@@ -193,4 +197,5 @@ export function BuilderEditor({
       </PageImagesContext.Provider>
     </PanelStateProvider>
   );
+  return <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>;
 }

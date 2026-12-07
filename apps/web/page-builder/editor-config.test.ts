@@ -16,7 +16,7 @@ const t = (key: string) => key;
 const levelOptions = (variant?: 'page' | 'lesson') => {
   const config = variant ? editorConfig(t, variant) : editorConfig(t);
   const level = config.components.Heading.fields?.level;
-  return level && 'options' in level ? level.options.map((option) => option.value) : [];
+  return level?.type === 'select' ? level.options.map((option) => option.value) : [];
 };
 const offered = (variant: 'page' | 'lesson') => {
   const config = editorConfig(t, variant);
@@ -31,7 +31,7 @@ const offered = (variant: 'page' | 'lesson') => {
 describe('editorConfig, page variant (the default)', () => {
   it('keeps the page’s settings, every heading level and every block', () => {
     const config = editorConfig(t);
-    expect(Object.keys(config.root.fields ?? {})).toEqual([
+    expect(Object.keys(config.root?.fields ?? {})).toEqual([
       'title',
       'description',
       'classes',
@@ -49,7 +49,7 @@ describe('editorConfig, lesson variant', () => {
   const config = editorConfig(t, 'lesson');
 
   it('keeps only a lesson’s settings: its classes and CSS', () => {
-    expect(Object.keys(config.root.fields ?? {})).toEqual([...LESSON_ROOT_FIELDS]);
+    expect(Object.keys(config.root?.fields ?? {})).toEqual([...LESSON_ROOT_FIELDS]);
   });
 
   it('offers headings from h2, a new one at h2', () => {

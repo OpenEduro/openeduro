@@ -1,3 +1,4 @@
+import { LESSON_BLOCK_TYPES } from '@openeduro/courses/rules';
 import type { Config, Data, DefaultComponentProps, Fields, Slot } from '@puckeditor/core';
 import { Fragment, isValidElement, type ReactNode } from 'react';
 import { ICONS, iconName } from './icons';
@@ -122,6 +123,26 @@ interface Components {
 export type BuilderConfig = Config<Components, RootProps>;
 export type BlockType = keyof Components;
 
+/**
+ * What the builder edits and renders (ADR 0031): a page of the platform (the default), or a lesson's content, shown
+ * inside the student area under the lesson's title, with only the blocks lessons allow.
+ */
+export type BuilderVariant = 'page' | 'lesson';
+
+/** The blocks of a variant: every block for a page; for a lesson, only those `LESSON_BLOCK_TYPES` allows. */
+export function variantBlocks<C extends Record<BlockType, unknown>>(
+  components: C,
+  variant: BuilderVariant,
+): C {
+  if (variant === 'page') return components;
+  const allowed: readonly string[] = LESSON_BLOCK_TYPES;
+  // Puck's type wants every block; a lesson's config lacks those lessons do not allow, and Puck renders nothing for
+  // a block it does not know.
+  return Object.fromEntries(
+    Object.entries(components).filter(([type]) => allowed.includes(type)),
+  ) as C;
+}
+
 const px = (value: number) => ({ value, unit: 'px' as const });
 
 /**
@@ -214,12 +235,18 @@ export function imageRef(value: unknown): ImageRef | null {
 /** An image's address under the page's media base. */
 export const imageSrc = (mediaBase: string, image: ImageRef) => `${mediaBase}/${image.fileId}`;
 
-const mediaBaseOf = (metadata: unknown): string | undefined => {
+/** Where each variant's images are served: a page's under `/media/<tenant>`, a lesson's under `/learn/media/<lesson>`. */
+const MEDIA_BASES: Record<BuilderVariant, RegExp> = {
+  page: /^\/media\/[0-9a-f-]{36}$/,
+  lesson: /^\/learn\/media\/[0-9a-f-]{36}$/,
+};
+
+const mediaBaseOf = (metadata: unknown, variant: BuilderVariant): string | undefined => {
   const base =
     typeof metadata === 'object' && metadata !== null
       ? (metadata as PageMetadata).mediaBase
       : undefined;
-  return typeof base === 'string' && /^\/media\/[0-9a-f-]{36}$/.test(base) ? base : undefined;
+  return typeof base === 'string' && MEDIA_BASES[variant].test(base) ? base : undefined;
 };
 
 /** A name for screen readers, or none. */
@@ -310,11 +337,23 @@ export function TableBlock({
  * Each block's element carries `data-oe-id`, which the compiled stylesheet targets; `oe-*` classes give the base look
  * (`builder.css`). Text is text, rich text goes through its allowlist, links are checked, tags and icons come from
  * fixed lists. Styles may hide a block per device (with a warning in the editor), never change its content.
+ *
+ * A lesson's content (`variant` `lesson`, ADR 0031) sits inside the student area, which has its own `<main>` and the
+ * lesson's title as the h1: its root is a plain container, a stored h1 shows as an h2, its images come from
+ * `/learn/media/<lesson>`, and it knows only the blocks lessons allow.
  */
-export function renderConfig(): BuilderConfig {
-  return {
-    // The page is the document's main content (a landmark for screen readers and search engines).
-    root: { render: ({ children }) => <main className="oe-page">{children}</main> },
+export function renderConfig(variant: BuilderVariant = 'page'): BuilderConfig {
+  const lesson = variant === 'lesson';
+  const config: BuilderConfig = {
+    // A page is the document's main content (a landmark for screen readers and search engines).
+    root: {
+      render: ({ children }) =>
+        lesson ? (
+          <div className="oe-page">{children}</div>
+        ) : (
+          <main className="oe-page">{children}</main>
+        ),
+    },
     components: {
       Container: {
         fields: slotsOnly<ContainerProps>({ items: { type: 'slot' } }),
@@ -329,7 +368,8 @@ export function renderConfig(): BuilderConfig {
       },
       Heading: {
         render: ({ id, text, level, classes }) => {
-          const Tag = headingLevel(level);
+          const stored = headingLevel(level);
+          const Tag = lesson && stored === 'h1' ? 'h2' : stored;
           return (
             <Tag className={withClasses('oe-heading', classes)} data-oe-id={id}>
               {inlineTextNode(text)}
@@ -415,7 +455,7 @@ export function renderConfig(): BuilderConfig {
       Image: {
         render: ({ id, image, alt, decorative, classes, puck }) => {
           const ref = imageRef(image);
-          const base = mediaBaseOf(puck.metadata);
+          const base = mediaBaseOf(puck.metadata, variant);
           if (!ref || !base) {
             return puck.isEditing ? (
               <span className="oe-image oe-image-missing" data-oe-id={id} />
@@ -465,4 +505,5 @@ export function renderConfig(): BuilderConfig {
       },
     },
   };
+  return { ...config, components: variantBlocks(config.components, variant) };
 }

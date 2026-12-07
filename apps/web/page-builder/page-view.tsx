@@ -2,22 +2,25 @@ import { pageMetadata } from '@openeduro/page-document/content';
 import type { PageDocument } from '@openeduro/page-document/document';
 import { styleSheetKey } from '@openeduro/page-document/styles/compile';
 import { Render } from '@puckeditor/core/rsc';
-import { renderConfig, type BuilderData } from './blocks';
+import { renderConfig, type BuilderData, type BuilderVariant } from './blocks';
 
 /**
  * A stored page as visitors get it (PLAN 4, ADR 0019, 0020 and 0027): plain HTML from the blocks' render (no editor
  * code) and the page's compiled stylesheet, which React puts in the document's head. The preview of a draft and the
- * public page both render through here.
+ * public page both render through here, and so does a lesson's content in the student area (ADR 0031).
  */
 export function PageView({
   document,
   css,
   mediaBase,
+  variant = 'page',
 }: {
   document: PageDocument;
   css: string;
-  /** Where the platform's page images are served (`/media/<tenant>`). */
+  /** Where the images are served: a page's under `/media/<tenant>`, a lesson's under `/learn/media/<lesson>`. */
   mediaBase: string;
+  /** A page (the default) or a lesson's content inside the student area. */
+  variant?: BuilderVariant;
 }) {
   return (
     <>
@@ -28,7 +31,7 @@ export function PageView({
         </style>
       ) : null}
       <Render
-        config={renderConfig()}
+        config={renderConfig(variant)}
         data={document as unknown as BuilderData}
         metadata={{ mediaBase }}
       />
