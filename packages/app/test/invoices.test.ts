@@ -51,6 +51,7 @@ import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { saleItems } from '../src/catalog';
 import { invoiceIssuingModule } from '../src/invoices';
+import { paidOrdersCsv, salesRecord, startOfLocalDay } from '../src/sales-records';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // PLAN 3 invoicing (ADR 0033): a paid order's invoice and a refund's correction, composed from payments, the
@@ -161,11 +162,16 @@ async function deliver(tenantId: string, type: string, objectId: string): Promis
 }
 
 /** Buys the course with this billing data at checkout and pays; the paid order's id and payment. */
-async function buy(tenantId: string, courseId: string, billing: BillingInput | null = COMPANY) {
+async function buy(
+  tenantId: string,
+  courseId: string,
+  billing: BillingInput | null = COMPANY,
+  buyer = BUYER,
+) {
   const started = await inTenant(tenantId, async (ctx) => {
     const checkout = await startCheckout(ctx, payments, {
       items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
-      buyer: { userId: randomUUID(), ...BUYER },
+      buyer: { userId: randomUUID(), ...buyer },
       installments: 1,
       returnUrl: RETURN,
     });
@@ -276,5 +282,151 @@ describe('invoices from orders (PLAN 3 invoicing, ADR 0033)', () => {
       await runJob(tenantId, 'invoice-issuing', event.name, { orderId: randomUUID() });
     }
     expect(emitted).toEqual([]);
+  });
+});
+
+/** Sets when an order was paid (the tests' clock). */
+const paidAt = (tenantId: string, orderId: string, at: string) =>
+  inTenant(tenantId, async ({ em }) => {
+    const order = await em.findOneOrFail(PaymentOrder, { id: orderId });
+    order.paidAt = new Date(at);
+    await em.flush();
+  });
+
+describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 0033)', () => {
+  it('finds midnight of a day in the platform’s time zone, summer and winter', () => {
+    expect(startOfLocalDay('2027-01-01', 'Europe/Warsaw').toISOString()).toBe(
+      '2026-12-31T23:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-07-01', 'Europe/Warsaw').toISOString()).toBe(
+      '2026-06-30T22:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-03-29', 'Europe/Warsaw').toISOString()).toBe(
+      '2026-03-28T23:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-10-25', 'Europe/Warsaw').toISOString()).toBe(
+      '2026-10-24T22:00:00.000Z',
+    );
+    expect(startOfLocalDay('2026-10-01', 'UTC').toISOString()).toBe('2026-10-01T00:00:00.000Z');
+  });
+
+  it('records each day’s sales of a quarter, less their refunds, with the running total', async () => {
+    const { tenantId, courseId } = await invoicingPlatform({ connect: false });
+    const euroCourse = await inTenant(tenantId, async (ctx) => {
+      const id = await createCourse(ctx, usage, {
+        title: 'Confidence',
+        slug: 'confidence',
+        language: 'en',
+        start: 'empty',
+      });
+      const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+      await addLesson(ctx, moduleId, { title: 'Welcome', kind: 'video' });
+      await publishCourse(ctx, id);
+      await setCoursePrice(ctx, id, { sale: 'on', amount: 20_000, currency: 'EUR' });
+      return id;
+    });
+    // Just after midnight on 1 October in Warsaw: the quarter's first day.
+    const first = await buy(tenantId, courseId);
+    await paidAt(tenantId, first.orderId, '2026-09-30T22:30:00Z');
+    const refunded = await buy(tenantId, courseId);
+    await paidAt(tenantId, refunded.orderId, '2026-11-15T10:00:00Z');
+    const charge = stripe.refundCharge(refunded.paymentIntentId, 7_000);
+    await deliver(tenantId, 'charge.refunded', charge.id);
+    const sameDay = await buy(tenantId, courseId);
+    await paidAt(tenantId, sameDay.orderId, '2026-11-15T20:00:00Z');
+    // New Year's Day in Warsaw: the next quarter.
+    const nextQuarter = await buy(tenantId, courseId);
+    await paidAt(tenantId, nextQuarter.orderId, '2026-12-31T23:30:00Z');
+    const euro = await buy(tenantId, euroCourse);
+    await paidAt(tenantId, euro.orderId, '2026-12-01T10:00:00Z');
+    await buy(tenantId, courseId).then(() => undefined); // paid now, in another quarter
+
+    expect(await inTenant(tenantId, (ctx) => salesRecord(ctx, { year: 2026, quarter: 4 }))).toEqual(
+      {
+        year: 2026,
+        quarter: 4,
+        timeZone: 'Europe/Warsaw',
+        currencies: [
+          {
+            currency: 'EUR',
+            days: [{ date: '2026-12-01', amount: 20_000, total: 20_000 }],
+            total: 20_000,
+          },
+          {
+            currency: 'PLN',
+            days: [
+              { date: '2026-10-01', amount: 49_700, total: 49_700 },
+              { date: '2026-11-15', amount: 92_400, total: 142_100 },
+            ],
+            total: 142_100,
+          },
+        ],
+      },
+    );
+    expect(
+      (await inTenant(tenantId, (ctx) => salesRecord(ctx, { year: 2027, quarter: 1 }))).currencies,
+    ).toEqual([
+      {
+        currency: 'PLN',
+        days: [{ date: '2027-01-01', amount: 49_700, total: 49_700 }],
+        total: 49_700,
+      },
+    ]);
+    await expect(
+      inTenant(tenantId, (ctx) => salesRecord(ctx, { year: 2026, quarter: 5 })),
+    ).rejects.toThrow();
+  });
+
+  it('exports the paid orders of a period as CSV, with billing data and documents, safe for spreadsheets', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const company = await buy(tenantId, courseId);
+    await paidAt(tenantId, company.orderId, '2026-11-15T10:00:00Z');
+    await runEmitted(tenantId);
+    const person = await buy(
+      tenantId,
+      courseId,
+      { kind: 'person', wantsInvoice: false },
+      { email: 'ola@example.com', name: '=HYPERLINK("http://x")' },
+    );
+    await paidAt(tenantId, person.orderId, '2026-11-16T10:00:00Z');
+    await runEmitted(tenantId);
+    const outside = await buy(tenantId, courseId, null);
+    await paidAt(tenantId, outside.orderId, '2026-12-01T10:00:00Z');
+
+    const headers = {
+      orderNumber: 'Nr',
+      paidDate: 'Data',
+      buyerName: 'Kupujący',
+      buyerEmail: 'E-mail',
+      buyerKind: 'Rodzaj',
+      companyName: 'Firma',
+      taxId: 'NIP',
+      address: 'Adres',
+      items: 'Pozycje',
+      total: 'Kwota',
+      refunded: 'Zwrot',
+      currency: 'Waluta',
+      documentNumber: 'Dokument',
+      documentStatus: 'Status',
+    };
+    const csv = await inTenant(tenantId, (ctx) =>
+      paidOrdersCsv(ctx, { from: '2026-11-01', to: '2026-11-30' }, { headers }),
+    );
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.slice(1).split('\r\n')).toEqual([
+      '"Nr","Data","Kupujący","E-mail","Rodzaj","Firma","NIP","Adres","Pozycje","Kwota","Zwrot","Waluta","Dokument","Status"',
+      '"1","2026-11-15","Marta Nowak","marta@example.com","company","Firma Szkoleniowa Sp. z o.o.","5260001246","Prosta 1, 00-001 Warszawa","Pewność siebie","497.00","0.00","PLN","1/12/2026","issued"',
+      '"2","2026-11-16","\'=HYPERLINK(""http://x"")","ola@example.com","person","","","","Pewność siebie","497.00","0.00","PLN","",""',
+      '',
+    ]);
+    const semicolons = await inTenant(tenantId, (ctx) =>
+      paidOrdersCsv(ctx, { from: '2026-11-15', to: '2026-11-15' }, { headers, delimiter: ';' }),
+    );
+    expect(semicolons.split('\r\n')[1]?.startsWith('"1";"2026-11-15";')).toBe(true);
+    await expect(
+      inTenant(tenantId, (ctx) =>
+        paidOrdersCsv(ctx, { from: '2026-11-30', to: '2026-11-01' }, { headers }),
+      ),
+    ).rejects.toThrow();
   });
 });
