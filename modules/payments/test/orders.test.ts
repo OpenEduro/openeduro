@@ -11,6 +11,7 @@ import {
   PaymentOrderItem,
   cancelPlatformSubscriptions,
   checkoutOrder,
+  exportOrders,
   confirmCheckout,
   connectStripe,
   getOrder,
@@ -243,14 +244,34 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     ];
     expect(await paidAt(refs)).toEqual(expect.any(Date));
     expect(await paidAt([{ kind: 'course', refId: course.refId }])).toBeNull();
-    expect(
-      await inTenant(tenant, (ctx) => paidAtFor(ctx, 'someone-else', refs)),
-    ).toBeNull();
+    expect(await inTenant(tenant, (ctx) => paidAtFor(ctx, 'someone-else', refs))).toBeNull();
 
     await inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId));
     const [charge] = [...stripe.charges.values()];
     await deliver(tenant, 'charge.refunded', charge?.id ?? '');
     expect(await paidAt(refs)).toBeNull();
+  });
+
+  it('exports the platform’s orders with their items and payments, and nothing of another platform (ADR 0015)', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const started = await checkout(tenant, '', 1, [course]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+
+    expect(await inTenant(tenant, exportOrders)).toEqual([
+      expect.objectContaining({
+        id: started.orderId,
+        number: 1,
+        status: 'paid',
+        currency: 'PLN',
+        total: 49_700,
+        buyer: BUYER,
+        items: [{ kind: 'course', refId: course.refId, title: 'Pewność siebie', amount: 49_700 }],
+        charges: [expect.objectContaining({ amount: 49_700, refunded: 0 })],
+      }),
+    ]);
+    expect(await inTenant(randomUUID(), exportOrders)).toEqual([]);
   });
 
   it('says which items of an order are paid for, and counts each item’s sales', async () => {

@@ -362,6 +362,31 @@ export async function salesCounts(
   return refs.map(({ kind, refId }) => orders.get(`${kind}:${refId}`)?.size ?? 0);
 }
 
+/** An order in the platform's data export (ADR 0015): the order, its items and Stripe's payments for it. */
+export interface ExportedOrder extends OrderDetail {
+  charges: { paymentIntentId: string; amount: number; refunded: number }[];
+}
+
+/** Every order of the platform, by number, for the data export. */
+export async function exportOrders(context: TenantContext): Promise<ExportedOrder[]> {
+  const { em } = context;
+  const orders = await em.find(PaymentOrder, {}, { orderBy: { number: 'asc' } });
+  const exported: ExportedOrder[] = [];
+  // One read after another: they share the transaction's connection.
+  for (const order of orders) {
+    const charges = await em.find(PaymentCharge, { order: order.id }, { orderBy: { id: 'asc' } });
+    exported.push({
+      ...(await orderDetail(context, order)),
+      charges: charges.map(({ paymentIntentId, amount, refunded }) => ({
+        paymentIntentId,
+        amount,
+        refunded,
+      })),
+    });
+  }
+  return exported;
+}
+
 /** Orders whose payments can be refunded: paid, refunded in part, or an installment plan given up. */
 const REFUNDABLE: OrderStatus[] = ['paid', 'partially-refunded', 'canceled'];
 

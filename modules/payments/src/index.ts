@@ -30,6 +30,8 @@ export {
 export {
   cancelPlatformSubscriptions,
   checkoutOrder,
+  exportOrders,
+  type ExportedOrder,
   getOrder,
   limitOrderInstallments,
   paidAtFor,

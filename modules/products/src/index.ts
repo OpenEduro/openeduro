@@ -23,6 +23,7 @@ export {
   renameProductFile,
   setBundleItems,
 } from './content';
+export { exportProducts, type ExportedProduct } from './export';
 export { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
 export { ProductError, type ProductErrorCode } from './errors';
 export { productAccessGranted } from './events';

@@ -220,11 +220,15 @@ describe("a bundle's items (mockup ProductEditor)", () => {
     const containing = (kind: 'course' | 'product', refId: string) =>
       inTenant(anna, (ctx) => bundlesContaining(ctx, { kind, refId }));
 
-    expect((await containing('course', ids.courseId)).sort()).toEqual([ids.first, ids.second].sort());
+    expect((await containing('course', ids.courseId)).sort()).toEqual(
+      [ids.first, ids.second].sort(),
+    );
     expect(await containing('product', ids.ebook)).toEqual([ids.first]);
     expect(await containing('product', randomUUID())).toEqual([]);
     expect(
-      await inTenant(randomUUID(), (ctx) => bundlesContaining(ctx, { kind: 'course', refId: ids.courseId })),
+      await inTenant(randomUUID(), (ctx) =>
+        bundlesContaining(ctx, { kind: 'course', refId: ids.courseId }),
+      ),
     ).toEqual([]);
   });
 
