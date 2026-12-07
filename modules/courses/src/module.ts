@@ -5,6 +5,8 @@ import { Migration20261203221502CourseInit } from './migrations/Migration2026120
 import { Migration20261204092325LessonMedia } from './migrations/Migration20261204092325LessonMedia';
 import { Migration20261204105533CourseAccess } from './migrations/Migration20261204105533CourseAccess';
 import { Migration20261207080949LessonContent } from './migrations/Migration20261207080949LessonContent';
+import en from './messages/en.json' with { type: 'json' };
+import pl from './messages/pl.json' with { type: 'json' };
 
 /** Courses and their program (PLAN 2.1, ADR 0023). Parents first: a platform's deletion removes children first. */
 export const coursesModule = defineModule({
@@ -19,4 +21,6 @@ export const coursesModule = defineModule({
     { name: 'Migration20261207080949LessonContent', class: Migration20261207080949LessonContent },
   ],
   search: searchCourses,
+  // The refusals of lesson content and publishing (PLAN 2.3c); the course screens' other texts live in `web`.
+  messages: { pl, en },
 });

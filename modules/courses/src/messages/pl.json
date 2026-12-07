@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "conflict": "Lekcja zmieniła się w innym miejscu (np. w innej karcie). Wczytaj ją ponownie.",
+    "invalidDocument": "Tej zmiany nie da się zapisać: treść lekcji ma nieprawidłową budowę (np. za długi tekst albo nagłówek H1, który należy do tytułu lekcji). Cofnij ją albo popraw.",
+    "invalidImage": "Tego obrazu nie da się pokazać w tej lekcji. Wgraj go ponownie.",
+    "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści. Uzupełnij: {lessons}."
+  }
+}

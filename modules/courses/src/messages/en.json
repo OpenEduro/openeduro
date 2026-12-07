@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "conflict": "The lesson changed elsewhere (e.g. in another tab). Load it again.",
+    "invalidDocument": "This change can't be saved: the lesson's content is not valid (e.g. a text that is too long, or an H1 heading, which belongs to the lesson's title). Undo it or fix it.",
+    "invalidImage": "This image can't be shown in this lesson. Upload it again.",
+    "emptyTextLessons": "The course can't be published while text lessons have no content. Fill in: {lessons}."
+  }
+}
