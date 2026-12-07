@@ -31,3 +31,24 @@ export {
   type ProviderResult,
 } from './provider';
 export { WFIRMA_API_URL, createWfirmaClient } from './wfirma';
+export { getOrderBilling, orderBillings, saveOrderBilling, type BuyerBilling } from './billing';
+export {
+  InvoicingBuyer,
+  InvoicingConnection,
+  InvoicingDocument,
+  InvoicingSettings,
+  InvoicingVatRate,
+} from './entity';
+export { InvoicingError, type InvoicingErrorCode } from './errors';
+export { documentQueued } from './events';
+export {
+  addVatRate,
+  connectInvoicing,
+  deleteVatRate,
+  disconnectInvoicing,
+  getInvoicingSettings,
+  saveInvoicingSettings,
+  vatRates,
+  type InvoicingDeps,
+  type InvoicingSettingsView,
+} from './settings';

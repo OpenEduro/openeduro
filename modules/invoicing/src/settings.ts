@@ -1,0 +1,276 @@
+import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
+import type { SecretBox, TenantContext } from '@openeduro/platform';
+import type { z } from 'zod';
+import { InvoicingConnection, InvoicingSettings, InvoicingVatRate } from './entity';
+import { InvoicingError } from './errors';
+import { bindClient, type Credentials, type ProviderClients } from './provider';
+import {
+  BUILT_IN_VAT_RATES,
+  CUSTOM_VAT_RATES_MAX,
+  DEFAULT_VAT_RATE,
+  EXEMPTION_BASES,
+  INVOICING_PROVIDERS,
+  PROVIDER_SECRETS,
+  VAT_PERCENT_SCALE,
+  type ExemptionBasis,
+  type InvoicingProvider,
+  type ProviderSecret,
+  type VatRate,
+} from './rules';
+import {
+  CONNECTION_SCHEMA,
+  INVOICING_SETTINGS_SCHEMA,
+  VAT_RATE_SCHEMA,
+  type ConnectionInput,
+  type InvoicingSettingsInput,
+  type VatRateInput,
+} from './schemas';
+
+/** What the invoicing module needs from the outside: ENCRYPTION_KEY's box and the services' clients. */
+export interface InvoicingDeps {
+  box: SecretBox;
+  clients: ProviderClients;
+}
+
+export interface InvoicingSettingsView {
+  /** The connected service without its keys; null when none is connected. */
+  connection: {
+    provider: InvoicingProvider;
+    /** Fakturownia's account prefix or wFirma's company id; null for inFakt. */
+    account: string | null;
+    sandbox: boolean;
+    verifiedAt: Date;
+  } | null;
+  defaultRate: string;
+  exemptionBasis: ExemptionBasis | null;
+  /** The built-in rates, then the platform's own. */
+  rates: VatRate[];
+}
+
+type ConnectionRow = InferEntity<typeof InvoicingConnection>;
+type ConnectionData = z.output<typeof CONNECTION_SCHEMA>;
+
+/** The sealing context of a connection's keys: bound to its platform and service. */
+const sealContext = (tenantId: string, provider: InvoicingProvider) =>
+  `invoicing-connection:${tenantId}:${provider}`;
+
+const providerOf = (value: string): InvoicingProvider | null =>
+  INVOICING_PROVIDERS.find((provider) => provider === value) ?? null;
+
+/** The secret fields of a service, as strings (empty when absent). */
+function secretsOf(source: object, provider: InvoicingProvider): Record<ProviderSecret, string> {
+  const fields = source as Record<string, unknown>;
+  const pairs = PROVIDER_SECRETS[provider].map((field) => {
+    const value = fields[field];
+    return [field, typeof value === 'string' ? value : ''] as const;
+  });
+  return Object.fromEntries(pairs) as Record<ProviderSecret, string>;
+}
+
+function credentialsOf(
+  provider: InvoicingProvider,
+  { account, sandbox }: { account: string | null; sandbox: boolean },
+  secrets: Record<ProviderSecret, string>,
+): Credentials {
+  switch (provider) {
+    case 'fakturownia':
+      return { provider, prefix: account ?? '', apiToken: secrets.apiToken };
+    case 'infakt':
+      return { provider, apiKey: secrets.apiKey, sandbox };
+    case 'wfirma':
+      return {
+        provider,
+        companyId: account ?? '',
+        accessKey: secrets.accessKey,
+        secretKey: secrets.secretKey,
+        appKey: secrets.appKey,
+      };
+  }
+}
+
+/** What of a connection is not secret: the account shown in the settings, and inFakt's sandbox. */
+function publicPart(data: ConnectionData): { account: string | null; sandbox: boolean } {
+  switch (data.provider) {
+    case 'fakturownia':
+      return { account: data.prefix, sandbox: false };
+    case 'infakt':
+      return { account: null, sandbox: data.sandbox };
+    case 'wfirma':
+      return { account: data.companyId, sandbox: false };
+  }
+}
+
+/**
+ * The platform's service with its keys opened, or null when it has none, or when its keys no longer open (e.g. after
+ * ENCRYPTION_KEY changed): then the creator enters them again, like the video keys (ADR 0025).
+ */
+export async function openConnection(
+  context: TenantContext,
+  { box }: Pick<InvoicingDeps, 'box'>,
+): Promise<Credentials | null> {
+  const row: ConnectionRow | null = await context.em.findOne(InvoicingConnection, {});
+  const provider = row ? providerOf(row.provider) : null;
+  if (!row || !provider) return null;
+  try {
+    const secrets = JSON.parse(
+      box.open(row.credentials, sealContext(context.tenantId, provider)),
+    ) as unknown;
+    if (typeof secrets !== 'object' || secrets === null) return null;
+    return credentialsOf(
+      provider,
+      { account: row.account ?? null, sandbox: row.sandbox },
+      secretsOf(secrets, provider),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Connects the platform's invoicing service (ADR 0033): its keys are checked with the service, then sealed and saved;
+ * keys left empty keep the saved ones of the same service. Owners and admins only (the caller checks).
+ */
+export async function connectInvoicing(
+  context: TenantContext,
+  deps: InvoicingDeps,
+  input: ConnectionInput,
+): Promise<void> {
+  const data = CONNECTION_SCHEMA.parse(input);
+  const saved = await openConnection(context, deps);
+  const given = secretsOf(data, data.provider);
+  const kept = saved?.provider === data.provider ? secretsOf(saved, data.provider) : null;
+  const fields = PROVIDER_SECRETS[data.provider];
+  const secrets = Object.fromEntries(
+    fields.map((field) => [field, given[field] || kept?.[field] || '']),
+  ) as Record<ProviderSecret, string>;
+  const missing = fields.filter((field) => !secrets[field]);
+  if (missing.length > 0) throw new InvoicingError('credentials-required', missing);
+
+  const visible = publicPart(data);
+  const check = await bindClient(
+    deps.clients,
+    credentialsOf(data.provider, visible, secrets),
+  ).verify();
+  if (check !== 'ok') throw new InvoicingError(check);
+
+  const sealed = deps.box.seal(
+    JSON.stringify(secrets),
+    sealContext(context.tenantId, data.provider),
+  );
+  const fieldsToSave = {
+    provider: data.provider,
+    ...visible,
+    credentials: sealed,
+    verifiedAt: new Date(),
+  };
+  const row = await context.em.findOne(InvoicingConnection, {});
+  if (row) Object.assign(row, fieldsToSave);
+  else context.em.create(InvoicingConnection, { tenantId: context.tenantId, ...fieldsToSave });
+  await context.em.flush();
+}
+
+/** Disconnects the service: its keys are deleted. Documents already issued stay at the service. */
+export async function disconnectInvoicing(context: TenantContext): Promise<void> {
+  const row = await context.em.findOne(InvoicingConnection, {});
+  if (!row) return;
+  context.em.remove(row);
+  await context.em.flush();
+}
+
+const rateOfRow = (row: InferEntity<typeof InvoicingVatRate>): VatRate => ({
+  code: row.code,
+  percent: row.percentBasisPoints / VAT_PERCENT_SCALE,
+  builtIn: false,
+});
+
+/** The platform's VAT rates: the built-in ones, then its own in the order they were added. */
+export async function vatRates({ em }: TenantContext): Promise<VatRate[]> {
+  const custom = await em.find(
+    InvoicingVatRate,
+    {},
+    { orderBy: { createdAt: 'asc', code: 'asc' } },
+  );
+  return [...BUILT_IN_VAT_RATES, ...custom.map(rateOfRow)];
+}
+
+/** A rate of the platform by its code, or null. */
+export async function vatRate(context: TenantContext, code: string): Promise<VatRate | null> {
+  return (await vatRates(context)).find((rate) => rate.code === code) ?? null;
+}
+
+/** The default rate and the exemption basis (23% and none until saved). */
+export async function vatSettings({
+  em,
+}: TenantContext): Promise<{ defaultRate: string; exemptionBasis: ExemptionBasis | null }> {
+  const row = await em.findOne(InvoicingSettings, {});
+  return {
+    defaultRate: row?.defaultRate ?? DEFAULT_VAT_RATE,
+    exemptionBasis: EXEMPTION_BASES.find((basis) => basis === row?.exemptionBasis) ?? null,
+  };
+}
+
+/** The settings' invoicing section: the connected service (never its keys), VAT settings and rates. */
+export async function getInvoicingSettings(context: TenantContext): Promise<InvoicingSettingsView> {
+  const row = await context.em.findOne(InvoicingConnection, {});
+  const provider = row ? providerOf(row.provider) : null;
+  return {
+    connection:
+      row && provider
+        ? {
+            provider,
+            account: row.account ?? null,
+            sandbox: row.sandbox,
+            verifiedAt: row.verifiedAt,
+          }
+        : null,
+    ...(await vatSettings(context)),
+    rates: await vatRates(context),
+  };
+}
+
+/** Saves the default VAT rate (one of the platform's rates) and the exemption basis of a VAT-exempt seller. */
+export async function saveInvoicingSettings(
+  context: TenantContext,
+  input: InvoicingSettingsInput,
+): Promise<void> {
+  const data = INVOICING_SETTINGS_SCHEMA.parse(input);
+  if (!(await vatRate(context, data.defaultRate))) throw new InvoicingError('unknown-rate');
+  const row = await context.em.findOne(InvoicingSettings, {});
+  if (row) Object.assign(row, data);
+  else context.em.create(InvoicingSettings, { tenantId: context.tenantId, ...data });
+  await context.em.flush();
+}
+
+/** Adds a custom VAT rate; its code is unique among the built-in and custom rates. */
+export async function addVatRate(context: TenantContext, input: VatRateInput): Promise<VatRate> {
+  const { code, percent } = VAT_RATE_SCHEMA.parse(input);
+  const { em } = context;
+  if (await vatRate(context, code)) throw new InvoicingError('rate-exists');
+  if ((await em.count(InvoicingVatRate, {})) >= CUSTOM_VAT_RATES_MAX) {
+    throw new InvoicingError('too-many-rates');
+  }
+  const row = em.create(InvoicingVatRate, {
+    tenantId: context.tenantId,
+    code,
+    percentBasisPoints: Math.round(percent * VAT_PERCENT_SCALE),
+  });
+  try {
+    await em.flush();
+  } catch (error) {
+    // Added meanwhile by another request.
+    if (error instanceof UniqueConstraintViolationException)
+      throw new InvoicingError('rate-exists');
+    throw error;
+  }
+  return rateOfRow(row);
+}
+
+/** Deletes a custom rate; built-in rates stay, and the default rate is refused. */
+export async function deleteVatRate(context: TenantContext, code: string): Promise<void> {
+  const wanted = code.trim().toLowerCase();
+  const row = await context.em.findOne(InvoicingVatRate, { code: wanted });
+  if (!row) throw new InvoicingError('unknown-rate');
+  if ((await vatSettings(context)).defaultRate === wanted) throw new InvoicingError('rate-in-use');
+  context.em.remove(row);
+  await context.em.flush();
+}
