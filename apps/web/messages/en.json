@@ -2195,5 +2195,64 @@
     "notFound": "There is no such page",
     "notFoundHint": "The address may have changed, or the page is no longer published.",
     "home": "Home page"
+  },
+  "checkout": {
+    "secure": "Secure payment",
+    "title": "Buy: {course}",
+    "notFound": "Not found",
+    "heading": "Order",
+    "details": "Your details",
+    "email": "Email",
+    "emailHint": "We send the course access here.",
+    "name": "Full name",
+    "plan": "Payment",
+    "plans": {
+      "once": "At once",
+      "installments": "{count} installments by card",
+      "installmentsDescription": "{first} now, then {rest} monthly"
+    },
+    "waiver": "I want access right away and understand that I lose the right to withdraw from the contract within 14 days",
+    "waiverHint": "Required for digital content provided at once.",
+    "next": "Continue",
+    "payment": "Payment",
+    "changeDetails": "Change details",
+    "pay": "Pay {amount}",
+    "testPayment": "Test mode: the payment goes through a test Stripe server.",
+    "stripeNote": "Stripe handles the payment. Card details never reach the platform.",
+    "summary": "Summary",
+    "accessLifetime": "Online course · access with no time limit",
+    "accessDays": "{days, plural, one {Online course · access for # day} other {Online course · access for # days}}",
+    "course": "Course",
+    "compareAt": "Price before the discount:",
+    "total": "Total",
+    "installmentsSummary": "Or {count} installments by card: {first} now, then {rest} monthly.",
+    "seller": "Seller: {platform}. Stripe handles the payment.",
+    "notReady": "This course is not taking payments right now. Try later or contact the seller.",
+    "errors": {
+      "required": "This field is required.",
+      "email": "Enter a valid email address, e.g. marta@example.com.",
+      "maxLength": "At most {max} characters.",
+      "plan": "This course has no installments.",
+      "waiver": "Tick this to get access right away."
+    },
+    "notices": {
+      "notForSale": "This course is not for sale right now.",
+      "notReady": "This course is not taking payments right now. Try later.",
+      "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
+      "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
+      "unexpected": "Something went wrong. Try again."
+    }
+  },
+  "thankYou": {
+    "title": "Thank you",
+    "heading": "Thank you, {name}!",
+    "pendingHeading": "Your order",
+    "paid": "Order #{number} is paid. We will send the course access to {email}.",
+    "pending": "Order #{number} is waiting for the payment's confirmation. This can take a few minutes.",
+    "notPaid": "Order #{number} is not paid.",
+    "courseItem": "Course: {title}",
+    "toCourse": "Go to the course",
+    "refresh": "Check again",
+    "signIn": "You sign in with the link from the email, no password needed."
   }
 }

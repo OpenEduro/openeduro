@@ -2195,5 +2195,64 @@
     "notFound": "Nie ma takiej strony",
     "notFoundHint": "Adres mógł się zmienić albo strona nie jest już publikowana.",
     "home": "Strona główna"
+  },
+  "checkout": {
+    "secure": "Bezpieczna płatność",
+    "title": "Zakup: {course}",
+    "notFound": "Nie znaleziono",
+    "heading": "Zamówienie",
+    "details": "Twoje dane",
+    "email": "E-mail",
+    "emailHint": "Tu wyślemy dostęp do kursu.",
+    "name": "Imię i nazwisko",
+    "plan": "Płatność",
+    "plans": {
+      "once": "Jednorazowo",
+      "installments": "{count, plural, few {# raty kartą} other {# rat kartą}}",
+      "installmentsDescription": "{first} teraz, potem {rest} co miesiąc"
+    },
+    "waiver": "Chcę dostać dostęp od razu i rozumiem, że tracę prawo odstąpienia od umowy w ciągu 14 dni",
+    "waiverHint": "Wymagane przy treściach cyfrowych udostępnianych natychmiast.",
+    "next": "Dalej",
+    "payment": "Płatność",
+    "changeDetails": "Zmień dane",
+    "pay": "Zapłać {amount}",
+    "testPayment": "Tryb testowy: płatność przechodzi przez testowy serwer Stripe.",
+    "stripeNote": "Płatność obsługuje Stripe. Dane karty nie trafiają do platformy.",
+    "summary": "Podsumowanie",
+    "accessLifetime": "Kurs online · dostęp bez limitu czasu",
+    "accessDays": "{days, plural, one {Kurs online · dostęp przez # dzień} other {Kurs online · dostęp przez # dni}}",
+    "course": "Kurs",
+    "compareAt": "Cena przed obniżką:",
+    "total": "Do zapłaty",
+    "installmentsSummary": "Albo {count, plural, few {# raty} other {# rat}} kartą: {first} teraz, potem {rest} co miesiąc.",
+    "seller": "Sprzedawca: {platform}. Płatność obsługuje Stripe.",
+    "notReady": "Ten kurs nie przyjmuje teraz płatności. Spróbuj później albo napisz do sprzedawcy.",
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "email": "Podaj poprawny adres e-mail, np. marta@example.com.",
+      "maxLength": "Maksymalnie {max} znaków.",
+      "plan": "Ten kurs nie ma rat.",
+      "waiver": "Zaznacz, aby dostać dostęp od razu."
+    },
+    "notices": {
+      "notForSale": "Ten kurs nie jest teraz w sprzedaży.",
+      "notReady": "Ten kurs nie przyjmuje teraz płatności. Spróbuj później.",
+      "stripeUnreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
+      "paymentFailed": "Płatność się nie udała. Nic nie zostało pobrane. Spróbuj ponownie albo wybierz inną metodę.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    }
+  },
+  "thankYou": {
+    "title": "Dziękujemy",
+    "heading": "Dziękujemy, {name}!",
+    "pendingHeading": "Twoje zamówienie",
+    "paid": "Zamówienie #{number} opłacone. Dostęp do kursu wyślemy na {email}.",
+    "pending": "Zamówienie #{number} czeka na potwierdzenie płatności. To może potrwać kilka minut.",
+    "notPaid": "Zamówienie #{number} nie jest opłacone.",
+    "courseItem": "Kurs: {title}",
+    "toCourse": "Przejdź do kursu",
+    "refresh": "Sprawdź ponownie",
+    "signIn": "Zalogujesz się linkiem z e-maila, bez hasła."
   }
 }
