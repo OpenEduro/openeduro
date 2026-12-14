@@ -154,7 +154,9 @@ describe('long descriptions (ADR 0035): the same allowlist with headings H2 and 
     const input = '<h2>Dla kogo</h2><p>Dla <strong>Ciebie</strong></p><h3>Co dostajesz</h3>';
     expect(sanitizeRichTextHtml(input, { headings: true })).toBe(input);
     // The builder's rich text stays as it was: a heading keeps its text only.
-    expect(sanitizeRichTextHtml(input)).toBe('Dla kogo<p>Dla <strong>Ciebie</strong></p>Co dostajesz');
+    expect(sanitizeRichTextHtml(input)).toBe(
+      'Dla kogo<p>Dla <strong>Ciebie</strong></p>Co dostajesz',
+    );
   });
 
   it('never keeps other headings, and never nests a heading in a paragraph', () => {
@@ -174,8 +176,8 @@ describe('long descriptions (ADR 0035): the same allowlist with headings H2 and 
   });
 
   it('renders the headings the same way', () => {
-    expect(
-      renderToStaticMarkup(renderRichText('<h2>A</h2><h3>B</h3>', { headings: true })),
-    ).toBe('<h2>A</h2><h3>B</h3>');
+    expect(renderToStaticMarkup(renderRichText('<h2>A</h2><h3>B</h3>', { headings: true }))).toBe(
+      '<h2>A</h2><h3>B</h3>',
+    );
   });
 });

@@ -378,7 +378,12 @@ describe('buyers (mockup ProductBuyers, ADR 0035)', () => {
         { productId: id, userId: randomUUID(), notify: false },
         NOW,
       );
-      const told = await grantProductAccess(ctx, events, { productId: id, userId: randomUUID() }, NOW);
+      const told = await grantProductAccess(
+        ctx,
+        events,
+        { productId: id, userId: randomUUID() },
+        NOW,
+      );
       expect(events.emitted).toEqual([
         { name: productAccessGranted.name, payload: { accessId: silent, notify: false } },
         { name: productAccessGranted.name, payload: { accessId: told, notify: true } },
