@@ -75,6 +75,19 @@ describe('creating and listing coupons (mockup Coupons, ADR 0034)', () => {
       emails: Array.from({ length: 101 }, (_, index) => `kursant${index}@example.com`),
     });
     await refuse({ emails: ['not-an-email'] });
+    await refuse({ startsAt: 'not-a-date' as never });
+  });
+
+  it('takes its window as dates or as ISO strings from a form', async () => {
+    const { coupon } = await platform({
+      startsAt: '2026-12-01T00:00:00.000Z' as never,
+      endsAt: '2026-12-31T00:00:00.000Z' as never,
+    });
+    expect(coupon).toMatchObject({
+      startsAt: new Date('2026-12-01T00:00:00.000Z'),
+      endsAt: new Date('2026-12-31T00:00:00.000Z'),
+      status: 'active',
+    });
   });
 
   it('keeps chosen items and emails (lowercased, once each)', async () => {

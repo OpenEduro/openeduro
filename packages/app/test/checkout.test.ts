@@ -464,6 +464,35 @@ describe('offers "Dodaj do koszyka teraz" (D5, ADR 0034)', () => {
     ]);
   });
 
+  it('offers nothing with an item that costs nothing in the cart', async () => {
+    const { tenantId, main, ebook } = await shop();
+    const free = await inTenant(tenantId, async (ctx) => {
+      const id = await createProduct(ctx, usage, {
+        kind: 'bundle',
+        title: 'Darmowy pakiet',
+        slug: 'darmowy',
+        price: { amount: 0, currency: 'PLN' },
+      });
+      const a = await course(ctx, 'c', 10_000);
+      await setBundleItems(ctx, id, [
+        { kind: 'course', refId: a },
+        { kind: 'course', refId: main },
+      ]);
+      await setProductStatus(ctx, id, 'active');
+      await saveOffers(ctx, { kind: 'product', id }, [{ kind: 'product', id: ebook, amount: 100 }]);
+      return id;
+    });
+    const sale = await inTenant(tenantId, (ctx) =>
+      cartSale(ctx, {
+        refs: [
+          { kind: 'course', id: main },
+          { kind: 'product', id: free },
+        ],
+      }),
+    );
+    expect(sale.offers).toEqual([]);
+  });
+
   it('saves offers of items for sale, cheaper than their price, and shows them in the editor', async () => {
     const { tenantId, main, ebook, pack } = await shop();
     const save = (offers: Parameters<typeof saveOffers>[2]) =>

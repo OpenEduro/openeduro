@@ -113,6 +113,14 @@ describe('a coupon’s discount on a cart (D2)', () => {
     expect(discountCart(rule(), [product(0)])).toEqual({ ok: false, code: 'not-applicable' });
   });
 
+  it('refuses a percent that rounds to nothing on the cart, so no use is taken for nothing', () => {
+    expect(discountCart(rule({ value: 1 }), [course(49)])).toEqual({
+      ok: false,
+      code: 'not-applicable',
+    });
+    expect(discountCart(rule({ value: 1 }), [course(50)])).toEqual({ ok: true, discounts: [1] });
+  });
+
   it('needs the cart in the coupon’s currency for an amount or a minimum', () => {
     const eur = [{ ...course(10_000), currency: 'EUR' as const }];
     expect(discountCart(rule({ kind: 'amount', value: 500, currency: 'PLN' }), eur)).toEqual({
