@@ -165,6 +165,8 @@ export function CheckoutForm({
     }
     pendingRef.current = true;
     setPending(true);
+    // The cart stays as it is while the start answers: what is paid is what the summary shows.
+    onPayingChange?.(true);
     const result = await startCheckoutAction(
       { refs: cart.refs, offers: cart.offers, couponCode: cart.code },
       { ...values, billing: documents ? billing : null },
@@ -178,9 +180,9 @@ export function CheckoutForm({
     setPending(false);
     if (result?.ok) {
       setPayment(result.payment);
-      onPayingChange?.(true);
       return;
     }
+    onPayingChange?.(false);
     if (result && 'fields' in result) {
       setServerErrors(result.fields);
       focusFirstInvalid();

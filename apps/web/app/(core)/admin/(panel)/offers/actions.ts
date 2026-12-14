@@ -14,7 +14,7 @@ import { managedPlatform } from '../../../../../lib/platform';
 export type OffersResult = { ok: true } | { ok: false; notice: 'invalid-offer' | 'unexpected' };
 
 // Server actions are public endpoints: anything of another shape gets the generic failure.
-const MAIN = z.object({ kind: z.enum(['course', 'product']), id: z.string().max(64) });
+const MAIN = z.object({ kind: z.enum(['course', 'product']), id: z.uuid() });
 const ROWS = z
   .array(
     z.object({

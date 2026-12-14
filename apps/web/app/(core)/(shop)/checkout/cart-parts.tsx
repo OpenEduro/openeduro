@@ -3,7 +3,7 @@
 import { Button, Input } from '@openeduro/ui';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { CartCouponError, CartOfferView } from './actions';
 
 /**
@@ -15,6 +15,7 @@ export function CouponField({
   error,
   busy,
   inputRef,
+  focusRequest,
   onApply,
   onRemove,
 }: {
@@ -23,6 +24,8 @@ export function CouponField({
   error: { code: CartCouponError; typed: string } | null;
   busy: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
+  /** Raised when the code changed: the field (or "Usuń" of an applied code) takes the focus. */
+  focusRequest: number;
   onApply: (code: string) => void;
   onRemove: () => void;
 }) {
@@ -30,6 +33,11 @@ export function CouponField({
   const tCoupons = useTranslations('coupons');
   const id = useId();
   const [typed, setTyped] = useState('');
+  const removeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    (removeButton.current ?? inputRef.current)?.focus();
+  }, [focusRequest, inputRef]);
   const message = error
     ? error.code === 'tooMany'
       ? t('tooMany')
@@ -50,6 +58,7 @@ export function CouponField({
           {t('applied', { code: applied })}
         </p>
         <Button
+          ref={removeButton}
           variant="ghost"
           size="sm"
           aria-label={t('removeCode', { code: applied })}
@@ -87,7 +96,7 @@ export function CouponField({
         </Button>
       </div>
       {message ? (
-        <p id={`${id}-error`} className="text-sm text-danger-foreground">
+        <p id={`${id}-error`} role="alert" className="text-sm text-danger-foreground">
           {message}
         </p>
       ) : null}
@@ -143,7 +152,6 @@ export function CartOffers({
             <Button
               variant={offer.taken ? 'primary' : 'outline'}
               size="sm"
-              aria-pressed={offer.taken}
               aria-label={
                 offer.taken
                   ? t('takenLabel', { title: offer.title })

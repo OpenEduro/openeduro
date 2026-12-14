@@ -272,17 +272,17 @@ test('Phase 3 done: a buyer pays with a coupon and an offer; a whole refund take
   const field = buyer.getByRole('textbox', { name: 'Kod rabatowy' });
   await applyCode(buyer, 'niema-takiego');
   await expect(field).toHaveAccessibleDescription('Kod „NIEMA-TAKIEGO” nie istnieje albo wygasł.');
+  await expect(field).toBeFocused();
   await applyCode(buyer, code.percent.toLowerCase());
   await expect(cart.getByText(`Kod ${code.percent} dodany`)).toBeVisible();
+  // The applied code's "Usuń" keeps the focus in the field's place.
+  await expect(cart.getByRole('button', { name: `Usuń kod ${code.percent}` })).toBeFocused();
   await expect(cart).toContainText(new RegExp(`Rabat ${code.percent}\\s*−99,40\\szł`));
   await expect(cart).toContainText(/Do zapłaty\s*397,60\szł/);
 
   // The offer joins the cart; the coupon names the main course only.
   await offers.getByRole('button', { name: `Dodaj: ${extra.title}` }).click();
-  await expect(offers.getByRole('button', { name: `Dodano: ${extra.title}` })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(offers.getByRole('button', { name: `Dodano: ${extra.title}` })).toBeVisible();
   await expect(cart.getByRole('listitem').filter({ hasText: extra.title })).toContainText(
     'Oferta w koszyku',
   );

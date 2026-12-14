@@ -50,6 +50,7 @@ export function OffersEditor({ data }: { data: OfferEditorData }) {
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const errors: OfferRowErrors[] = submitted
     ? offerErrors(rows, data.candidates)
@@ -118,7 +119,12 @@ export function OffersEditor({ data }: { data: OfferEditorData }) {
       className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 id={`${ids}-title`} className="text-lg font-semibold">
+        <h2
+          ref={heading}
+          id={`${ids}-title`}
+          tabIndex={-1}
+          className="text-lg font-semibold outline-none"
+        >
           {t('title')}
         </h2>
         <p className="text-sm text-text-secondary">{t('description', { max: OFFERS_MAX })}</p>
@@ -202,6 +208,8 @@ export function OffersEditor({ data }: { data: OfferEditorData }) {
               onClick={() => {
                 setRows((current) => current.filter((_, at) => at !== index));
                 setSaved(false);
+                // The row goes with its button: the focus stays in the section.
+                heading.current?.focus();
               }}
             >
               <Trash2 aria-hidden="true" />

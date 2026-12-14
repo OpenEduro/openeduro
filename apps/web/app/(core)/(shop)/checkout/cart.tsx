@@ -69,18 +69,20 @@ export function CartCheckout({
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
   const couponInput = useRef<HTMLInputElement>(null);
-  // Raised when the start refused the coupon: the field takes the focus once it is shown again.
+  const summaryHeading = useRef<HTMLHeadingElement>(null);
+  // The latest cart and lock, for changes asked from callbacks of an older render (the form's answers).
+  const latest = useRef<{ state: CartState | null; busy: boolean }>({ state: null, busy: false });
+  latest.current = { state, busy };
+  // Raised after the coupon changed: the coupon field (its input, or "Usuń" of an applied code) takes the focus.
   const [couponFocus, setCouponFocus] = useState(0);
-  useEffect(() => {
-    if (couponFocus > 0) couponInput.current?.focus();
-  }, [couponFocus]);
 
   /** Prices `next` and shows it; a code the server refuses is dropped and its refusal shown at its field. */
   async function show(next: CartState, found: CartNotice[]) {
     let quoted = await quoteCartAction(requestOf(next)).catch(() => null);
     if (!quoted) {
       setNotices([...found, 'unexpected']);
-      setState(next);
+      // The cart stays as it was shown; only a first load has nothing to keep.
+      setState((current) => current ?? next);
       return;
     }
     // One currency per cart: lines in another one than the first line's leave it (e.g. kept from another tab).
@@ -112,6 +114,7 @@ export function CartCheckout({
   }
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       let refs = readCart(window.localStorage);
       const found: CartNotice[] = [];
@@ -129,28 +132,43 @@ export function CartCheckout({
             found.push('currency');
           } else refs = next;
         }
+        if (cancelled) return;
         window.history.replaceState(null, '', '/checkout');
       }
-      await show({ refs, offers: [], code: null }, found);
+      if (!cancelled) await show({ refs, offers: [], code: null }, found);
     })();
+    return () => {
+      cancelled = true;
+    };
     // Runs once per address: `show` only reads state it sets itself.
   }, [add]);
 
-  async function change(next: (current: CartState) => CartState) {
-    if (!state || busy || paying) return;
+  /** Prices the latest cart changed by `next`, one change at a time; `unlocked` while the start answers. */
+  async function change(
+    next: (current: CartState) => CartState,
+    { unlocked = false }: { unlocked?: boolean } = {},
+  ): Promise<boolean> {
+    const current = latest.current;
+    if (!current.state || current.busy || (paying && !unlocked)) return false;
     setBusy(true);
-    await show(next(state), []);
-    setBusy(false);
+    try {
+      await show(next(current.state), []);
+    } finally {
+      setBusy(false);
+    }
+    return true;
+  }
+
+  /** A code applied or removed: the coupon field keeps the focus. */
+  async function changeCoupon(code: string | null) {
+    if (await change((current) => ({ ...current, code }))) setCouponFocus((count) => count + 1);
   }
 
   /** The start refused the coupon for this buyer: its refusal at the field, the cart priced without it. */
   async function couponRefused(code: CouponRefusal) {
-    if (!state) return;
-    const typed = state.code ?? '';
-    setBusy(true);
-    await show({ ...state, code: null }, []);
+    const typed = latest.current.state?.code ?? '';
+    await change((current) => ({ ...current, code: null }), { unlocked: true });
     setCouponError({ code, typed });
-    setBusy(false);
     setCouponFocus((count) => count + 1);
   }
 
@@ -199,7 +217,7 @@ export function CartCheckout({
             quotedTotal={quote.total}
             onPayingChange={setPaying}
             onCouponRefused={(code) => void couponRefused(code)}
-            onChanged={() => void change((current) => current)}
+            onChanged={() => void change((current) => current, { unlocked: true })}
           />
         ) : (
           <Alert tone="info">{t('notReady')}</Alert>
@@ -210,7 +228,12 @@ export function CartCheckout({
             // Below lg the summary comes first: what is bought and its price, before the form.
             className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6"
           >
-            <h2 id="checkout-summary" className="text-lg font-semibold">
+            <h2
+              ref={summaryHeading}
+              id="checkout-summary"
+              tabIndex={-1}
+              className="text-lg font-semibold outline-none"
+            >
               {t('summary')}
             </h2>
             <ul className="flex flex-col gap-3">
@@ -234,6 +257,8 @@ export function CartCheckout({
                       disabled={locked}
                       onClick={() => {
                         const ref = { kind: line.kind, id: line.id };
+                        // The row goes with its button: the focus stays in the summary.
+                        summaryHeading.current?.focus();
                         void change((current) =>
                           line.offer
                             ? { ...current, offers: without(current.offers, [ref]) }
@@ -253,8 +278,9 @@ export function CartCheckout({
                 error={couponError}
                 busy={locked}
                 inputRef={couponInput}
-                onApply={(code) => void change((current) => ({ ...current, code }))}
-                onRemove={() => void change((current) => ({ ...current, code: null }))}
+                focusRequest={couponFocus}
+                onApply={(code) => void changeCoupon(code)}
+                onRemove={() => void changeCoupon(null)}
               />
             ) : null}
             <dl className="flex flex-col gap-2 border-t border-border pt-4">
