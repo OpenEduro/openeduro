@@ -143,6 +143,8 @@ export function ProductList({
     [router],
   );
 
+  // The search waiting for its pause; a link followed meanwhile cancels it, so it cannot pull the page back.
+  const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const term = searchTerm(input);
     if (term === sent.current) return;
@@ -150,6 +152,7 @@ export function ProductList({
       () => show({ ...requested.current, query: term, page: 1 }),
       SEARCH_DELAY_MS,
     );
+    waiting.current = timer;
     return () => clearTimeout(timer);
   }, [input, show]);
 
@@ -240,7 +243,12 @@ export function ProductList({
     return reached ? [{ kind, ...reached }] : [];
   });
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      className="flex flex-col gap-6"
+      onClickCapture={(event) => {
+        if ((event.target as Element).closest('a[href]')) clearTimeout(waiting.current);
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-semibold">{t('title')}</h1>
