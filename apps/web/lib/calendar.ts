@@ -51,3 +51,41 @@ export function endOfDay(day: string, timeZone: string): Date {
   const guess = nextMidnight - offset(nextMidnight, timeZone);
   return new Date(nextMidnight - offset(guess, timeZone) - 1);
 }
+
+const pad = (value: number, width = 2) => String(value).padStart(width, '0');
+
+/** The date and time of `at` in `timeZone`, to the minute, as `<input type="datetime-local">` takes it. */
+export function wallTime(at: Date, timeZone: string): string {
+  const { year = 0, month = 0, day = 0, hour = 0, minute = 0 } = parts(at.getTime(), timeZone);
+  return `${pad(year, 4)}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
+}
+
+const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** Whether `value` is a real date and time (`YYYY-MM-DDTHH:mm`). */
+export function isWallTime(value: string): boolean {
+  const match = WALL_TIME.exec(value);
+  if (!match) return false;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day && hour < 24 && minute < 60;
+}
+
+/**
+ * The instant a date and time of `timeZone` names (`YYYY-MM-DDTHH:mm`). A time skipped by the change to summer time
+ * is read with the offset before it, so it lands just after the change.
+ */
+export function instantOf(wall: string, timeZone: string): Date {
+  const [date = '', time = ''] = wall.split('T');
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute);
+  const guess = asUtc - offset(asUtc, timeZone);
+  return new Date(asUtc - offset(guess, timeZone));
+}

@@ -1271,6 +1271,15 @@
       "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie.",
       "price": "Wpisz kwotę, np. 497 albo 497,50.",
       "compareAtLow": "Cena przekreślona musi być wyższa od ceny."
+    },
+    "presentation": {
+      "title": "Prezentacja",
+      "longDescription": "Długi opis",
+      "longDescriptionHint": "Opis sprzedażowy z nagłówkami, listami i linkami. Pokażemy go na stronie kursu.",
+      "save": "Zapisz opis",
+      "saved": "Zapisano opis kursu.",
+      "tooLong": "Opis jest za długi.",
+      "unexpected": "Nie udało się zapisać. Spróbuj ponownie."
     }
   },
   "students": {
@@ -2927,7 +2936,15 @@
         "saleFrom": "Sprzedaż od",
         "saleFromHint": "Puste = od razu.",
         "saleTo": "Sprzedaż do",
-        "saleToHint": "Puste = bez końca."
+        "saleToHint": "Puste = bez końca.",
+        "longDescription": "Długi opis",
+        "longDescriptionHint": "Opis sprzedażowy z nagłówkami, listami i linkami. Pokażemy go na stronie produktu.",
+        "promo": "Promocja",
+        "promoHint": "Niższa cena przez określony czas. Kupony działają na cenę promocyjną.",
+        "promoPrice": "Cena promocyjna",
+        "promoFrom": "Promocja od",
+        "promoTo": "Promocja do",
+        "timeZone": "Strefa czasowa: {zone}."
       },
       "files": {
         "title": "Pliki produktu",
@@ -2980,19 +2997,46 @@
         "installmentsFree": "Raty są możliwe tylko przy cenie wyższej niż 0.",
         "leadMagnetPrice": "Lead magnet musi mieć cenę 0.",
         "priceRequired": "Wpisz cenę, aby produkt był aktywny. 0 = bezpłatny.",
-        "activateNoFile": "Aby aktywować produkt, dodaj jego plik w zakładce Zawartość.",
+        "activateNoFile": "Aby aktywować produkt, dodaj jego plik w sekcji Zawartość.",
         "notReadyFile": "Produkt nie jest gotowy do sprzedaży: potrzebuje ceny i gotowego pliku.",
         "notReadyBundle": "Pakiet nie jest gotowy do sprzedaży: potrzebuje ceny i co najmniej 2 pozycji.",
         "bundleMin": "{min, plural, one {Wybierz co najmniej # pozycję.} few {Wybierz co najmniej # pozycje.} other {Wybierz co najmniej # pozycji.}}",
         "bundleMax": "Wybierz najwyżej {max} pozycji.",
         "invalidItem": "Jednej z pozycji nie można dodać do pakietu. Odśwież stronę i wybierz ponownie.",
-        "date": "Wpisz prawdziwą datę.",
-        "saleEndBeforeStart": "Data końca musi być po dacie początku.",
+        "date": "Wpisz prawdziwą datę i godzinę.",
+        "saleEndBeforeStart": "Koniec sprzedaży musi być po jej początku.",
         "invalid": "Sprawdź tę wartość.",
         "limitReached": "Osiągnięto limit produktów w planie.",
         "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
-        "notFound": "Tego produktu już nie ma. Odśwież stronę."
-      }
+        "notFound": "Tego produktu już nie ma. Odśwież stronę.",
+        "promoHigh": "Cena promocyjna musi być niższa od ceny.",
+        "promoNoPrice": "Promocja jest możliwa tylko przy płatnej cenie (nie dla lead magnetu).",
+        "promoEndBeforeStart": "Koniec promocji musi być po jej początku.",
+        "promoOutsideSale": "Promocja musi mieścić się w oknie sprzedaży."
+      },
+      "preview": {
+        "title": "Tak zobaczy to kupujący teraz",
+        "none": "Wpisz cenę, aby zobaczyć podgląd.",
+        "free": "Bezpłatnie",
+        "was": "Cena regularna:",
+        "promo": "Promocja",
+        "installments": "albo {count} × {amount}"
+      },
+      "sidebar": {
+        "label": "Status i akcje produktu",
+        "publish": "Zapisz i opublikuj",
+        "startsAt": "Sprzedaż rusza {when} ({date}).",
+        "endsAt": "W sprzedaży jeszcze {when} — do {date}.",
+        "ended": "Sprzedaż zakończyła się {when} ({date}).",
+        "archived": "Produkt jest w archiwum: nie ma go w sprzedaży, kupujący zachowują dostęp.",
+        "link": "Link „Kup”",
+        "sales": "Sprzedaż",
+        "revenue": "Przychód",
+        "buyers": "Kupujący",
+        "manageBuyers": "Zarządzaj kupującymi",
+        "deleted": "Usunięto „{title}”."
+      },
+      "archived": "Archiwum"
     }
   },
   "coupons": {
@@ -3181,5 +3225,15 @@
     "apply": "Zastosuj",
     "cancel": "Anuluj",
     "close": "Zamknij"
+  },
+  "cover": {
+    "label": "Okładka",
+    "hint": "{types}, do {max}. Najlepiej 1200 × 900 px (4:3).",
+    "choose": "Wybierz okładkę",
+    "replace": "Zmień okładkę",
+    "remove": "Usuń okładkę",
+    "uploading": "Wysyłanie… {percent}%",
+    "uploaded": "Dodano okładkę.",
+    "removed": "Usunięto okładkę."
   }
 }

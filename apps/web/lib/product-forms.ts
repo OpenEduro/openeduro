@@ -1,6 +1,6 @@
 // Browser-safe: the product editor imports this file, so it takes only types from the modules and the rules from
 // their browser-safe entry points.
-import { courseSlug, isCalendarDate } from '@openeduro/courses/rules';
+import { courseSlug } from '@openeduro/courses/rules';
 import type {
   BundleItem,
   NewProductInput,
@@ -17,6 +17,7 @@ import {
   PRODUCT_INSTALLMENTS_MAX,
   PRODUCT_INSTALLMENTS_MIN,
   PRODUCT_KINDS,
+  PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
   PRODUCT_PRICE_MAX,
   PRODUCT_SLUG,
   PRODUCT_SLUG_MAX_LENGTH,
@@ -26,7 +27,7 @@ import {
   type ProductKind,
   type ProductStatus,
 } from '@openeduro/products/rules';
-import { calendarDay, endOfDay, previousDay } from './calendar';
+import { instantOf, isWallTime, wallTime } from './calendar';
 import { errorNamed } from './course-forms';
 import { mediaNotice, type MediaNotice } from './media-forms';
 import { coursePriceValues, parseMoney } from './price-forms';
@@ -58,6 +59,10 @@ export type ProductErrorKey =
   | 'invalidItem'
   | 'date'
   | 'saleEndBeforeStart'
+  | 'promoHigh'
+  | 'promoNoPrice'
+  | 'promoEndBeforeStart'
+  | 'promoOutsideSale'
   | 'invalid'
   | 'limitReached';
 
@@ -66,15 +71,19 @@ export interface ProductFieldError {
   values?: Record<string, number>;
 }
 
-/** The editor's fields, in the order of its tabs. */
+/** The editor's fields, in the order of its sections. */
 export const PRODUCT_FIELDS = [
   'title',
   'slug',
   'description',
+  'longDescription',
   'price',
   'currency',
   'compareAt',
   'installments',
+  'promoPrice',
+  'promoFrom',
+  'promoTo',
   'leadMagnet',
   'requireConfirmation',
   'items',
@@ -164,11 +173,17 @@ export interface ProductValues {
   /** "Wymagaj potwierdzenia e-mailem (double opt-in)". */
   requireConfirmation: boolean;
   status: ProductStatus;
-  /** "Sprzedaż od" / "Sprzedaż do": days (`YYYY-MM-DD`) in the platform's time zone; empty is open. */
+  /** "Sprzedaż od" / "Sprzedaż do": dates and times (`YYYY-MM-DDTHH:mm`) of the platform; empty is open. */
   saleFrom: string;
   saleTo: string;
   /** A bundle's courses and file products, in order. */
   items: BundleItem[];
+  /** "Długi opis": rich text HTML (ADR 0035); empty is none. */
+  longDescription: string;
+  /** "Cena promocyjna": empty is no promo; its window is a date and time of the platform. */
+  promoPrice: string;
+  promoFrom: string;
+  promoTo: string;
 }
 
 /** What the editor reads of a saved product (`ProductDetail` of the module). */
@@ -183,6 +198,13 @@ export interface ProductView {
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
   items: readonly BundleItem[];
+  longDescription: string | null;
+  promo: { amount: number; startsAt: Date; endsAt: Date } | null;
+}
+
+/** An amount in minor units as the price field shows it: "497.50", "697". */
+function moneyText(amount: number): string {
+  return coursePriceValues({ amount, currency: 'PLN', compareAt: null, installments: null }).price;
 }
 
 /** The saved product as the form shows it; a product without a price shows the platform's currency. */
@@ -203,9 +225,13 @@ export function productValues(
     leadMagnet: product.leadMagnet,
     requireConfirmation: product.requireConfirmation,
     status: product.status,
-    saleFrom: product.saleStartsAt ? calendarDay(product.saleStartsAt, timeZone) : '',
-    saleTo: product.saleEndsAt ? calendarDay(product.saleEndsAt, timeZone) : '',
+    saleFrom: product.saleStartsAt ? wallTime(product.saleStartsAt, timeZone) : '',
+    saleTo: product.saleEndsAt ? wallTime(product.saleEndsAt, timeZone) : '',
     items: product.items.map(({ kind, refId }) => ({ kind, refId })),
+    longDescription: product.longDescription ?? '',
+    promoPrice: product.promo ? moneyText(product.promo.amount) : '',
+    promoFrom: product.promo ? wallTime(product.promo.startsAt, timeZone) : '',
+    promoTo: product.promo ? wallTime(product.promo.endsAt, timeZone) : '',
   };
 }
 
@@ -310,13 +336,45 @@ function statusError(
     : undefined;
 }
 
+const timeError = (wall: string): ProductFieldError | undefined =>
+  wall === '' || isWallTime(wall) ? undefined : { key: 'date' };
+
 function saleErrors(values: ProductValues): ProductFieldErrors {
-  const dayError = (day: string): ProductFieldError | undefined =>
-    day === '' || isCalendarDate(day) ? undefined : { key: 'date' };
-  const errors = only({ saleFrom: dayError(values.saleFrom), saleTo: dayError(values.saleTo) });
+  const errors = only({ saleFrom: timeError(values.saleFrom), saleTo: timeError(values.saleTo) });
   if (errors.saleFrom || errors.saleTo || !values.saleFrom || !values.saleTo) return errors;
-  // The window runs from the start of its first day to the end of its last: one day is a window too.
-  return values.saleTo < values.saleFrom ? { saleTo: { key: 'saleEndBeforeStart' } } : {};
+  // Same-length `YYYY-MM-DDTHH:mm` strings of one zone compare as their instants.
+  return values.saleTo <= values.saleFrom ? { saleTo: { key: 'saleEndBeforeStart' } } : {};
+}
+
+/** Whether the creator typed a promo price; without one, its dates are not sent and not checked. */
+const hasPromo = (values: Pick<ProductValues, 'promoPrice'>) => values.promoPrice.trim() !== '';
+
+function promoWindowErrors(values: ProductValues): ProductFieldErrors {
+  const required = (wall: string): ProductFieldError | undefined =>
+    wall === '' ? { key: 'required' } : timeError(wall);
+  const errors = only({ promoFrom: required(values.promoFrom), promoTo: required(values.promoTo) });
+  if (errors.promoFrom || errors.promoTo) return errors;
+  if (values.promoTo <= values.promoFrom) return { promoTo: { key: 'promoEndBeforeStart' } };
+  const sale = saleErrors(values);
+  const outside: ProductFieldError = { key: 'promoOutsideSale' };
+  return only({
+    promoFrom:
+      !sale.saleFrom && values.saleFrom && values.promoFrom < values.saleFrom ? outside : undefined,
+    promoTo: !sale.saleTo && values.saleTo && values.promoTo > values.saleTo ? outside : undefined,
+  });
+}
+
+/** "Cena promocyjna" (ADR 0035): below a paid price, never a lead magnet's, for a time inside the sale window. */
+function promoErrors(values: ProductValues): ProductFieldErrors {
+  if (!hasPromo(values)) return {};
+  const promo = moneyError(values.promoPrice);
+  if (promo) return { promoPrice: promo };
+  const amount = hasPrice(values) ? parseMoney(values.price) : null;
+  if (amount === null || amount === 0 || values.leadMagnet) {
+    return { promoPrice: { key: 'promoNoPrice' } };
+  }
+  if ((parseMoney(values.promoPrice) ?? 0) >= amount) return { promoPrice: { key: 'promoHigh' } };
+  return promoWindowErrors(values);
 }
 
 export function productErrors(values: ProductValues, content: ProductContent): ProductFieldErrors {
@@ -334,12 +392,23 @@ export function productErrors(values: ProductValues, content: ProductContent): P
               },
             }
           : undefined,
+      longDescription:
+        values.longDescription.length > PRODUCT_LONG_DESCRIPTION_MAX_LENGTH
+          ? {
+              key: 'maxLength',
+              values: {
+                max: PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
+                count: values.longDescription.length,
+              },
+            }
+          : undefined,
       items: itemsError(values, content),
       status: statusError(values, content),
     }),
     ...sellingErrors(values),
     ...priceErrors(values),
     ...saleErrors(values),
+    ...promoErrors(values),
   };
 }
 
@@ -356,11 +425,17 @@ function pricePayload(values: ProductValues): ProductPriceInput | null {
   };
 }
 
-/** The first moment of `day` in `timeZone`. */
-const startOfDay = (day: string, timeZone: string) =>
-  new Date(endOfDay(previousDay(day), timeZone).getTime() + 1);
+function promoPayload(values: ProductValues, timeZone: string): ProductInput['promo'] {
+  const amount = hasPromo(values) ? parseMoney(values.promoPrice) : null;
+  if (amount === null || !values.promoFrom || !values.promoTo) return null;
+  return {
+    amount,
+    startsAt: instantOf(values.promoFrom, timeZone),
+    endsAt: instantOf(values.promoTo, timeZone),
+  };
+}
 
-/** What `updateProduct` gets; PRODUCT_SCHEMA checks it again. The sale window covers whole days of the platform. */
+/** What `updateProduct` gets; PRODUCT_SCHEMA checks it again. The windows are dates and times of the platform. */
 export function productPayload(values: ProductValues, timeZone: string): ProductInput {
   return {
     title: values.title.trim(),
@@ -369,9 +444,77 @@ export function productPayload(values: ProductValues, timeZone: string): Product
     price: pricePayload(values),
     leadMagnet: values.leadMagnet,
     requireConfirmation: values.requireConfirmation,
-    saleStartsAt: values.saleFrom ? startOfDay(values.saleFrom, timeZone) : null,
-    saleEndsAt: values.saleTo ? endOfDay(values.saleTo, timeZone) : null,
+    saleStartsAt: values.saleFrom ? instantOf(values.saleFrom, timeZone) : null,
+    saleEndsAt: values.saleTo ? instantOf(values.saleTo, timeZone) : null,
+    longDescription: values.longDescription.trim() ? values.longDescription : null,
+    promo: promoPayload(values, timeZone),
   };
+}
+
+// ---- Price summary and sale countdown --------------------------------------------------------------------------
+
+/** What a buyer sees of the price now (ADR 0035): the price or the running promo, struck-through price and rates. */
+export interface PriceSummary {
+  amount: number;
+  /** The price struck through: the compare-at price, or the regular one during a promo. */
+  compareAt: number | null;
+  /** "−40%": how much below the struck-through price, rounded. */
+  discountPercent: number | null;
+  /** "3 × 19,67 zł": each installment, rounded up to the grosz. */
+  installment: { count: number; amount: number } | null;
+  promo: boolean;
+}
+
+function promoRunning(values: ProductValues, timeZone: string, now: Date): number | null {
+  if (!hasPromo(values) || !isWallTime(values.promoFrom) || !isWallTime(values.promoTo)) {
+    return null;
+  }
+  const running =
+    instantOf(values.promoFrom, timeZone) <= now && now < instantOf(values.promoTo, timeZone);
+  return running ? parseMoney(values.promoPrice) : null;
+}
+
+/** The editor's price preview, or null while there is no valid price. */
+export function priceSummary(
+  values: ProductValues,
+  timeZone: string,
+  now: Date = new Date(),
+): PriceSummary | null {
+  const regular = hasPrice(values) ? parseMoney(values.price) : null;
+  if (regular === null) return null;
+  const promo = regular > 0 ? promoRunning(values, timeZone, now) : null;
+  const amount = promo !== null && promo < regular ? promo : regular;
+  const typed = values.compareAt.trim() === '' ? null : parseMoney(values.compareAt);
+  const compareAt = amount < regular ? Math.max(regular, typed ?? 0) : typed;
+  const struck = compareAt !== null && compareAt > amount ? compareAt : null;
+  const count = Number(values.installments.trim());
+  const installment =
+    amount > 0 && Number.isInteger(count) && count >= PRODUCT_INSTALLMENTS_MIN
+      ? { count, amount: Math.ceil(amount / count) }
+      : null;
+  return {
+    amount,
+    compareAt: struck,
+    discountPercent: struck === null ? null : Math.round(((struck - amount) / struck) * 100),
+    installment,
+    promo: amount < regular,
+  };
+}
+
+/** Where the sale stands next to the status: starts at, runs until, ended; null when its window is open. */
+export type SaleMoment = { kind: 'startsAt' | 'endsAt' | 'ended'; at: Date } | null;
+
+export function saleMoment(
+  values: Pick<ProductValues, 'saleFrom' | 'saleTo'>,
+  timeZone: string,
+  now: Date = new Date(),
+): SaleMoment {
+  const from = isWallTime(values.saleFrom) ? instantOf(values.saleFrom, timeZone) : null;
+  const to = isWallTime(values.saleTo) ? instantOf(values.saleTo, timeZone) : null;
+  if (from && now < from) return { kind: 'startsAt', at: from };
+  if (to && now < to) return { kind: 'endsAt', at: to };
+  if (to) return { kind: 'ended', at: to };
+  return null;
 }
 
 // ---- Bundle items ----------------------------------------------------------------------------------------------
@@ -402,20 +545,24 @@ export function bundleItemsChanged(
   );
 }
 
-// ---- Tabs ------------------------------------------------------------------------------------------------------
+// ---- Sections --------------------------------------------------------------------------------------------------
 
-/** Mockup ProductEditor's tabs: Podstawowe, Cena, Zawartość, Dostępność. */
-export const PRODUCT_TABS = ['basics', 'price', 'content', 'availability'] as const;
-export type ProductTab = (typeof PRODUCT_TABS)[number];
+/** The editor's sections (ADR 0035), in its order: Podstawowe, Cena, Zawartość, Dostępność. */
+export const PRODUCT_SECTIONS = ['basics', 'price', 'content', 'availability'] as const;
+export type ProductSection = (typeof PRODUCT_SECTIONS)[number];
 
-const FIELD_TAB: Readonly<Record<ProductField, ProductTab>> = {
+const FIELD_SECTION: Readonly<Record<ProductField, ProductSection>> = {
   title: 'basics',
   slug: 'basics',
   description: 'basics',
+  longDescription: 'basics',
   price: 'price',
   currency: 'price',
   compareAt: 'price',
   installments: 'price',
+  promoPrice: 'price',
+  promoFrom: 'price',
+  promoTo: 'price',
   leadMagnet: 'price',
   requireConfirmation: 'price',
   items: 'content',
@@ -424,21 +571,26 @@ const FIELD_TAB: Readonly<Record<ProductField, ProductTab>> = {
   saleTo: 'availability',
 };
 
-const tabOf = (field: string): ProductTab | undefined =>
-  PRODUCT_FIELDS.find((known) => known === field) && FIELD_TAB[field as ProductField];
+const sectionOf = (field: string): ProductSection | undefined =>
+  PRODUCT_FIELDS.find((known) => known === field) && FIELD_SECTION[field as ProductField];
 
-/** The first tab (in their order) with an error: a failed save opens it. */
-export function firstTabWithError(errors: ProductFieldErrors): ProductTab | null {
-  const tabs = new Set(Object.keys(errors).map(tabOf));
-  return PRODUCT_TABS.find((tab) => tabs.has(tab)) ?? null;
+/** The first section (in their order) with an error. */
+export function firstSectionWithError(errors: ProductFieldErrors): ProductSection | null {
+  const sections = new Set(Object.keys(errors).map(sectionOf));
+  return PRODUCT_SECTIONS.find((section) => sections.has(section)) ?? null;
 }
 
-/** How many errors each tab holds, for the count next to its name. */
-export function errorCountByTab(errors: ProductFieldErrors): Record<ProductTab, number> {
-  const counts: Record<ProductTab, number> = { basics: 0, price: 0, content: 0, availability: 0 };
+/** How many errors each section holds, for the count in the section list. */
+export function errorCountBySection(errors: ProductFieldErrors): Record<ProductSection, number> {
+  const counts: Record<ProductSection, number> = {
+    basics: 0,
+    price: 0,
+    content: 0,
+    availability: 0,
+  };
   for (const field of Object.keys(errors)) {
-    const tab = tabOf(field);
-    if (tab) counts[tab] += 1;
+    const section = sectionOf(field);
+    if (section) counts[section] += 1;
   }
   return counts;
 }
@@ -499,6 +651,9 @@ function issueField(path: readonly PropertyKey[]): ProductField | undefined {
   if (first === 'price' && (second === 'compareAt' || second === 'installments')) return second;
   if (first === 'saleStartsAt') return 'saleFrom';
   if (first === 'saleEndsAt') return 'saleTo';
+  if (first === 'promo') {
+    return second === 'startsAt' ? 'promoFrom' : second === 'endsAt' ? 'promoTo' : 'promoPrice';
+  }
   return PRODUCT_FIELDS.find((field) => field === first);
 }
 

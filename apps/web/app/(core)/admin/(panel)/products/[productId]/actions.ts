@@ -10,6 +10,7 @@ import {
 import {
   BUNDLE_ITEM_KINDS,
   PRODUCT_CURRENCIES,
+  PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
   PRODUCT_STATUSES,
   type ProductKind,
 } from '@openeduro/products/rules';
@@ -41,8 +42,12 @@ const SAVE_INPUT = z.object({
   leadMagnet: z.boolean(),
   requireConfirmation: z.boolean(),
   status: z.enum(PRODUCT_STATUSES),
-  saleFrom: z.string().max(10),
-  saleTo: z.string().max(10),
+  saleFrom: z.string().max(16),
+  saleTo: z.string().max(16),
+  longDescription: z.string().max(PRODUCT_LONG_DESCRIPTION_MAX_LENGTH),
+  promoPrice: z.string().max(40),
+  promoFrom: z.string().max(16),
+  promoTo: z.string().max(16),
   items: z
     .array(z.object({ kind: z.enum(BUNDLE_ITEM_KINDS), refId: z.string().max(100) }))
     .max(ITEMS_MAX),

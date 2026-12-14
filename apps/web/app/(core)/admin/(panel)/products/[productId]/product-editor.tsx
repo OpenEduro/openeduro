@@ -3,42 +3,49 @@
 import {
   PRODUCT_CURRENCIES,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
-  PRODUCT_STATUSES,
+  PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
   PRODUCT_TITLE_MAX_LENGTH,
   type ProductKind,
+  type ProductStatus,
 } from '@openeduro/products/rules';
 import {
   Alert,
   Badge,
   Button,
   Checkbox,
+  cn,
   FormField,
   Input,
   SaveBar,
   Select,
-  Tabs,
   Textarea,
   useFocusFirstInvalid,
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  errorCountByTab,
-  firstTabWithError,
+  errorCountBySection,
+  priceSummary,
   productErrors,
-  PRODUCT_TABS,
+  PRODUCT_SECTIONS,
+  saleMoment,
   type ProductContent,
   type ProductField,
   type ProductFieldErrors,
   type ProductNotice,
-  type ProductTab,
+  type ProductSection,
   type ProductValues,
 } from '../../../../../../lib/product-forms';
 import { RequiredLabel } from '../../../../(auth)/form-kit';
+import { CoverField } from '../../../cover-field';
+import { RichTextEditor } from '../../../rich-text-editor';
 import { useProductErrorText, withoutField } from '../editor-errors';
 import { saveProductAction } from './actions';
 import { BundleItemsField } from './bundle-items';
+import { EditorSidebar, type SidebarProduct } from './editor-sidebar';
 import type { BundleCandidate, ProductFileView } from './editor-types';
+import { PricePreview } from './price-preview';
+import type { ProductStats } from './product';
 import { ProductFiles } from './product-files';
 
 /** The values as saved: trimmed, without price parts that go unsaved while there is no price. */
@@ -49,10 +56,45 @@ function savedValues(values: ProductValues): ProductValues {
     title: values.title.trim(),
     slug: values.slug.trim(),
     description: values.description.trim(),
+    longDescription: values.longDescription.trim() ? values.longDescription : '',
     price,
     compareAt: price === '' ? '' : values.compareAt.trim(),
     installments: price === '' ? '' : values.installments.trim(),
+    promoPrice: values.promoPrice.trim(),
   };
+}
+
+/** A section of the editor: a card with its heading, which the section list links to. */
+function EditorSection({
+  id,
+  title,
+  errors,
+  children,
+}: {
+  id: ProductSection;
+  title: string;
+  errors: number;
+  children: ReactNode;
+}) {
+  const t = useTranslations('web.products.editor');
+  return (
+    <section
+      id={`section-${id}`}
+      aria-labelledby={`section-${id}-title`}
+      className="flex scroll-mt-20 flex-col gap-4 rounded-xl border border-border bg-surface p-5"
+    >
+      <h2 id={`section-${id}-title`} className="flex items-center gap-2 text-lg font-semibold">
+        {title}
+        {errors > 0 ? (
+          <Badge variant="danger">
+            <span aria-hidden="true">{errors}</span>
+            <span className="sr-only">{t('tabs.errors', { count: errors })}</span>
+          </Badge>
+        ) : null}
+      </h2>
+      {children}
+    </section>
+  );
 }
 
 /** A checkbox with its label and hint (mockup ProductEditor: "lead magnet", "double opt-in"). */
@@ -91,8 +133,9 @@ function CheckField({
 }
 
 /**
- * Mockup `ProductEditor` (PLAN 3): the tabs Podstawowe, Cena, Zawartość and Dostępność, saved from the sticky bar.
- * A failed save opens the first tab with an error and focuses its field. Files are saved one by one, at once.
+ * Mockup `ProductEditor` as a workspace (PLAN 3, ADR 0035): the sections Podstawowe, Cena, Zawartość and Dostępność
+ * on one page, saved from the sticky bar, with the sidebar of status, link, numbers and actions. A failed save
+ * focuses the first invalid field. Files and the cover are saved one by one, at once.
  */
 export function ProductEditor({
   productId,
@@ -100,18 +143,31 @@ export function ProductEditor({
   initial,
   files,
   candidates,
+  product,
+  coverFileId,
+  mediaBase,
+  origin,
+  stats,
+  timeZone,
 }: {
   productId: string;
   kind: ProductKind;
   initial: ProductValues;
   files: readonly ProductFileView[];
   candidates: readonly BundleCandidate[];
+  product: SidebarProduct;
+  coverFileId: string | null;
+  mediaBase: string;
+  origin: string;
+  stats: ProductStats;
+  /** The platform's time zone: the windows are its dates and times. */
+  timeZone: string;
 }) {
   const t = useTranslations('web.products.editor');
   const errorText = useProductErrorText();
   const [baseline, setBaseline] = useState(initial);
-  const [values, setValues] = useState(initial);
-  const [tab, setTab] = useState<ProductTab>('basics');
+  const [current, setValues] = useState(initial);
+  const values = current;
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<ProductFieldErrors>({});
   const [notice, setNotice] = useState<ProductNotice>();
@@ -136,7 +192,8 @@ export function ProductEditor({
     ...(submitted ? productErrors(values, content) : {}),
     ...serverErrors,
   };
-  const counts = errorCountByTab(errors);
+  const counts = errorCountBySection(errors);
+  const longDescriptionLabel = useId();
   const error = (field: ProductField) => errorText(errors[field]);
 
   function change(next: Partial<ProductValues>) {
@@ -147,10 +204,26 @@ export function ProductEditor({
     );
   }
 
-  /** Shows the errors: the first tab with one opens, and its first invalid field gets the focus. */
-  function showErrors(found: ProductFieldErrors) {
-    setTab((current) => firstTabWithError(found) ?? current);
+  /** Shows the errors: once they render, the first invalid field gets the focus. */
+  function showErrors() {
     setFocusPending(true);
+  }
+
+  /** A lead magnet costs 0, with no struck-through price, installments or promo. */
+  function changeLeadMagnet(leadMagnet: boolean) {
+    change(
+      leadMagnet
+        ? {
+            leadMagnet,
+            price: '0',
+            compareAt: '',
+            installments: '',
+            promoPrice: '',
+            promoFrom: '',
+            promoTo: '',
+          }
+        : { leadMagnet },
+    );
   }
 
   function cancel() {
@@ -161,16 +234,18 @@ export function ProductEditor({
     setSaved(false);
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(event?: FormEvent<HTMLFormElement>, override: Partial<ProductValues> = {}) {
+    event?.preventDefault();
     if (pendingRef.current) return;
+    const values = { ...current, ...override };
+    if (Object.keys(override).length > 0) setValues(values);
     setSubmitted(true);
     setServerErrors({});
     setNotice(undefined);
     setSaved(false);
     const found = productErrors(values, content);
     if (Object.keys(found).length > 0) {
-      showErrors(found);
+      showErrors();
       return;
     }
     pendingRef.current = true;
@@ -188,15 +263,29 @@ export function ProductEditor({
     const failure = result?.failure;
     if (failure?.kind === 'fields') {
       setServerErrors(failure.fields);
-      showErrors(failure.fields);
+      showErrors();
       return;
     }
     setNotice(failure?.kind === 'notice' ? failure.notice : 'unexpected');
   }
 
   const textField = (
-    field: 'price' | 'compareAt' | 'installments' | 'saleFrom' | 'saleTo',
-    options: { label: ReactNode; hint?: string; type?: 'date'; inputMode?: 'decimal' | 'numeric' },
+    field:
+      | 'price'
+      | 'compareAt'
+      | 'installments'
+      | 'saleFrom'
+      | 'saleTo'
+      | 'promoPrice'
+      | 'promoFrom'
+      | 'promoTo',
+    options: {
+      label: ReactNode;
+      hint?: string;
+      type?: 'datetime-local';
+      inputMode?: 'decimal' | 'numeric';
+      disabled?: boolean;
+    },
   ) => (
     <FormField
       id={field}
@@ -209,6 +298,7 @@ export function ProductEditor({
           {...props}
           type={options.type ?? 'text'}
           inputMode={options.inputMode}
+          disabled={options.disabled}
           autoComplete="off"
           value={values[field]}
           onChange={(event) => change({ [field]: event.target.value })}
@@ -269,16 +359,59 @@ export function ProductEditor({
           />
         )}
       </FormField>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span id={longDescriptionLabel} className="text-sm font-medium text-text-primary">
+            {t('fields.longDescription')}
+          </span>
+          <span className="font-mono text-xs text-text-secondary tabular-nums">
+            {t('counter', {
+              count: values.longDescription.length,
+              max: PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
+            })}
+          </span>
+        </div>
+        <RichTextEditor
+          value={initial.longDescription}
+          onChange={(longDescription) => change({ longDescription })}
+          labelId={longDescriptionLabel}
+          describedBy={error('longDescription') ? 'longDescription-error' : 'longDescription-hint'}
+          invalid={Boolean(error('longDescription'))}
+        />
+        {error('longDescription') ? (
+          <p id="longDescription-error" className="text-sm text-danger-foreground">
+            {error('longDescription')}
+          </p>
+        ) : (
+          <p id="longDescription-hint" className="text-sm text-text-secondary">
+            {t('fields.longDescriptionHint')}
+          </p>
+        )}
+      </div>
+      <CoverField
+        item={{ kind: 'product', id: productId }}
+        mediaBase={mediaBase}
+        initial={coverFileId}
+      />
     </div>
   );
 
+  const lead = values.leadMagnet;
   const price = (
     <div className="flex flex-col gap-4">
+      <CheckField
+        id="leadMagnet"
+        label={t('fields.leadMagnet')}
+        hint={t('fields.leadMagnetHint')}
+        checked={values.leadMagnet}
+        onChange={changeLeadMagnet}
+      />
       <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
         {textField('price', {
           label: t('fields.price'),
           hint: t('fields.priceHint'),
           inputMode: 'decimal',
+          disabled: lead,
         })}
         <FormField id="currency" label={<RequiredLabel>{t('fields.currency')}</RequiredLabel>}>
           {(field) => (
@@ -304,20 +437,39 @@ export function ProductEditor({
           label: t('fields.compareAt'),
           hint: t('fields.compareAtHint'),
           inputMode: 'decimal',
+          disabled: lead,
         })}
         {textField('installments', {
           label: t('fields.installments'),
           hint: t('fields.installmentsHint'),
           inputMode: 'numeric',
+          disabled: lead,
         })}
       </div>
-      <CheckField
-        id="leadMagnet"
-        label={t('fields.leadMagnet')}
-        hint={t('fields.leadMagnetHint')}
-        checked={values.leadMagnet}
-        onChange={(leadMagnet) => change({ leadMagnet })}
-      />
+      <fieldset className="flex flex-col gap-4 rounded-lg border border-border p-4" disabled={lead}>
+        <legend className="px-1 text-sm font-medium">{t('fields.promo')}</legend>
+        <p className="text-sm text-text-secondary">{t('fields.promoHint')}</p>
+        {textField('promoPrice', {
+          label: t('fields.promoPrice'),
+          inputMode: 'decimal',
+          disabled: lead,
+        })}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {textField('promoFrom', {
+            label: t('fields.promoFrom'),
+            hint: t('fields.timeZone', { zone: timeZone }),
+            type: 'datetime-local',
+            disabled: lead,
+          })}
+          {textField('promoTo', {
+            label: t('fields.promoTo'),
+            hint: t('fields.timeZone', { zone: timeZone }),
+            type: 'datetime-local',
+            disabled: lead,
+          })}
+        </div>
+      </fieldset>
+      <PricePreview summary={priceSummary(values, timeZone)} currency={values.currency} />
       <CheckField
         id="requireConfirmation"
         label={t('fields.requireConfirmation')}
@@ -343,46 +495,23 @@ export function ProductEditor({
 
   const availability = (
     <div className="flex flex-col gap-4">
-      <FormField
-        id="status"
-        label={<RequiredLabel>{t('fields.status')}</RequiredLabel>}
-        hint={error('status') ? undefined : t('fields.statusHint')}
-        error={error('status')}
-      >
-        {(field) => (
-          <Select
-            {...field}
-            value={values.status}
-            onChange={(event) => {
-              const chosen = PRODUCT_STATUSES.find((status) => status === event.target.value);
-              if (chosen) change({ status: chosen });
-            }}
-            className="sm:max-w-xs"
-          >
-            {PRODUCT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(`statuses.${status}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </FormField>
+      <p className="text-sm text-text-secondary">{t('fields.statusHint')}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {textField('saleFrom', {
           label: t('fields.saleFrom'),
-          hint: t('fields.saleFromHint'),
-          type: 'date',
+          hint: `${t('fields.saleFromHint')} ${t('fields.timeZone', { zone: timeZone })}`,
+          type: 'datetime-local',
         })}
         {textField('saleTo', {
           label: t('fields.saleTo'),
-          hint: t('fields.saleToHint'),
-          type: 'date',
+          hint: `${t('fields.saleToHint')} ${t('fields.timeZone', { zone: timeZone })}`,
+          type: 'datetime-local',
         })}
       </div>
     </div>
   );
 
-  const panels: Record<ProductTab, ReactNode> = {
+  const sections: Record<ProductSection, ReactNode> = {
     basics,
     price,
     content: contents,
@@ -398,29 +527,46 @@ export function ProductEditor({
       className="flex flex-col gap-6"
     >
       {notice ? <Alert tone="error">{t(`errors.${notice}`)}</Alert> : null}
-      <Tabs
-        label={t('tabs.label')}
-        value={tab}
-        onValueChange={(next) => {
-          const chosen = PRODUCT_TABS.find((item) => item === next);
-          if (chosen) setTab(chosen);
-        }}
-        tabs={PRODUCT_TABS.map((id) => ({
-          value: id,
-          label: (
-            <span className="flex items-center gap-2">
-              {t(`tabs.${id}`)}
-              {counts[id] > 0 ? (
-                <Badge variant="danger">
-                  <span aria-hidden="true">{counts[id]}</span>
-                  <span className="sr-only">{t('tabs.errors', { count: counts[id] })}</span>
-                </Badge>
-              ) : null}
-            </span>
-          ),
-          content: panels[id],
-        }))}
-      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex flex-col gap-6">
+          <nav aria-label={t('tabs.label')} className="flex flex-wrap gap-1">
+            {PRODUCT_SECTIONS.map((id) => (
+              <a
+                key={id}
+                href={`#section-${id}`}
+                className={cn(
+                  'rounded-full border border-border px-3 py-1 text-sm hover:bg-surface-muted',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  counts[id] > 0 && 'border-danger-foreground text-danger-foreground',
+                )}
+              >
+                {t(`tabs.${id}`)}
+                {counts[id] > 0 ? (
+                  <span className="sr-only"> {t('tabs.errors', { count: counts[id] })}</span>
+                ) : null}
+              </a>
+            ))}
+          </nav>
+          {PRODUCT_SECTIONS.map((id) => (
+            <EditorSection key={id} id={id} title={t(`tabs.${id}`)} errors={counts[id]}>
+              {sections[id]}
+            </EditorSection>
+          ))}
+        </div>
+        <div className="order-first lg:sticky lg:top-4 lg:order-none">
+          <EditorSidebar
+            product={product}
+            status={values.status}
+            {...(error('status') ? { statusError: error('status') } : {})}
+            onStatus={(status: ProductStatus) => change({ status })}
+            onPublish={() => void submit(undefined, { status: 'active' })}
+            moment={saleMoment(baseline, timeZone)}
+            origin={origin}
+            stats={stats}
+            pending={pending}
+          />
+        </div>
+      </div>
       <SaveBar
         saveLabel={t('save')}
         extra={

@@ -1271,6 +1271,15 @@
       "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
       "price": "Enter an amount, e.g. 497 or 497.50.",
       "compareAtLow": "The compare-at price must be higher than the price."
+    },
+    "presentation": {
+      "title": "Presentation",
+      "longDescription": "Long description",
+      "longDescriptionHint": "Sales copy with headings, lists and links. Shown on the course's page.",
+      "save": "Save description",
+      "saved": "Course description saved.",
+      "tooLong": "The description is too long.",
+      "unexpected": "Could not save. Try again."
     }
   },
   "students": {
@@ -2927,7 +2936,15 @@
         "saleFrom": "On sale from",
         "saleFromHint": "Empty = right away.",
         "saleTo": "On sale until",
-        "saleToHint": "Empty = no end."
+        "saleToHint": "Empty = no end.",
+        "longDescription": "Long description",
+        "longDescriptionHint": "Sales copy with headings, lists and links. Shown on the product's page.",
+        "promo": "Promotion",
+        "promoHint": "A lower price for a set time. Coupons apply to the promo price.",
+        "promoPrice": "Promo price",
+        "promoFrom": "Promo from",
+        "promoTo": "Promo until",
+        "timeZone": "Time zone: {zone}."
       },
       "files": {
         "title": "Product files",
@@ -2980,19 +2997,46 @@
         "installmentsFree": "Installments are only possible for a price above 0.",
         "leadMagnetPrice": "A lead magnet must have a price of 0.",
         "priceRequired": "Enter a price for the product to be active. 0 = free.",
-        "activateNoFile": "To activate the product, add its file in the Content tab.",
+        "activateNoFile": "To activate the product, add its file in the Content section.",
         "notReadyFile": "The product is not ready for sale: it needs a price and a ready file.",
         "notReadyBundle": "The bundle is not ready for sale: it needs a price and at least 2 items.",
         "bundleMin": "{min, plural, one {Choose at least # item.} other {Choose at least # items.}}",
         "bundleMax": "Choose at most {max} items.",
         "invalidItem": "One of the items cannot be added to the bundle. Refresh the page and choose again.",
-        "date": "Enter a real date.",
-        "saleEndBeforeStart": "The end date must be after the start date.",
+        "date": "Enter a real date and time.",
+        "saleEndBeforeStart": "The sale must end after it starts.",
         "invalid": "Check this value.",
         "limitReached": "Your plan's product limit has been reached.",
         "unexpected": "Could not save. Check your connection and try again.",
-        "notFound": "This product no longer exists. Refresh the page."
-      }
+        "notFound": "This product no longer exists. Refresh the page.",
+        "promoHigh": "The promo price must be below the price.",
+        "promoNoPrice": "A promotion needs a paid price (not a lead magnet).",
+        "promoEndBeforeStart": "The promotion must end after it starts.",
+        "promoOutsideSale": "The promotion must fit inside the sale window."
+      },
+      "preview": {
+        "title": "What a buyer sees now",
+        "none": "Enter a price to see the preview.",
+        "free": "Free",
+        "was": "Regular price:",
+        "promo": "Promo",
+        "installments": "or {count} × {amount}"
+      },
+      "sidebar": {
+        "label": "Product status and actions",
+        "publish": "Save and publish",
+        "startsAt": "Sale starts {when} ({date}).",
+        "endsAt": "On sale for {when} more — until {date}.",
+        "ended": "Sale ended {when} ({date}).",
+        "archived": "This product is archived: not for sale, buyers keep their access.",
+        "link": "“Buy” link",
+        "sales": "Sales",
+        "revenue": "Revenue",
+        "buyers": "Buyers",
+        "manageBuyers": "Manage buyers",
+        "deleted": "Deleted “{title}”."
+      },
+      "archived": "Archive"
     }
   },
   "coupons": {
@@ -3181,5 +3225,15 @@
     "apply": "Apply",
     "cancel": "Cancel",
     "close": "Close"
+  },
+  "cover": {
+    "label": "Cover",
+    "hint": "{types}, up to {max}. Best at 1200 × 900 px (4:3).",
+    "choose": "Choose cover",
+    "replace": "Change cover",
+    "remove": "Remove cover",
+    "uploading": "Uploading… {percent}%",
+    "uploaded": "Cover added.",
+    "removed": "Cover removed."
   }
 }

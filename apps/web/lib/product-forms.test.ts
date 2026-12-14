@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   bundleItemsChanged,
-  errorCountByTab,
+  errorCountBySection,
   fileStep,
-  firstTabWithError,
+  firstSectionWithError,
   newProductErrors,
   newProductKind,
   newProductPayload,
@@ -25,6 +25,8 @@ import {
   productContent,
   productPayload,
   productValues,
+  priceSummary,
+  saleMoment,
   toggledItem,
   type ProductContent,
   type ProductValues,
@@ -48,6 +50,10 @@ const VALUES: ProductValues = {
   saleFrom: '',
   saleTo: '',
   items: [],
+  longDescription: '',
+  promoPrice: '',
+  promoFrom: '',
+  promoTo: '',
 };
 const FILE_DRAFT: ProductContent = { kind: 'file', files: 1, savedItems: 0, savedStatus: 'draft' };
 const BUNDLE_DRAFT: ProductContent = {
@@ -106,7 +112,7 @@ describe('newProductErrors and newProductPayload', () => {
 });
 
 describe('productValues (the editor from a saved product)', () => {
-  it('shows the saved fields, the price as typed and the sale window as days of the platform', () => {
+  it('shows the saved fields, the price as typed and the windows as dates and times of the platform', () => {
     expect(
       productValues(
         {
@@ -121,6 +127,12 @@ describe('productValues (the editor from a saved product)', () => {
           saleStartsAt: new Date('2027-02-28T23:00:00.000Z'),
           saleEndsAt: new Date('2027-03-31T21:59:59.999Z'),
           items: [...TWO_ITEMS],
+          longDescription: '<p>Długi <strong>opis</strong></p>',
+          promo: {
+            amount: 39_900,
+            startsAt: new Date('2027-03-10T09:00:00.000Z'),
+            endsAt: new Date('2027-03-12T21:00:00.000Z'),
+          },
         },
         ZONE,
       ),
@@ -135,9 +147,13 @@ describe('productValues (the editor from a saved product)', () => {
       leadMagnet: false,
       requireConfirmation: false,
       status: 'active',
-      saleFrom: '2027-03-01',
-      saleTo: '2027-03-31',
+      saleFrom: '2027-03-01T00:00',
+      saleTo: '2027-03-31T23:59',
       items: [...TWO_ITEMS],
+      longDescription: '<p>Długi <strong>opis</strong></p>',
+      promoPrice: '399',
+      promoFrom: '2027-03-10T10:00',
+      promoTo: '2027-03-12T22:00',
     });
   });
 
@@ -154,11 +170,22 @@ describe('productValues (the editor from a saved product)', () => {
         saleStartsAt: null,
         saleEndsAt: null,
         items: [],
+        longDescription: null,
+        promo: null,
       },
       ZONE,
       'EUR',
     );
-    expect(values).toMatchObject({ price: '', currency: 'EUR', saleFrom: '', saleTo: '' });
+    expect(values).toMatchObject({
+      price: '',
+      currency: 'EUR',
+      saleFrom: '',
+      saleTo: '',
+      longDescription: '',
+      promoPrice: '',
+      promoFrom: '',
+      promoTo: '',
+    });
   });
 });
 
@@ -241,16 +268,66 @@ describe('productErrors (mockup ProductEditor)', () => {
     expect(productErrors({ ...VALUES, leadMagnet: true, price: '0' }, FILE_DRAFT)).toEqual({});
   });
 
-  it('ends the sale window after its start, with real days', () => {
+  it('ends the sale window after its start, with real dates and times', () => {
     expect(
-      productErrors({ ...VALUES, saleFrom: '2027-03-10', saleTo: '2027-03-09' }, FILE_DRAFT),
+      productErrors(
+        { ...VALUES, saleFrom: '2027-03-10T12:00', saleTo: '2027-03-10T11:59' },
+        FILE_DRAFT,
+      ),
     ).toEqual({ saleTo: { key: 'saleEndBeforeStart' } });
     expect(
-      productErrors({ ...VALUES, saleFrom: '2027-03-10', saleTo: '2027-03-10' }, FILE_DRAFT),
+      productErrors(
+        { ...VALUES, saleFrom: '2027-03-10T12:00', saleTo: '2027-03-10T12:00' },
+        FILE_DRAFT,
+      ),
+    ).toEqual({ saleTo: { key: 'saleEndBeforeStart' } });
+    expect(
+      productErrors(
+        { ...VALUES, saleFrom: '2027-03-10T12:00', saleTo: '2027-03-10T12:01' },
+        FILE_DRAFT,
+      ),
     ).toEqual({});
-    expect(productErrors({ ...VALUES, saleFrom: '2027-02-30' }, FILE_DRAFT)).toEqual({
+    expect(productErrors({ ...VALUES, saleFrom: '2027-02-30T10:00' }, FILE_DRAFT)).toEqual({
       saleFrom: { key: 'date' },
     });
+  });
+
+  it('keeps the long description within its length', () => {
+    expect(productErrors({ ...VALUES, longDescription: 'a'.repeat(20_001) }, FILE_DRAFT)).toEqual({
+      longDescription: { key: 'maxLength', values: { max: 20_000, count: 20_001 } },
+    });
+  });
+
+  it('puts a promo below a paid price, with its window inside the sale window', () => {
+    const promo = { promoPrice: '39', promoFrom: '2027-03-10T10:00', promoTo: '2027-03-12T22:00' };
+    expect(productErrors({ ...VALUES, ...promo }, FILE_DRAFT)).toEqual({});
+    expect(productErrors({ ...VALUES, ...promo, promoPrice: '59' }, FILE_DRAFT)).toEqual({
+      promoPrice: { key: 'promoHigh' },
+    });
+    expect(productErrors({ ...VALUES, ...promo, price: '' }, FILE_DRAFT)).toEqual({
+      promoPrice: { key: 'promoNoPrice' },
+    });
+    expect(
+      productErrors({ ...VALUES, ...promo, price: '0', leadMagnet: true }, FILE_DRAFT),
+    ).toEqual({ promoPrice: { key: 'promoNoPrice' } });
+    expect(productErrors({ ...VALUES, promoPrice: '39' }, FILE_DRAFT)).toEqual({
+      promoFrom: { key: 'required' },
+      promoTo: { key: 'required' },
+    });
+    expect(productErrors({ ...VALUES, ...promo, promoTo: '2027-03-10T10:00' }, FILE_DRAFT)).toEqual(
+      { promoTo: { key: 'promoEndBeforeStart' } },
+    );
+    expect(
+      productErrors(
+        { ...VALUES, ...promo, saleFrom: '2027-03-11T00:00', saleTo: '2027-03-12T00:00' },
+        FILE_DRAFT,
+      ),
+    ).toEqual({ promoFrom: { key: 'promoOutsideSale' }, promoTo: { key: 'promoOutsideSale' } });
+    expect(productErrors({ ...VALUES, ...promo, promoPrice: 'abc' }, FILE_DRAFT)).toEqual({
+      promoPrice: { key: 'price' },
+    });
+    // Dates without a promo price are not sent, so they are not checked.
+    expect(productErrors({ ...VALUES, promoFrom: 'x' }, FILE_DRAFT)).toEqual({});
   });
 
   it('activates a product with a price and its content', () => {
@@ -295,7 +372,7 @@ describe('productErrors (mockup ProductEditor)', () => {
 });
 
 describe('productPayload (what updateProduct takes)', () => {
-  it('sends the price in minor units and the sale window as instants of the platform', () => {
+  it('sends the price in minor units and the windows as instants of the platform', () => {
     const payload = productPayload(
       {
         ...VALUES,
@@ -306,8 +383,12 @@ describe('productPayload (what updateProduct takes)', () => {
         compareAt: '697',
         installments: ' 3 ',
         requireConfirmation: false,
-        saleFrom: '2027-03-01',
-        saleTo: '2027-03-31',
+        saleFrom: '2027-03-01T00:00',
+        saleTo: '2027-03-31T23:59',
+        longDescription: '<p>Długo.</p>',
+        promoPrice: '399,99',
+        promoFrom: '2027-03-10T10:00',
+        promoTo: '2027-03-12T22:00',
       },
       ZONE,
     );
@@ -319,7 +400,13 @@ describe('productPayload (what updateProduct takes)', () => {
       leadMagnet: false,
       requireConfirmation: false,
       saleStartsAt: new Date('2027-02-28T23:00:00.000Z'),
-      saleEndsAt: new Date('2027-03-31T21:59:59.999Z'),
+      saleEndsAt: new Date('2027-03-31T21:59:00.000Z'),
+      longDescription: '<p>Długo.</p>',
+      promo: {
+        amount: 39_999,
+        startsAt: new Date('2027-03-10T09:00:00.000Z'),
+        endsAt: new Date('2027-03-12T21:00:00.000Z'),
+      },
     });
     expect(PRODUCT_SCHEMA.safeParse(payload).success).toBe(true);
   });
@@ -330,6 +417,8 @@ describe('productPayload (what updateProduct takes)', () => {
       description: null,
       saleStartsAt: null,
       saleEndsAt: null,
+      longDescription: null,
+      promo: null,
     });
     const free = productPayload({ ...VALUES, price: '0', leadMagnet: true }, ZONE);
     expect(free.price).toEqual({ amount: 0, currency: 'PLN', compareAt: null, installments: null });
@@ -353,17 +442,93 @@ describe('bundle items', () => {
   });
 });
 
-describe('tabs (mockup ProductEditor: Podstawowe, Cena, Zawartość, Dostępność)', () => {
-  it('opens the first tab with an error and counts errors per tab', () => {
+describe('sections (ADR 0035: Podstawowe, Cena, Zawartość, Dostępność)', () => {
+  it('finds the first section with an error and counts errors per section', () => {
     const errors = {
       saleTo: { key: 'saleEndBeforeStart' },
       compareAt: { key: 'compareAtLow' },
       price: { key: 'price' },
     } as const;
-    expect(firstTabWithError(errors)).toBe('price');
-    expect(firstTabWithError({ items: { key: 'bundleMin' } })).toBe('content');
-    expect(firstTabWithError({})).toBeNull();
-    expect(errorCountByTab(errors)).toEqual({ basics: 0, price: 2, content: 0, availability: 1 });
+    expect(firstSectionWithError(errors)).toBe('price');
+    expect(firstSectionWithError({ items: { key: 'bundleMin' } })).toBe('content');
+    expect(firstSectionWithError({ longDescription: { key: 'maxLength' } })).toBe('basics');
+    expect(firstSectionWithError({})).toBeNull();
+    expect(errorCountBySection({ ...errors, promoTo: { key: 'promoEndBeforeStart' } })).toEqual({
+      basics: 0,
+      price: 3,
+      content: 0,
+      availability: 1,
+    });
+  });
+});
+
+describe('priceSummary (the editor shows what a buyer sees)', () => {
+  const NOW = new Date('2027-03-11T12:00:00Z');
+
+  it('shows the price, the discount from the compare-at price and the installment', () => {
+    expect(
+      priceSummary({ ...VALUES, price: '59', compareAt: '99', installments: '3' }, ZONE, NOW),
+    ).toEqual({
+      amount: 5900,
+      compareAt: 9900,
+      discountPercent: 40,
+      installment: { count: 3, amount: 1967 },
+      promo: false,
+    });
+    expect(priceSummary({ ...VALUES, price: '59' }, ZONE, NOW)).toEqual({
+      amount: 5900,
+      compareAt: null,
+      discountPercent: null,
+      installment: null,
+      promo: false,
+    });
+  });
+
+  it('shows the promo price while its window is on, the regular one struck through', () => {
+    const promo = { promoPrice: '39', promoFrom: '2027-03-10T10:00', promoTo: '2027-03-12T22:00' };
+    expect(priceSummary({ ...VALUES, ...promo }, ZONE, NOW)).toEqual({
+      amount: 3900,
+      compareAt: 5900,
+      discountPercent: 34,
+      installment: null,
+      promo: true,
+    });
+    expect(
+      priceSummary({ ...VALUES, ...promo }, ZONE, new Date('2027-03-13T00:00:00Z')),
+    ).toMatchObject({
+      amount: 5900,
+      promo: false,
+    });
+  });
+
+  it('has nothing to show without a valid price, and shows a free one', () => {
+    expect(priceSummary({ ...VALUES, price: '' }, ZONE, NOW)).toBeNull();
+    expect(priceSummary({ ...VALUES, price: 'abc' }, ZONE, NOW)).toBeNull();
+    expect(priceSummary({ ...VALUES, price: '0', installments: '3' }, ZONE, NOW)).toMatchObject({
+      amount: 0,
+      installment: null,
+    });
+  });
+});
+
+describe('saleMoment (the countdown next to the status)', () => {
+  const window = { saleFrom: '2027-03-10T10:00', saleTo: '2027-03-12T22:00' };
+
+  it('says whether the sale starts later, runs until its end, has ended or is open', () => {
+    expect(saleMoment(window, ZONE, new Date('2027-03-10T08:00:00Z'))).toEqual({
+      kind: 'startsAt',
+      at: new Date('2027-03-10T09:00:00Z'),
+    });
+    expect(saleMoment(window, ZONE, new Date('2027-03-11T08:00:00Z'))).toEqual({
+      kind: 'endsAt',
+      at: new Date('2027-03-12T21:00:00Z'),
+    });
+    expect(saleMoment(window, ZONE, new Date('2027-03-12T21:00:00Z'))).toEqual({
+      kind: 'ended',
+      at: new Date('2027-03-12T21:00:00Z'),
+    });
+    expect(saleMoment({ saleFrom: '', saleTo: '' }, ZONE, new Date())).toBeNull();
+    expect(saleMoment({ saleFrom: 'x', saleTo: '' }, ZONE, new Date())).toBeNull();
   });
 });
 
