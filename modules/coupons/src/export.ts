@@ -35,20 +35,15 @@ export async function exportCoupons(context: TenantContext): Promise<CouponsExpo
         { orderBy: { createdAt: 'asc', id: 'asc' } },
       )
     : [];
+  const byCoupon = new Map<string, ExportedCouponUse[]>();
+  for (const { coupon, orderId, userId, email, status, discount, createdAt } of uses) {
+    byCoupon.set(coupon.id, [
+      ...(byCoupon.get(coupon.id) ?? []),
+      { orderId, userId, email, status, discount, createdAt },
+    ]);
+  }
   return {
-    coupons: rows.map((row) => ({
-      ...detailOf(row, 0, now),
-      uses: uses
-        .filter((use) => use.coupon.id === row.id)
-        .map(({ orderId, userId, email, status, discount, createdAt }) => ({
-          orderId,
-          userId,
-          email,
-          status,
-          discount,
-          createdAt,
-        })),
-    })),
+    coupons: rows.map((row) => ({ ...detailOf(row, 0, now), uses: byCoupon.get(row.id) ?? [] })),
     offers: await allOffers(context),
   };
 }

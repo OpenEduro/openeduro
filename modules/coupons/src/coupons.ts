@@ -85,20 +85,17 @@ export function detailOf(row: CouponRow, uses: number, now: Date): CouponDetail 
   };
 }
 
-/** How many counted uses each coupon has, in one query. */
+/** How many counted uses each coupon has: counted in the database, a page of coupons at a time. */
 async function usesOf(
   { em }: TenantContext,
   ids: readonly string[],
   now: Date,
 ): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
-  if (ids.length === 0) return counts;
-  const uses = await em.find(
-    CouponUse,
-    { coupon: { $in: [...ids] }, ...countedUses(now) },
-    { fields: ['coupon'] },
-  );
-  for (const use of uses) counts.set(use.coupon.id, (counts.get(use.coupon.id) ?? 0) + 1);
+  // One count after another: they share the transaction's connection.
+  for (const id of ids) {
+    counts.set(id, await em.count(CouponUse, { coupon: id, ...countedUses(now) }));
+  }
   return counts;
 }
 

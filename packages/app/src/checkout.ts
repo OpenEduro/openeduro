@@ -81,6 +81,8 @@ export interface CartSale {
 /** At most this many offers under a cart's summary (PLAN 3). */
 const CART_OFFERS_MAX = 2;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const refKey = (kind: string, id: string) => `${kind}:${id}`;
 const catalogKind = (kind: string): CatalogKind => (kind === 'product' ? 'product' : 'course');
 
@@ -93,9 +95,12 @@ async function cartOffers(
   items: readonly SaleItem[],
 ): Promise<Omit<CartOfferLine, 'taken'>[]> {
   const currency = items[0]?.currency;
+  // Only an item paid for brings offers: a free one riding along at 0 does not unlock lower prices.
   const offers = await offersFor(
     context,
-    items.map((item) => ({ kind: catalogKind(item.kind), refId: item.refId })),
+    items
+      .filter((item) => item.amount > 0)
+      .map((item) => ({ kind: catalogKind(item.kind), refId: item.refId })),
   );
   const lines: Omit<CartOfferLine, 'taken'>[] = [];
   // One read after another: they share the transaction's connection.
@@ -272,7 +277,10 @@ export async function startCartCheckout(
       now,
     });
     // The coupon cannot change but for its end, which refuses it: the same cart has the same discounts.
-    if (redeemed.discounts.some((part, index) => part !== sale.items[index]?.discount)) {
+    if (
+      redeemed.discounts.length !== sale.items.length ||
+      redeemed.discounts.some((part, index) => part !== sale.items[index]?.discount)
+    ) {
       throw new CouponError('not-applicable');
     }
   }
@@ -341,7 +349,7 @@ export async function saveOffers(
   main: CatalogRef,
   offers: readonly OfferEditorInput[],
 ): Promise<OfferEditorRow[]> {
-  if ((await titleOf(context, main).catch(() => null)) === null) {
+  if (!UUID.test(main.id) || (await titleOf(context, main)) === null) {
     throw new CouponError('invalid-offer');
   }
   const priced = [];

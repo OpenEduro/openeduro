@@ -57,11 +57,13 @@ async function check(
   const normalized = normalizeCode(code);
   if (!isCouponCode(normalized)) throw new CouponError('not-found');
   const { em } = context;
-  const coupon = await em.findOne(Coupon, { code: normalized }, { refresh: true });
-  if (!coupon) throw new CouponError('not-found');
-  if (lock) await lockUses(context, coupon.id);
+  const found = await em.findOne(Coupon, { code: normalized }, { refresh: true });
+  if (!found) throw new CouponError('not-found');
+  if (lock) await lockUses(context, found.id);
+  // Read again under the lock: "Zakończ teraz" may have ended it meanwhile.
+  const coupon = lock ? await em.findOneOrFail(Coupon, { id: found.id }, { refresh: true }) : found;
   const started = coupon.startsAt.getTime() <= now.getTime();
-  const ended = coupon.endsAt !== null && coupon.endsAt !== undefined && coupon.endsAt <= now;
+  const ended = Boolean(coupon.endsAt && coupon.endsAt.getTime() <= now.getTime());
   if (!started || ended) throw new CouponError('not-active');
   const email = buyer?.email?.toLowerCase();
   if (email && coupon.emails && !coupon.emails.includes(email)) {

@@ -139,6 +139,8 @@ export function discountCart(rule: DiscountRule, lines: readonly CartLine[]): Ca
   if (eligible === 0) return { ok: false, code: 'not-applicable' };
   const total =
     rule.kind === 'percent' ? percentOf(eligible, rule.value) : Math.min(rule.value, eligible);
+  // A percent that rounds to nothing takes nothing off: no use is taken for it.
+  if (total === 0) return { ok: false, code: 'not-applicable' };
   return { ok: true, discounts: allocate(total, weights) };
 }
 

@@ -42,8 +42,9 @@ export const COUPON_SCHEMA = z
       .nullable()
       .default(null)
       .transform((emails) => (emails && emails.length > 0 ? [...new Set(emails)] : null)),
-    startsAt: z.date(),
-    endsAt: z.date().nullable().default(null),
+    // Dates, or ISO strings from a form.
+    startsAt: z.coerce.date(),
+    endsAt: z.coerce.date().nullable().default(null),
     usesMax: z.number().int().min(1).max(USES_MAX).nullable().default(null),
     perPerson: z.number().int().min(1).max(PER_PERSON_MAX).default(1),
     minimumAmount: z.number().int().min(1).max(AMOUNT_MAX).nullable().default(null),
