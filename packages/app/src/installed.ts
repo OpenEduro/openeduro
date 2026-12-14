@@ -1,5 +1,6 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { commentsModule } from '@openeduro/comments';
+import { couponsModule } from '@openeduro/coupons';
 import { coursesModule } from '@openeduro/courses';
 import { enrolmentsModule } from '@openeduro/enrolments';
 import {
@@ -72,6 +73,7 @@ export const installedModules: ModuleDefinition[] = [
   pagesModule,
   productsModule,
   productWelcomeModule({ auth: authInstance }),
+  couponsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),

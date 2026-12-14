@@ -222,8 +222,15 @@ describe('using a coupon at checkout (D2, D4)', () => {
   it('counts each person’s uses by account and by email', async () => {
     const { tenant } = await platform({ perPerson: 2 });
     await redeem(tenant);
-    await redeem(tenant, { userId: 'another-account', email: MARTA.email });
+    await redeem(tenant, { userId: MARTA.userId, email: 'marta.other@example.com' });
+    // Two uses by her account: a third is refused, by her account or by either of her emails.
     await expect(redeem(tenant)).rejects.toMatchObject({ code: 'used-by-you' });
+    await expect(
+      redeem(tenant, { userId: 'another-account', email: 'marta.other@example.com' }),
+    ).resolves.toBeTruthy();
+    await expect(
+      redeem(tenant, { userId: 'third-account', email: 'marta.other@example.com' }),
+    ).rejects.toMatchObject({ code: 'used-by-you' });
     await expect(
       redeem(tenant, { userId: MARTA.userId, email: 'marta.other@example.com' }),
     ).rejects.toMatchObject({ code: 'used-by-you' });
@@ -233,7 +240,7 @@ describe('using a coupon at checkout (D2, D4)', () => {
         quoteCoupon(ctx, {
           code: 'WIOSNA20',
           lines: lines(),
-          buyer: { email: MARTA.email },
+          buyer: { email: 'Marta.Other@example.com' },
           now: NOW,
         }),
       ),
@@ -242,7 +249,10 @@ describe('using a coupon at checkout (D2, D4)', () => {
   });
 
   it('counts paid uses and pending ones younger than 24 hours against its total', async () => {
-    const { tenant, coupon } = await platform({ usesMax: 2 });
+    const { tenant, coupon } = await platform({
+      usesMax: 2,
+      startsAt: new Date(NOW.getTime() - 10 * DAY_MS),
+    });
     const paidOrder = randomUUID();
     await redeem(tenant, MARTA, { orderId: paidOrder, now: new Date(NOW.getTime() - 3 * DAY_MS) });
     await inTenant(tenant, (ctx) => couponUsePaid(ctx, paidOrder));
@@ -263,7 +273,10 @@ describe('using a coupon at checkout (D2, D4)', () => {
   });
 
   it('keeps a paid use counted however old, and marks and returns a use once', async () => {
-    const { tenant, coupon } = await platform({ usesMax: 1 });
+    const { tenant, coupon } = await platform({
+      usesMax: 1,
+      startsAt: new Date(NOW.getTime() - 10 * DAY_MS),
+    });
     const orderId = randomUUID();
     await redeem(tenant, MARTA, { orderId, now: new Date(NOW.getTime() - 5 * DAY_MS) });
     await inTenant(tenant, async (ctx) => {
@@ -286,15 +299,32 @@ describe('using a coupon at checkout (D2, D4)', () => {
 
   it('never gives the last use twice when two checkouts start at once', async () => {
     const { tenant, coupon } = await platform({ usesMax: 1 });
-    const results = await Promise.allSettled([
-      redeem(tenant, MARTA),
-      redeem(tenant, JAN),
-      redeem(tenant, { userId: 'user-ola', email: 'ola@example.com' }),
-    ]);
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    for (const result of results) {
-      if (result.status === 'rejected') expect(result.reason).toMatchObject({ code: 'used-up' });
-    }
+    // The first checkout takes the last use and has not committed yet when the second one starts.
+    let commit = () => {};
+    const committing = new Promise<void>((resolve) => {
+      commit = resolve;
+    });
+    let taken = () => {};
+    const redeemed = new Promise<void>((resolve) => {
+      taken = resolve;
+    });
+    const first = inTenant(tenant, async (ctx) => {
+      await redeemCoupon(ctx, {
+        code: 'WIOSNA20',
+        lines: lines(),
+        buyer: MARTA,
+        orderId: randomUUID(),
+        now: NOW,
+      });
+      taken();
+      await committing;
+    });
+    await redeemed;
+    const second = redeem(tenant, JAN);
+    // The second waits for the first's lock; without it, it would not see the first's use and take one too.
+    setTimeout(commit, 300);
+    await first;
+    await expect(second).rejects.toMatchObject({ code: 'used-up' });
     expect(await inTenant(tenant, (ctx) => getCoupon(ctx, coupon.id, NOW))).toMatchObject({
       uses: 1,
     });

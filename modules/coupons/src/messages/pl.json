@@ -1,0 +1,13 @@
+{
+  "errors": {
+    "not-found": "Kod „{code}” nie istnieje albo wygasł.",
+    "code-taken": "Kupon z tym kodem już istnieje.",
+    "not-active": "Kod „{code}” nie istnieje albo wygasł.",
+    "used-up": "Ten kod został już wykorzystany.",
+    "used-by-you": "Ten kod został już przez Ciebie wykorzystany.",
+    "not-for-you": "Ten kod nie jest dostępny dla tego adresu e-mail.",
+    "not-applicable": "Ten kod nie dotyczy produktów w koszyku.",
+    "below-minimum": "Ten kod działa od wyższej wartości koszyka.",
+    "invalid-offer": "Ofertą może być inny kurs lub produkt na sprzedaż, w tej samej walucie i taniej niż jego cena."
+  }
+}

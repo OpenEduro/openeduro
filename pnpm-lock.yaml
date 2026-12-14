@@ -818,6 +818,9 @@ importers:
       '@openeduro/comments':
         specifier: workspace:*
         version: link:../../modules/comments
+      '@openeduro/coupons':
+        specifier: workspace:*
+        version: link:../../modules/coupons
       '@openeduro/courses':
         specifier: workspace:*
         version: link:../../modules/courses
