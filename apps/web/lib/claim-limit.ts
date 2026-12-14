@@ -4,6 +4,12 @@ const WINDOW_MS = 60 * 60 * 1000;
 /** At most this many addresses remembered: the oldest go first. */
 const CLIENTS_MAX = 10_000;
 
+/** Cart summaries carrying a coupon code from one client per window (ADR 0034): codes cannot be guessed by trying. */
+export const COUPON_TRIES_PER_WINDOW = 30;
+/** Checkouts started ("Dalej") from one client per window, and for one email (ADR 0034). */
+export const CHECKOUT_STARTS_PER_WINDOW = 20;
+export const CHECKOUT_STARTS_PER_EMAIL = 10;
+
 // Per process: an installation running several web processes allows each this many.
 const store = globalThis as typeof globalThis & { openeduroClaims?: Map<string, number[]> };
 
@@ -19,14 +25,21 @@ export function clientOf(forwardedFor: string | null): string {
   return hops.at(-1) ?? 'unknown';
 }
 
-/** Whether one more claim from this client may go now; records it when it may. */
-export function takeClaim(client: string, now: number = Date.now()): boolean {
+/**
+ * Whether one more claim from this client may go now; records it when it may. Other limits pass their own key (e.g.
+ * `coupon:<client>`) and the most they allow per window.
+ */
+export function takeClaim(
+  client: string,
+  now: number = Date.now(),
+  max: number = CLAIMS_PER_WINDOW,
+): boolean {
   const claims = (store.openeduroClaims ??= new Map<string, number[]>());
   for (const [key, times] of claims) {
     if (times.every((at) => at <= now - WINDOW_MS)) claims.delete(key);
   }
   const recent = (claims.get(client) ?? []).filter((at) => at > now - WINDOW_MS);
-  if (recent.length >= CLAIMS_PER_WINDOW) return false;
+  if (recent.length >= max) return false;
   if (!claims.has(client) && claims.size >= CLIENTS_MAX) {
     const [oldest] = claims.keys();
     if (oldest !== undefined) claims.delete(oldest);

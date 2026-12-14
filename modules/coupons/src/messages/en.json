@@ -1,0 +1,14 @@
+{
+  "errors": {
+    "not-found": "The code “{code}” doesn't exist or has expired.",
+    "code-taken": "A coupon with this code already exists.",
+    "not-active": "The code “{code}” doesn't exist or has expired.",
+    "used-up": "This code has been used up.",
+    "used-by-you": "You've already used this code.",
+    "not-for-you": "This code isn't available for this email address.",
+    "not-applicable": "This code doesn't apply to the items in your cart.",
+    "below-minimum": "This code needs a higher cart value.",
+    "invalid-offer": "An offer must be another course or product for sale, in the same currency and cheaper than its price.",
+    "unknown-item": "A chosen course or product doesn't exist. Refresh the list and choose again."
+  }
+}

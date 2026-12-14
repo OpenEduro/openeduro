@@ -25,6 +25,7 @@ import {
 } from 'react';
 import {
   checkoutErrors,
+  type CouponRefusal,
   type CheckoutErrors,
   type CheckoutField,
   type CheckoutNotice,
@@ -82,15 +83,27 @@ export function CheckoutForm({
   total,
   quotedTotal,
   onPayingChange,
+  onCouponRefused,
+  onChanged,
+  cartBusy = false,
 }: {
-  /** The cart as the browser keeps it: the server prices it again. */
-  cart: readonly CartRef[];
+  /** The cart as the browser keeps it, the offers added and the code applied: the server prices them again. */
+  cart: { refs: readonly CartRef[]; offers: readonly CartRef[]; code: string | null };
   installments: InstallmentsView | null;
   total: string;
   /** The total of the quote the buyer saw, in minor units, to tell them when the server's price differs. */
   quotedTotal: number;
   /** Told when the payment step opens or closes: the cart stays as it is while it is open. */
   onPayingChange?: (paying: boolean) => void;
+  /** The coupon refused for this buyer (ADR 0034): the cart shows the refusal at the coupon field. */
+  onCouponRefused?: (code: CouponRefusal) => void;
+  /** The cart changed on the server: the cart prices it again. */
+  onChanged?: () => void;
+  /**
+   * The cart is being priced again (a code applied, an offer added): "Dalej" waits for its new price, so the order
+   * never starts from the cart as it was before the buyer's last change.
+   */
+  cartBusy?: boolean;
 }) {
   const t = useTranslations('web.checkout');
   const ids = useId();
@@ -148,7 +161,7 @@ export function CheckoutForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pendingRef.current) return;
+    if (pendingRef.current || cartBusy) return;
     setSubmitted(true);
     setNotice(undefined);
     const invalidBilling = documents ? Object.keys(billingErrors(billing, documents)).length : 0;
@@ -158,17 +171,24 @@ export function CheckoutForm({
     }
     pendingRef.current = true;
     setPending(true);
-    const result = await startCheckoutAction(cart, {
-      ...values,
-      billing: documents ? billing : null,
-    }).catch(() => null);
+    // The cart stays as it is while the start answers: what is paid is what the summary shows.
+    onPayingChange?.(true);
+    const result = await startCheckoutAction(
+      { refs: cart.refs, offers: cart.offers, couponCode: cart.code },
+      { ...values, billing: documents ? billing : null },
+    ).catch(() => null);
+    if (result?.ok && 'paid' in result) {
+      // Discounted to nothing and paid already (ADR 0034 D3): no payment form. The form stays busy while it leaves.
+      window.location.assign(result.paid);
+      return;
+    }
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
       setPayment(result.payment);
-      onPayingChange?.(true);
       return;
     }
+    onPayingChange?.(false);
     if (result && 'fields' in result) {
       setServerErrors(result.fields);
       focusFirstInvalid();
@@ -179,7 +199,13 @@ export function CheckoutForm({
       focusFirstInvalid();
       return;
     }
-    setNotice(result?.notice ?? 'unexpected');
+    if (result && 'coupon' in result) {
+      onCouponRefused?.(result.coupon);
+      return;
+    }
+    const failed = result?.notice ?? 'unexpected';
+    setNotice(failed);
+    if (failed === 'changed') onChanged?.();
   }
 
   if (payment) {
@@ -302,7 +328,7 @@ export function CheckoutForm({
         )}
       </div>
       <BillingNote offer={offer} wantsDocument={documents !== null && wantsDocument(billing)} />
-      <Button type="submit" className="self-start" aria-disabled={pending || undefined}>
+      <Button type="submit" className="self-start" aria-disabled={pending || cartBusy || undefined}>
         {t('next')}
       </Button>
     </form>

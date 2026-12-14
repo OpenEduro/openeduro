@@ -1,5 +1,6 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { commentsModule } from '@openeduro/comments';
+import { couponsModule } from '@openeduro/coupons';
 import { coursesModule } from '@openeduro/courses';
 import { enrolmentsModule } from '@openeduro/enrolments';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@openeduro/platform';
 import { productsModule } from '@openeduro/products';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
+import { couponUsesModule } from './coupon-uses';
 import { invoiceIssuingModule } from './invoices';
 import { platformDeletionModule } from './platform-deletion';
 import { purchaseAccessModule } from './purchases';
@@ -72,8 +74,10 @@ export const installedModules: ModuleDefinition[] = [
   pagesModule,
   productsModule,
   productWelcomeModule({ auth: authInstance }),
+  couponsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
+  couponUsesModule(),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),
   invoiceIssuingModule({ events: eventBus }),
   platformDeletionModule({

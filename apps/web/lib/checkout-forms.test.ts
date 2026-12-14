@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutErrors, checkoutNotice, thankYouUrl, type CheckoutValues } from './checkout-forms';
+import {
+  checkoutErrors,
+  checkoutNotice,
+  couponRefusal,
+  couponRefusalOf,
+  paidThankYouPath,
+  thankYouUrl,
+  type CheckoutValues,
+} from './checkout-forms';
 
 const values: CheckoutValues = {
   email: 'marta@example.com',
@@ -44,6 +52,42 @@ describe('checkoutNotice', () => {
     expect(checkoutNotice(refusal('not-ready'))).toBe('notReady');
     expect(checkoutNotice(refusal('stripe-unreachable'))).toBe('stripeUnreachable');
     expect(checkoutNotice(new Error('boom'))).toBe('unexpected');
+  });
+
+  it('shows the cart again when it changed since the buyer saw it (ADR 0034)', () => {
+    expect(checkoutNotice(Object.assign(new Error('x'), { name: 'CartChangedError' }))).toBe(
+      'changed',
+    );
+  });
+});
+
+describe('couponRefusal (ADR 0034)', () => {
+  const coupon = (code: string) => Object.assign(new Error(code), { name: 'CouponError', code });
+
+  it('names the coupons module’s refusal, for the coupon field', () => {
+    expect(couponRefusal(coupon('used-up'))).toBe('used-up');
+    expect(couponRefusal(coupon('below-minimum'))).toBe('below-minimum');
+  });
+
+  it('never tells whether an email is on a list or used the code: one neutral refusal', () => {
+    expect(couponRefusal(coupon('used-by-you'))).toBe('notUsable');
+    expect(couponRefusal(coupon('not-for-you'))).toBe('notUsable');
+    expect(couponRefusalOf('not-for-you')).toBe('notUsable');
+    expect(couponRefusalOf('not-found')).toBe('not-found');
+    expect(couponRefusalOf(null)).toBeNull();
+  });
+
+  it('is null for anything else, and for codes the module does not have', () => {
+    expect(couponRefusal(refusal('not-ready'))).toBeNull();
+    expect(couponRefusal(new Error('boom'))).toBeNull();
+    expect(couponRefusal(coupon('<script>'))).toBeNull();
+  });
+});
+
+describe('paidThankYouPath (ADR 0034 D3)', () => {
+  it('is the ThankYou page of an order discounted to nothing, on the same address', () => {
+    expect(paidThankYouPath('cs_free_ab12')).toBe('/thank-you?session_id=cs_free_ab12');
+    expect(paidThankYouPath('a b&c')).toBe('/thank-you?session_id=a%20b%26c');
   });
 });
 

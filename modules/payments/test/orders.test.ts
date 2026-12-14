@@ -272,7 +272,15 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
         currency: 'PLN',
         total: 49_700,
         buyer: BUYER,
-        items: [{ kind: 'course', refId: course.refId, title: 'Pewność siebie', amount: 49_700 }],
+        items: [
+          {
+            kind: 'course',
+            refId: course.refId,
+            title: 'Pewność siebie',
+            amount: 49_700,
+            discount: 0,
+          },
+        ],
         charges: [expect.objectContaining({ amount: 49_700, refunded: 0 })],
       }),
     ]);
@@ -679,7 +687,9 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       refunded: 7_000,
       paidAt: expect.any(Date),
       buyer: BUYER,
-      items: [{ kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 }],
+      items: [
+        { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700, discount: 0 },
+      ],
     });
     expect(await inTenant(randomUUID(), (ctx) => paidOrders(ctx, { from, to }))).toEqual([]);
     // The end of the period is not in it.
@@ -702,7 +712,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       await inTenant(tenant, (ctx) => getOrder(ctx, first.orderId)),
     );
     expect(orders.get(second.orderId)?.items).toEqual([
-      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 },
+      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700, discount: 0 },
     ]);
     expect(await inTenant(tenant, (ctx) => ordersByIds(ctx, []))).toEqual(new Map());
     // Another platform's orders are not found.
@@ -756,6 +766,152 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     // An account whose metadata names a platform that does not have it is nobody's.
     stripe.setAccount('acct_forged', { tenantId: tenant });
     expect(await tenantOfStripeAccount(db.orm, deps, 'acct_forged')).toBeNull();
+  });
+
+  it('charges each item less its discount and keeps the discount and the coupon code with the order (ADR 0034)', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem({ installments: 3, discount: 9_940 });
+    const ebook = courseItem({
+      kind: 'product',
+      title: 'Ebook',
+      amount: 2_900,
+      installments: 3,
+      discount: 580,
+    });
+
+    const started = await inTenant(tenant, (ctx) =>
+      startCheckout(ctx, deps, {
+        items: [course, ebook],
+        buyer: BUYER,
+        installments: 3,
+        returnUrl: RETURN,
+        couponCode: 'WIOSNA20',
+      }),
+    );
+    // Stripe gets the lowered lines, and the installments split what is left (before the split, D2).
+    expect(started).toMatchObject({ total: 42_080, paid: false });
+    expect([...stripe.checkouts.values()].at(-1)?.request).toMatchObject({
+      amount: 42_080,
+      items: [
+        { name: 'Pewność siebie', amount: 39_760 },
+        { name: 'Ebook', amount: 2_320 },
+      ],
+      installments: { count: 3, first: 14_028, rest: 14_026 },
+    });
+    // `amount` is what the item costs in the order, `discount` what was taken off its price.
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, started.orderId))).toMatchObject({
+      total: 42_080,
+      couponCode: 'WIOSNA20',
+      items: [
+        { kind: 'course', refId: course.refId, amount: 39_760, discount: 9_940 },
+        { kind: 'product', refId: ebook.refId, amount: 2_320, discount: 580 },
+      ],
+    });
+    // Without a coupon: no code, and nothing taken off.
+    const plain = await checkout(tenant, '', 1, [courseItem()]);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, plain.orderId))).toMatchObject({
+      couponCode: null,
+      items: [{ amount: 49_700, discount: 0 }],
+    });
+  });
+
+  it('refuses a discount larger than the item’s price', async () => {
+    const { tenant } = await sellingPlatform();
+    await expect(
+      checkout(tenant, '', 1, [courseItem({ amount: 1_000, discount: 1_001 })]),
+    ).rejects.toThrow();
+    await expect(checkout(tenant, '', 1, [courseItem({ discount: -1 })])).rejects.toThrow();
+    expect(await inTenant(tenant, ({ em }) => em.count(PaymentOrder, {}))).toBe(0);
+  });
+
+  it('pays an order discounted to nothing at once, without Stripe, and says so like a paid one (D3)', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem({ installments: 6, discount: 49_700 });
+    const freebie = courseItem({ kind: 'product', title: 'Checklista', amount: 0 });
+    const checkoutsBefore = stripe.checkouts.size;
+
+    const started = await inTenant(tenant, (ctx) =>
+      startCheckout(
+        ctx,
+        deps,
+        {
+          items: [course, freebie],
+          buyer: BUYER,
+          installments: 6,
+          returnUrl: RETURN,
+          couponCode: 'GRATIS',
+        },
+        bus,
+      ),
+    );
+    expect(stripe.checkouts.size).toBe(checkoutsBefore);
+    expect(started).toMatchObject({ total: 0, paid: true, clientSecret: '' });
+    // The ThankYou page finds it by its session id like any other order, never guessed.
+    expect(started.checkoutSessionId).toMatch(/^cs_free_[0-9a-f]{48}$/);
+    expect(
+      await inTenant(tenant, (ctx) => checkoutOrder(ctx, started.checkoutSessionId)),
+    ).toMatchObject({
+      id: started.orderId,
+      status: 'paid',
+      total: 0,
+      installments: 1,
+      paidInstallments: 1,
+      couponCode: 'GRATIS',
+      paidAt: expect.any(Date),
+      items: [
+        { kind: 'course', amount: 0, discount: 49_700 },
+        { kind: 'product', amount: 0, discount: 0 },
+      ],
+    });
+    expect(bus.emitted).toContainEqual({
+      name: orderPaid.name,
+      payload: { orderId: started.orderId },
+    });
+    expect(await purchased(tenant, started.orderId)).toEqual([
+      { kind: 'course', refId: course.refId, userId: BUYER.userId, paidAt: expect.any(Date) },
+      { kind: 'product', refId: freebie.refId, userId: BUYER.userId, paidAt: expect.any(Date) },
+    ]);
+    // Nothing was paid: nothing to refund.
+    await expect(
+      inTenant(tenant, (ctx) => refundOrder(ctx, deps, started.orderId)),
+    ).rejects.toMatchObject({
+      code: 'not-refundable',
+    });
+  });
+
+  it('needs the event bus for an order discounted to nothing, and still refuses a cart free from the start', async () => {
+    const { tenant } = await sellingPlatform();
+    await expect(checkout(tenant, '', 1, [courseItem({ discount: 49_700 })])).rejects.toThrow();
+    await expect(
+      inTenant(tenant, (ctx) =>
+        startCheckout(
+          ctx,
+          deps,
+          { items: [courseItem({ amount: 0 })], buyer: BUYER, installments: 1, returnUrl: RETURN },
+          bus,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'not-for-sale' });
+    expect(await inTenant(tenant, ({ em }) => em.count(PaymentOrder, {}))).toBe(0);
+  });
+
+  it('pays an order discounted to nothing on a platform that cannot take payments', async () => {
+    const tenant = randomUUID();
+    const started = await inTenant(tenant, (ctx) =>
+      startCheckout(
+        ctx,
+        deps,
+        {
+          items: [courseItem({ discount: 49_700 })],
+          buyer: BUYER,
+          installments: 1,
+          returnUrl: RETURN,
+          couponCode: 'GRATIS',
+        },
+        bus,
+      ),
+    );
+    expect(started).toMatchObject({ paid: true, total: 0, stripeAccount: null });
   });
 
   it('never reaches another platform’s orders', async () => {

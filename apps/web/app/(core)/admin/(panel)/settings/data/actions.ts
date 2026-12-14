@@ -2,6 +2,7 @@
 
 import type { Auth } from '@openeduro/auth';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
+import { exportCoupons } from '@openeduro/coupons';
 import { exportCourses } from '@openeduro/courses';
 import { exportOrders } from '@openeduro/payments';
 import { exportProducts } from '@openeduro/products';
@@ -184,6 +185,8 @@ export async function exportData(): Promise<ExportResult> {
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
       products: await exportProducts(context),
       orders: await exportOrders(context),
+      // Coupons with their uses, and the offers of courses and products (ADR 0034).
+      coupons: await exportCoupons(context),
       // The invoicing service (never its keys), VAT settings, buyers' billing data and documents (ADR 0033).
       invoicing: await exportInvoicing(context),
     };

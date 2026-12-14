@@ -44,6 +44,7 @@ export {
   type Buyer,
   type CheckoutInput,
   type OrderDetail,
+  type OrderItem,
   type PurchasedItem,
   type SaleItem,
   type StartedCheckout,

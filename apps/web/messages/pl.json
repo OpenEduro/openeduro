@@ -2541,7 +2541,8 @@
       "stripeUnreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
       "paymentFailed": "Płatność się nie udała. Nic nie zostało pobrane. Spróbuj ponownie albo wybierz inną metodę.",
       "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
-      "changed": "Koszyk zmienił się: któraś pozycja nie jest już w sprzedaży. Sprawdź go jeszcze raz."
+      "changed": "Koszyk zmienił się: któraś pozycja nie jest już w sprzedaży. Sprawdź go jeszcze raz.",
+      "tooMany": "Za dużo prób rozpoczęcia zamówienia. Spróbuj ponownie za godzinę."
     },
     "repriced": "Cena zmieniła się od dodania do koszyka. Do zapłaty: {total}.",
     "cart": {
@@ -2561,7 +2562,8 @@
         "currency": "Ta pozycja ma cenę w innej walucie niż koszyk. Kup ją osobno.",
         "notFound": "Nie znaleźliśmy tej pozycji. Może nie jest już w sprzedaży.",
         "unexpected": "Nie udało się wczytać koszyka. Odśwież stronę."
-      }
+      },
+      "offer": "Oferta w koszyku"
     },
     "billing": {
       "legend": "Kupuję jako",
@@ -2595,6 +2597,25 @@
         "nipFormat": "NIP to 10 cyfr, bez kresek i spacji.",
         "postalCode": "Format: 00-000."
       }
+    },
+    "discount": "Rabat {code}",
+    "coupon": {
+      "label": "Kod rabatowy",
+      "apply": "Zastosuj",
+      "applied": "Kod {code} dodany",
+      "remove": "Usuń",
+      "removeCode": "Usuń kod {code}",
+      "tooMany": "Za dużo prób wpisania kodu. Spróbuj ponownie za godzinę.",
+      "notUsable": "Ten kod nie może być użyty przy tym zamówieniu."
+    },
+    "offers": {
+      "title": "Dodaj do koszyka teraz",
+      "hint": "Ceny tylko w tym zamówieniu.",
+      "before": "Cena regularna:",
+      "add": "Dodaj",
+      "taken": "Dodano",
+      "addLabel": "Dodaj: {title}",
+      "takenLabel": "Dodano: {title}"
     }
   },
   "thankYou": {
@@ -2857,6 +2878,175 @@
         "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
         "notFound": "Tego produktu już nie ma. Odśwież stronę."
       }
+    }
+  },
+  "coupons": {
+    "title": "Kupony",
+    "description": "Działają dla kursów i produktów.",
+    "new": "+ Nowy kupon",
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "tabs": {
+      "label": "Status kuponów",
+      "all": "Wszystkie",
+      "active": "Aktywne",
+      "scheduled": "Zaplanowane",
+      "expired": "Wygasłe"
+    },
+    "status": {
+      "active": "Aktywny",
+      "scheduled": "Zaplanowany",
+      "expired": "Wygasł"
+    },
+    "columns": {
+      "discount": "Rabat",
+      "scope": "Dotyczy",
+      "uses": "Użycia"
+    },
+    "uses": "{uses} / {max}",
+    "emailsOnly": "{count, plural, one {dla # osoby} few {dla # osób} many {dla # osób} other {dla # osoby}}",
+    "missingItem": "Usunięta pozycja",
+    "dates": {
+      "from": "od {from}",
+      "range": "{from} – {to}"
+    },
+    "appliesTo": {
+      "all": "Wszystko",
+      "courses": "Wszystkie kursy",
+      "products": "Wszystkie produkty",
+      "items": "Wybrane kursy i produkty"
+    },
+    "audiences": {
+      "everyone": "Wszyscy kupujący",
+      "emails": "Tylko wybrane osoby (e-maile)"
+    },
+    "kinds": {
+      "percent": {
+        "title": "Procentowy",
+        "description": "np. 20%"
+      },
+      "amount": {
+        "title": "Kwotowy",
+        "description": "np. 50 zł"
+      }
+    },
+    "currencies": {
+      "PLN": "PLN (zł)",
+      "EUR": "EUR (€)"
+    },
+    "items": {
+      "legend": "Wybrane kursy i produkty",
+      "empty": "Na platformie nie ma jeszcze kursów ani produktów.",
+      "groups": {
+        "course": "Kursy",
+        "product": "Produkty"
+      },
+      "filter": "Szukaj kursu lub produktu…"
+    },
+    "fields": {
+      "code": "Kod",
+      "codeHint": "3–20 znaków: A–Z, 0–9, _ i -. Kursant wpisuje go w checkoucie.",
+      "kind": "Rodzaj rabatu",
+      "valuePercent": "Wartość (%)",
+      "valueAmount": "Wartość",
+      "currency": "Waluta",
+      "appliesTo": "Dotyczy",
+      "audience": "Dla kogo",
+      "emails": "Adresy e-mail",
+      "emailsHint": "Do 100 adresów, oddzielonych przecinkami lub w osobnych wierszach.",
+      "startsAt": "Ważny od",
+      "endsAt": "Ważny do",
+      "endsAtHint": "Puste = bez końca.",
+      "usesMax": "Limit użyć (łącznie)",
+      "usesMaxHint": "Puste = bez limitu.",
+      "perPerson": "Na osobę",
+      "perPersonHint": "1–{max}.",
+      "minimumAmount": "Minimalna wartość koszyka",
+      "minimumAmountHint": "Puste = bez minimum."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "code": "Użyj 3–20 znaków: wielkie litery, cyfry, _ i -.",
+      "number": "Wpisz liczbę.",
+      "integer": "Wpisz liczbę całkowitą.",
+      "price": "Wpisz kwotę, np. 50 albo 49,99.",
+      "valueMin": "Wartość musi być większa od 0.",
+      "valueMax": "Największa wartość to {max}.",
+      "percentMax": "Rabat procentowy może wynosić najwyżej 100%.",
+      "percentInteger": "Rabat procentowy podaj w pełnych procentach.",
+      "itemsRequired": "Wybierz co najmniej jeden kurs lub produkt.",
+      "email": "Niepoprawny adres e-mail: {email}",
+      "emailsMax": "Najwyżej {max} adresów.",
+      "startRequired": "Wybierz datę początku.",
+      "afterStart": "Data końca nie może być przed datą początku."
+    },
+    "notices": {
+      "notFound": "Tego kuponu już nie ma. Odśwież stronę.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    },
+    "create": {
+      "title": "Nowy kupon",
+      "description": "Kursant wpisuje kod w checkoucie.",
+      "submit": "Utwórz kupon",
+      "created": "Kupon {code} utworzony.",
+      "fullDiscountWarning": "Rabat 100% bez limitu użyć: każdy, kto zna kod, dostanie dostęp za darmo. Rozważ limit użyć albo listę e-maili."
+    },
+    "end": {
+      "button": "Zakończ teraz",
+      "open": "Zakończ teraz: {code}",
+      "title": "Zakończyć kupon {code}?",
+      "description": "Kupon przestanie działać od razu. Złożone już zamówienia zachowają rabat. Tego nie można cofnąć.",
+      "confirm": "Zakończ kupon",
+      "ended": "Kupon {code} zakończony."
+    },
+    "list": {
+      "search": "Szukaj po kodzie…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię kodu.",
+      "noneInTab": "Brak kuponów o tym statusie.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Utwórz pierwszy kupon",
+      "emptyDescription": "Kupon daje rabat procentowy albo kwotowy na kursy i produkty.",
+      "create": "+ Nowy kupon",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}"
+    }
+  },
+  "offers": {
+    "title": "Oferty w koszyku",
+    "description": "Do {max} innych kursów lub produktów w niższej cenie, pod podsumowaniem koszyka („Dodaj do koszyka teraz”).",
+    "empty": "Brak ofert.",
+    "offer": "Oferta {number}",
+    "option": "{title} ({price})",
+    "notForSale": "{title} (nie jest w sprzedaży)",
+    "missing": "Usunięta pozycja",
+    "fields": {
+      "item": "Kurs lub produkt",
+      "itemPlaceholder": "Wybierz…",
+      "amount": "Cena w ofercie",
+      "amountHint": "Niższa niż cena pozycji.",
+      "description": "Opis (opcjonalnie)",
+      "descriptionHint": "Jedno zdanie pod tytułem, do 200 znaków."
+    },
+    "add": "Dodaj ofertę",
+    "remove": "Usuń",
+    "removeLabel": "Usuń ofertę {number}",
+    "save": "Zapisz oferty",
+    "saved": "✓ Zapisano oferty",
+    "unexpected": "Nie udało się zapisać ofert. Spróbuj ponownie.",
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "price": "Wpisz kwotę, np. 29 albo 29,99.",
+      "valueMin": "Cena musi być większa od 0.",
+      "notCheaper": "Cena oferty musi być niższa od ceny pozycji.",
+      "duplicate": "Ta pozycja jest już w innej ofercie.",
+      "maxLength": "Maksymalnie {max} znaków."
     }
   }
 }

@@ -94,9 +94,16 @@ export async function emailWithSubject(
 
 /** No WCAG 2.2 AA violations in light and in dark mode. */
 export async function expectAccessible(page: Page, label: string): Promise<void> {
+  // The pointer leaves whatever it clicked last: a save that scrolled the page to its first error moves the button
+  // from under it, and the button's hover colour would still be fading out while the colours are measured.
+  await page.mouse.move(0, 0);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    // Switching the scheme on a loaded page starts colour transitions; measure the final colours.
+    // Switching the scheme on a loaded page starts colour transitions; measure the final colours. Two frames first,
+    // so transitions the pointer or the scheme just started have begun.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
     await page.evaluate(() =>
       Promise.all(
         // A transition that another one replaces is cancelled, which rejects its promise.

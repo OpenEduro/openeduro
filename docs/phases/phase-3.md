@@ -185,3 +185,46 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - The rate limit on starting a checkout (the coupons PR, agreed).
   - The status moves to the Orders and OrderDetail screens.
   - After merging: run `pnpm db:migrate` (new tables, two migrations, new job queues), then restart `pnpm dev` and the worker. For the services' e2e stubs, local runs need `FAKTUROWNIA_API_URL`, `INFAKT_API_URL`, `WFIRMA_API_URL` (localhost) — `local.sh` sets them.
+
+## 2026-12-14 — 3 Coupons and cart offers
+
+- **Item:** Phase 3, "Coupons" and the "Dodaj do koszyka teraz" offers (ADR 0034). The developer's decisions:
+  - the plan D1–D8 drafted with the payments session, taken over by this session;
+  - a given-up installment plan keeps its coupon use;
+  - a 100% coupon without limits only gets a warning;
+  - chosen courses and products must exist when a coupon is saved;
+  - one neutral refusal when the buyer is not on the list or has used the coupon.
+- **Change:** PR (this branch, `feat/3-coupons`).
+- **Built:**
+  - `@openeduro/coupons` (`modules/coupons`): tables `coupon`, `coupon_use`, `coupon_offer` (RLS, migration `Migration20261214133557CouponInit`); coupons, quotes and uses under a lock per coupon, offers, export.
+  - `@openeduro/payments`: an item's discount and the order's coupon code (migration `Migration20261214132917OrderDiscount`); an order discounted to 0 is paid without Stripe.
+  - `@openeduro/app`: `cartSale`, `startCartCheckout`, `createCouponForPlatform`, the offers editor's reads and saves, coupon uses following payments' events.
+  - `apps/web`:
+    - Sprzedaż › Kupony (list, search, tabs, "Nowy kupon", "Zakończ teraz");
+    - "Oferty w koszyku" in course settings and the product editor;
+    - the checkout's coupon field, discount line and offers, with rate limits on codes and starts;
+    - a free order goes straight to ThankYou;
+    - `coupons` in the data export;
+    - `expectAccessible` measures colours with the pointer at rest.
+  - ADR 0034; PLAN 3 Coupons ticked.
+- **Tests:**
+  - `modules/coupons/test` (rules, rounding and allocation, limits incl. concurrency, offers, isolation), `modules/payments/test` (discounts, free orders), `packages/app/test` (cart, checkout, uses, invoices of discounted orders), `apps/web` unit tests. Written first and seen failing.
+  - E2E: `e2e/coupons.spec.ts` (the Coupons screen, offers editor, checkout with a coupon and an offer, a free order, refusals, and Phase 3's "Done when": a course bought with a coupon and an offer on the Stripe stub, access, a full refund removing access and returning the use).
+  - Manual: `docs/test-cases/3-coupons.md` TC-3-COU-01 … 06.
+- **Review** (`security-reviewer`, `typescript-reviewer`, `react-reviewer`; AgentShield `/security-scan`: A, no findings):
+  - Fixed:
+    - uses counted in memory;
+    - a percent rounding to 0 taking a use;
+    - a free item unlocking offer prices;
+    - the cart priced over the buyer's edit;
+    - focus after coupon and offer changes;
+    - the email-list oracle (one neutral refusal).
+  - Left: see follow-ups.
+- **Deviations:** no coupon editing (the mockup has none); offers are courses and products only (consultation packages come with bookings, Phase 5).
+- **Follow-ups:**
+  - Rate limits live in each process's memory.
+  - Email aliases are not merged for per-person limits.
+  - An unpaid checkout holds a use for 24 hours.
+  - A refused attempt still creates the student account.
+  - After merging: run `pnpm db:migrate` (two migrations).
+- **Phase 3 "Done when":** covered by `e2e/coupons.spec.ts`; `/security-scan` run. Opening the private beta is the developer's call.

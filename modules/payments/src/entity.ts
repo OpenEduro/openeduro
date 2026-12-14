@@ -69,6 +69,8 @@ export const PaymentOrder = defineEntity({
     buyerName: p.string().length(120),
     checkoutSessionId: p.string().length(255).nullable().index(),
     subscriptionId: p.string().length(255).nullable().index(),
+    /** The coupon the buyer used, as the coupons module wrote it (ADR 0034); null without one. */
+    couponCode: p.string().length(20).nullable(),
     paidAt: p.datetime().nullable(),
     createdAt: createdAt(),
     updatedAt: p
@@ -91,7 +93,10 @@ export const PaymentOrderItem = defineEntity({
     kind: p.string().length(16),
     refId: p.uuid(),
     title: p.string().length(200),
+    /** What the item costs in this order: its price less `discount`. The items' amounts add up to the total. */
     amount: p.integer(),
+    /** What a coupon took off the item's price (ADR 0034), so the price was `amount + discount`. */
+    discount: p.integer().default(0),
     /** Its place in the cart (ADR 0032). */
     position: p.smallint().default(0),
   },
