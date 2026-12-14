@@ -25,6 +25,7 @@ import {
 } from 'react';
 import {
   checkoutErrors,
+  type CouponRefusal,
   type CheckoutErrors,
   type CheckoutField,
   type CheckoutNotice,
@@ -82,15 +83,21 @@ export function CheckoutForm({
   total,
   quotedTotal,
   onPayingChange,
+  onCouponRefused,
+  onChanged,
 }: {
-  /** The cart as the browser keeps it: the server prices it again. */
-  cart: readonly CartRef[];
+  /** The cart as the browser keeps it, the offers added and the code applied: the server prices them again. */
+  cart: { refs: readonly CartRef[]; offers: readonly CartRef[]; code: string | null };
   installments: InstallmentsView | null;
   total: string;
   /** The total of the quote the buyer saw, in minor units, to tell them when the server's price differs. */
   quotedTotal: number;
   /** Told when the payment step opens or closes: the cart stays as it is while it is open. */
   onPayingChange?: (paying: boolean) => void;
+  /** The coupon refused for this buyer (ADR 0034): the cart shows the refusal at the coupon field. */
+  onCouponRefused?: (code: CouponRefusal) => void;
+  /** The cart changed on the server: the cart prices it again. */
+  onChanged?: () => void;
 }) {
   const t = useTranslations('web.checkout');
   const ids = useId();
@@ -158,10 +165,15 @@ export function CheckoutForm({
     }
     pendingRef.current = true;
     setPending(true);
-    const result = await startCheckoutAction(cart, {
-      ...values,
-      billing: documents ? billing : null,
-    }).catch(() => null);
+    const result = await startCheckoutAction(
+      { refs: cart.refs, offers: cart.offers, couponCode: cart.code },
+      { ...values, billing: documents ? billing : null },
+    ).catch(() => null);
+    if (result?.ok && 'paid' in result) {
+      // Discounted to nothing and paid already (ADR 0034 D3): no payment form. The form stays busy while it leaves.
+      window.location.assign(result.paid);
+      return;
+    }
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
@@ -179,7 +191,13 @@ export function CheckoutForm({
       focusFirstInvalid();
       return;
     }
-    setNotice(result?.notice ?? 'unexpected');
+    if (result && 'coupon' in result) {
+      onCouponRefused?.(result.coupon);
+      return;
+    }
+    const failed = result?.notice ?? 'unexpected';
+    setNotice(failed);
+    if (failed === 'changed') onChanged?.();
   }
 
   if (payment) {

@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { platformTimeZone } from '../../../../../../lib/platform';
 import { productValues } from '../../../../../../lib/product-forms';
+import { loadOffers } from '../../offers/load';
+import { OffersEditor } from '../../offers/offers-editor';
 import { loadProduct, loadProductContent } from './product';
 import { ProductEditor } from './product-editor';
 
@@ -23,6 +25,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
   const { tenantId, profile, product } = await loadProduct((await params).productId);
   const t = await getTranslations('web.products.editor');
   const { files, candidates } = await loadProductContent(tenantId, product);
+  const offers = await loadOffers(tenantId, { kind: 'product', id: product.id });
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -46,6 +49,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
         files={files}
         candidates={candidates}
       />
+      <OffersEditor data={offers} />
     </div>
   );
 }

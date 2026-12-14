@@ -1,14 +1,16 @@
 'use server';
 
 import {
+  cartSale,
   checkoutBillingOffer,
   saleItems,
   saveCheckoutBilling,
+  startCartCheckout,
+  type CartSale,
   type CatalogRef,
 } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
-import { startCheckout } from '@openeduro/payments';
 import {
   ProductError,
   confirmFreeClaim,
@@ -19,7 +21,13 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getBus } from '../../../../lib/bus';
-import { clientOf, takeClaim } from '../../../../lib/claim-limit';
+import {
+  CHECKOUT_STARTS_PER_EMAIL,
+  CHECKOUT_STARTS_PER_WINDOW,
+  COUPON_TRIES_PER_WINDOW,
+  clientOf,
+  takeClaim,
+} from '../../../../lib/claim-limit';
 import { getMailer } from '../../../../lib/mailer';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
@@ -33,29 +41,64 @@ import { CART_KINDS, CART_MAX, type CartRef } from '../../../../lib/cart';
 import {
   checkoutErrors,
   checkoutNotice,
+  couponRefusal,
+  COUPON_REFUSALS,
+  paidThankYouPath,
   thankYouUrl,
   type CheckoutErrors,
   type CheckoutNotice,
+  type CouponRefusal,
 } from '../../../../lib/checkout-forms';
 import { getOrm } from '../../../../lib/db';
 import { courseBySlug } from '../../../../lib/learning';
 import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
 
-/** A line of the cart as the platform sells it now. */
+/** A line of the cart as the platform sells it now: an item of the cart, or an offer the buyer added. */
 export interface CartLine {
   kind: CartRef['kind'];
   id: string;
   title: string;
+  /** Its price in this order (an offer's lower price). */
   amount: number;
+  /** What the coupon takes off it. */
+  discount: number;
   currency: string;
-  installments: number | null;
+  /** An offer "Dodaj do koszyka teraz" the buyer added: removing it only takes the offer back. */
+  offer: boolean;
 }
 
+/** An offer under the summary, priced by the server (ADR 0034 D5). */
+export interface CartOfferView {
+  kind: CartRef['kind'];
+  id: string;
+  title: string;
+  /** Its price now, struck through. */
+  price: number;
+  /** What it costs in this order. */
+  amount: number;
+  currency: string;
+  description: string | null;
+  taken: boolean;
+}
+
+/** Why the typed code gives nothing: the coupons module's refusal, or too many codes tried from this client. */
+export type CartCouponError = CouponRefusal | 'tooMany';
+
+/** The cart at today's prices with its offers and the coupon's discount (ADR 0032, 0034). */
 export interface CartQuote {
   lines: CartLine[];
-  /** Items the browser kept that are no longer for sale: the cart drops them. */
+  /** Items or offers the browser kept that are no longer for sale: the cart drops them. */
   unavailable: CartRef[];
+  offers: CartOfferView[];
+  coupon: { code: string; discount: number } | null;
+  couponError: CartCouponError | null;
+  /** Before the coupon. */
+  subtotal: number;
+  discount: number;
+  total: number;
+  /** The fewest installments every item paid for allows; null for at once only. */
+  installments: number | null;
 }
 
 /** What the browser needs to show Stripe's payment form for the started order. */
@@ -76,13 +119,23 @@ export interface PaymentStart {
 
 export type CheckoutStart =
   | { ok: true; payment: PaymentStart }
+  /** A cart a coupon discounted to nothing is paid already (ADR 0034 D3): straight to the ThankYou page. */
+  | { ok: true; paid: string }
   | { ok: false; fields: CheckoutErrors }
   /** The buyer's billing data (PLAN 3 invoicing, ADR 0033), field by field. */
   | { ok: false; billing: BillingErrors }
+  /** The coupon refused for this buyer, shown at the coupon field (ADR 0034). */
+  | { ok: false; coupon: CouponRefusal }
   | { ok: false; notice: CheckoutNotice };
 
 // What the browser sends. Server actions are public endpoints: anything of another shape gets the generic failure.
 const REFS = z.array(z.object({ kind: z.enum(CART_KINDS), id: z.string().max(64) })).max(CART_MAX);
+const CART = z.object({
+  refs: REFS,
+  /** The offers the buyer added: kinds and ids only (ADR 0034). */
+  offers: REFS.max(2).default([]),
+  couponCode: z.string().max(40).nullish(),
+});
 const ADDRESS = z.string().max(200);
 const BILLING_TEXT = z.string().max(400);
 const VALUES = z.object({
@@ -110,14 +163,49 @@ async function openPlatform() {
   return area.closed ? null : area;
 }
 
-/** The fewest installments every line allows, or null when one has none (ADR 0032). */
-const cartInstallments = (lines: readonly { amount: number; installments: number | null }[]) => {
-  // Free items ride along at 0: only the paid ones decide.
-  const paid = lines.filter((line) => line.amount > 0);
-  return paid.length > 0 && paid.every((line) => line.installments !== null)
-    ? Math.min(...paid.map((line) => line.installments ?? 0))
-    : null;
-};
+/** The client of this request as the proxy saw it, for the limits. */
+async function client(): Promise<string> {
+  return clientOf((await headers()).get('x-forwarded-for'));
+}
+
+const cartKind = (kind: string): CartRef['kind'] => (kind === 'product' ? 'product' : 'course');
+const sameRef = (a: { kind: string; id: string }, b: { kind: string; id: string }) =>
+  a.kind === b.kind && a.id === b.id;
+const knownRefusal = (code: string | null): CouponRefusal | null =>
+  COUPON_REFUSALS.find((known) => known === code) ?? null;
+
+/** The sale as the browser shows it: ids, titles and amounts only. */
+function quoteOf(sale: CartSale): CartQuote {
+  const taken = sale.offers.filter((offer) => offer.taken);
+  return {
+    lines: sale.items.map((item) => ({
+      kind: cartKind(item.kind),
+      id: item.refId,
+      title: item.title,
+      amount: item.amount,
+      discount: item.discount ?? 0,
+      currency: item.currency,
+      offer: taken.some((offer) => sameRef(offer, { kind: item.kind, id: item.refId })),
+    })),
+    unavailable: sale.unavailable.map(({ kind, id }) => ({ kind: cartKind(kind), id })),
+    offers: sale.offers.map((offer) => ({
+      kind: offer.kind,
+      id: offer.id,
+      title: offer.title,
+      price: offer.price,
+      amount: offer.amount,
+      currency: offer.currency,
+      description: offer.description,
+      taken: offer.taken,
+    })),
+    coupon: sale.coupon,
+    couponError: knownRefusal(sale.couponError),
+    subtotal: sale.subtotal,
+    discount: sale.discount,
+    total: sale.total,
+    installments: sale.installments,
+  };
+}
 
 /** "Kup" links name an item by its address (`?add=course:<address>`); the cart keeps its id. */
 export async function resolveCartAddAction(
@@ -142,48 +230,63 @@ export async function resolveCartAddAction(
   });
 }
 
-/** The cart at today's prices (ADR 0032): the browser kept ids only. */
-export async function quoteCartAction(refs: unknown): Promise<CartQuote | null> {
-  const input = REFS.safeParse(refs);
+/**
+ * The cart at today's prices (ADR 0032, 0034): the browser kept ids only, and names the offers it added and the code
+ * typed in "Kod rabatowy"; every price comes from `cartSale`. A summary carrying a code counts against the client's
+ * limit, so codes cannot be found by trying them; past it the code is left out and the buyer told to wait.
+ */
+export async function quoteCartAction(request: unknown): Promise<CartQuote | null> {
+  const input = CART.safeParse(request);
   const area = await openPlatform();
   if (!input.success || !area) return null;
   const tenantId = area.platform.id;
-  const cart = await withTenant(await getOrm(), tenantId, (em) =>
-    saleItems({ em, tenantId }, input.data as CatalogRef[]),
+  const code = input.data.couponCode?.trim() || null;
+  const limited =
+    code !== null && !takeClaim(`coupon:${await client()}`, Date.now(), COUPON_TRIES_PER_WINDOW);
+  const sale = await withTenant(await getOrm(), tenantId, (em) =>
+    cartSale(
+      { em, tenantId },
+      {
+        refs: input.data.refs as CatalogRef[],
+        offers: input.data.offers as CatalogRef[],
+        couponCode: limited ? null : code,
+      },
+    ),
   );
-  return {
-    lines: cart.items.map((item) => ({
-      kind: item.kind === 'product' ? 'product' : 'course',
-      id: item.refId,
-      title: item.title,
-      amount: item.amount,
-      currency: item.currency,
-      installments: item.installments,
-    })),
-    unavailable: cart.unavailable,
-  };
+  const quote = quoteOf(sale);
+  return limited ? { ...quote, couponError: 'tooMany' } : quote;
 }
 
 /**
- * "Dalej" on mockup Checkout (PLAN 3, ADR 0030, 0032): the cart is priced again here, never from the browser; the buyer
- * becomes a student of the platform the address serves (a new account, or their own), and payments start the order
- * with Stripe. Anyone may buy, so nothing here tells whether the email already had an account (ADR 0028).
+ * "Dalej" on mockup Checkout (PLAN 3, ADR 0030, 0032, 0034): the cart, its offers and its coupon are priced again by
+ * `startCartCheckout`, never from the browser; the buyer becomes a student of the platform the address serves (a new
+ * account, or their own) and the coupon is checked against that account. A cart discounted to nothing is paid at once
+ * and goes to the ThankYou page; any other starts the order with Stripe. Anyone may buy, so nothing here tells whether
+ * the email already had an account (ADR 0028). Limited per client and per email.
  */
-export async function startCheckoutAction(refs: unknown, values: unknown): Promise<CheckoutStart> {
-  const cartRefs = REFS.safeParse(refs);
+export async function startCheckoutAction(cart: unknown, values: unknown): Promise<CheckoutStart> {
+  const request = CART.safeParse(cart);
   const input = VALUES.safeParse(values);
-  if (!cartRefs.success || !input.success) return { ok: false, notice: 'unexpected' };
+  if (!request.success || !input.success) return { ok: false, notice: 'unexpected' };
   const area = await openPlatform();
   if (!area) return { ok: false, notice: 'notForSale' };
+  if (!takeClaim(`checkout:${await client()}`, Date.now(), CHECKOUT_STARTS_PER_WINDOW)) {
+    return { ok: false, notice: 'tooMany' };
+  }
   const tenantId = area.platform.id;
   const orm = await getOrm();
+  const cartRequest = {
+    refs: request.data.refs as CatalogRef[],
+    offers: request.data.offers as CatalogRef[],
+    couponCode: request.data.couponCode?.trim() || null,
+  };
   try {
-    const cart = await withTenant(orm, tenantId, (em) =>
-      saleItems({ em, tenantId }, cartRefs.data as CatalogRef[]),
-    );
-    if (cart.unavailable.length > 0) return { ok: false, notice: 'changed' };
-    if (cart.items.length === 0) return { ok: false, notice: 'notForSale' };
-    const allowed = cartInstallments(cart.items);
+    const sale = await withTenant(orm, tenantId, (em) => cartSale({ em, tenantId }, cartRequest));
+    if (sale.unavailable.length > 0) return { ok: false, notice: 'changed' };
+    if (sale.items.length === 0 || sale.subtotal === 0) return { ok: false, notice: 'notForSale' };
+    const refused = knownRefusal(sale.couponError);
+    if (refused) return { ok: false, coupon: refused };
+    const allowed = sale.installments;
     const fields = checkoutErrors(input.data, { installments: allowed });
     if (Object.keys(fields).length > 0) return { ok: false, fields };
     // The buyer's billing data, checked like the form does against what the checkout offers now (bills to persons
@@ -199,13 +302,18 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       billing = parsed.data;
     }
 
-    const auth = getAuth();
     const email = input.data.email.trim().toLowerCase();
+    if (!takeClaim(`checkout-email:${email}`, Date.now(), CHECKOUT_STARTS_PER_EMAIL)) {
+      return { ok: false, notice: 'tooMany' };
+    }
+    const auth = getAuth();
+    // The buyer is only ever the account of the checkout's email: the coupon's limits count it.
     const { userId } = await auth.ensureStudent(tenantId, email);
     const installments = input.data.plan === 'installments' ? (allowed ?? 1) : 1;
+    const events = await getBus();
     const started = await withTenant(orm, tenantId, async (em) => {
-      const order = await startCheckout({ em, tenantId }, getPaymentDeps(), {
-        items: cart.items,
+      const order = await startCartCheckout({ em, tenantId }, getPaymentDeps(), events, {
+        ...cartRequest,
         buyer: { userId, email, name: input.data.name.trim() },
         installments,
         returnUrl: thankYouUrl(auth.studentAreaOrigin(area.platform)),
@@ -216,6 +324,7 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
       return order;
     });
+    if (started.paid) return { ok: true, paid: paidThankYouPath(started.checkoutSessionId) };
     const publishableKey = started.publishableKey ?? platformPublishableKey();
     if (!publishableKey || !started.clientSecret) return { ok: false, notice: 'notReady' };
     return {
@@ -232,6 +341,8 @@ export async function startCheckoutAction(refs: unknown, values: unknown): Promi
       },
     };
   } catch (error) {
+    const coupon = couponRefusal(error);
+    if (coupon) return { ok: false, coupon };
     const refused = billingFailure(error);
     if (refused) return { ok: false, billing: refused };
     const notice = checkoutNotice(error);
@@ -266,7 +377,7 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   const area = await openPlatform();
   if (!area) return { ok: false, notice: 'notForSale' };
-  if (!takeClaim(clientOf((await headers()).get('x-forwarded-for')))) {
+  if (!takeClaim(await client())) {
     return { ok: false, notice: 'tooMany' };
   }
   const tenantId = area.platform.id;

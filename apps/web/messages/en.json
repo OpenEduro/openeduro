@@ -2541,7 +2541,8 @@
       "stripeUnreachable": "Stripe is not responding. Try again in a moment.",
       "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
       "unexpected": "Something went wrong. Try again.",
-      "changed": "The cart changed: an item is no longer for sale. Check it again."
+      "changed": "The cart changed: an item is no longer for sale. Check it again.",
+      "tooMany": "Too many orders started. Try again in an hour."
     },
     "repriced": "The price changed since you added it to the cart. Total: {total}.",
     "cart": {
@@ -2561,7 +2562,8 @@
         "currency": "This item is priced in another currency than the cart. Buy it separately.",
         "notFound": "We could not find this item. It may no longer be for sale.",
         "unexpected": "The cart could not be loaded. Refresh the page."
-      }
+      },
+      "offer": "Cart offer"
     },
     "billing": {
       "legend": "Buying as",
@@ -2595,6 +2597,24 @@
         "nipFormat": "The NIP has 10 digits, without dashes or spaces.",
         "postalCode": "Format: 00-000."
       }
+    },
+    "discount": "Discount {code}",
+    "coupon": {
+      "label": "Discount code",
+      "apply": "Apply",
+      "applied": "Code {code} applied",
+      "remove": "Remove",
+      "removeCode": "Remove code {code}",
+      "tooMany": "Too many codes tried. Try again in an hour."
+    },
+    "offers": {
+      "title": "Add to your cart now",
+      "hint": "Prices in this order only.",
+      "before": "Regular price:",
+      "add": "Add",
+      "taken": "Added",
+      "addLabel": "Add: {title}",
+      "takenLabel": "Added: {title}"
     }
   },
   "thankYou": {
@@ -2857,6 +2877,175 @@
         "unexpected": "Could not save. Check your connection and try again.",
         "notFound": "This product no longer exists. Refresh the page."
       }
+    }
+  },
+  "coupons": {
+    "title": "Coupons",
+    "description": "They work for courses and products.",
+    "new": "+ New coupon",
+    "close": "Close",
+    "cancel": "Cancel",
+    "tabs": {
+      "label": "Coupon status",
+      "all": "All",
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired"
+    },
+    "status": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired"
+    },
+    "columns": {
+      "discount": "Discount",
+      "scope": "Applies to",
+      "uses": "Uses"
+    },
+    "uses": "{uses} / {max}",
+    "emailsOnly": "{count, plural, one {for # person} other {for # people}}",
+    "missingItem": "Deleted item",
+    "dates": {
+      "from": "from {from}",
+      "range": "{from} – {to}"
+    },
+    "appliesTo": {
+      "all": "Everything",
+      "courses": "All courses",
+      "products": "All products",
+      "items": "Chosen courses and products"
+    },
+    "audiences": {
+      "everyone": "All buyers",
+      "emails": "Chosen people only (emails)"
+    },
+    "kinds": {
+      "percent": {
+        "title": "Percentage",
+        "description": "e.g. 20%"
+      },
+      "amount": {
+        "title": "Fixed amount",
+        "description": "e.g. €50"
+      }
+    },
+    "currencies": {
+      "PLN": "PLN (zł)",
+      "EUR": "EUR (€)"
+    },
+    "items": {
+      "legend": "Chosen courses and products",
+      "empty": "The platform has no courses or products yet.",
+      "groups": {
+        "course": "Courses",
+        "product": "Products"
+      },
+      "filter": "Search courses and products…"
+    },
+    "fields": {
+      "code": "Code",
+      "codeHint": "3–20 characters: A–Z, 0–9, _ and -. Students type it at checkout.",
+      "kind": "Discount type",
+      "valuePercent": "Value (%)",
+      "valueAmount": "Value",
+      "currency": "Currency",
+      "appliesTo": "Applies to",
+      "audience": "For whom",
+      "emails": "Email addresses",
+      "emailsHint": "Up to 100 addresses, separated by commas or on separate lines.",
+      "startsAt": "Valid from",
+      "endsAt": "Valid until",
+      "endsAtHint": "Empty = no end.",
+      "usesMax": "Usage limit (total)",
+      "usesMaxHint": "Empty = no limit.",
+      "perPerson": "Per person",
+      "perPersonHint": "1–{max}.",
+      "minimumAmount": "Minimum cart value",
+      "minimumAmountHint": "Empty = no minimum."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "code": "Use 3–20 characters: capital letters, digits, _ and -.",
+      "number": "Enter a number.",
+      "integer": "Enter a whole number.",
+      "price": "Enter an amount, e.g. 50 or 49.99.",
+      "valueMin": "The value must be greater than 0.",
+      "valueMax": "The largest value is {max}.",
+      "percentMax": "A percentage discount can be at most 100%.",
+      "percentInteger": "Enter a percentage discount in whole percent.",
+      "itemsRequired": "Choose at least one course or product.",
+      "email": "Invalid email address: {email}",
+      "emailsMax": "At most {max} addresses.",
+      "startRequired": "Choose a start date.",
+      "afterStart": "The end date cannot be before the start date."
+    },
+    "notices": {
+      "notFound": "This coupon no longer exists. Refresh the page.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "create": {
+      "title": "New coupon",
+      "description": "Students type the code at checkout.",
+      "submit": "Create coupon",
+      "created": "Coupon {code} created.",
+      "fullDiscountWarning": "A 100% discount without a usage limit: anyone who knows the code gets access for free. Consider a usage limit or an email list."
+    },
+    "end": {
+      "button": "End now",
+      "open": "End now: {code}",
+      "title": "End coupon {code}?",
+      "description": "The coupon stops working at once. Orders already placed keep their discount. This cannot be undone.",
+      "confirm": "End coupon",
+      "ended": "Coupon {code} ended."
+    },
+    "list": {
+      "search": "Search by code…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling of the code.",
+      "noneInTab": "No coupons with this status.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "Create your first coupon",
+      "emptyDescription": "A coupon gives a percentage or fixed discount on courses and products.",
+      "create": "+ New coupon",
+      "error": "The data could not be loaded.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}"
+    }
+  },
+  "offers": {
+    "title": "Cart offers",
+    "description": "Up to {max} other courses or products at a lower price, under the cart summary (“Add to your cart now”).",
+    "empty": "No offers.",
+    "offer": "Offer {number}",
+    "option": "{title} ({price})",
+    "notForSale": "{title} (not for sale)",
+    "missing": "Deleted item",
+    "fields": {
+      "item": "Course or product",
+      "itemPlaceholder": "Choose…",
+      "amount": "Offer price",
+      "amountHint": "Lower than the item’s price.",
+      "description": "Description (optional)",
+      "descriptionHint": "One sentence under the title, up to 200 characters."
+    },
+    "add": "Add offer",
+    "remove": "Remove",
+    "removeLabel": "Remove offer {number}",
+    "save": "Save offers",
+    "saved": "✓ Offers saved",
+    "unexpected": "The offers could not be saved. Try again.",
+    "errors": {
+      "required": "This field is required.",
+      "price": "Enter an amount, e.g. 29 or 29.99.",
+      "valueMin": "The price must be greater than 0.",
+      "notCheaper": "The offer price must be lower than the item’s price.",
+      "duplicate": "This item is already in another offer.",
+      "maxLength": "At most {max} characters."
     }
   }
 }

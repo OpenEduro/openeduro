@@ -7,6 +7,8 @@ import { courseSettingsValues } from '../../../../../../../lib/course-forms';
 import { getOrm } from '../../../../../../../lib/db';
 import { platformProfile } from '../../../../../../../lib/platform';
 import { coursePriceValues } from '../../../../../../../lib/price-forms';
+import { loadOffers } from '../../../offers/load';
+import { OffersEditor } from '../../../offers/offers-editor';
 import { platformHost } from '../../platform-host';
 import { loadCourse } from '../course';
 import { CourseHeader } from '../course-header';
@@ -35,7 +37,8 @@ async function allCourses(context: TenantContext): Promise<{ id: string; title: 
 
 /**
  * Mockup `CourseSettings`, tab "Ustawienia": the address and the visibility (PLAN 2.1), the price (PLAN 3) and the
- * access (PLAN 2.3a). The certificate, the community and languages come with their modules.
+ * access (PLAN 2.3a), and the
+ * offers its cart makes ("Oferty w koszyku", ADR 0034). The certificate, the community and languages come with their modules.
  */
 export default async function CourseSettingsPage({ params }: { params: Params }) {
   const { tenantId, course } = await loadCourse((await params).courseId);
@@ -44,6 +47,7 @@ export default async function CourseSettingsPage({ params }: { params: Params })
     sale: await coursePrice({ em, tenantId }, course.id),
   }));
   const { currency } = await platformProfile(tenantId);
+  const offers = await loadOffers(tenantId, { kind: 'course', id: course.id });
   return (
     <div className="flex flex-col gap-6">
       <CourseHeader course={course} tab="settings" />
@@ -56,6 +60,7 @@ export default async function CourseSettingsPage({ params }: { params: Params })
         otherCourses={courses.filter((other) => other.id !== course.id)}
         platformHost={await platformHost(tenantId)}
       />
+      <OffersEditor data={offers} />
     </div>
   );
 }
