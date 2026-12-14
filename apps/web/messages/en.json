@@ -2681,10 +2681,10 @@
       "atLimit": "{item} (plan limit)",
       "types": {
         "label": "Product type",
-        "all": "All ({count})",
-        "courses": "Courses ({count})",
-        "files": "Ebooks and files ({count})",
-        "bundles": "Bundles ({count})"
+        "all": "All",
+        "courses": "Courses",
+        "files": "Ebooks and files",
+        "bundles": "Bundles"
       },
       "table": "Courses and products",
       "columns": {
@@ -2693,7 +2693,9 @@
         "price": "Price",
         "sales": "Sales",
         "status": "Status",
-        "created": "Added"
+        "created": "Added",
+        "select": "Selection",
+        "actions": "Actions"
       },
       "typeLabels": {
         "course": "Course",
@@ -2748,7 +2750,120 @@
       "retry": "Try again",
       "limit": "Plan limit reached.",
       "limitCourses": "Your plan allows {limit, plural, one {# course} other {# courses}} (you have {used}/{limit}). Everything you already have keeps working.",
-      "limitProducts": "Your plan allows {limit, plural, one {# product} other {# products}} (you have {used}/{limit}). Everything you already have keeps working."
+      "limitProducts": "Your plan allows {limit, plural, one {# product} other {# products}} (you have {used}/{limit}). Everything you already have keeps working.",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "exportCsv": "Export CSV",
+      "filters": {
+        "button": "Filters",
+        "buttonCount": "Filters ({count})",
+        "title": "Filters",
+        "status": "Status",
+        "price": "Price",
+        "any": "All",
+        "onSale": "Only on sale now",
+        "archived": "Show archive",
+        "clear": "Clear filters",
+        "done": "Show results"
+      },
+      "statuses": {
+        "draft": "Draft",
+        "live": "Published and active",
+        "hidden": "Hidden",
+        "private": "Private",
+        "retired": "Retired"
+      },
+      "prices": {
+        "free": "Free",
+        "paid": "Paid",
+        "leadMagnet": "Lead magnets"
+      },
+      "views": {
+        "button": "Views",
+        "save": "Save current view…",
+        "manage": "Manage views…",
+        "saveTitle": "Save view",
+        "name": "View name",
+        "nameHint": "Saves the filters, search and sorting. The same name replaces a saved view.",
+        "nameRequired": "Enter a view name.",
+        "submit": "Save view",
+        "saved": "Saved view “{name}”.",
+        "manageTitle": "Saved views",
+        "none": "You have no saved views yet.",
+        "delete": "Delete view “{name}”",
+        "deleted": "View deleted.",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "select": {
+        "page": "Select all on this page",
+        "row": "Select: {title}",
+        "selected": "Selected: {count}",
+        "clear": "Clear selection",
+        "bar": "Actions for selected"
+      },
+      "actions": {
+        "menu": "Actions: {title}",
+        "edit": "Edit",
+        "buyers": "Buyers",
+        "preview": "Preview",
+        "copyLink": "Copy “Buy” link",
+        "copied": "“Buy” link copied.",
+        "copyFailed": "Could not copy. Link: {link}",
+        "duplicate": "Duplicate",
+        "duplicated": "Copy created. Opening the editor…",
+        "copySuffix": "(copy)",
+        "publish": "Publish",
+        "draft": "Back to draft",
+        "retire": "Retire from sale",
+        "archive": "Archive",
+        "restore": "Restore from archive",
+        "delete": "Delete…",
+        "changed": "{count, plural, one {Changed # item.} other {Changed # items.}}",
+        "partial": "Changed: {done}. Failed: {failed} — {reason}"
+      },
+      "delete": {
+        "title": "Delete “{title}”?",
+        "description": "This cannot be undone. Its content and any files nothing else uses will be deleted.",
+        "typeLabel": "Type “{title}” to confirm",
+        "confirm": "Delete forever",
+        "cancel": "Cancel",
+        "close": "Close",
+        "deleted": "Deleted “{title}”.",
+        "hasBuyers": "Someone has bought, been given or ordered this. Archive it instead — buyers keep their access.",
+        "inUse": "First remove what refers to it:",
+        "inBundles": "Bundles: {list}",
+        "inCoupons": "Coupons: {list}",
+        "inOffers": "{count, plural, one {# offer} other {# offers}}",
+        "isPrerequisite": "Another course requires this one. Change that in its settings or archive this course."
+      },
+      "notices": {
+        "notFound": "This item no longer exists. Refresh the list.",
+        "notReady": "A product without files, or a bundle without items, cannot be published.",
+        "noLessons": "A course without lessons cannot be published.",
+        "emptyLessons": "A course with empty text lessons cannot be published.",
+        "tooManyViews": "You already have 20 views. Delete one to save a new one.",
+        "unexpected": "Something went wrong. Try again.",
+        "limit": "Plan limit reached ({used}/{limit})."
+      },
+      "archivedBadge": "Archive",
+      "archivedTitle": "Archive",
+      "archivedHint": "Archived items are not for sale and are left off the list. Buyers keep their access.",
+      "noFiltered": "Nothing matches the filters",
+      "noFilteredHint": "Change or clear the filters.",
+      "emptyArchive": "The archive is empty",
+      "csv": {
+        "name": "Name",
+        "type": "Type",
+        "status": "Status",
+        "price": "Price",
+        "currency": "Currency",
+        "sales": "Sales",
+        "forSale": "For sale",
+        "slug": "Address",
+        "created": "Added",
+        "yes": "yes",
+        "no": "no"
+      }
     },
     "editor": {
       "products": "Products",

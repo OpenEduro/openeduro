@@ -176,7 +176,8 @@ export function courseForSale(course: {
   );
 }
 
-function statusOf(row: CatalogListRow): CatalogStatus {
+/** The row's status as the status filter names it: a course's visibility, a product's status (ADR 0035). */
+export function catalogStatus(row: CatalogListRow): CatalogStatus {
   if (row.status === 'draft') return 'draft';
   if (row.kind === 'product') return row.status === 'active' ? 'live' : 'retired';
   return row.visibility === 'public' ? 'live' : row.visibility;
@@ -191,7 +192,7 @@ function priceOf(row: CatalogListRow): CatalogPrice | null {
 /** Whether the row passes the filters other than its type. */
 function passes(row: CatalogListRow, filter: CatalogFilter): boolean {
   if (row.archived !== (filter.archived ?? false)) return false;
-  if (filter.status && statusOf(row) !== filter.status) return false;
+  if (filter.status && catalogStatus(row) !== filter.status) return false;
   if (filter.onSale && !row.forSale) return false;
   if (!filter.price) return true;
   const price = priceOf(row);

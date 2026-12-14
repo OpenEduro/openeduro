@@ -1,8 +1,21 @@
 'use client';
 
-import type { CatalogListRow, CatalogListSort, CatalogListType } from '@openeduro/app';
+import type {
+  CatalogListRow,
+  CatalogListSort,
+  CatalogListType,
+  CatalogStatusAction,
+} from '@openeduro/app';
 import { Alert, Button, cn, EmptyState, Input, Link } from '@openeduro/ui';
-import { BookOpen, ChevronLeft, ChevronRight, Package, Search } from 'lucide-react';
+import {
+  Archive,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Package,
+  Search,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
@@ -11,14 +24,27 @@ import {
   NEW_ITEMS,
   PRODUCT_LIST_PAGE_SIZE,
   PRODUCT_LIST_TYPES,
+  PRODUCTS_PATH,
+  activeFilterCount,
+  buyLink,
   nextSort,
   productListHref,
+  viewQuery,
   type ProductListState,
   type ProductTypeLabel,
 } from '../../../../../../lib/product-list';
 import { pageButtons, pageRange } from '../../../../../../lib/student-forms';
+import { changeStatusAction, duplicateItemAction } from './actions';
+import { BulkBar } from './bulk-bar';
+import { DeleteDialog } from './delete-dialog';
+import { FilterBar } from './filter-bar';
+import { useFailureText, useListFeedback } from './list-feedback';
 import { NewMenu } from './new-menu';
+import { ProductCards } from './product-cards';
 import { ProductTable } from './product-table';
+import type { RowHandlers } from './row-menu';
+import { SavedViews, type SavedView } from './saved-views';
+import { useSelection } from './selection';
 
 type WithIsoDate<Row> = Row extends unknown
   ? Omit<Row, 'createdAt'> & { createdAt: string }
@@ -39,9 +65,15 @@ const SEARCH_DELAY_MS = 300;
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
+/** Where a copy opens: the editor of its kind. */
+function editorOf(row: Pick<ProductListRow, 'kind'>, id: string): string {
+  return row.kind === 'course' ? `/admin/courses/${id}` : `${PRODUCTS_PATH}/${id}`;
+}
+
 /**
- * The panel "Produkty" (PLAN 3, D4; mockups ProductList and CourseList): the type tabs, search, sorting and the page
- * live in the address and the server answers; while it does, the table is marked busy.
+ * The panel "Produkty" as a workspace (PLAN 3, D4, ADR 0035; mockups ProductList and CourseList): the type tabs,
+ * search, filters, sorting and the page live in the address and the server answers; while it does, the list is marked
+ * busy. Rows are selected for bulk status changes and each has a "⋯" menu; phones get cards instead of the table.
  */
 export function ProductList({
   rows,
@@ -51,16 +83,24 @@ export function ProductList({
   state,
   limits,
   timeZone,
+  origin,
+  mediaBase,
+  views,
 }: {
   rows: readonly ProductListRow[];
-  /** Rows of the type found by the search. */
+  /** Rows of the type found by the search and filters. */
   total: number;
-  /** All the rows of the type; none shows the empty state. */
+  /** All the rows of the type outside the archive; none shows the empty state. */
   typeTotal: number;
   counts: Record<CatalogListType, number>;
   state: ProductListState;
   limits: ProductLimits;
   timeZone: string;
+  /** The platform's own origin, for "Kup" links and previews. */
+  origin: string;
+  /** Where covers are served (`/media/<tenant>`). */
+  mediaBase: string;
+  views: readonly SavedView[];
 }) {
   const t = useTranslations('web.products.list');
   const router = useRouter();
@@ -105,6 +145,62 @@ export function ProductList({
     searchRef.current?.focus();
   }
 
+  const feedback = useListFeedback();
+  const failureText = useFailureText();
+  const tActions = useTranslations('web.products.list.actions');
+  const tDelete = useTranslations('web.products.list.delete');
+  const selection = useSelection();
+  const [deleting, setDeleting] = useState<ProductListRow | null>(null);
+  const [working, setWorking] = useState(false);
+
+  // A selection belongs to the rows shown: another page, filter or search starts without one.
+  const shown = productListHref(state);
+  useEffect(() => selection.clear(), [shown, selection.clear]);
+
+  async function changeStatus(selected: readonly ProductListRow[], action: CatalogStatusAction) {
+    setWorking(true);
+    const result = await changeStatusAction(
+      selected.map(({ kind, id }) => ({ kind, id })),
+      action,
+    );
+    setWorking(false);
+    if (!result.ok) return feedback.fail(result.failure);
+    const failed = result.value;
+    if (failed.length === 0) {
+      selection.clear();
+      return feedback.succeed(tActions('changed', { count: selected.length }));
+    }
+    const [first] = failed;
+    feedback.report(
+      tActions('partial', {
+        done: selected.length - failed.length,
+        failed: failed.length,
+        reason: first ? failureText(first.failure) : '',
+      }),
+    );
+  }
+
+  const handlers: RowHandlers = {
+    onStatus: (row, action) => void changeStatus([row], action),
+    onDuplicate: async (row) => {
+      const result = await duplicateItemAction({ kind: row.kind, id: row.id }, row.title);
+      if (!result.ok) return feedback.fail(result.failure);
+      feedback.succeed(tActions('duplicated'));
+      router.push(editorOf(row, result.value));
+    },
+    onCopyLink: async (row) => {
+      const link = buyLink(origin, row);
+      try {
+        await navigator.clipboard.writeText(link);
+        feedback.succeed(tActions('copied'));
+      } catch {
+        feedback.report(tActions('copyFailed', { link }));
+      }
+    },
+    onDelete: setDeleting,
+  };
+
+  const filtered = activeFilterCount(state) > 0;
   const pages = pageCount(total, PRODUCT_LIST_PAGE_SIZE);
   const range = pageRange(state.page, total, PRODUCT_LIST_PAGE_SIZE);
   const limitNotice = (['course', 'product'] as const).flatMap((kind) => {
@@ -113,9 +209,24 @@ export function ProductList({
   });
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <NewMenu label={t('new')} limits={limits} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold">{t('title')}</h1>
+          <span className="text-sm text-text-secondary tabular-nums">
+            {t('count', { count: counts.all })}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {typeTotal > 0 ? (
+            <Button variant="outline" asChild>
+              <a href={`${PRODUCTS_PATH}/csv?${viewQuery(state)}`} download>
+                <Download aria-hidden="true" />
+                {t('exportCsv')}
+              </a>
+            </Button>
+          ) : null}
+          <NewMenu label={t('new')} limits={limits} />
+        </div>
       </div>
       <div
         role="group"
@@ -136,7 +247,12 @@ export function ProductList({
                 : 'border-transparent text-text-secondary hover:text-text-primary',
             )}
           >
-            {t(`types.${type}`, { count: counts[type] })}
+            {t(`types.${type}`)}
+            {counts[type] > 0 ? (
+              <span className="ml-1.5 rounded-full bg-surface-muted px-1.5 py-0.5 text-xs tabular-nums">
+                {counts[type]}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -146,44 +262,108 @@ export function ProductList({
           {t(kind === 'course' ? 'limitCourses' : 'limitProducts', { used, limit })}
         </Alert>
       ))}
-      {typeTotal === 0 ? (
+      {feedback.problem ? (
+        <Alert tone="error" className="flex items-start justify-between gap-3">
+          <span>{feedback.problem}</span>
+          <Button variant="ghost" size="sm" onClick={feedback.dismiss}>
+            {t('views.close')}
+          </Button>
+        </Alert>
+      ) : null}
+      {state.archived ? (
+        <Alert tone="info">
+          <strong>{t('archivedTitle')}.</strong> {t('archivedHint')}
+        </Alert>
+      ) : null}
+      {typeTotal === 0 && !state.archived ? (
         <EmptyList type={state.type} limits={limits} />
       ) : (
         <div className="flex flex-col gap-4">
-          <div role="search" className="relative max-w-md min-w-60">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <label htmlFor={searchId} className="sr-only">
-              {t('search')}
-            </label>
-            <Input
-              ref={searchRef}
-              id={searchId}
-              type="search"
-              placeholder={t('search')}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              className="pl-9"
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="search" className="relative max-w-md min-w-60 flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <label htmlFor={searchId} className="sr-only">
+                {t('search')}
+              </label>
+              <Input
+                ref={searchRef}
+                id={searchId}
+                type="search"
+                placeholder={t('search')}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <SavedViews
+              views={views}
+              current={viewQuery({ ...state, query: typed })}
+              feedback={feedback}
             />
           </div>
+          <FilterBar state={state} onChange={(change) => go(change)} />
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-strong p-8 text-center">
-              <strong className="font-semibold">{t('noResults', { query: state.query })}</strong>
-              <span className="text-text-secondary">{t('noResultsHint')}</span>
-              <Button variant="outline" size="sm" onClick={clearSearch}>
-                {t('clearSearch')}
-              </Button>
+              {state.archived && !filtered && !state.query ? (
+                <>
+                  <Archive className="size-6 text-text-secondary" aria-hidden="true" />
+                  <strong className="font-semibold">{t('emptyArchive')}</strong>
+                </>
+              ) : state.query ? (
+                <>
+                  <strong className="font-semibold">
+                    {t('noResults', { query: state.query })}
+                  </strong>
+                  <span className="text-text-secondary">{t('noResultsHint')}</span>
+                  <Button variant="outline" size="sm" onClick={clearSearch}>
+                    {t('clearSearch')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold">{t('noFiltered')}</strong>
+                  <span className="text-text-secondary">{t('noFilteredHint')}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      go({ status: null, price: null, onSale: false, archived: false })
+                    }
+                  >
+                    {t('filters.clear')}
+                  </Button>
+                </>
+              )}
             </div>
           ) : (
-            <ProductTable
-              rows={rows}
-              sort={state}
-              onSort={(column: CatalogListSort) => go(nextSort(state, column))}
-              busy={pending}
-              timeZone={timeZone}
-            />
+            <>
+              <div className="hidden md:block">
+                <ProductTable
+                  rows={rows}
+                  sort={state}
+                  onSort={(column: CatalogListSort) => go(nextSort(state, column))}
+                  busy={pending}
+                  timeZone={timeZone}
+                  selection={selection}
+                  origin={origin}
+                  mediaBase={mediaBase}
+                  handlers={handlers}
+                />
+              </div>
+              <div className="md:hidden">
+                <ProductCards
+                  rows={rows}
+                  busy={pending}
+                  selection={selection}
+                  origin={origin}
+                  mediaBase={mediaBase}
+                  handlers={handlers}
+                />
+              </div>
+            </>
           )}
           <p role="status" className="sr-only">
             {pending
@@ -200,8 +380,24 @@ export function ProductList({
               onPage={(page) => go({ page })}
             />
           ) : null}
+          <BulkBar
+            selected={selection.of(rows)}
+            archived={state.archived}
+            busy={working}
+            onAction={(action) => void changeStatus(selection.of(rows), action)}
+            onClear={selection.clear}
+          />
         </div>
       )}
+      <DeleteDialog
+        row={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(row) => {
+          setDeleting(null);
+          feedback.succeed(tDelete('deleted', { title: row.title }));
+        }}
+        onArchive={(row) => void changeStatus([row], 'archive')}
+      />
     </div>
   );
 }

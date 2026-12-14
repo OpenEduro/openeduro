@@ -2681,10 +2681,10 @@
       "atLimit": "{item} (limit planu)",
       "types": {
         "label": "Typ produktu",
-        "all": "Wszystkie ({count})",
-        "courses": "Kursy ({count})",
-        "files": "Ebooki i pliki ({count})",
-        "bundles": "Pakiety ({count})"
+        "all": "Wszystkie",
+        "courses": "Kursy",
+        "files": "Ebooki i pliki",
+        "bundles": "Pakiety"
       },
       "table": "Kursy i produkty",
       "columns": {
@@ -2693,7 +2693,9 @@
         "price": "Cena",
         "sales": "Sprzedaż",
         "status": "Status",
-        "created": "Dodano"
+        "created": "Dodano",
+        "select": "Zaznaczenie",
+        "actions": "Akcje"
       },
       "typeLabels": {
         "course": "Kurs",
@@ -2748,7 +2750,120 @@
       "retry": "Spróbuj ponownie",
       "limit": "Osiągnięto limit planu.",
       "limitCourses": "Twój plan pozwala na {limit, plural, one {# kurs} few {# kursy} many {# kursów} other {# kursu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian.",
-      "limitProducts": "Twój plan pozwala na {limit, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+      "limitProducts": "Twój plan pozwala na {limit, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian.",
+      "count": "{count, plural, one {# pozycja} few {# pozycje} many {# pozycji} other {# pozycji}}",
+      "exportCsv": "Eksport CSV",
+      "filters": {
+        "button": "Filtry",
+        "buttonCount": "Filtry ({count})",
+        "title": "Filtry",
+        "status": "Status",
+        "price": "Cena",
+        "any": "Wszystkie",
+        "onSale": "Tylko w sprzedaży teraz",
+        "archived": "Pokaż archiwum",
+        "clear": "Wyczyść filtry",
+        "done": "Pokaż wyniki"
+      },
+      "statuses": {
+        "draft": "Szkic",
+        "live": "Opublikowane i aktywne",
+        "hidden": "Ukryte",
+        "private": "Prywatne",
+        "retired": "Wycofane"
+      },
+      "prices": {
+        "free": "Darmowe",
+        "paid": "Płatne",
+        "leadMagnet": "Lead magnety"
+      },
+      "views": {
+        "button": "Widoki",
+        "save": "Zapisz bieżący widok…",
+        "manage": "Zarządzaj widokami…",
+        "saveTitle": "Zapisz widok",
+        "name": "Nazwa widoku",
+        "nameHint": "Zapisuje filtry, wyszukiwanie i sortowanie. Ta sama nazwa zastąpi zapisany widok.",
+        "nameRequired": "Wpisz nazwę widoku.",
+        "submit": "Zapisz widok",
+        "saved": "Zapisano widok „{name}”.",
+        "manageTitle": "Zapisane widoki",
+        "none": "Nie masz jeszcze zapisanych widoków.",
+        "delete": "Usuń widok „{name}”",
+        "deleted": "Usunięto widok.",
+        "cancel": "Anuluj",
+        "close": "Zamknij"
+      },
+      "select": {
+        "page": "Zaznacz wszystkie na tej stronie",
+        "row": "Zaznacz: {title}",
+        "selected": "Zaznaczono: {count}",
+        "clear": "Odznacz wszystko",
+        "bar": "Akcje dla zaznaczonych"
+      },
+      "actions": {
+        "menu": "Akcje: {title}",
+        "edit": "Edytuj",
+        "buyers": "Kupujący",
+        "preview": "Podgląd",
+        "copyLink": "Kopiuj link „Kup”",
+        "copied": "Skopiowano link „Kup”.",
+        "copyFailed": "Nie udało się skopiować. Link: {link}",
+        "duplicate": "Duplikuj",
+        "duplicated": "Utworzono kopię. Otwieram edytor…",
+        "copySuffix": "(kopia)",
+        "publish": "Opublikuj",
+        "draft": "Cofnij do szkicu",
+        "retire": "Wycofaj ze sprzedaży",
+        "archive": "Archiwizuj",
+        "restore": "Przywróć z archiwum",
+        "delete": "Usuń…",
+        "changed": "{count, plural, one {Zmieniono # pozycję.} few {Zmieniono # pozycje.} many {Zmieniono # pozycji.} other {Zmieniono # pozycji.}}",
+        "partial": "Zmieniono: {done}. Nie udało się: {failed} — {reason}"
+      },
+      "delete": {
+        "title": "Usunąć „{title}”?",
+        "description": "Tego nie da się cofnąć. Usuniemy treść oraz pliki, których nie używa nic innego.",
+        "typeLabel": "Wpisz nazwę „{title}”, aby potwierdzić",
+        "confirm": "Usuń na zawsze",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "deleted": "Usunięto „{title}”.",
+        "hasBuyers": "Ktoś już to kupił, dostał albo zamówił. Zarchiwizuj zamiast usuwać — kupujący zachowają dostęp.",
+        "inUse": "Najpierw usuń odwołania do tej pozycji:",
+        "inBundles": "Pakiety: {list}",
+        "inCoupons": "Kupony: {list}",
+        "inOffers": "{count, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}}",
+        "isPrerequisite": "Inny kurs wymaga ukończenia tego kursu. Zmień to w jego ustawieniach albo zarchiwizuj ten kurs."
+      },
+      "notices": {
+        "notFound": "Ta pozycja już nie istnieje. Odśwież listę.",
+        "notReady": "Nie można opublikować produktu bez plików albo pakietu bez pozycji.",
+        "noLessons": "Nie można opublikować kursu bez lekcji.",
+        "emptyLessons": "Nie można opublikować kursu z pustymi lekcjami tekstowymi.",
+        "tooManyViews": "Masz już 20 widoków. Usuń któryś, aby zapisać nowy.",
+        "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+        "limit": "Osiągnięto limit planu ({used}/{limit})."
+      },
+      "archivedBadge": "Archiwum",
+      "archivedTitle": "Archiwum",
+      "archivedHint": "Zarchiwizowane pozycje nie są w sprzedaży i nie ma ich na liście. Kupujący zachowują dostęp.",
+      "noFiltered": "Nic nie pasuje do filtrów",
+      "noFilteredHint": "Zmień albo wyczyść filtry.",
+      "emptyArchive": "Archiwum jest puste",
+      "csv": {
+        "name": "Nazwa",
+        "type": "Typ",
+        "status": "Status",
+        "price": "Cena",
+        "currency": "Waluta",
+        "sales": "Sprzedaż",
+        "forSale": "W sprzedaży",
+        "slug": "Adres",
+        "created": "Dodano",
+        "yes": "tak",
+        "no": "nie"
+      }
     },
     "editor": {
       "products": "Produkty",

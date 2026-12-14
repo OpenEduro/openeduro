@@ -55,6 +55,7 @@ export {
   CATALOG_SORT_DIRECTIONS,
   CATALOG_STATUSES,
   catalogList,
+  catalogStatus,
   catalogRows,
   type CatalogCourseRow,
   type CatalogFilter,
