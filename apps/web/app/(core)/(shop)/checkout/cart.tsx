@@ -218,6 +218,7 @@ export function CartCheckout({
             onPayingChange={setPaying}
             onCouponRefused={(code) => void couponRefused(code)}
             onChanged={() => void change((current) => current, { unlocked: true })}
+            cartBusy={busy}
           />
         ) : (
           <Alert tone="info">{t('notReady')}</Alert>

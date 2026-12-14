@@ -113,6 +113,12 @@ async function applyCode(buyer: Page, typed: string): Promise<void> {
   await buyer.getByRole('button', { name: 'Zastosuj' }).click();
 }
 
+/** Applies a code the summary takes, and waits for the price with it: "Dalej" waits for the cart's new price. */
+async function applied(buyer: Page, typed: string): Promise<void> {
+  await applyCode(buyer, typed);
+  await expect(summary(buyer).getByText(`Kod ${typed} dodany`)).toBeVisible();
+}
+
 async function fillDetails(buyer: Page, person: { email: string; name: string }): Promise<void> {
   await buyer.getByRole('textbox', { name: 'E-mail' }).fill(person.email);
   await buyer.getByRole('textbox', { name: 'Imię i nazwisko' }).fill(person.name);
@@ -330,7 +336,7 @@ test('a coupon that takes the whole price skips Stripe to the ThankYou page', as
   baseURL,
 }) => {
   const buyer = await buyerWith(browser, baseURL, main.slug);
-  await applyCode(buyer, code.free);
+  await applied(buyer, code.free);
   await expect(summary(buyer)).toContainText(/Do zapłaty\s*0,00\szł/);
   await fillDetails(buyer, newStudent(run, 'darmowa'));
   await buyer.getByRole('button', { name: 'Dalej' }).click();
@@ -346,8 +352,7 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
   // Only for the VIP's email: anyone else is refused at the start, at the field, with the neutral refusal that never
   // tells whether an email is on the list or used the code.
   const stranger = await buyerWith(browser, baseURL, main.slug);
-  await applyCode(stranger, code.emails);
-  await expect(stranger.getByText(`Kod ${code.emails} dodany`)).toBeVisible();
+  await applied(stranger, code.emails);
   await fillDetails(stranger, newStudent(run, 'obca'));
   await stranger.getByRole('button', { name: 'Dalej' }).click();
   const field = stranger.getByRole('textbox', { name: 'Kod rabatowy' });
@@ -360,12 +365,12 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
   // Once per person: the second order of the same email is refused.
   const person = newStudent(run, 'raz');
   const first = await buyerWith(browser, baseURL, main.slug);
-  await applyCode(first, code.amount);
+  await applied(first, code.amount);
   await expect(summary(first)).toContainText(/Do zapłaty\s*447,00\szł/);
   await fillDetails(first, person);
   await pay(first, /^Zapłać 447,00\szł$/);
   const second = await buyerWith(browser, baseURL, main.slug);
-  await applyCode(second, code.amount);
+  await applied(second, code.amount);
   await fillDetails(second, person);
   await second.getByRole('button', { name: 'Dalej' }).click();
   await expect(second.getByRole('textbox', { name: 'Kod rabatowy' })).toHaveAccessibleDescription(
@@ -374,7 +379,7 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
 
   // One use in all: taken by the first order, refused to the next buyer already at the summary.
   const taker = await buyerWith(browser, baseURL, main.slug);
-  await applyCode(taker, code.once);
+  await applied(taker, code.once);
   await fillDetails(taker, newStudent(run, 'pierwsza'));
   await pay(taker, /^Zapłać 347,90\szł$/);
   const late = await buyerWith(browser, baseURL, main.slug);

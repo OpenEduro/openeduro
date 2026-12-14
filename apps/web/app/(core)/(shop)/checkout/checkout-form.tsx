@@ -85,6 +85,7 @@ export function CheckoutForm({
   onPayingChange,
   onCouponRefused,
   onChanged,
+  cartBusy = false,
 }: {
   /** The cart as the browser keeps it, the offers added and the code applied: the server prices them again. */
   cart: { refs: readonly CartRef[]; offers: readonly CartRef[]; code: string | null };
@@ -98,6 +99,11 @@ export function CheckoutForm({
   onCouponRefused?: (code: CouponRefusal) => void;
   /** The cart changed on the server: the cart prices it again. */
   onChanged?: () => void;
+  /**
+   * The cart is being priced again (a code applied, an offer added): "Dalej" waits for its new price, so the order
+   * never starts from the cart as it was before the buyer's last change.
+   */
+  cartBusy?: boolean;
 }) {
   const t = useTranslations('web.checkout');
   const ids = useId();
@@ -155,7 +161,7 @@ export function CheckoutForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pendingRef.current) return;
+    if (pendingRef.current || cartBusy) return;
     setSubmitted(true);
     setNotice(undefined);
     const invalidBilling = documents ? Object.keys(billingErrors(billing, documents)).length : 0;
@@ -322,7 +328,7 @@ export function CheckoutForm({
         )}
       </div>
       <BillingNote offer={offer} wantsDocument={documents !== null && wantsDocument(billing)} />
-      <Button type="submit" className="self-start" aria-disabled={pending || undefined}>
+      <Button type="submit" className="self-start" aria-disabled={pending || cartBusy || undefined}>
         {t('next')}
       </Button>
     </form>
