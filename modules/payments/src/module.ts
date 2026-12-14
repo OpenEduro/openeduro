@@ -12,6 +12,7 @@ import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './
 import { cancelPlatformSubscriptions, limitOrderInstallments } from './orders';
 import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
 import { Migration20261207093430OrderItemPosition } from './migrations/Migration20261207093430OrderItemPosition';
+import { Migration20261214132917OrderDiscount } from './migrations/Migration20261214132917OrderDiscount';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -39,6 +40,7 @@ export function paymentsModule({
         name: 'Migration20261207093430OrderItemPosition',
         class: Migration20261207093430OrderItemPosition,
       },
+      { name: 'Migration20261214132917OrderDiscount', class: Migration20261214132917OrderDiscount },
     ],
     emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
     listens: [

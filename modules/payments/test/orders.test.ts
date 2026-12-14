@@ -272,7 +272,15 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
         currency: 'PLN',
         total: 49_700,
         buyer: BUYER,
-        items: [{ kind: 'course', refId: course.refId, title: 'Pewność siebie', amount: 49_700 }],
+        items: [
+          {
+            kind: 'course',
+            refId: course.refId,
+            title: 'Pewność siebie',
+            amount: 49_700,
+            discount: 0,
+          },
+        ],
         charges: [expect.objectContaining({ amount: 49_700, refunded: 0 })],
       }),
     ]);
@@ -679,7 +687,9 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       refunded: 7_000,
       paidAt: expect.any(Date),
       buyer: BUYER,
-      items: [{ kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 }],
+      items: [
+        { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700, discount: 0 },
+      ],
     });
     expect(await inTenant(randomUUID(), (ctx) => paidOrders(ctx, { from, to }))).toEqual([]);
     // The end of the period is not in it.
@@ -702,7 +712,7 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       await inTenant(tenant, (ctx) => getOrder(ctx, first.orderId)),
     );
     expect(orders.get(second.orderId)?.items).toEqual([
-      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 },
+      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700, discount: 0 },
     ]);
     expect(await inTenant(tenant, (ctx) => ordersByIds(ctx, []))).toEqual(new Map());
     // Another platform's orders are not found.
@@ -761,7 +771,13 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
   it('charges each item less its discount and keeps the discount and the coupon code with the order (ADR 0034)', async () => {
     const { tenant } = await sellingPlatform();
     const course = courseItem({ installments: 3, discount: 9_940 });
-    const ebook = courseItem({ kind: 'product', title: 'Ebook', amount: 2_900, discount: 580 });
+    const ebook = courseItem({
+      kind: 'product',
+      title: 'Ebook',
+      amount: 2_900,
+      installments: 3,
+      discount: 580,
+    });
 
     const started = await inTenant(tenant, (ctx) =>
       startCheckout(ctx, deps, {

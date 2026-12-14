@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { InferEntity } from '@mikro-orm/core';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
 import { PaymentAccount, PaymentCharge, PaymentOrder, PaymentOrderItem } from './entity';
 import { PaymentError, assertId } from './errors';
+import { orderPaid } from './events';
 import { StripeRefused, StripeUnreachable, type StripeScope } from './gateway';
 import {
   AMOUNT_MAX,
@@ -32,16 +33,25 @@ export interface Buyer {
  * Something sold, as the app's catalog gives it (ADR 0032): payments know no course or product, only what the order
  * holds. The catalog reads the price from its module at the moment the checkout starts.
  */
-const SALE_ITEM = z.object({
-  kind: z.string().regex(/^[a-z]{1,16}$/),
-  refId: z.uuid(),
-  title: z.string().trim().min(1).max(200),
-  amount: z.number().int().min(0).max(AMOUNT_MAX),
-  currency: z.enum(CURRENCIES),
-  /** The most installments the item may be paid in; null when only at once. */
-  installments: z.number().int().min(INSTALLMENTS_MIN).max(INSTALLMENTS_MAX).nullable(),
-});
-export type SaleItem = z.infer<typeof SALE_ITEM>;
+const SALE_ITEM = z
+  .object({
+    kind: z.string().regex(/^[a-z]{1,16}$/),
+    refId: z.uuid(),
+    title: z.string().trim().min(1).max(200),
+    /** The item's price. */
+    amount: z.number().int().min(0).max(AMOUNT_MAX),
+    currency: z.enum(CURRENCIES),
+    /** The most installments the item may be paid in; null when only at once. */
+    installments: z.number().int().min(INSTALLMENTS_MIN).max(INSTALLMENTS_MAX).nullable(),
+    /**
+     * What a coupon takes off the price (ADR 0034), as `@openeduro/app` composes it: the item is charged
+     * `amount - discount`, never below 0.
+     */
+    discount: z.number().int().min(0).max(AMOUNT_MAX).default(0),
+  })
+  .refine((item) => item.discount <= item.amount, { path: ['discount'] });
+export type SaleItem = z.input<typeof SALE_ITEM>;
+type PricedItem = z.output<typeof SALE_ITEM>;
 
 /** At most this many items in one cart. */
 const CART_ITEMS_MAX = 20;
@@ -55,6 +65,8 @@ const CHECKOUT_SCHEMA = z.object({
   }),
   installments: z.number().int().min(1).max(12),
   returnUrl: z.url(),
+  /** The coupon whose discounts the items carry (ADR 0034), kept with the order. */
+  couponCode: z.string().trim().min(1).max(20).nullish(),
 });
 export type CheckoutInput = z.input<typeof CHECKOUT_SCHEMA>;
 
@@ -70,6 +82,11 @@ export interface StartedCheckout {
   /** The connected account the checkout runs on (`connect`), or the platform's own publishable key (`keys`). */
   stripeAccount: string | null;
   publishableKey: string | null;
+  /**
+   * Paid already: a cart discounted to nothing (ADR 0034 D3) is paid without Stripe, so there is no payment form
+   * (`clientSecret` is empty); the ThankYou page shows the order by its `checkoutSessionId` like any other.
+   */
+  paid: boolean;
 }
 
 export interface OrderDetail {
@@ -82,10 +99,32 @@ export interface OrderDetail {
   installments: number;
   paidInstallments: number;
   buyer: Buyer;
-  items: { kind: string; refId: string; title: string; amount: number }[];
+  /**
+   * What the order holds, in the cart's order: `amount` is what the item costs in the order (they add up to `total`;
+   * invoices and records use it), `discount` what a coupon took off its price (ADR 0034).
+   */
+  items: OrderItem[];
+  /** The coupon the buyer used (ADR 0034), or null. */
+  couponCode: string | null;
   paidAt: Date | null;
   createdAt: Date;
 }
+
+export interface OrderItem {
+  kind: string;
+  refId: string;
+  title: string;
+  amount: number;
+  discount: number;
+}
+
+const itemOf = ({
+  kind,
+  refId,
+  title,
+  amount,
+  discount,
+}: InferEntity<typeof PaymentOrderItem>): OrderItem => ({ kind, refId, title, amount, discount });
 
 /** Order numbers are given one at a time per platform. */
 async function lockNumbers({ em, tenantId }: TenantContext): Promise<void> {
@@ -116,23 +155,32 @@ async function readyScope(context: TenantContext, deps: PaymentDeps) {
   return { scope, methods: row.methods.filter(isMethod), publishableKey: row.publishableKey };
 }
 
-/** What a cart pays: its currency, total and the installments it allows (every item has them: the fewest). */
-function cartOf(items: SaleItem[], installments: number) {
+const charged = (item: PricedItem) => item.amount - item.discount;
+
+/**
+ * What a cart pays: its currency, total and the installments it allows (every item has them: the fewest). A cart a
+ * coupon discounted to nothing (ADR 0034 D3) is `free`: paid at once without Stripe. A cart free from the start is
+ * never an order (free products are claimed, ADR 0032).
+ */
+function cartOf(items: PricedItem[], installments: number) {
   const [first] = items;
   const keys = new Set(items.map(({ kind, refId }) => `${kind}:${refId}`));
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
-  if (!first || keys.size !== items.length || total <= 0 || total > AMOUNT_MAX) return null;
+  const total = items.reduce((sum, item) => sum + charged(item), 0);
+  const discounted = items.some((item) => item.discount > 0);
+  if (!first || keys.size !== items.length || total > AMOUNT_MAX) return null;
+  if (total <= 0 && !discounted) return null;
   if (items.some((item) => item.currency !== first.currency)) return null;
+  if (total === 0) return { currency: first.currency, total, free: true };
   // Free items ride along at 0: only the items paid for decide the installments.
-  const counts = items.filter((item) => item.amount > 0).map((item) => item.installments);
+  const counts = items.filter((item) => charged(item) > 0).map((item) => item.installments);
   const allowed = counts.every((count) => count !== null) ? Math.min(...counts) : null;
   if (installments > 1 && installments !== allowed) return null;
-  return { currency: first.currency, total };
+  return { currency: first.currency, total, free: false };
 }
 
 /** What Stripe shows as the payment's name: the items' titles. */
 const NAME_MAX = 250;
-const cartName = (items: SaleItem[]) => {
+const cartName = (items: PricedItem[]) => {
   const name = items.map((item) => item.title).join(', ');
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 };
@@ -140,69 +188,54 @@ const cartName = (items: SaleItem[]) => {
 /**
  * Starts paying for a cart (mockup Checkout, ADR 0032): a pending order for the buyer with the cart's items, and a
  * Stripe checkout session on the platform's own account with the methods it takes, at once or in installments by card
- * when every item allows them. Free items ride along at 0; a cart with nothing to pay goes without Stripe.
+ * when every item allows them. Free items ride along at 0. Each item is charged its price less its coupon discount
+ * (ADR 0034): Stripe gets the lowered lines, never a Stripe coupon. A cart discounted to nothing is paid at once
+ * without Stripe and announced on `events` like any paid order (D3), so access and invoicing follow it.
  */
 export async function startCheckout(
   context: TenantContext,
   deps: PaymentDeps,
   input: CheckoutInput,
+  events?: EventBus,
 ): Promise<StartedCheckout> {
-  const { items, buyer, installments, returnUrl } = CHECKOUT_SCHEMA.parse(input);
+  const { items, buyer, installments, returnUrl, couponCode } = CHECKOUT_SCHEMA.parse(input);
   const cart = cartOf(items, installments);
   if (!cart) throw new PaymentError('not-for-sale');
+  if (cart.free) {
+    if (!events) throw new Error('An order discounted to nothing needs the event bus');
+    return startPaidOrder(context, events, { items, buyer, couponCode: couponCode ?? null });
+  }
   const { scope, methods, publishableKey } = await readyScope(context, deps);
   const offered = methodsFor(methods, cart.currency, installments);
   if (offered.length === 0) throw new PaymentError('not-ready');
 
   // Stripe first, then the order's number: the platform's numbering lock is never held while Stripe answers.
-  const { em, tenantId } = context;
   const orderId = randomUUID();
   const [first = 0, rest = 0] = installmentAmounts(cart.total, installments);
   const session = await askStripe(() =>
     deps.gateway.createCheckout(scope, {
       orderId,
-      tenantId,
+      tenantId: context.tenantId,
       currency: cart.currency,
       email: buyer.email,
       name: cartName(items),
       amount: cart.total,
-      items: items.map(({ title, amount }) => ({ name: title, amount })),
+      items: items.map((item) => ({ name: item.title, amount: charged(item) })),
       installments: installments > 1 ? { count: installments, first, rest } : null,
       methods: offered,
       returnUrl,
     }),
   );
-  await lockNumbers(context);
-  const last = await em.findOne(PaymentOrder, {}, { orderBy: { number: 'desc' } });
-  const order = em.create(PaymentOrder, {
+  const order = await createOrder(context, {
     id: orderId,
-    tenantId,
-    number: (last?.number ?? 0) + 1,
-    status: 'pending',
+    items,
+    buyer,
     currency: cart.currency,
-    total: cart.total,
-    refunded: 0,
     installments,
-    paidInstallments: 0,
-    buyerUserId: buyer.userId,
-    buyerEmail: buyer.email,
-    buyerName: buyer.name,
     checkoutSessionId: session.id,
-    subscriptionId: null,
+    couponCode: couponCode ?? null,
     paidAt: null,
   });
-  for (const [position, item] of items.entries()) {
-    em.create(PaymentOrderItem, {
-      tenantId,
-      order,
-      position,
-      kind: item.kind,
-      refId: item.refId,
-      title: item.title,
-      amount: item.amount,
-    });
-  }
-  await em.flush();
   return {
     orderId: order.id,
     checkoutSessionId: session.id,
@@ -212,6 +245,95 @@ export async function startCheckout(
     clientSecret: session.clientSecret ?? '',
     stripeAccount: scope.mode === 'connect' ? scope.account : null,
     publishableKey: scope.mode === 'keys' ? (publishableKey ?? null) : null,
+    paid: false,
+  };
+}
+
+/** A new order of the platform with its items, numbered next. */
+async function createOrder(
+  context: TenantContext,
+  fields: {
+    id: string;
+    items: PricedItem[];
+    buyer: Buyer;
+    currency: Currency;
+    installments: number;
+    checkoutSessionId: string;
+    couponCode: string | null;
+    paidAt: Date | null;
+  },
+): Promise<OrderRow> {
+  const { em, tenantId } = context;
+  const { items, buyer, paidAt } = fields;
+  await lockNumbers(context);
+  const last = await em.findOne(PaymentOrder, {}, { orderBy: { number: 'desc' } });
+  const order = em.create(PaymentOrder, {
+    id: fields.id,
+    tenantId,
+    number: (last?.number ?? 0) + 1,
+    status: paidAt ? 'paid' : 'pending',
+    currency: fields.currency,
+    total: items.reduce((sum, item) => sum + charged(item), 0),
+    refunded: 0,
+    installments: fields.installments,
+    paidInstallments: paidAt ? 1 : 0,
+    buyerUserId: buyer.userId,
+    buyerEmail: buyer.email,
+    buyerName: buyer.name,
+    checkoutSessionId: fields.checkoutSessionId,
+    subscriptionId: null,
+    couponCode: fields.couponCode,
+    paidAt,
+  });
+  for (const [position, item] of items.entries()) {
+    em.create(PaymentOrderItem, {
+      tenantId,
+      order,
+      position,
+      kind: item.kind,
+      refId: item.refId,
+      title: item.title,
+      amount: charged(item),
+      discount: item.discount,
+    });
+  }
+  await em.flush();
+  return order;
+}
+
+/**
+ * A cart discounted to nothing (ADR 0034 D3): paid now, at once, without Stripe. Its session id is random and
+ * unguessable like Stripe's, so the ThankYou page reads it the same way (`checkoutOrder`).
+ */
+async function startPaidOrder(
+  context: TenantContext,
+  events: EventBus,
+  { items, buyer, couponCode }: { items: PricedItem[]; buyer: Buyer; couponCode: string | null },
+): Promise<StartedCheckout> {
+  const [first] = items;
+  const currency: Currency = first?.currency ?? 'PLN';
+  const checkoutSessionId = `cs_free_${randomBytes(24).toString('hex')}`;
+  const order = await createOrder(context, {
+    id: randomUUID(),
+    items,
+    buyer,
+    currency,
+    installments: 1,
+    checkoutSessionId,
+    couponCode,
+    paidAt: new Date(),
+  });
+  await events.emit(context, orderPaid, { orderId: order.id });
+  return {
+    orderId: order.id,
+    checkoutSessionId,
+    number: order.number,
+    total: 0,
+    currency,
+    clientSecret: '',
+    stripeAccount: null,
+    publishableKey: null,
+    paid: true,
   };
 }
 
@@ -253,10 +375,7 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
     { order: order.id },
     { orderBy: { position: 'asc' } },
   );
-  return {
-    ...detailOf(order),
-    items: items.map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
-  };
+  return { ...detailOf(order), items: items.map(itemOf) };
 }
 
 /** An order's detail without its items. */
@@ -271,6 +390,7 @@ function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
     installments: order.installments,
     paidInstallments: order.paidInstallments,
     buyer: { userId: order.buyerUserId, email: order.buyerEmail, name: order.buyerName },
+    couponCode: order.couponCode ?? null,
     paidAt: order.paidAt ?? null,
     createdAt: order.createdAt,
   };
@@ -379,8 +499,8 @@ async function withItems({ em }: TenantContext, orders: OrderRow[]): Promise<Ord
     { orderBy: { position: 'asc' } },
   );
   const byOrder = new Map<string, OrderDetail['items']>();
-  for (const { order, kind, refId, title, amount } of items) {
-    byOrder.set(order.id, [...(byOrder.get(order.id) ?? []), { kind, refId, title, amount }]);
+  for (const item of items) {
+    byOrder.set(item.order.id, [...(byOrder.get(item.order.id) ?? []), itemOf(item)]);
   }
   return orders.map((order) => ({ ...detailOf(order), items: byOrder.get(order.id) ?? [] }));
 }
