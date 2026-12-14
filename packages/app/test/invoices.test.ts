@@ -301,6 +301,42 @@ describe('invoices from orders (PLAN 3 invoicing, ADR 0033)', () => {
 });
 
 describe('the checkout’s billing data (PLAN 3 invoicing, ADR 0033)', () => {
+  it('invoices what a coupon left of each item, and nothing for an order discounted to nothing (ADR 0034)', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const discounted = async (discount: number) =>
+      inTenant(tenantId, async (ctx) => {
+        const [item] = (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items;
+        if (!item) throw new Error('The course is not for sale');
+        const checkout = await startCheckout(
+          ctx,
+          payments,
+          {
+            items: [{ ...item, discount }],
+            buyer: { userId: randomUUID(), ...BUYER },
+            installments: 1,
+            returnUrl: RETURN,
+            couponCode: 'WIOSNA20',
+          },
+          bus,
+        );
+        await saveCheckoutBilling(ctx, checkout.orderId, COMPANY);
+        return checkout;
+      });
+    const started = await discounted(9_940);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenantId, 'checkout.session.completed', started.checkoutSessionId);
+    await runEmitted(tenantId);
+    expect([...services.fakturownia.invoices.values()]).toMatchObject([
+      { positions: [{ name: 'Pewność siebie', total_price_gross: '397.60' }] },
+    ]);
+
+    const free = await discounted(49_700);
+    expect(free.paid).toBe(true);
+    await runEmitted(tenantId);
+    expect(services.fakturownia.invoices.size).toBe(1);
+    expect((await documentsOf(tenantId)).map(({ orderId }) => orderId)).toEqual([started.orderId]);
+  });
+
   it('offers and keeps billing data as invoicing decides for the platform’s seller', async () => {
     const { tenantId } = await invoicingPlatform();
     const offer = (tenant: string) => inTenant(tenant, (ctx) => checkoutBillingOffer(ctx));
