@@ -3235,5 +3235,66 @@
     "uploading": "Uploading… {percent}%",
     "uploaded": "Cover added.",
     "removed": "Cover removed."
+  },
+  "buyers": {
+    "title": "Buyers",
+    "heading": "Buyers: {title}",
+    "back": "Back: {title}",
+    "count": "{count, plural, one {# person has or had access} other {# people have or had access}}",
+    "export": "Export CSV",
+    "grant": "Grant access",
+    "search": "Search by name or email…",
+    "shown": "{count, plural, one {# person} other {# people}}",
+    "noResults": "Nobody matches “{query}”",
+    "clearSearch": "Clear search",
+    "empty": {
+      "title": "Nobody has this product yet",
+      "description": "Buyers show up here after the first purchase. You can also grant access by hand."
+    },
+    "sources": {
+      "purchase": "Purchase",
+      "manual": "Granted by hand",
+      "free": "Free"
+    },
+    "ended": "Access ended",
+    "since": "since {date}",
+    "noPayment": "No payment",
+    "actions": "Actions: {name}",
+    "resend": "Send link again",
+    "resent": "We sent the link to {email}.",
+    "revoke": "Revoke access",
+    "revokeTitle": "Revoke access for {email}?",
+    "revokeDescription": "They lose access at once. Purchases cannot be revoked — they end with a refund.",
+    "revoked": "Revoked access for {email}.",
+    "purchaseHint": "Access from a purchase ends with a refund of the order.",
+    "grantTitle": "Grant access",
+    "grantDescription": "No order or invoice. If the bundle holds courses, the person is enrolled in them too.",
+    "email": "Email",
+    "notify": "Send an email with the product link",
+    "grantSubmit": "Grant access",
+    "granted": "Granted access to {email}.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "lifetime": "no end",
+    "errors": {
+      "required": "Enter an email.",
+      "email": "Enter a valid email address."
+    },
+    "notices": {
+      "notRevocable": "Access from a purchase cannot be revoked — refund the order instead.",
+      "notFound": "This person no longer has access. Refresh the page.",
+      "hasAccess": "This person already has access.",
+      "tooMany": "The link was already sent several times this hour. Try later.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "csv": {
+      "name": "Name",
+      "email": "Email",
+      "source": "Source",
+      "since": "Access from",
+      "until": "Access until",
+      "amount": "Amount",
+      "currency": "Currency"
+    }
   }
 }

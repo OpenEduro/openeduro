@@ -3235,5 +3235,66 @@
     "uploading": "Wysyłanie… {percent}%",
     "uploaded": "Dodano okładkę.",
     "removed": "Usunięto okładkę."
+  },
+  "buyers": {
+    "title": "Kupujący",
+    "heading": "Kupujący: {title}",
+    "back": "Wróć: {title}",
+    "count": "{count, plural, one {# osoba ma albo miała dostęp} few {# osoby mają albo miały dostęp} many {# osób ma albo miało dostęp} other {# osoby ma albo miało dostęp}}",
+    "export": "Eksport CSV",
+    "grant": "Przyznaj dostęp",
+    "search": "Szukaj po imieniu lub e-mailu…",
+    "shown": "{count, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}",
+    "noResults": "Nikt nie pasuje do „{query}”",
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "empty": {
+      "title": "Nikt jeszcze nie ma tego produktu",
+      "description": "Kupujący pojawią się tu po pierwszym zakupie. Możesz też przyznać dostęp ręcznie."
+    },
+    "sources": {
+      "purchase": "Zakup",
+      "manual": "Przyznany ręcznie",
+      "free": "Za darmo"
+    },
+    "ended": "Dostęp zakończony",
+    "since": "od {date}",
+    "noPayment": "Bez płatności",
+    "actions": "Akcje: {name}",
+    "resend": "Wyślij link ponownie",
+    "resent": "Wysłaliśmy link do {email}.",
+    "revoke": "Odbierz dostęp",
+    "revokeTitle": "Odebrać dostęp {email}?",
+    "revokeDescription": "Ta osoba straci dostęp od razu. Zakupów nie da się odebrać — kończą się zwrotem płatności.",
+    "revoked": "Odebrano dostęp {email}.",
+    "purchaseHint": "Dostęp z zakupu kończy się zwrotem płatności w zamówieniu.",
+    "grantTitle": "Przyznaj dostęp",
+    "grantDescription": "Bez zamówienia i faktury. Jeśli pakiet zawiera kursy, osoba zostanie też na nie zapisana.",
+    "email": "E-mail",
+    "notify": "Wyślij e-mail z linkiem do produktu",
+    "grantSubmit": "Przyznaj dostęp",
+    "granted": "Przyznano dostęp {email}.",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "lifetime": "bez końca",
+    "errors": {
+      "required": "Wpisz e-mail.",
+      "email": "Wpisz poprawny adres e-mail."
+    },
+    "notices": {
+      "notRevocable": "Dostępu z zakupu nie można odebrać — zwróć płatność w zamówieniu.",
+      "notFound": "Ta osoba nie ma już dostępu. Odśwież stronę.",
+      "hasAccess": "Ta osoba ma już dostęp.",
+      "tooMany": "Link wysłano już kilka razy w tej godzinie. Spróbuj później.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    },
+    "csv": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "source": "Źródło",
+      "since": "Dostęp od",
+      "until": "Dostęp do",
+      "amount": "Kwota",
+      "currency": "Waluta"
+    }
   }
 }
