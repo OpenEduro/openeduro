@@ -9,6 +9,7 @@ import {
   isOnSale,
   type BundleItemKind,
   type ProductCurrency,
+  type PromoState,
 } from './rules';
 
 // The module's own reads, shared by its parts.
@@ -59,9 +60,26 @@ export function onSale(row: ProductRow, now: Date): boolean {
       hasPrice: priceOf(row) !== null,
       saleStartsAt: row.saleStartsAt ?? null,
       saleEndsAt: row.saleEndsAt ?? null,
+      archived: row.archivedAt != null,
     },
     now,
   );
+}
+
+/** The product's promo, or null when it has none. */
+export function promoOf(row: ProductRow): PromoState | null {
+  if (row.promoAmount == null || row.promoStartsAt == null || row.promoEndsAt == null) return null;
+  return { amount: row.promoAmount, startsAt: row.promoStartsAt, endsAt: row.promoEndsAt };
+}
+
+/**
+ * File changes of one platform run one after another until their transactions end: counting a file's products
+ * before discarding it, and attaching it to a product, must never interleave. Covers count too (ADR 0035).
+ */
+export async function lockFiles({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `products-files:${tenantId}`,
+  ]);
 }
 
 /** Whether the product is given for free at `now`: for sale at a price of 0. */

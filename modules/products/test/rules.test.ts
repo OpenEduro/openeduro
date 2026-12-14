@@ -5,7 +5,9 @@ import {
   NEW_PRODUCT_SCHEMA,
   PRODUCT_PRICE_MAX,
   PRODUCT_SCHEMA,
+  effectivePrice,
   isOnSale,
+  isPromoActive,
 } from '../src/index';
 
 const id = () => crypto.randomUUID();
@@ -20,6 +22,8 @@ const form = {
   requireConfirmation: true,
   saleStartsAt: null,
   saleEndsAt: null,
+  longDescription: null,
+  promo: null,
 } as const;
 
 const fails = (input: unknown, path: string) => {
@@ -40,6 +44,8 @@ describe('product rules (mockup ProductEditor)', () => {
       requireConfirmation: true,
       saleStartsAt: null,
       saleEndsAt: null,
+      longDescription: null,
+      promo: null,
     });
     // Subscriptions and consultation packages come later.
     expect(NEW_PRODUCT_SCHEMA.safeParse({ kind: 'sub', title: 'Planner', slug: 'p' }).success).toBe(
@@ -157,5 +163,74 @@ describe('product rules (mockup ProductEditor)', () => {
     expect(isOnSale({ ...product, saleStartsAt: new Date(now.getTime() + 1) }, now)).toBe(false);
     expect(isOnSale({ ...product, saleEndsAt: new Date(now.getTime() + 1) }, now)).toBe(true);
     expect(isOnSale({ ...product, saleEndsAt: now }, now)).toBe(false);
+  });
+});
+
+describe('promo price and long description (ADR 0035)', () => {
+  const start = new Date('2027-03-01T09:00:00Z');
+  const end = new Date('2027-03-03T21:00:00Z');
+  const promo = { amount: 4900, startsAt: start, endsAt: end };
+
+  it('takes a promo below the price, above 0, with its end after its start', () => {
+    expect(PRODUCT_SCHEMA.parse({ ...form, promo }).promo).toEqual(promo);
+    fails({ ...form, promo: { ...promo, amount: 5900 } }, 'promo.amount');
+    fails({ ...form, promo: { ...promo, amount: 0 } }, 'promo.amount');
+    fails({ ...form, promo: { ...promo, endsAt: start } }, 'promo.endsAt');
+  });
+
+  it('refuses a promo without a paid price, and on a lead magnet', () => {
+    fails({ ...form, price: null, promo }, 'promo.amount');
+    fails({ ...form, price: { amount: 0, currency: 'PLN' }, promo }, 'promo.amount');
+    fails(
+      { ...form, price: { amount: 0, currency: 'PLN' }, leadMagnet: true, promo },
+      'promo.amount',
+    );
+  });
+
+  it('keeps a promo inside the sale window when one is set', () => {
+    const before = new Date('2027-02-28T00:00:00Z');
+    const after = new Date('2027-03-04T00:00:00Z');
+    expect(
+      PRODUCT_SCHEMA.safeParse({ ...form, saleStartsAt: before, saleEndsAt: after, promo }).success,
+    ).toBe(true);
+    fails({ ...form, saleStartsAt: new Date('2027-03-02T00:00:00Z'), promo }, 'promo.startsAt');
+    fails({ ...form, saleEndsAt: new Date('2027-03-02T00:00:00Z'), promo }, 'promo.endsAt');
+  });
+
+  it('takes a long description up to its length, empty as none', () => {
+    expect(PRODUCT_SCHEMA.parse({ ...form, longDescription: '' }).longDescription).toBeNull();
+    expect(
+      PRODUCT_SCHEMA.parse({ ...form, longDescription: 'x'.repeat(20_000) }).longDescription,
+    ).toHaveLength(20_000);
+    fails({ ...form, longDescription: 'x'.repeat(20_001) }, 'longDescription');
+  });
+
+  it('applies the promo from its start (inclusive) until its end (exclusive)', () => {
+    expect(isPromoActive(promo, new Date(start.getTime() - 1))).toBe(false);
+    expect(isPromoActive(promo, start)).toBe(true);
+    expect(isPromoActive(promo, end)).toBe(false);
+    expect(isPromoActive(null, start)).toBe(false);
+  });
+
+  it('sells at the promo, the regular price struck through unless "compare at" is higher', () => {
+    const price = { amount: 5900, compareAt: null };
+    expect(effectivePrice(price, promo, start)).toEqual({ amount: 4900, compareAt: 5900 });
+    expect(effectivePrice({ amount: 5900, compareAt: 9900 }, promo, start)).toEqual({
+      amount: 4900,
+      compareAt: 9900,
+    });
+    expect(effectivePrice(price, promo, end)).toEqual(price);
+    expect(effectivePrice(price, null, start)).toEqual(price);
+  });
+
+  it('sells nothing archived', () => {
+    const state = {
+      status: 'active',
+      hasPrice: true,
+      saleStartsAt: null,
+      saleEndsAt: null,
+    } as const;
+    expect(isOnSale(state, start)).toBe(true);
+    expect(isOnSale({ ...state, archived: true }, start)).toBe(false);
   });
 });

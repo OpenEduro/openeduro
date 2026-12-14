@@ -148,3 +148,34 @@ describe('richTextPlain', () => {
     expect(richTextPlain(7)).toBe('');
   });
 });
+
+describe('long descriptions (ADR 0035): the same allowlist with headings H2 and H3', () => {
+  it('keeps H2 and H3 only when headings are asked for', () => {
+    const input = '<h2>Dla kogo</h2><p>Dla <strong>Ciebie</strong></p><h3>Co dostajesz</h3>';
+    expect(sanitizeRichTextHtml(input, { headings: true })).toBe(input);
+    // The builder's rich text stays as it was: a heading keeps its text only.
+    expect(sanitizeRichTextHtml(input)).toBe('Dla kogo<p>Dla <strong>Ciebie</strong></p>Co dostajesz');
+  });
+
+  it('never keeps other headings, and never nests a heading in a paragraph', () => {
+    expect(sanitizeRichTextHtml('<h1>A</h1><h4>B</h4>', { headings: true })).toBe('AB');
+    // As a browser parses it: the heading closes the paragraph.
+    expect(sanitizeRichTextHtml('<p><h2>A</h2></p>', { headings: true })).toBe(
+      '<p></p><h2>A</h2><p></p>',
+    );
+    expect(sanitizeRichTextHtml('<strong><h2>A</h2></strong>', { headings: true })).toBe(
+      '<strong>A</strong>',
+    );
+    expect(
+      sanitizeRichTextHtml('<h2 onclick="x()" style="color:red">A<script>x()</script></h2>', {
+        headings: true,
+      }),
+    ).toBe('<h2>A</h2>');
+  });
+
+  it('renders the headings the same way', () => {
+    expect(
+      renderToStaticMarkup(renderRichText('<h2>A</h2><h3>B</h3>', { headings: true })),
+    ).toBe('<h2>A</h2><h3>B</h3>');
+  });
+});

@@ -58,11 +58,13 @@ async function open(
     userId,
     source,
     grantedAt,
+    notify = true,
   }: {
     product: ProductRow;
     userId: string;
     source: AccessSource;
     grantedAt: Date;
+    notify?: boolean;
   },
   lasts: 'has-access' | 'keep',
 ): Promise<string> {
@@ -79,7 +81,7 @@ async function open(
   access.grantedAt = grantedAt;
   access.accessUntil = null;
   await em.flush();
-  await events.emit(context, productAccessGranted, { accessId: access.id });
+  await events.emit(context, productAccessGranted, { accessId: access.id, notify });
   return access.id;
 }
 
@@ -123,21 +125,27 @@ export async function followProductPurchase(
     accessUntil: null,
   });
   await em.flush();
-  await events.emit(context, productAccessGranted, { accessId: created.id });
+  await events.emit(context, productAccessGranted, { accessId: created.id, notify: true });
 }
 
 /**
- * Gives a user access to a product by hand (mockup ProductBuyers), whatever its status, without an end; announced.
- * A user whose access lasts is `has-access`. The caller makes the user a student of the platform first.
+ * Gives a user access to a product by hand (mockup ProductBuyers), whatever its status, without an end; announced,
+ * with its email unless `notify` is false. A user whose access lasts is `has-access`. The caller makes the user a
+ * student of the platform first.
  */
 export async function grantProductAccess(
   context: TenantContext,
   events: EventBus,
-  { productId, userId }: { productId: string; userId: string },
+  { productId, userId, notify = true }: { productId: string; userId: string; notify?: boolean },
   now: Date = new Date(),
 ): Promise<string> {
   const product = await requireProduct(context, productId);
-  return open(context, events, { product, userId, source: 'manual', grantedAt: now }, 'has-access');
+  return open(
+    context,
+    events,
+    { product, userId, source: 'manual', grantedAt: now, notify },
+    'has-access',
+  );
 }
 
 /**

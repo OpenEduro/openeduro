@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  archiveCourse,
+  restoreCourse,
   addLesson,
   addModule,
   coursesModule,
@@ -125,6 +127,13 @@ describe('the catalog of a cart (PLAN 3, ADR 0032)', () => {
     expect(
       (await inTenant(randomUUID(), (ctx) => saleItems(ctx, [{ kind: 'course', id: sold }]))).items,
     ).toEqual([]);
+    // An archived course sells no more (ADR 0035), and sells again once restored.
+    await inTenant(tenantId, (ctx) => archiveCourse(ctx, sold));
+    const archived = await inTenant(tenantId, (ctx) =>
+      saleItems(ctx, [{ kind: 'course', id: sold }]),
+    );
+    expect(archived.unavailable).toEqual([{ kind: 'course', id: sold }]);
+    await inTenant(tenantId, (ctx) => restoreCourse(ctx, sold));
   });
 
   it('prices a product for sale, and leaves out a draft one', async () => {

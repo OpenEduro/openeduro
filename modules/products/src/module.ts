@@ -1,7 +1,15 @@
 import { defineModule } from '@openeduro/platform';
-import { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
+import {
+  CatalogView,
+  Product,
+  ProductAccess,
+  ProductBundleItem,
+  ProductFile,
+  ProductFreeClaim,
+} from './entity';
 import { productAccessGranted } from './events';
 import { Migration20261207094326ProductInit } from './migrations/Migration20261207094326ProductInit';
+import { Migration20261214220812ProductWorkspace } from './migrations/Migration20261214220812ProductWorkspace';
 
 /**
  * Products (PLAN 3): downloadable files and bundles of courses and file products, sold or given for free (lead
@@ -12,9 +20,13 @@ export const productsModule = defineModule({
   id: 'products',
   version: '1.0.0',
   dependsOn: ['courses', 'files'],
-  entities: [Product, ProductFile, ProductBundleItem, ProductAccess, ProductFreeClaim],
+  entities: [Product, ProductFile, ProductBundleItem, ProductAccess, ProductFreeClaim, CatalogView],
   migrations: [
     { name: 'Migration20261207094326ProductInit', class: Migration20261207094326ProductInit },
+    {
+      name: 'Migration20261214220812ProductWorkspace',
+      class: Migration20261214220812ProductWorkspace,
+    },
   ],
   emits: [productAccessGranted],
   listens: [],

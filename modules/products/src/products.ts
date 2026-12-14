@@ -1,6 +1,7 @@
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { searchKey } from '@openeduro/courses/rules';
 import { FileError, requireReadyFile } from '@openeduro/files';
+import { sanitizeRichTextHtml } from '@openeduro/page-document/rich-text';
 import type { TenantContext, UsageGate } from '@openeduro/platform';
 import { z } from 'zod';
 import { Product, ProductBundleItem } from './entity';
@@ -9,8 +10,11 @@ import {
   BUNDLE_ITEMS_MIN,
   PRODUCT_KINDS,
   PRODUCT_STATUSES,
+  effectivePrice,
+  isPromoActive,
   type ProductKind,
   type ProductStatus,
+  type PromoState,
 } from './rules';
 import {
   bundleItems,
@@ -21,6 +25,7 @@ import {
   onSale,
   priceOf,
   productFiles,
+  promoOf,
   requireProduct,
   type BundleItem,
   type ProductFileSummary,
@@ -36,24 +41,17 @@ import {
   type ProductInput,
 } from './schemas';
 
-export interface ProductDetail {
-  id: string;
-  kind: ProductKind;
-  title: string;
-  slug: string;
+/** The editor's view of a product: its summary with every field, files and bundle items. */
+export interface ProductDetail extends ProductSummary {
   description: string | null;
-  status: ProductStatus;
-  /** Null while the product has no price. */
-  price: ProductPrice | null;
-  leadMagnet: boolean;
   requireConfirmation: boolean;
-  saleStartsAt: Date | null;
-  saleEndsAt: Date | null;
+  /** Rich text HTML after the allowlist (ADR 0035). */
+  longDescription: string | null;
+  promo: PromoState | null;
   /** A file product's files, in order. */
   files: ProductFileSummary[];
   /** A bundle's items, in order. */
   items: BundleItem[];
-  createdAt: Date;
 }
 
 export interface ProductSummary {
@@ -63,7 +61,15 @@ export interface ProductSummary {
   slug: string;
   status: ProductStatus;
   leadMagnet: boolean;
+  /** The regular price; `forSale` and the sale's price may differ during a promo. */
   price: ProductPrice | null;
+  /** An image of the files module (ADR 0035). */
+  coverFileId: string | null;
+  archivedAt: Date | null;
+  /** Whether it sells now (rule `isOnSale`), for the list's "W sprzedaży teraz". */
+  forSale: boolean;
+  saleStartsAt: Date | null;
+  saleEndsAt: Date | null;
   createdAt: Date;
 }
 
@@ -75,11 +81,15 @@ export interface ProductSale {
   slug: string;
   description: string | null;
   status: ProductStatus;
-  /** Active, with a price, within its sale window, at the time asked. */
+  /** Active, not archived, with a price, within its sale window, at the time asked. */
   forSale: boolean;
   leadMagnet: boolean;
   requireConfirmation: boolean;
+  /** The price it sells at, at the time asked: the promo while that applies (ADR 0035). */
   price: ProductPrice | null;
+  /** The promo that applies at the time asked, for "Promocja kończy się za …"; null otherwise. */
+  promo: { amount: number; endsAt: Date } | null;
+  coverFileId: string | null;
   /** A bundle's courses and file products, in order. */
   items?: BundleItem[];
 }
@@ -100,6 +110,12 @@ function apply(row: ProductRow, data: ProductFields): void {
   row.requireConfirmation = data.requireConfirmation;
   row.saleStartsAt = data.saleStartsAt;
   row.saleEndsAt = data.saleEndsAt;
+  row.longDescription = data.longDescription
+    ? sanitizeRichTextHtml(data.longDescription, { headings: true }) || null
+    : null;
+  row.promoAmount = data.promo?.amount ?? null;
+  row.promoStartsAt = data.promo?.startsAt ?? null;
+  row.promoEndsAt = data.promo?.endsAt ?? null;
 }
 
 async function assertSlugFree(
@@ -196,7 +212,7 @@ export async function setProductStatus(
   await context.em.flush();
 }
 
-function summaryOf(row: ProductRow): ProductSummary {
+function summaryOf(row: ProductRow, now: Date = new Date()): ProductSummary {
   return {
     id: row.id,
     kind: oneOf(PRODUCT_KINDS, row.kind),
@@ -205,6 +221,11 @@ function summaryOf(row: ProductRow): ProductSummary {
     status: oneOf(PRODUCT_STATUSES, row.status),
     leadMagnet: row.leadMagnet,
     price: priceOf(row),
+    coverFileId: row.coverFileId ?? null,
+    archivedAt: row.archivedAt ?? null,
+    forSale: onSale(row, now),
+    saleStartsAt: row.saleStartsAt ?? null,
+    saleEndsAt: row.saleEndsAt ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -219,9 +240,9 @@ export async function getProduct(
   return {
     ...summaryOf(row),
     description: row.description ?? null,
+    longDescription: row.longDescription ?? null,
+    promo: promoOf(row),
     requireConfirmation: row.requireConfirmation,
-    saleStartsAt: row.saleStartsAt ?? null,
-    saleEndsAt: row.saleEndsAt ?? null,
     files: (await productFiles(context, [row.id])).map(fileSummary),
     items: (await bundleItems(context, [row.id])).map(itemSummary),
   };
@@ -250,11 +271,14 @@ export async function listProducts(
     },
     { orderBy: { searchKey: 'asc', id: 'asc' }, limit: pageSize, offset: (page - 1) * pageSize },
   );
-  return { products: rows.map(summaryOf), total };
+  return { products: rows.map((row) => summaryOf(row)), total };
 }
 
 async function saleOf(context: TenantContext, row: ProductRow, now: Date): Promise<ProductSale> {
   const kind = oneOf(PRODUCT_KINDS, row.kind);
+  const price = priceOf(row);
+  const promo = promoOf(row);
+  const promoApplies = price !== null && isPromoActive(promo, now);
   return {
     productId: row.id,
     kind,
@@ -265,7 +289,9 @@ async function saleOf(context: TenantContext, row: ProductRow, now: Date): Promi
     forSale: onSale(row, now),
     leadMagnet: row.leadMagnet,
     requireConfirmation: row.requireConfirmation,
-    price: priceOf(row),
+    price: price && effectivePrice(price, promo, now),
+    promo: promoApplies && promo ? { amount: promo.amount, endsAt: promo.endsAt } : null,
+    coverFileId: row.coverFileId ?? null,
     ...(kind === 'bundle'
       ? { items: (await bundleItems(context, [row.id])).map(itemSummary) }
       : {}),

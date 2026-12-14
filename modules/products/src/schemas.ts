@@ -3,6 +3,8 @@ import {
   BUNDLE_ITEMS_MAX,
   BUNDLE_ITEMS_MIN,
   BUNDLE_ITEM_KINDS,
+  CATALOG_VIEW_NAME_MAX_LENGTH,
+  CATALOG_VIEW_QUERY_MAX_LENGTH,
   CLAIM_NAME_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
   PRODUCT_CURRENCIES,
@@ -11,6 +13,7 @@ import {
   PRODUCT_INSTALLMENTS_MAX,
   PRODUCT_INSTALLMENTS_MIN,
   PRODUCT_KINDS,
+  PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
   PRODUCT_PRICE_MAX,
   PRODUCT_SLUG,
   PRODUCT_SLUG_MAX_LENGTH,
@@ -64,6 +67,20 @@ const fields = {
   requireConfirmation: z.boolean(),
   saleStartsAt: z.date().nullable(),
   saleEndsAt: z.date().nullable(),
+  /** Rich text HTML (ADR 0035); the module cleans it through the allowlist when it saves. Empty is none. */
+  longDescription: z
+    .string()
+    .max(PRODUCT_LONG_DESCRIPTION_MAX_LENGTH)
+    .nullable()
+    .transform((text) => (text?.trim() ? text : null)),
+  /** A lower price for a time (ADR 0035), in the price's currency. */
+  promo: z
+    .object({
+      amount: z.number().int().min(1).max(PRODUCT_PRICE_MAX),
+      startsAt: z.date(),
+      endsAt: z.date(),
+    })
+    .nullable(),
 };
 
 type ProductFields = { [K in keyof typeof fields]: z.output<(typeof fields)[K]> };
@@ -79,6 +96,25 @@ function checkProduct(product: ProductFields, ctx: z.RefinementCtx): void {
       path: ['saleEndsAt'],
       message: 'The sale ends after it starts',
     });
+  }
+  checkPromo(product, ctx);
+}
+
+/** A promo lowers a paid price (never a lead magnet's), for a time inside the sale window when one is set. */
+function checkPromo(product: ProductFields, ctx: z.RefinementCtx): void {
+  const { promo, price } = product;
+  if (!promo) return;
+  const issue = (field: 'amount' | 'startsAt' | 'endsAt', message: string) =>
+    ctx.addIssue({ code: 'custom', path: ['promo', field], message });
+  if (!price || price.amount === 0 || product.leadMagnet || promo.amount >= price.amount) {
+    issue('amount', 'A promo is below a paid price');
+  }
+  if (promo.endsAt <= promo.startsAt) issue('endsAt', 'The promo ends after it starts');
+  if (product.saleStartsAt && promo.startsAt < product.saleStartsAt) {
+    issue('startsAt', 'The promo starts within the sale');
+  }
+  if (product.saleEndsAt && promo.endsAt > product.saleEndsAt) {
+    issue('endsAt', 'The promo ends within the sale');
   }
 }
 
@@ -98,6 +134,8 @@ export const NEW_PRODUCT_SCHEMA = z
     requireConfirmation: fields.requireConfirmation.default(true),
     saleStartsAt: fields.saleStartsAt.default(null),
     saleEndsAt: fields.saleEndsAt.default(null),
+    longDescription: fields.longDescription.default(null),
+    promo: fields.promo.default(null),
   })
   .superRefine(checkProduct);
 export type NewProductInput = z.input<typeof NEW_PRODUCT_SCHEMA>;
@@ -141,3 +179,11 @@ export const FREE_CLAIM_SCHEMA = z.object({
   now: z.date(),
 });
 export type FreeClaimInput = z.input<typeof FREE_CLAIM_SCHEMA>;
+
+/** A saved view of the products list (ADR 0035): its name and the list's query string, never row data. */
+export const CATALOG_VIEW_SCHEMA = z.object({
+  userId: z.uuid(),
+  name: z.string().trim().min(1).max(CATALOG_VIEW_NAME_MAX_LENGTH),
+  query: z.string().max(CATALOG_VIEW_QUERY_MAX_LENGTH),
+});
+export type CatalogViewInput = z.input<typeof CATALOG_VIEW_SCHEMA>;

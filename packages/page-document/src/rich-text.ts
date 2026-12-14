@@ -22,7 +22,15 @@ export const RICH_TEXT_TAGS = [
   'blockquote',
   'pre',
 ] as const;
-type RichTextTag = (typeof RICH_TEXT_TAGS)[number];
+/** Headings, kept only where asked for: a product's or course's long description (ADR 0035), not the builder. */
+export const RICH_TEXT_HEADINGS = ['h2', 'h3'] as const;
+type RichTextTag = (typeof RICH_TEXT_TAGS)[number] | (typeof RICH_TEXT_HEADINGS)[number];
+
+/** What a place's rich text may hold beyond the builder's allowlist. */
+export interface RichTextOptions {
+  /** Keep the headings H2 and H3. */
+  headings?: boolean;
+}
 
 /** Older ways of writing the same thing. */
 const RENAMED: Readonly<Record<string, RichTextTag>> = { b: 'strong', i: 'em' };
@@ -66,10 +74,21 @@ type DomNode = ReturnType<typeof parseDocument>['children'][number];
 type DomElement = Extract<DomNode, { attribs: Record<string, string> }>;
 
 /** Elements that cannot sit inside a paragraph or an inline element: a browser would move them out. */
-const BLOCKS: ReadonlySet<RichTextTag> = new Set(['p', 'ul', 'ol', 'li', 'blockquote', 'pre']);
+const BLOCKS: ReadonlySet<RichTextTag> = new Set([
+  'p',
+  'h2',
+  'h3',
+  'ul',
+  'ol',
+  'li',
+  'blockquote',
+  'pre',
+]);
 /** Elements whose content is inline only. */
 const INLINE_CONTENT: ReadonlySet<RichTextTag> = new Set([
   'p',
+  'h2',
+  'h3',
   'pre',
   'strong',
   'em',
@@ -81,6 +100,7 @@ const INLINE_CONTENT: ReadonlySet<RichTextTag> = new Set([
 
 /** Where a node sits, so the result nests the way a browser parses it (and React renders it without warnings). */
 interface Context {
+  headings: boolean;
   inline: boolean;
   inLink: boolean;
   inList: boolean;
@@ -111,8 +131,10 @@ function textOf(root: DomNode): string {
   return text;
 }
 
-function tagOf(name: string): RichTextTag | undefined {
-  return Object.hasOwn(RENAMED, name) ? RENAMED[name] : RICH_TEXT_TAGS.find((tag) => tag === name);
+function tagOf(name: string, headings: boolean): RichTextTag | undefined {
+  if (Object.hasOwn(RENAMED, name)) return RENAMED[name];
+  const heading = headings ? RICH_TEXT_HEADINGS.find((tag) => tag === name) : undefined;
+  return heading ?? RICH_TEXT_TAGS.find((tag) => tag === name);
 }
 
 function linkAttributesOf(node: DomElement): Record<string, string> | null {
@@ -132,7 +154,7 @@ function cleanNode(node: DomNode, depth: number, context: Context): CleanNode[] 
   // Comments, CDATA and doctypes are not text of the page.
   if (!isElement(node) || DROPPED.has(node.name)) return [];
   if (depth > MAX_DEPTH) return [textOf(node)];
-  const tag = tagOf(node.name);
+  const tag = tagOf(node.name, context.headings);
   const attributes = tag === 'a' ? linkAttributesOf(node) : null;
   const unwrapped =
     !tag ||
@@ -143,6 +165,7 @@ function cleanNode(node: DomNode, depth: number, context: Context): CleanNode[] 
   if (unwrapped) return cleanNodes(node.children, depth + 1, context);
   if (tag === 'br') return [{ tag, attributes: null, children: [] }];
   const children = cleanNodes(node.children, depth + 1, {
+    headings: context.headings,
     inline: context.inline || INLINE_CONTENT.has(tag),
     inLink: context.inLink || tag === 'a',
     inList: tag === 'ul' || tag === 'ol',
@@ -150,9 +173,10 @@ function cleanNode(node: DomNode, depth: number, context: Context): CleanNode[] 
   return [{ tag, attributes, children }];
 }
 
-function clean(html: unknown): CleanNode[] {
+function clean(html: unknown, { headings = false }: RichTextOptions = {}): CleanNode[] {
   if (typeof html !== 'string' || html.trim() === '' || html.length > MAX_LENGTH) return [];
   return cleanNodes(parseDocument(html).children, 0, {
+    headings,
     inline: false,
     inLink: false,
     inList: false,
@@ -186,8 +210,8 @@ function toHtml(node: CleanNode): string {
 }
 
 /** The rich text as React elements, or nothing for an empty, missing, oversized or non-text value. */
-export function renderRichText(html: unknown): ReactNode {
-  const nodes = clean(html);
+export function renderRichText(html: unknown, options?: RichTextOptions): ReactNode {
+  const nodes = clean(html, options);
   return nodes.length > 0 ? createElement(Fragment, null, ...nodes.map(toReact)) : null;
 }
 
@@ -195,8 +219,8 @@ export function renderRichText(html: unknown): ReactNode {
  * The same rich text as HTML text, for a place that takes HTML: the editor's in-place editor sets the stored HTML
  * as HTML before it loads, so a page is cleaned before the editor gets it. Empty for anything that is not text.
  */
-export function sanitizeRichTextHtml(html: unknown): string {
-  return clean(html).map(toHtml).join('');
+export function sanitizeRichTextHtml(html: unknown, options?: RichTextOptions): string {
+  return clean(html, options).map(toHtml).join('');
 }
 
 /**

@@ -28,15 +28,36 @@ export type CatalogListSort = (typeof CATALOG_LIST_SORTS)[number];
 export const CATALOG_SORT_DIRECTIONS = ['asc', 'desc'] as const;
 export type CatalogSortDirection = (typeof CATALOG_SORT_DIRECTIONS)[number];
 
+/**
+ * The status filter (ADR 0035), one list for both kinds: `live` is a published public course or an active product,
+ * `hidden` and `private` are published courses seen that way, `retired` is a product sold no more.
+ */
+export const CATALOG_STATUSES = ['draft', 'live', 'hidden', 'private', 'retired'] as const;
+export type CatalogStatus = (typeof CATALOG_STATUSES)[number];
+
+/** The price filter (ADR 0035): free (0), paid (above 0), or a lead magnet. */
+export const CATALOG_PRICES = ['free', 'paid', 'leadMagnet'] as const;
+export type CatalogPrice = (typeof CATALOG_PRICES)[number];
+
 /** Most rows on one page of the list. */
 export const CATALOG_LIST_PAGE_SIZE_MAX = 100;
 
-export interface CatalogListOptions {
+/** What chooses the rows, whatever page is shown. */
+export interface CatalogFilter {
   type: CatalogListType;
   /** Part of a title, without case or Polish letters; the modules search it. */
   query?: string;
+  status?: CatalogStatus;
+  price?: CatalogPrice;
+  /** Only what sells now, by the cart's rules. */
+  onSale?: boolean;
+  /** Only archived rows; without it, archived rows are left out (ADR 0035). */
+  archived?: boolean;
   sort: CatalogListSort;
   dir: CatalogSortDirection;
+}
+
+export interface CatalogListOptions extends CatalogFilter {
   page: number;
   pageSize: number;
 }
@@ -49,6 +70,11 @@ interface CatalogRowBase {
   price: { amount: number; currency: CourseCurrency | ProductCurrency } | null;
   /** Paid orders that hold the item. */
   sales: number;
+  /** Its cover, an image of the files module (ADR 0035). */
+  coverFileId: string | null;
+  archived: boolean;
+  /** Whether the cart sells it now. */
+  forSale: boolean;
   createdAt: Date;
   /** Where the panel edits it. */
   href: string;
@@ -106,6 +132,9 @@ function courseRow(course: CourseSummary): CatalogCourseRow {
     lessonCount: course.lessonCount,
     price: course.price ? { amount: course.price.amount, currency: course.price.currency } : null,
     sales: 0,
+    coverFileId: course.coverFileId,
+    archived: course.archivedAt !== null,
+    forSale: courseForSale(course),
     createdAt: course.createdAt,
     href: `/admin/courses/${course.id}`,
   };
@@ -124,9 +153,50 @@ function productRow(product: ProductSummary): CatalogProductRow {
       ? { amount: product.price.amount, currency: product.price.currency }
       : null,
     sales: 0,
+    coverFileId: product.coverFileId,
+    archived: product.archivedAt !== null,
+    forSale: product.forSale,
     createdAt: product.createdAt,
     href: `/admin/products/${product.id}`,
   };
+}
+
+/** A course the cart sells (catalog.ts): published, not private, with a price, not archived. */
+export function courseForSale(course: {
+  status: string;
+  visibility: string;
+  price: unknown;
+  archivedAt: Date | null;
+}): boolean {
+  return (
+    course.status === 'published' &&
+    course.visibility !== 'private' &&
+    course.price !== null &&
+    course.archivedAt === null
+  );
+}
+
+function statusOf(row: CatalogListRow): CatalogStatus {
+  if (row.status === 'draft') return 'draft';
+  if (row.kind === 'product') return row.status === 'active' ? 'live' : 'retired';
+  return row.visibility === 'public' ? 'live' : row.visibility;
+}
+
+function priceOf(row: CatalogListRow): CatalogPrice | null {
+  if (row.kind === 'product' && row.leadMagnet) return 'leadMagnet';
+  if (!row.price) return null;
+  return row.price.amount === 0 ? 'free' : 'paid';
+}
+
+/** Whether the row passes the filters other than its type. */
+function passes(row: CatalogListRow, filter: CatalogFilter): boolean {
+  if (row.archived !== (filter.archived ?? false)) return false;
+  if (filter.status && statusOf(row) !== filter.status) return false;
+  if (filter.onSale && !row.forSale) return false;
+  if (!filter.price) return true;
+  const price = priceOf(row);
+  // A lead magnet costs 0: it is free too.
+  return price === filter.price || (filter.price === 'free' && price === 'leadMagnet');
 }
 
 function typeOf(row: CatalogListRow): Exclude<CatalogListType, 'all'> {
@@ -187,11 +257,21 @@ async function withSales(
   return rows.map((row, index) => ({ ...row, sales: sales[index] ?? 0 }));
 }
 
-function assertOptions({ type, sort, dir, page, pageSize }: CatalogListOptions): void {
+function assertFilter({ type, sort, dir, status, price }: CatalogFilter): void {
   if (
     !CATALOG_LIST_TYPES.includes(type) ||
     !CATALOG_LIST_SORTS.includes(sort) ||
     !CATALOG_SORT_DIRECTIONS.includes(dir) ||
+    (status !== undefined && !CATALOG_STATUSES.includes(status)) ||
+    (price !== undefined && !CATALOG_PRICES.includes(price))
+  ) {
+    throw new RangeError('Invalid catalog list options');
+  }
+}
+
+function assertOptions({ page, pageSize, ...filter }: CatalogListOptions): void {
+  assertFilter(filter);
+  if (
     !Number.isSafeInteger(page) ||
     page < 1 ||
     !Number.isSafeInteger(pageSize) ||
@@ -202,16 +282,9 @@ function assertOptions({ type, sort, dir, page, pageSize }: CatalogListOptions):
   }
 }
 
-/**
- * The platform's courses and products as the panel lists them (PLAN 3, D4): by type and title, sorted by any column,
- * a page at a time, with each item's sales from payments.
- */
-export async function catalogList(
-  context: TenantContext,
-  options: CatalogListOptions,
-): Promise<CatalogList> {
-  assertOptions(options);
-  const { type, query, sort, dir, pageSize } = options;
+/** Every course and product that passes the filters other than the type, with the counts of each type. */
+async function filteredRows(context: TenantContext, filter: CatalogFilter) {
+  const { type, query } = filter;
   const courses = await readAll(async (page) => {
     const found = await listCourses(context, { query, page, pageSize: READ_PAGE_SIZE });
     return { items: found.courses, total: found.total };
@@ -220,7 +293,9 @@ export async function catalogList(
     const found = await listProducts(context, { query, page, pageSize: READ_PAGE_SIZE });
     return { items: found.products, total: found.total };
   });
-  const all: CatalogListRow[] = [...courses.map(courseRow), ...products.map(productRow)];
+  const all = [...courses.map(courseRow), ...products.map(productRow)].filter((row) =>
+    passes(row, filter),
+  );
   const counts = {
     all: all.length,
     courses: all.filter((row) => typeOf(row) === 'courses').length,
@@ -228,6 +303,20 @@ export async function catalogList(
     bundles: all.filter((row) => typeOf(row) === 'bundles').length,
   };
   const matching = type === 'all' ? all : all.filter((row) => typeOf(row) === type);
+  return { matching, counts };
+}
+
+/**
+ * The platform's courses and products as the panel lists them (PLAN 3, D4; ADR 0035): by type, title, status, price,
+ * sale and archive, sorted by any column, a page at a time, with each item's sales from payments.
+ */
+export async function catalogList(
+  context: TenantContext,
+  options: CatalogListOptions,
+): Promise<CatalogList> {
+  assertOptions(options);
+  const { sort, dir, pageSize } = options;
+  const { matching, counts } = await filteredRows(context, options);
   const total = matching.length;
   const page = Math.min(options.page, Math.max(1, Math.ceil(total / pageSize)));
   const window = (rows: readonly CatalogListRow[]) =>
@@ -238,4 +327,14 @@ export async function catalogList(
       ? window(sorted(await withSales(context, matching), sort, dir))
       : await withSales(context, window(sorted(matching, sort, dir)));
   return { rows, total, page, counts };
+}
+
+/** Every row of the filter at once, sorted, with sales: the CSV and "select all" of the list (ADR 0035). */
+export async function catalogRows(
+  context: TenantContext,
+  filter: CatalogFilter,
+): Promise<CatalogListRow[]> {
+  assertFilter(filter);
+  const { matching } = await filteredRows(context, filter);
+  return sorted(await withSales(context, matching), filter.sort, filter.dir);
 }

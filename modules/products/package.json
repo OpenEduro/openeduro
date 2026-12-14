@@ -19,6 +19,7 @@
     "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/files": "workspace:*",
+    "@openeduro/page-document": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "zod": "^4.6.7"
   },

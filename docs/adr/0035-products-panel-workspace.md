@@ -92,7 +92,7 @@ The developer's decisions (audit and interview, 2026-12-14):
 - **Cover.** `product.coverFileId` and `course.coverFileId`, files of purpose `image` (public under `/media`, ADR 0027): JPG, PNG or WebP, up to 10 MB. The panel shows a cropped thumbnail. The storefront and product pages use the cover when they arrive (PLAN 3 "Student and public screens").
 - **Descriptions.**
   - The existing `description` becomes the short description (500 characters, used by the catalog and the checkout).
-  - A new `longDescription` holds rich text: paragraphs, headings H2–H3, bold, italic, lists and links. It is edited with tiptap and stored as HTML that has passed the same allowlist as the builder's rich text (`sanitizeRichTextHtml`, ADR 0022). It is sanitised on save and rendered only from the sanitised copy.
+  - A new `longDescription` holds rich text: paragraphs, headings H2–H3, bold, italic, lists and links. It is edited with tiptap and stored as HTML that has passed the builder's rich text allowlist (`sanitizeRichTextHtml`, ADR 0022) with its `headings` option, which also keeps H2 and H3; the builder's own rich text stays without them. It is sanitised on save and rendered only from the sanitised copy.
   - Courses get the same field.
 - **Sale window with times.** `saleStartsAt` and `saleEndsAt` are already timestamps. The editor now sets a date and a time in the platform's time zone and names that zone.
 - **Promo price (products).**
@@ -136,3 +136,5 @@ The developer's decisions (audit and interview, 2026-12-14):
 - The product's price shown anywhere comes from `productSale`, which now knows the promo; payments are unchanged.
 - The long description is stored now; no public page shows it until the storefront and product pages.
 - Courses get no promo price in this change.
+- A bundle given by hand also enrols its courses by hand; revoking the bundle later leaves those enrolments, which the course's students screen removes.
+- Manual grants can skip their email: `products.access-granted` carries `notify` (jobs queued before default to sending).

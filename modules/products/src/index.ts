@@ -23,8 +23,21 @@ export {
   renameProductFile,
   setBundleItems,
 } from './content';
+export {
+  productBuyers,
+  resendProductAccess,
+  revokeProductAccess,
+  type ProductBuyer,
+} from './buyers';
 export { exportProducts, type ExportedProduct } from './export';
-export { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
+export {
+  CatalogView,
+  Product,
+  ProductAccess,
+  ProductBundleItem,
+  ProductFile,
+  ProductFreeClaim,
+} from './entity';
 export { ProductError, type ProductErrorCode } from './errors';
 export { productAccessGranted } from './events';
 export { productsModule } from './module';
@@ -43,3 +56,18 @@ export {
 export type { BundleItem, ProductFileSummary, ProductPrice } from './rows';
 export * from './rules';
 export * from './schemas';
+export {
+  deleteCatalogView,
+  listCatalogViews,
+  saveCatalogView,
+  type CatalogViewSummary,
+} from './views';
+export {
+  archiveProduct,
+  deleteProduct,
+  duplicateProduct,
+  freeProductSlug,
+  restoreProduct,
+  setProductCover,
+  type DuplicateProductInput,
+} from './workspace';

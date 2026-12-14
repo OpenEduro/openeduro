@@ -21,6 +21,8 @@ import {
   orderPaid,
   orderRefunded,
   ordersByIds,
+  hasOrdersFor,
+  itemPayments,
   paidAtFor,
   paidOrders,
   purchasedItems,
@@ -230,6 +232,45 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
     // A free item rides along: it does not take the installments away.
     const withFree = await checkout(tenant, '', 6, [course, freebie]);
     expect(withFree.total).toBe(49_700);
+  });
+
+  it("lists who paid for an item, with each paying order's amount (mockup ProductBuyers, ADR 0035)", async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const ref = { kind: 'course', refId: course.refId };
+    expect(await inTenant(tenant, (ctx) => itemPayments(ctx, ref))).toEqual([]);
+    // A checkout never paid is no payment.
+    await checkout(tenant, '', 1, [course]);
+    const started = await checkout(tenant, '', 1, [course]);
+    stripe.pay(started.checkoutSessionId);
+    await deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+    expect(await inTenant(tenant, (ctx) => itemPayments(ctx, ref))).toEqual([
+      {
+        userId: BUYER.userId,
+        orderId: started.orderId,
+        amount: course.amount,
+        currency: 'PLN',
+        paidAt: expect.any(Date),
+      },
+    ]);
+    expect(
+      await inTenant(tenant, (ctx) => itemPayments(ctx, { kind: 'course', refId: 'x' })),
+    ).toEqual([]);
+  });
+
+  it('tells whether any order, of any state, holds an item (ADR 0035: only such items can be deleted)', async () => {
+    const { tenant } = await sellingPlatform();
+    const course = courseItem();
+    const has = (refId: string) =>
+      inTenant(tenant, (ctx) => hasOrdersFor(ctx, { kind: 'course', refId }));
+    expect(await has(course.refId)).toBe(false);
+    // Started and never paid still counts: the order names it.
+    await checkout(tenant, '', 1, [course]);
+    expect(await has(course.refId)).toBe(true);
+    expect(
+      await inTenant(tenant, (ctx) => hasOrdersFor(ctx, { kind: 'product', refId: course.refId })),
+    ).toBe(false);
+    expect(await has('not-an-id')).toBe(false);
   });
 
   it('says when the buyer last paid for any of some items, counting only orders that still pay', async () => {

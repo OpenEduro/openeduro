@@ -13,6 +13,7 @@ import { createRegistry, usageGate, type EventBus, type TenantContext } from '@o
 import { createTestDatabase, type TestDatabase } from '@openeduro/testing';
 import { afterAll, beforeAll } from 'vitest';
 import {
+  CatalogView,
   Product,
   ProductAccess,
   ProductBundleItem,
@@ -41,6 +42,7 @@ export function productsDatabase() {
         ProductBundleItem,
         ProductAccess,
         ProductFreeClaim,
+        CatalogView,
       ],
     });
   });
@@ -82,7 +84,7 @@ export async function storedFile(
     tenantId,
     purpose,
     name,
-    contentType: 'application/pdf',
+    contentType: purpose === 'image' ? 'image/webp' : 'application/pdf',
     size: 10,
     status,
   });

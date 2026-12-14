@@ -114,6 +114,9 @@ export function courseSlug(title: string): string {
 /** The address of a course whose name gives none (no letters or digits) when the module picks it. */
 export const PLAIN_COURSE_SLUG = 'course';
 
+/** The long description's HTML (ADR 0035), after the rich text allowlist. */
+export const COURSE_LONG_DESCRIPTION_MAX_LENGTH = 20_000;
+
 /** `slug` numbered `-2`, `-3`, …, cut so the whole stays within the longest address. */
 export function numberedCourseSlug(slug: string, number: number): string {
   const suffix = `-${number}`;

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Product, ProductBundleItem, ProductFile } from './entity';
 import { ProductError, isId } from './errors';
 import { PRODUCT_FILES_MAX } from './rules';
-import { productFiles, requireProduct, type ProductRow } from './rows';
+import { lockFiles, productFiles, requireProduct, type ProductRow } from './rows';
 import {
   BUNDLE_ITEMS_SCHEMA,
   PRODUCT_FILE_NAME_SCHEMA,
@@ -13,16 +13,6 @@ import {
   type BundleItemsInput,
   type ProductFileInput,
 } from './schemas';
-
-/**
- * File changes of one platform run one after another until their transactions end: counting a file's products
- * before discarding it, and attaching it to a product, must never interleave.
- */
-async function lockFiles({ em, tenantId }: TenantContext): Promise<void> {
-  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
-    `products-files:${tenantId}`,
-  ]);
-}
 
 /** The file product, locked; files belong to file products only (`wrong-kind`). */
 async function requireFileProduct(context: TenantContext, id: string): Promise<ProductRow> {
@@ -124,11 +114,29 @@ export async function removeProductFile(
       file.position = position;
     });
   await em.flush();
-  if ((await em.count(ProductFile, { fileId })) > 0) return;
-  await discardFile(context, events, fileId).catch((error: unknown) => {
-    // Already discarded or never there: nothing left to release.
-    if (!(error instanceof FileError && error.code === 'not-found')) throw error;
-  });
+  await releaseFiles(context, events, [fileId]);
+}
+
+/**
+ * Discards the files no product uses any more, as a product's file or its cover (ADR 0035: duplicates share them).
+ * Called under `lockFiles`, after the changes are flushed.
+ */
+export async function releaseFiles(
+  context: TenantContext,
+  events: EventBus,
+  fileIds: readonly string[],
+): Promise<void> {
+  const { em } = context;
+  for (const fileId of new Set(fileIds)) {
+    const used =
+      (await em.count(ProductFile, { fileId })) +
+      (await em.count(Product, { coverFileId: fileId }));
+    if (used > 0) continue;
+    await discardFile(context, events, fileId).catch((error: unknown) => {
+      // Already discarded or never there: nothing left to release.
+      if (!(error instanceof FileError && error.code === 'not-found')) throw error;
+    });
+  }
 }
 
 /** Whether `item` may be in `bundle`: a course of the platform, or a file product of it other than the bundle. */

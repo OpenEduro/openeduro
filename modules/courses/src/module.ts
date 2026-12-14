@@ -6,6 +6,7 @@ import { Migration20261204092325LessonMedia } from './migrations/Migration202612
 import { Migration20261204105533CourseAccess } from './migrations/Migration20261204105533CourseAccess';
 import { Migration20261204150925CoursePrice } from './migrations/Migration20261204150925CoursePrice';
 import { Migration20261207080949LessonContent } from './migrations/Migration20261207080949LessonContent';
+import { Migration20261214221013CourseWorkspace } from './migrations/Migration20261214221013CourseWorkspace';
 import en from './messages/en.json' with { type: 'json' };
 import pl from './messages/pl.json' with { type: 'json' };
 
@@ -21,6 +22,10 @@ export const coursesModule = defineModule({
     { name: 'Migration20261204105533CourseAccess', class: Migration20261204105533CourseAccess },
     { name: 'Migration20261204150925CoursePrice', class: Migration20261204150925CoursePrice },
     { name: 'Migration20261207080949LessonContent', class: Migration20261207080949LessonContent },
+    {
+      name: 'Migration20261214221013CourseWorkspace',
+      class: Migration20261214221013CourseWorkspace,
+    },
   ],
   search: searchCourses,
   // The refusals of lesson content and publishing (PLAN 2.3c); the course screens' other texts live in `web`.

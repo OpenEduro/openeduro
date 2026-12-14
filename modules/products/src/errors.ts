@@ -10,7 +10,11 @@ import { z } from 'zod';
  * - `invalid-item`: a bundle holds courses and file products of the platform, never a bundle or itself;
  * - `too-many-files`: the product already has the most files;
  * - `has-access`: the user already has access to the product;
- * - `too-many-claims`: the email claimed the product too often within the hour.
+ * - `too-many-claims`: the email claimed the product too often within the hour;
+ * - `has-buyers`: someone has or had access to the product, so it can only be archived (ADR 0035);
+ * - `in-bundle`: a bundle holds the product;
+ * - `not-revocable`: a purchase's access ends only with its refund;
+ * - `too-many-views`: the person already has the most saved views.
  */
 export type ProductErrorCode =
   | 'not-found'
@@ -22,7 +26,11 @@ export type ProductErrorCode =
   | 'invalid-item'
   | 'too-many-files'
   | 'has-access'
-  | 'too-many-claims';
+  | 'too-many-claims'
+  | 'has-buyers'
+  | 'in-bundle'
+  | 'not-revocable'
+  | 'too-many-views';
 
 /** An expected refusal; screens show their own translated text for `code`. */
 export class ProductError extends Error {
