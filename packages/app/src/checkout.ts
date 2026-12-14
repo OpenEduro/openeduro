@@ -1,14 +1,18 @@
 import { coursePrice } from '@openeduro/courses';
 import {
   CouponError,
+  COUPON_SCHEMA,
+  createCoupon,
   offersFor,
   offersOf,
   quoteCoupon,
   redeemCoupon,
   setOffers,
   type CouponBuyer,
+  type CouponDetail,
   type CouponErrorCode,
   type CouponQuote,
+  type NewCouponInput,
 } from '@openeduro/coupons';
 import {
   startCheckout,
@@ -366,4 +370,24 @@ export async function saveOffers(
   }
   await setOffers(context, { kind: main.kind, refId: main.id }, priced);
   return offerEditor(context, main);
+}
+
+/**
+ * "Utwórz kupon" (mockup Coupons, D2): the coupon, once each chosen course and product is the platform's (read through
+ * the courses' and products' public functions); `CouponError('unknown-item')` otherwise. The screen calls this, not
+ * `createCoupon`.
+ */
+export async function createCouponForPlatform(
+  context: TenantContext,
+  input: NewCouponInput,
+  now: Date = new Date(),
+): Promise<CouponDetail> {
+  const { items } = COUPON_SCHEMA.parse(input);
+  // One read after another: they share the transaction's connection.
+  for (const item of items) {
+    if ((await titleOf(context, { kind: item.kind, id: item.refId })) === null) {
+      throw new CouponError('unknown-item');
+    }
+  }
+  return createCoupon(context, input, now);
 }

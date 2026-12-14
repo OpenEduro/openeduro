@@ -8,6 +8,7 @@
     "not-for-you": "Ten kod nie jest dostępny dla tego adresu e-mail.",
     "not-applicable": "Ten kod nie dotyczy produktów w koszyku.",
     "below-minimum": "Ten kod działa od wyższej wartości koszyka.",
-    "invalid-offer": "Ofertą może być inny kurs lub produkt na sprzedaż, w tej samej walucie i taniej niż jego cena."
+    "invalid-offer": "Ofertą może być inny kurs lub produkt na sprzedaż, w tej samej walucie i taniej niż jego cena.",
+    "unknown-item": "Wybrany kurs lub produkt nie istnieje. Odśwież listę i wybierz ponownie."
   }
 }

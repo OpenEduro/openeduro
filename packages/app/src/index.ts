@@ -4,6 +4,7 @@ export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export {
   CartChangedError,
   cartSale,
+  createCouponForPlatform,
   offerEditor,
   saveOffers,
   startCartCheckout,

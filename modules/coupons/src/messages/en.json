@@ -8,6 +8,7 @@
     "not-for-you": "This code isn't available for this email address.",
     "not-applicable": "This code doesn't apply to the items in your cart.",
     "below-minimum": "This code needs a higher cart value.",
-    "invalid-offer": "An offer must be another course or product for sale, in the same currency and cheaper than its price."
+    "invalid-offer": "An offer must be another course or product for sale, in the same currency and cheaper than its price.",
+    "unknown-item": "A chosen course or product doesn't exist. Refresh the list and choose again."
   }
 }
