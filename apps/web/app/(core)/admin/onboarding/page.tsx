@@ -151,7 +151,7 @@ function Frame({ email, children }: { email: string; children: ReactNode }) {
           <SignOutButton />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">{children}</main>
+      <main className="w-full px-4 py-8 sm:px-8 sm:py-10">{children}</main>
     </div>
   );
 }
@@ -159,7 +159,7 @@ function Frame({ email, children }: { email: string; children: ReactNode }) {
 async function NotReady() {
   const t = await getTranslations('web.onboarding.notReady');
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
       <p className="text-text-secondary">{t('description')}</p>
     </div>
@@ -169,7 +169,7 @@ async function NotReady() {
 async function Blocked() {
   const t = await getTranslations('web.onboarding.blocked');
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
       <p className="text-text-secondary">{t('description')}</p>
     </div>

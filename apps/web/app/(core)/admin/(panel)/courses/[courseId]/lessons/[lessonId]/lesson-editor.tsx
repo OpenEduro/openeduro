@@ -170,7 +170,7 @@ export function LessonEditor({
         ref={formRef}
         noValidate
         onSubmit={submit}
-        className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-8"
+        className="flex w-full flex-col gap-6 p-4 sm:p-8"
       >
         {notice ? <Alert tone="error">{tCourses(`errors.${notice}`)}</Alert> : null}
         <Card>

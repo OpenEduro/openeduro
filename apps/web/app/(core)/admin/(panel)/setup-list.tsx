@@ -57,7 +57,7 @@ export async function SetupList({ tenantId }: { tenantId: string }) {
   return (
     <section
       aria-labelledby="setup-list-title"
-      className="flex max-w-3xl flex-col gap-4 rounded-lg border border-border p-5"
+      className="flex flex-col gap-4 rounded-lg border border-border p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id="setup-list-title" className="text-lg font-semibold">

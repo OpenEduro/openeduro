@@ -141,7 +141,7 @@ export function CourseSettingsForm({
       noValidate
       onSubmit={submit}
       aria-busy={pending || undefined}
-      className="flex max-w-3xl flex-col gap-6"
+      className="flex flex-col gap-6"
     >
       {notice ? <Alert tone="error">{tCourses(`errors.${notice}`)}</Alert> : null}
       <Card>

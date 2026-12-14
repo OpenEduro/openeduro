@@ -305,7 +305,7 @@ export function ProgramEditor({ course }: { course: CourseDetail }) {
         />
       ) : (
         <>
-          <p className="max-w-3xl text-sm text-text-secondary">{t('help')}</p>
+          <p className="text-sm text-text-secondary">{t('help')}</p>
           <DndContext
             id="course-program"
             sensors={sensors}
