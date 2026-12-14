@@ -228,3 +228,17 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - A refused attempt still creates the student account.
   - After merging: run `pnpm db:migrate` (two migrations).
 - **Phase 3 "Done when":** covered by `e2e/coupons.spec.ts`; `/security-scan` run. Opening the private beta is the developer's call.
+
+## 2026-12-14 — QA seed and the full manual regression
+
+- **Item:** none of `docs/PLAN.md`: tooling for a manual run through Phases 1–3 before the private beta. Asked for by the developer.
+- **Change:** PR (this branch, `chore/qa-seed`).
+- **Built:**
+  - `pnpm db:seed:qa` (`packages/app/src/cli/seed-qa.ts`, `qa-seed.ts`, `qa-catalog.ts`, `qa-data.ts`, `qa-assets.ts`): on top of `pnpm db:seed`, Akademia Anny's 5 courses (every state, PLN and EUR, installments, drip, a private and a draft course), 5 products (file, lead magnet, bundle, ended sale, draft), 6 coupons (active, scheduled, expired, an email list) and offers, students with progress, a comment and a product, two pages, invoice data; a second platform, Studio Bartka, with its owner, course and student. Seeding again adds nothing. Only through module functions, inside `withTenant()`.
+  - `localAuthConfig()` (`packages/app/src/cli/local-only.ts`): the "local app only" guard of `pnpm db:seed`, shared by both seeds. `ensureStudentAccount()` split out of `seedDemoStudent()`; `seedAll()` also answers with the platform's id.
+  - `docs/test-cases/regression.md`: setup on its own database `openeduro_qa`, the seeded data, a smoke run, the full run's data per test-case file, cross-module cases TC-REG-01 … 10, a results sheet.
+- **Tests:** `packages/app/test/qa-seed.test.ts` (each seeded state, a second run adding nothing, the two platforms apart, every account signing in), `packages/app/test/local-only.test.ts` (local hosts allowed; a public host, a look-alike host and `NODE_ENV=production` refused). No e2e: nothing a browser observes changes; the seed's data is checked by hand through `regression.md`.
+- **Deviations:** the CLI allows a second platform with its own `organizationPolicy` (the open-source app allows one, ADR 0014); only the QA seed does this.
+- **Follow-ups:**
+  - The seed links no Stripe account and no invoicing service: they need the tester's own test keys.
+  - TC-REG-06 records the message for a cart in two currencies; there is no dedicated one yet.

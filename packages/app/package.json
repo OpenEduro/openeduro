@@ -13,6 +13,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/cli/seed.ts",
+    "seed:qa": "tsx src/cli/seed-qa.ts",
     "e2e:reset-fresh": "tsx src/cli/reset-e2e-fresh.ts",
     "storage-setup": "tsx src/cli/storage-setup.ts"
   },

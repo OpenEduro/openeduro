@@ -34,9 +34,20 @@ export const DEMO_PROFILE = {
  * area at once. Only fills in what is missing: a developer's changes to him stay. The seed has no courses to enrol
  * him in; added to one in the panel, he sees it on the student area.
  */
-export async function seedDemoStudent(auth: Auth, organizationId: string): Promise<string> {
+export function seedDemoStudent(auth: Auth, organizationId: string): Promise<string> {
+  return ensureStudentAccount(auth, organizationId, DEMO.student);
+}
+
+/**
+ * A verified student of a platform who signs in with a password: `pnpm db:seed`'s Tomasz and `pnpm db:seed:qa`'s
+ * students. Only fills in what is missing.
+ */
+export async function ensureStudentAccount(
+  auth: Auth,
+  organizationId: string,
+  { name, email, password }: { name: string; email: string; password: string },
+): Promise<string> {
   const ctx = await auth.$context;
-  const { name, email, password } = DEMO.student;
   const { userId, created } = await auth.ensureStudent(organizationId, email);
   const user = await ctx.internalAdapter.findUserById(userId);
   if (created || !user?.emailVerified) {
@@ -58,7 +69,10 @@ export async function seedDemoStudent(auth: Auth, organizationId: string): Promi
 }
 
 /** `pnpm db:seed`: the demo tenant "Akademia Anny" (ADR 0009), its student and the installed modules' demo data. */
-export async function seedAll(auth: Auth, orm: MikroORM): Promise<{ created: boolean }> {
+export async function seedAll(
+  auth: Auth,
+  orm: MikroORM,
+): Promise<{ created: boolean; organizationId: string }> {
   const { organizationId, created } = await seedDemo(auth);
   await seedDemoStudent(auth, organizationId);
   await withTenant(orm, organizationId, async (em) => {
@@ -73,5 +87,5 @@ export async function seedAll(auth: Auth, orm: MikroORM): Promise<{ created: boo
     }
     if (!profile.brandColor) await saveBrand(context, DEMO_PROFILE.brand);
   });
-  return { created };
+  return { created, organizationId };
 }
