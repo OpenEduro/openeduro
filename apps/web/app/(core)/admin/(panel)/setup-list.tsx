@@ -1,5 +1,6 @@
 import { hasCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
+import { getInvoicingSettings } from '@openeduro/invoicing';
 import { setupTasks, type SetupTaskId } from '@openeduro/organization';
 import { paymentSettings } from '@openeduro/payments';
 import { Button, cn, Link, Progress } from '@openeduro/ui';
@@ -8,13 +9,14 @@ import { getOrm } from '../../../../lib/db';
 import { hideSetup } from './actions';
 
 /** The organization module's tasks and those of other modules, composed here so no module reads another's data. */
-type TaskId = SetupTaskId | 'payments' | 'firstCourse';
+type TaskId = SetupTaskId | 'payments' | 'invoicing' | 'firstCourse';
 
 /** Where each task is done: its onboarding step on its own, until settings screens exist (ADR 0014). */
 const TASK_LINKS: Record<TaskId, string> = {
   brand: '/admin/onboarding?step=brand',
   invoiceData: '/admin/onboarding?step=invoice',
   payments: '/admin/settings/payments',
+  invoicing: '/admin/settings/payments#invoicing-service',
   firstCourse: '/admin/courses/new',
 };
 
@@ -24,8 +26,9 @@ const focusRing =
 /**
  * Mockup `Main`: "Dokończ konfigurację", the optional setup still to do. Hidden when everything is done or the
  * creator pressed "Ukryj". Other modules add their tasks when they arrive: the courses module's "Utwórz pierwszy
- * kurs" is done once the platform has a course (PLAN 2.1), and the payments module's "Połącz Stripe" once its
- * Stripe account takes payments (PLAN 3).
+ * kurs" is done once the platform has a course (PLAN 2.1), the payments module's "Połącz Stripe" once its
+ * Stripe account takes payments (PLAN 3), and invoicing's "Podłącz program do faktur" once an invoicing service is
+ * connected: without one no document is issued (PLAN 3 invoicing, ADR 0033).
  */
 export async function SetupList({ tenantId }: { tenantId: string }) {
   const { hidden, tasks } = await withTenant(await getOrm(), tenantId, async (em) => {
@@ -35,11 +38,18 @@ export async function SetupList({ tenantId }: { tenantId: string }) {
       id: 'payments',
       done: (await paymentSettings(context)).state === 'connected',
     };
+    const invoicing: { id: TaskId; done: boolean } = {
+      id: 'invoicing',
+      done: (await getInvoicingSettings(context)).connection !== null,
+    };
     const course: { id: TaskId; done: boolean } = {
       id: 'firstCourse',
       done: await hasCourses(context),
     };
-    return { hidden: organization.hidden, tasks: [...organization.tasks, payments, course] };
+    return {
+      hidden: organization.hidden,
+      tasks: [...organization.tasks, payments, invoicing, course],
+    };
   });
   const done = tasks.filter((task) => task.done).length;
   if (hidden || done === tasks.length) return null;

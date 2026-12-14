@@ -109,6 +109,10 @@
       "payments": {
         "title": "Połącz Stripe",
         "description": "Bez tego kursanci nie zapłacą za kursy."
+      },
+      "invoicing": {
+        "title": "Podłącz program do faktur",
+        "description": "Fakturownia, inFakt albo wFirma wystawi dokument do każdego zamówienia."
       }
     }
   },
@@ -537,7 +541,7 @@
     "sections": {
       "data": "Dane i RODO",
       "video": "Wideo",
-      "payments": "Płatności"
+      "payments": "Płatności i faktury"
     },
     "video": {
       "title": "Wideo",
@@ -590,7 +594,7 @@
       }
     },
     "payments": {
-      "title": "Płatności",
+      "title": "Płatności i faktury",
       "stripe": "Stripe",
       "states": {
         "not-connected": "Nie połączono",
@@ -655,6 +659,214 @@
         }
       },
       "ownKeysInSettings": "Ta instalacja nie ma platformy Stripe Connect. Własne klucze Stripe wkleisz w <link>Ustawieniach → Płatności</link>."
+    },
+    "invoicing": {
+      "data": {
+        "title": "Dane do faktur",
+        "description": "Sprzedawca na fakturach i rachunkach dla Twoich kupujących.",
+        "exemptionBasis": "Podstawa zwolnienia",
+        "exemptionHint": "Trafia na faktury bez VAT. Skonsultuj podstawę z księgowym.",
+        "defaultRate": "Domyślna stawka VAT",
+        "defaultRateHint": "Ta stawka trafia na faktury. Ceny kursów i produktów są cenami brutto.",
+        "choose": "Wybierz…",
+        "save": "Zapisz zmiany",
+        "saved": "✓ Zapisano zmiany",
+        "errors": {
+          "chooseExemption": "Wybierz podstawę zwolnienia.",
+          "chooseRate": "Wybierz stawkę VAT.",
+          "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+        }
+      },
+      "rates": {
+        "title": "Stawki VAT",
+        "description": "Stawki 23%, 8%, 5%, 0% i zw są zawsze dostępne. Własną dodasz, gdy sprzedajesz po innej stawce.",
+        "list": "Stawki VAT platformy",
+        "percent": "{percent, number}%",
+        "exempt": "zw (zwolnione z VAT)",
+        "custom": "{percent, number}% · kod {code}",
+        "builtIn": "wbudowana",
+        "default": "domyślna",
+        "add": "Dodaj stawkę",
+        "addTitle": "Nowa stawka VAT",
+        "addDescription": "Własna stawka pojawi się na liście stawek i do wyboru jako domyślna w danych do faktur.",
+        "codeLabel": "Kod stawki",
+        "codeHint": "Tak stawka trafi do programu do faktur, np. 7 albo np.",
+        "percentLabel": "Stawka (%)",
+        "percentHint": "Od 0 do 100, najwyżej dwa miejsca po przecinku.",
+        "cancel": "Anuluj",
+        "create": "Dodaj",
+        "added": "Dodano stawkę {code}.",
+        "remove": "Usuń",
+        "removeLabel": "Usuń stawkę {code}",
+        "removeTitle": "Usunąć stawkę {code}?",
+        "removeDescription": "Dokumenty już wystawione się nie zmienią.",
+        "removed": "Usunięto stawkę {code}.",
+        "close": "Zamknij",
+        "errors": {
+          "required": "To pole jest wymagane.",
+          "code": "Litery i cyfry, najwyżej jedna kropka, np. 8.5 albo np.",
+          "codeLength": "Maksymalnie {max} znaków.",
+          "percent": "Wpisz liczbę, np. 8 albo 8,5.",
+          "percentRange": "Największa wartość to {max}.",
+          "percentPrecision": "Najwyżej dwa miejsca po przecinku.",
+          "unexpected": "Nie udało się zapisać stawki. Spróbuj ponownie."
+        }
+      },
+      "service": {
+        "title": "Program do faktur",
+        "description": "Faktury i rachunki wystawia Twój program do faktur: nadaje numery, tworzy PDF i wysyła go kupującemu e-mailem. Bez połączonego programu dokumenty nie powstają — wtedy pobierzesz CSV opłaconych zamówień.",
+        "ksef": "KSeF włączasz w programie do faktur: to on wysyła do niego faktury. OpenEduro nie łączy się z KSeF.",
+        "provider": "Program",
+        "providerDescriptions": {
+          "fakturownia": "faktury i rachunki",
+          "infakt": "tylko faktury",
+          "wfirma": "faktury i rachunki"
+        },
+        "prefix": "Adres konta Fakturowni",
+        "prefixHint": "Pierwsza część adresu, pod którym logujesz się do Fakturowni, np. akademia-anny z akademia-anny.fakturownia.pl.",
+        "apiToken": "Kod autoryzacyjny API",
+        "apiTokenHint": "W Fakturowni: Ustawienia → Ustawienia konta → Integracja → Kod autoryzacyjny API.",
+        "apiKey": "Klucz API",
+        "apiKeyHint": "W inFakt: Ustawienia → Integracje → API.",
+        "sandbox": "Środowisko testowe (sandbox)",
+        "sandboxHint": "Dla klucza z konta testowego inFakt: dokumenty nie trafią na prawdziwe konto.",
+        "companyId": "ID firmy",
+        "companyIdHint": "Liczba (company_id) z ustawień firmy w wFirma.",
+        "accessKey": "Access key",
+        "accessKeyHint": "W wFirma: Ustawienia → Bezpieczeństwo → Aplikacje → Klucze API.",
+        "secretKey": "Secret key",
+        "secretKeyHint": "Pokazywany razem z access key.",
+        "appKey": "App key",
+        "appKeyHint": "Klucz aplikacji, który wFirma wydaje dla integracji.",
+        "keySaved": "Klucz jest zapisany — zostaw puste, aby go nie zmieniać.",
+        "billWarning": "inFakt nie wystawia rachunków. Przy działalności nierejestrowanej wybierz Fakturownię albo wFirmę — inaczej dokumenty nie powstaną.",
+        "connect": "Połącz",
+        "connected": "Połączono: {provider}",
+        "account": "Konto: {account}",
+        "sandboxOn": "Środowisko testowe (sandbox)",
+        "verifiedAt": "Klucze sprawdzone {date}",
+        "change": "Zmień dane dostępu",
+        "cancel": "Anuluj",
+        "disconnect": "Odłącz",
+        "disconnectTitle": "Odłączyć program {provider}?",
+        "disconnectDescription": "Zapisane klucze zostaną usunięte. Nowe zamówienia nie dostaną dokumentów, dopóki nie połączysz programu. Wystawione dokumenty zostają w programie.",
+        "disconnected": "Odłączono program do faktur.",
+        "saved": "Połączono z programem {provider}.",
+        "close": "Zamknij",
+        "errors": {
+          "required": "To pole jest wymagane.",
+          "chooseProvider": "Wybierz program do faktur.",
+          "prefix": "Małe litery, cyfry i myślniki, np. akademia-anny.",
+          "companyId": "ID firmy to liczba.",
+          "key": "Wklej cały klucz: od 8 do 200 znaków, bez spacji.",
+          "unexpected": "Nie udało się połączyć. Spróbuj ponownie."
+        }
+      },
+      "documents": {
+        "title": "Dokumenty",
+        "description": "Faktury, rachunki i korekty z programu do faktur. Później ta lista przeniesie się do zamówień.",
+        "caption": "Dokumenty z programu do faktur",
+        "filter": "Status",
+        "all": "Wszystkie",
+        "filters": {
+          "issued": "Wystawione",
+          "pending": "W trakcie",
+          "failed": "Nie wystawiono"
+        },
+        "status": {
+          "issued": "{kind, select, bill {Wystawiony} other {Wystawiona}}",
+          "pending": "W trakcie",
+          "failed": "Nie wystawiono"
+        },
+        "columns": {
+          "order": "Zamówienie",
+          "buyer": "Kupujący",
+          "amount": "Kwota",
+          "document": "Dokument",
+          "status": "Status",
+          "actions": "Akcje"
+        },
+        "order": "#{number}",
+        "orderGone": "usunięte",
+        "noNumber": "bez numeru",
+        "email": "E-mail: {status}",
+        "documentAccount": "Konto dokumentu w programie: {account}",
+        "open": "Otwórz",
+        "openLabel": "Otwórz {document} w programie do faktur (nowa karta)",
+        "retry": "Ponów",
+        "retryLabel": "Ponów: {document} do zamówienia #{number}",
+        "retryLabelNoOrder": "Ponów: {document}",
+        "retried": "Ponowiono. Status zmieni się, gdy program do faktur odpowie.",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "confirm": {
+          "title": "Ponowić: {document}?",
+          "description": "Program do faktur mógł już utworzyć ten dokument, choć jego odpowiedź do nas nie dotarła. Sprawdź w {provider, select, fakturownia {Fakturowni} infakt {inFakt} wfirma {wFirmie} other {programie do faktur}}, czy dokument nie został już wystawiony — jeśli tak, nie ponawiaj, bo powstanie drugi raz.",
+          "check": "Sprawdzono w {provider, select, fakturownia {Fakturowni} infakt {inFakt} wfirma {wFirmie} other {programie do faktur}}: tego dokumentu tam nie ma",
+          "required": "Potwierdź, że dokumentu nie ma w programie do faktur."
+        },
+        "emptyTitle": "Nie ma jeszcze dokumentów",
+        "emptyConnected": "Dokumenty pojawią się tu po pierwszym opłaconym zamówieniu, do którego kupujący chce fakturę lub rachunek.",
+        "emptyNotConnected": "Połącz program do faktur, aby wystawiać dokumenty. Do tego czasu pobierzesz CSV opłaconych zamówień.",
+        "noResults": "Brak dokumentów o tym statusie.",
+        "showAll": "Pokaż wszystkie",
+        "loading": "Wczytuję dokumenty…",
+        "error": "Nie udało się wczytać dokumentów.",
+        "retryList": "Spróbuj ponownie",
+        "pagination": {
+          "label": "Strony dokumentów",
+          "range": "{from}–{to} z {total}",
+          "previous": "Poprzednia strona",
+          "next": "Następna strona",
+          "page": "Strona {page}"
+        },
+        "notices": {
+          "unexpected": "Nie udało się ponowić. Spróbuj jeszcze raz."
+        }
+      },
+      "export": {
+        "title": "Eksport CSV",
+        "description": "Opłacone zamówienia z danymi do faktur i numerami dokumentów — dla księgowej albo do wystawienia faktur ręcznie.",
+        "from": "Od",
+        "to": "Do",
+        "rangeHint": "Najwyżej {max} dni naraz.",
+        "download": "Pobierz CSV",
+        "errors": {
+          "required": "To pole jest wymagane.",
+          "date": "Wpisz datę w formacie RRRR-MM-DD.",
+          "beforeFrom": "Ta data jest przed datą początku.",
+          "tooLong": "Najwyżej {max} dni naraz.",
+          "tooManyOrders": "Jeden plik mieści najwyżej {max, number} opłaconych zamówień, a w tym okresie jest ich więcej. Wybierz krótszy okres."
+        }
+      },
+      "record": {
+        "title": "Ewidencja sprzedaży",
+        "description": "Działalność nierejestrowana: przychód z każdego dnia i suma narastająco w kwartale. Zwrot pomniejsza dzień, w którym zamówienie opłacono.",
+        "quarter": "Kwartał",
+        "quarterOption": "{quarter, select, 1 {I} 2 {II} 3 {III} other {IV}} kwartał {year, number, ::group-off}",
+        "show": "Pokaż",
+        "caption": "{currency} · {quarter, select, 1 {I} 2 {II} 3 {III} other {IV}} kwartał {year, number, ::group-off}",
+        "day": "Dzień",
+        "amount": "Przychód dnia",
+        "total": "Narastająco",
+        "sum": "Razem w kwartale",
+        "empty": "Brak sprzedaży w tym kwartale.",
+        "error": "Nie udało się wczytać ewidencji sprzedaży. Odśwież stronę, aby spróbować ponownie.",
+        "download": "Pobierz CSV",
+        "csv": {
+          "currency": "Waluta",
+          "date": "Dzień",
+          "amount": "Przychód dnia",
+          "total": "Narastająco"
+        }
+      },
+      "download": {
+        "started": "Pobieranie rozpoczęte.",
+        "invalid": "Nie udało się pobrać pliku: sprawdź wybrany okres i spróbuj ponownie.",
+        "forbidden": "Pliki CSV pobierają tylko właściciel i administratorzy platformy.",
+        "notAvailable": "Ewidencję sprzedaży prowadzi tylko działalność nierejestrowana. Sprawdź dane do faktur.",
+        "unexpected": "Nie udało się pobrać pliku. Spróbuj ponownie."
+      }
     }
   },
   "privacy": {
@@ -2349,6 +2561,39 @@
         "currency": "Ta pozycja ma cenę w innej walucie niż koszyk. Kup ją osobno.",
         "notFound": "Nie znaleźliśmy tej pozycji. Może nie jest już w sprzedaży.",
         "unexpected": "Nie udało się wczytać koszyka. Odśwież stronę."
+      }
+    },
+    "billing": {
+      "legend": "Kupuję jako",
+      "kinds": {
+        "person": "Osoba prywatna",
+        "company": "Firma"
+      },
+      "kindDescriptions": {
+        "person": "faktura imienna na życzenie",
+        "company": "faktura VAT z NIP"
+      },
+      "documentLegend": "Rachunek",
+      "wantsInvoice": "Chcę fakturę",
+      "wantsBill": "Chcę rachunek",
+      "companyName": "Nazwa firmy",
+      "taxId": "NIP",
+      "taxIdHint": "10 cyfr, bez kresek.",
+      "invoiceName": "Imię i nazwisko na fakturze",
+      "billName": "Imię i nazwisko na rachunku",
+      "street": "Ulica i numer",
+      "postalCode": "Kod pocztowy",
+      "city": "Miejscowość",
+      "vatIncluded": "Ceny zawierają VAT {percent, number}%.",
+      "invoiceByEmail": "Fakturę wyślemy e-mailem.",
+      "billByEmail": "Rachunek wyślemy e-mailem.",
+      "errors": {
+        "required": "To pole jest wymagane.",
+        "minLength": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+        "maxLength": "Maksymalnie {max} znaków.",
+        "nip": "Nieprawidłowy NIP (błędna cyfra kontrolna).",
+        "nipFormat": "NIP to 10 cyfr, bez kresek i spacji.",
+        "postalCode": "Format: 00-000."
       }
     }
   },

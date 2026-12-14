@@ -1,7 +1,29 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
+export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
+export { invoiceDocuments, type InvoiceDocumentRow } from './invoice-documents';
+export { invoiceIssuingModule, platformTimeZone } from './invoices';
 export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from './lesson-images';
 export { platformDeletionModule } from './platform-deletion';
+export {
+  PAID_ORDERS_CSV_MAX_DAYS,
+  PAID_ORDERS_CSV_MAX_ROWS,
+  PAID_ORDERS_RANGE_SCHEMA,
+  SALES_RECORD_CSV_COLUMNS,
+  SALES_RECORD_SCHEMA,
+  paidOrdersCsv,
+  salesRecord,
+  salesRecordCsv,
+  sellerSalesRecord,
+  startOfLocalDay,
+  type PaidOrdersCsv,
+  type PaidOrdersRange,
+  type SalesRecord,
+  type SalesRecordCsv,
+  type SalesRecordCsvColumn,
+  type SalesRecordDay,
+  type SalesRecordInput,
+} from './sales-records';
 export {
   addStudentToCourse,
   productWelcomeModule,

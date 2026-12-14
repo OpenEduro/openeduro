@@ -45,7 +45,13 @@
         "STRIPE_API_URL",
         "STRIPE_SECRET_KEY",
         "STRIPE_PUBLISHABLE_KEY",
-        "STRIPE_WEBHOOK_SECRET"
+        "STRIPE_WEBHOOK_SECRET",
+        "E2E_FAKTUROWNIA_PORT",
+        "E2E_INFAKT_PORT",
+        "E2E_WFIRMA_PORT",
+        "FAKTUROWNIA_API_URL",
+        "INFAKT_API_URL",
+        "WFIRMA_API_URL"
       ]
     },
     "dev": {

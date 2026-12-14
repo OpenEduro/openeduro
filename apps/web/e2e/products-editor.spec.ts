@@ -174,6 +174,8 @@ test('a file product gets its files, a price and goes on sale', async ({ page })
 });
 
 test('a bundle holds a course and a file product and goes on sale', async ({ page }) => {
+  // A course, a bundle and two accessibility checks: more than 30 s on a busy machine running the whole suite.
+  test.setTimeout(90_000);
   const course = `Kurs do pakietu ${run}`;
   await newCourse(page, course, `kurs-pakiet-${run}`, 'video');
   await publishCourse(page);

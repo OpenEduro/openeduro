@@ -13,7 +13,16 @@ import {
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { StripeCheckoutElementsSdk } from '@stripe/stripe-js';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   checkoutErrors,
   type CheckoutErrors,
@@ -22,12 +31,38 @@ import {
   type CheckoutValues,
 } from '../../../../lib/checkout-forms';
 import { installmentAmounts } from '@openeduro/payments/rules';
+import {
+  EMPTY_BILLING,
+  billingErrors,
+  changedBilling,
+  wantsDocument,
+  type BillingErrors,
+  type BillingField,
+  type BillingOffer,
+  type BillingValues,
+} from '../../../../lib/billing-forms';
 import type { CartRef } from '../../../../lib/cart';
 import { formatMoney } from '../../../../lib/price-forms';
 import { RequiredLabel } from '../../(auth)/form-kit';
 import { startCheckoutAction, type PaymentStart } from './actions';
 
 const INITIAL: CheckoutValues = { email: '', name: '', plan: 'once', waiver: false };
+
+const BillingOfferContext = createContext<BillingOffer | null>(null);
+
+/**
+ * What "Kupuję jako" offers on the platform (PLAN 3 invoicing, ADR 0033), read by the checkout page on the server and
+ * handed to the form below the cart: invoices, bills or nothing (null when it could not be read: no fieldset then).
+ */
+export function CheckoutBillingOffer({
+  billingOffer,
+  children,
+}: {
+  billingOffer: BillingOffer | null;
+  children: ReactNode;
+}) {
+  return <BillingOfferContext value={billingOffer}>{children}</BillingOfferContext>;
+}
 
 interface InstallmentsView {
   count: number;
@@ -68,6 +103,11 @@ export function CheckoutForm({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
+  // "Kupuję jako" (PLAN 3 invoicing, ADR 0033): shown only when the platform issues documents.
+  const offer = useContext(BillingOfferContext);
+  const [billing, setBilling] = useState(EMPTY_BILLING);
+  const [billingServerErrors, setBillingServerErrors] = useState<BillingErrors>({});
+  const documents = offer?.documents ?? null;
 
   // Installments gone from the cart (an item removed): the plan goes back to paying at once.
   useEffect(() => {
@@ -91,10 +131,19 @@ export function CheckoutForm({
     const error = errors[field];
     return error ? t(`errors.${error.key}`, error.values) : undefined;
   };
+  const billingFieldErrors: BillingErrors = {
+    ...(submitted && documents ? billingErrors(billing, documents) : {}),
+    ...billingServerErrors,
+  };
 
   function change(next: Partial<CheckoutValues>) {
     setValues((current) => ({ ...current, ...next }));
     setServerErrors({});
+  }
+
+  function changeBilling(next: Partial<BillingValues>) {
+    setBilling((current) => changedBilling(current, next, values.name));
+    setBillingServerErrors({});
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -102,13 +151,17 @@ export function CheckoutForm({
     if (pendingRef.current) return;
     setSubmitted(true);
     setNotice(undefined);
-    if (Object.keys(checkoutErrors(values, course)).length > 0) {
+    const invalidBilling = documents ? Object.keys(billingErrors(billing, documents)).length : 0;
+    if (Object.keys(checkoutErrors(values, course)).length > 0 || invalidBilling > 0) {
       focusFirstInvalid();
       return;
     }
     pendingRef.current = true;
     setPending(true);
-    const result = await startCheckoutAction(cart, values).catch(() => null);
+    const result = await startCheckoutAction(cart, {
+      ...values,
+      billing: documents ? billing : null,
+    }).catch(() => null);
     pendingRef.current = false;
     setPending(false);
     if (result?.ok) {
@@ -118,6 +171,11 @@ export function CheckoutForm({
     }
     if (result && 'fields' in result) {
       setServerErrors(result.fields);
+      focusFirstInvalid();
+      return;
+    }
+    if (result && 'billing' in result) {
+      setBillingServerErrors(result.billing);
       focusFirstInvalid();
       return;
     }
@@ -185,6 +243,14 @@ export function CheckoutForm({
           />
         )}
       </FormField>
+      {documents ? (
+        <BillingFieldset
+          documents={documents}
+          values={billing}
+          errors={billingFieldErrors}
+          onChange={changeBilling}
+        />
+      ) : null}
       {installments ? (
         <fieldset>
           <legend id={`${ids}-plan`} className="mb-2 text-sm font-medium">
@@ -235,10 +301,160 @@ export function CheckoutForm({
           </p>
         )}
       </div>
+      <BillingNote offer={offer} wantsDocument={documents !== null && wantsDocument(billing)} />
       <Button type="submit" className="self-start" aria-disabled={pending || undefined}>
         {t('next')}
       </Button>
     </form>
+  );
+}
+
+/**
+ * "Kupuję jako" of mockup Checkout (PLAN 3 invoicing, ADR 0033): a company with its NIP and address, or a person who
+ * ticks "Chcę fakturę" for an invoice in their name. An unregistered seller issues bills to people only: no "Firma",
+ * and the box reads "Chcę rachunek". Addresses are Polish for now.
+ */
+function BillingFieldset({
+  documents,
+  values,
+  errors,
+  onChange,
+}: {
+  documents: 'invoice' | 'bill';
+  values: BillingValues;
+  errors: BillingErrors;
+  onChange: (next: Partial<BillingValues>) => void;
+}) {
+  const t = useTranslations('web.checkout.billing');
+  const tInvoicing = useTranslations('invoicing');
+  const ids = useId();
+  const company = documents === 'invoice' && values.kind === 'company';
+  const errorText = (field: BillingField) => {
+    const error = errors[field];
+    if (!error) return undefined;
+    // The seller issues bills to persons only: the module's own words.
+    return error.key === 'personOnly'
+      ? tInvoicing('errors.person-only')
+      : t(`errors.${error.key}`, error.values);
+  };
+  const kindError = errorText('kind');
+  const text = (
+    field: Exclude<BillingField, 'kind'>,
+    label: string,
+    autoComplete: string,
+    hint?: string,
+  ) => {
+    const error = errorText(field);
+    return (
+      <FormField
+        id={`${ids}-${field}`}
+        label={<RequiredLabel>{label}</RequiredLabel>}
+        hint={error ? undefined : hint}
+        error={error}
+      >
+        {(props) => (
+          <Input
+            {...props}
+            required
+            autoComplete={autoComplete}
+            // Not numeric: a NIP may be typed with its PL prefix or dashes (normalizeNip takes them).
+            inputMode={field === 'taxId' ? 'text' : undefined}
+            className={field === 'taxId' ? 'font-mono tabular-nums' : undefined}
+            value={values[field]}
+            onChange={(event) => onChange({ [field]: event.target.value })}
+          />
+        )}
+      </FormField>
+    );
+  };
+  return (
+    <fieldset className="flex flex-col gap-4">
+      {documents === 'invoice' ? (
+        <legend id={`${ids}-kind`} className="mb-2 text-sm font-medium">
+          <RequiredLabel>{t('legend')}</RequiredLabel>
+        </legend>
+      ) : (
+        <legend className="sr-only">{t('documentLegend')}</legend>
+      )}
+      {documents === 'invoice' ? (
+        <div className="flex flex-col gap-1.5">
+          <RadioCards
+            aria-labelledby={`${ids}-kind`}
+            aria-required
+            aria-invalid={kindError ? true : undefined}
+            aria-describedby={kindError ? `${ids}-kind-error` : undefined}
+            value={values.kind}
+            onValueChange={(kind) => onChange({ kind: kind === 'company' ? 'company' : 'person' })}
+            options={(['person', 'company'] as const).map((kind) => ({
+              value: kind,
+              title: t(`kinds.${kind}`),
+              description: t(`kindDescriptions.${kind}`),
+            }))}
+            className="sm:grid-cols-2"
+          />
+          {kindError ? (
+            <p id={`${ids}-kind-error`} className="text-sm text-danger-foreground">
+              {kindError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {company ? (
+        <>
+          {text('name', t('companyName'), 'organization')}
+          {text('taxId', t('taxId'), 'off', t('taxIdHint'))}
+        </>
+      ) : (
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={`${ids}-wants`}
+            className="mt-0.5"
+            checked={values.wantsInvoice}
+            onCheckedChange={(state) => onChange({ wantsInvoice: state === true })}
+          />
+          <label htmlFor={`${ids}-wants`} className="text-sm">
+            {documents === 'bill' ? t('wantsBill') : t('wantsInvoice')}
+          </label>
+        </div>
+      )}
+      {!company && values.wantsInvoice
+        ? text('name', documents === 'bill' ? t('billName') : t('invoiceName'), 'name')
+        : null}
+      {company || values.wantsInvoice ? (
+        <>
+          {text('street', t('street'), 'street-address')}
+          <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+            {text('postalCode', t('postalCode'), 'postal-code')}
+            {text('city', t('city'), 'address-level2')}
+          </div>
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/**
+ * The checkout's notes from mockup Checkout, each only when it is true: the VAT the prices include (a VAT payer's
+ * default rate) and that the invoice or bill comes by e-mail (the invoicing service sends it).
+ */
+function BillingNote({
+  offer,
+  wantsDocument: wanted,
+}: {
+  offer: BillingOffer | null;
+  wantsDocument: boolean;
+}) {
+  const t = useTranslations('web.checkout.billing');
+  const vat = offer?.vatPercent ?? null;
+  const email =
+    wanted && offer?.documents
+      ? t(offer.documents === 'bill' ? 'billByEmail' : 'invoiceByEmail')
+      : null;
+  if (vat === null && email === null) return null;
+  return (
+    <p className="text-sm text-text-secondary">
+      {vat === null ? null : t('vatIncluded', { percent: vat })} {email}
+    </p>
   );
 }
 

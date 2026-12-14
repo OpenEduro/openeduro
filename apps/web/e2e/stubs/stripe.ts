@@ -356,6 +356,26 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     await paySession(session);
     return ok({ returnUrl: session.returnUrl.replace('{CHECKOUT_SESSION_ID}', session.id) });
   }
+  // e2e only: the creator refunds part of a paid checkout in Stripe's dashboard (`amount` in minor units; the rest of
+  // the charge without one), and Stripe announces it (PLAN 3 invoicing: a correction follows each refund).
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'checkout' &&
+    third === 'sessions' &&
+    path[4] === 'refund'
+  ) {
+    const session = sessions.get(fourth ?? '');
+    const charge = [...charges.values()].find(
+      (item) => session?.paymentIntent && item.paymentIntent === session.paymentIntent,
+    );
+    if (!charge) throw new Refusal(404, 'No such paid checkout session.');
+    const amount = Number(params.get('amount') ?? charge.amount - charge.amountRefunded);
+    if (!Number.isInteger(amount) || amount <= 0) throw new Refusal(400, 'Invalid amount.');
+    charge.amountRefunded = Math.min(charge.amount, charge.amountRefunded + amount);
+    await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
+    return ok({ amountRefunded: charge.amountRefunded });
+  }
 
   if (first !== 'v1') throw new Refusal(404, 'Unrecognized request URL.');
   const resource = path.slice(1).join('/');
@@ -402,6 +422,17 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
   if (method === 'POST' && resource === 'checkout/sessions') {
     const session = createSession(params, scope);
     sessions.set(session.id, session);
+    // An account the stub forgot (it keeps nothing between runs; the e2e database does) is known again from its
+    // checkout's metadata, so its later events (e.g. a refund's) still reach its platform's webhook.
+    const tenantId = session.metadata.tenant_id;
+    if (scope && tenantId && !accounts.has(scope)) {
+      accounts.set(scope, {
+        id: scope,
+        tenantId,
+        complete: true,
+        appOrigin: originOf(session.returnUrl),
+      });
+    }
     return ok(sessionJson(session));
   }
   if (method === 'GET' && second === 'checkout' && path.length === 4) {

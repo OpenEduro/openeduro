@@ -33,8 +33,11 @@ export interface FakeStripe extends StripeGateway {
   pay(checkoutId: string): CheckoutView;
   /** Stripe charged the next installment. */
   payInvoice(subscriptionId: string, amount: number): InvoiceView;
-  /** The creator refunded a charge (from the dashboard or the module). */
-  refundCharge(paymentIntentId: string): ChargeView & { id: string };
+  /**
+   * The creator refunded a charge (from the dashboard or the module): whole, or up to `refunded` (what the charge has
+   * refunded in all, as Stripe's `amount_refunded`).
+   */
+  refundCharge(paymentIntentId: string, refunded?: number): ChargeView & { id: string };
   /** Stripe ended a subscription (its plan, or unpaid installments). */
   endSubscription(subscriptionId: string): void;
   /** An event Stripe would send about an object. */
@@ -87,10 +90,13 @@ export function fakeStripe(): FakeStripe {
     accounts.set(id, account);
     return account;
   };
-  const refundCharge = (paymentIntentId: string) => {
+  const refundCharge = (paymentIntentId: string, amount?: number) => {
     const refunded = [...charges.values()].find((item) => item.paymentIntentId === paymentIntentId);
     if (!refunded) throw new StripeRefused('No such payment');
-    const updated = { ...refunded, amountRefunded: refunded.amount };
+    const updated = {
+      ...refunded,
+      amountRefunded: Math.min(refunded.amount, amount ?? refunded.amount),
+    };
     charges.set(refunded.id, updated);
     return updated;
   };

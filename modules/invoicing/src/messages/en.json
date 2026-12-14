@@ -1,0 +1,77 @@
+{
+  "errors": {
+    "credentials-required": "Fill in the keys to connect the service.",
+    "invalid-credentials": "The service didn't accept these credentials. Check them and try again.",
+    "unreachable": "The invoicing service isn't answering. Try again in a moment.",
+    "rate-exists": "A rate with this code already exists.",
+    "rate-in-use": "This is the default VAT rate. Choose another default before deleting it.",
+    "unknown-rate": "There is no such VAT rate.",
+    "too-many-rates": "You've reached the limit of custom VAT rates.",
+    "not-found": "Document not found.",
+    "not-retryable": "This document doesn't need retrying.",
+    "confirmation-required": "First check in the invoicing service that the document wasn't issued, then confirm the retry.",
+    "already-invoiced": "A document for this order has already been issued.",
+    "person-only": "Bills are issued to private persons only. Choose “Private person”."
+  },
+  "documentErrors": {
+    "no-connection": "No invoicing service is connected.",
+    "invalid-credentials": "The invoicing service didn't accept the saved keys. Connect it again.",
+    "rejected": "The invoicing service refused the document. Check the account's settings in the service and try again.",
+    "unreachable": "The invoicing service didn't answer.",
+    "bill-not-supported": "This service doesn't issue bills. Connect Fakturownia or wFirma.",
+    "timeout": "The invoicing service didn't finish the document.",
+    "previous-not-issued": "The invoice (or an earlier correction) has to be issued first.",
+    "rate-missing": "The default VAT rate doesn't exist. Choose one in the settings and try again.",
+    "exemption-basis-missing": "The VAT exemption basis is missing. Add it to the invoice data and try again.",
+    "unconfirmed": "It's unknown whether the invoicing service created the document. Check in the service whether it was issued before retrying.",
+    "account-changed": "The invoicing service is now connected to another account than the one the document (or its invoice) was issued on. Connect that account again and retry."
+  },
+  "documents": {
+    "correctionReason": "Refund",
+    "kinds": {
+      "invoice": "Invoice",
+      "bill": "Bill",
+      "correction": "Correction"
+    },
+    "statuses": {
+      "pending": "In progress",
+      "issued": "Issued",
+      "failed": "Failed"
+    },
+    "emailStatuses": {
+      "pending": "Sending",
+      "sending": "Being sent",
+      "sent": "Sent to the buyer",
+      "failed": "Not sent"
+    }
+  },
+  "providers": {
+    "fakturownia": "Fakturownia",
+    "infakt": "inFakt",
+    "wfirma": "wFirma"
+  },
+  "exemptionBases": {
+    "art113": "Turnover below the limit (art. 113 sec. 1 and 9 of the VAT Act)",
+    "art43": "Exempt activity (art. 43 sec. 1 of the VAT Act)"
+  },
+  "buyerKinds": {
+    "company": "Company",
+    "person": "Private person"
+  },
+  "csv": {
+    "orderNumber": "Order number",
+    "paidDate": "Paid on",
+    "buyerName": "Buyer",
+    "buyerEmail": "Email",
+    "buyerKind": "Buyer type",
+    "companyName": "Company name",
+    "taxId": "Tax ID (NIP)",
+    "address": "Address",
+    "items": "Items",
+    "total": "Total",
+    "refunded": "Refunded",
+    "currency": "Currency",
+    "documentNumber": "Document number",
+    "documentStatus": "Document status"
+  }
+}

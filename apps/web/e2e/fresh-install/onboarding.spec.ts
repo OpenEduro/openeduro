@@ -2,15 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { totpCode } from '@openeduro/testing/totp';
 import { expect, test, type Page } from '@playwright/test';
+import { FAKE_CONNECTIONS } from '@openeduro/invoicing/testing';
 import {
   alertBox,
   chooseFiles,
   clientIp,
+  courseForSale,
   emailedLink,
   emailedSubject,
   expectAccessible,
   hydrated,
+  newBrowser,
   pngImage,
+  todayIn,
 } from '../support';
 
 // PLAN items 1.6, 1.7 and 2.3c on an empty installation: a second server with its own database, because the
@@ -251,7 +255,7 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
   const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
-  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 4');
+  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 5');
   await expect(setup.getByRole('link', { name: /Ustaw kolor marki/ })).toHaveCount(0);
   const invoiceTask = setup.getByRole('link', { name: /Dodaj dane do faktur/ });
   await expect(invoiceTask).toHaveAttribute('href', '/admin/onboarding?step=invoice');
@@ -259,6 +263,11 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await expect(setup.getByRole('link', { name: /Połącz Stripe/ })).toHaveAttribute(
     'href',
     '/admin/settings/payments',
+  );
+  // Without an invoicing service no document is issued (PLAN 3 invoicing, ADR 0033).
+  await expect(setup.getByRole('link', { name: /Podłącz program do faktur/ })).toHaveAttribute(
+    'href',
+    '/admin/settings/payments#invoicing-service',
   );
   await expect(setup.getByRole('link', { name: /Utwórz pierwszy kurs/ })).toHaveAttribute(
     'href',
@@ -398,6 +407,109 @@ test('a second creator cannot create another platform on this installation', asy
 
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('an unregistered seller issues bills: no company at checkout, "Chcę rachunek", and the sales record', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // PLAN 3 invoicing (ADR 0033) here, on a platform of its own: the demo platform keeps a business seller for the
+  // other specs (e2e/invoicing.spec.ts).
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin/settings/payments');
+  const data = page.getByRole('region', { name: 'Dane do faktur', exact: true });
+  await hydrated(data.getByRole('button', { name: 'Zapisz zmiany' }));
+  await data.getByRole('radio', { name: /^Osoba prywatna/ }).click();
+  await expect(data.getByRole('note')).toContainText('Działalność nierejestrowana');
+  await data.getByRole('textbox', { name: 'Imię i nazwisko' }).fill('Ewa Testowa');
+  await data.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(data.getByRole('status')).toHaveText('✓ Zapisano zmiany');
+  // Only an unregistered seller keeps the sales record; no revenue-limit warning (developer's decision).
+  await page.reload();
+  const record = page.getByRole('region', { name: 'Ewidencja sprzedaży' });
+  await expect(record).toContainText('Brak sprzedaży w tym kwartale.');
+
+  // inFakt issues no bills: the form warns. wFirma does.
+  const service = page.getByRole('region', { name: 'Program do faktur', exact: true });
+  const connect = service.getByRole('button', { name: 'Połącz', exact: true });
+  await hydrated(connect);
+  await service.getByRole('radio', { name: /^inFakt/ }).click();
+  await expect(service.getByText(/^inFakt nie wystawia rachunków\./)).toBeVisible();
+  await service.getByRole('radio', { name: /^wFirma/ }).click();
+  await expect(service.getByText(/^inFakt nie wystawia rachunków\./)).toHaveCount(0);
+  await service.getByRole('textbox', { name: 'ID firmy' }).fill(FAKE_CONNECTIONS.wfirma.companyId);
+  await service.getByLabel('Access key').fill(FAKE_CONNECTIONS.wfirma.accessKey);
+  await service.getByLabel('Secret key').fill(FAKE_CONNECTIONS.wfirma.secretKey);
+  await service.getByLabel('App key').fill(FAKE_CONNECTIONS.wfirma.appKey);
+  await connect.click();
+  await expect(service).toContainText('Połączono: wFirma');
+
+  // A buyer sees no "Firma" and asks for a bill in their own name.
+  const slug = `rachunek-${run}`;
+  await courseForSale(page, `Kurs na rachunek ${run}`, slug);
+  const email = `rachunek-${run}@example.com`;
+  const buyer = await newBrowser(browser, baseURL);
+  const area = `http://${PLATFORM.address}.${new URL(baseURL ?? '').host}`;
+  await buyer.goto(`${area}/checkout?add=course:${slug}`);
+  await hydrated(buyer.getByRole('button', { name: 'Dalej' }));
+  const wantsBill = buyer.getByRole('checkbox', { name: 'Chcę rachunek' });
+  await expect(wantsBill).toBeVisible();
+  await expect(buyer.getByRole('radio', { name: /^Firma/ })).toHaveCount(0);
+  await expect(buyer.getByText(/Ceny zawierają VAT/)).toHaveCount(0);
+  await buyer.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await buyer.getByRole('textbox', { name: 'Imię i nazwisko', exact: true }).fill('Iza Rachunkowa');
+  await wantsBill.click();
+  await expect(buyer.getByRole('textbox', { name: 'Imię i nazwisko na rachunku' })).toHaveValue(
+    'Iza Rachunkowa',
+  );
+  await buyer.getByRole('checkbox', { name: /tracę prawo odstąpienia/ }).click();
+  await buyer.getByRole('button', { name: 'Dalej' }).click();
+  const street = buyer.getByRole('textbox', { name: 'Ulica i numer' });
+  await expect(street).toHaveAccessibleDescription('To pole jest wymagane.');
+  await expect(street).toBeFocused();
+  await street.fill('Polna 3');
+  await buyer.getByRole('textbox', { name: 'Kod pocztowy' }).fill('30-001');
+  await buyer.getByRole('textbox', { name: 'Miejscowość' }).fill('Kraków');
+  await expect(buyer.getByText('Rachunek wyślemy e-mailem.')).toBeVisible();
+  await expectAccessible(buyer, 'checkout of an unregistered seller');
+  await buyer.getByRole('button', { name: 'Dalej' }).click();
+  await buyer.getByRole('button', { name: /^Zapłać 497,00\szł$/ }).click();
+  await expect(buyer).toHaveURL(/\/thank-you\?session_id=cs_/);
+
+  // wFirma issues the bill; the day's sale shows in the quarter's record, and in its CSV.
+  await expect(async () => {
+    await page.goto('/admin/settings/payments');
+    const row = page
+      .getByRole('region', { name: 'Dokumenty' })
+      .getByRole('row')
+      .filter({ hasText: email });
+    await expect(row).toContainText('Rachunek', { timeout: 1_000 });
+    await expect(row).toContainText('Wystawiony', { timeout: 1_000 });
+  }).toPass({ timeout: 90_000, intervals: [1_000, 2_000, 3_000] });
+  const today = todayIn();
+  const [year = 0, month = 1] = today.split('-').map(Number);
+  const quarter = Math.ceil(month / 3);
+  const table = record.getByRole('table', {
+    name: `PLN · ${['I', 'II', 'III', 'IV'][quarter - 1]} kwartał ${year}`,
+  });
+  const day = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(`${today}T00:00:00Z`),
+  );
+  await expect(table.getByRole('row').filter({ hasText: day })).toContainText(/497,00\szł/);
+  await expectAccessible(page, 'settings of an unregistered seller');
+  // Saved without leaving the page; every cell quoted, as in the CSV of paid orders.
+  await hydrated(record.getByRole('button', { name: 'Pobierz CSV' }));
+  const downloading = page.waitForEvent('download');
+  await record.getByRole('button', { name: 'Pobierz CSV' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(`sales-record-${year}-${quarter}.csv`);
+  const csv = await readFile((await download.path()) ?? '', 'utf8');
+  expect(csv).toContain(`"PLN","${today}","497.00","497.00"`);
+  await expect(record.getByRole('status')).toHaveText('Pobieranie rozpoczęte.');
+  await buyer.context().close();
 });
 
 /** Opens "Moje konto" once it reacts to input. */

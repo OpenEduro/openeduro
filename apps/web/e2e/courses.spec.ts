@@ -717,10 +717,9 @@ test('the panel search, the dashboard and the data export include courses', asyn
     'href',
     /^\/admin\/courses\/[0-9a-f-]{36}$/,
   );
-  // The first course is made, so its setup task is done.
-  const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
-  await expect(setup).toContainText('Utwórz pierwszy kurs');
-  await expect(setup.getByRole('link', { name: /Utwórz pierwszy kurs/ })).toHaveCount(0);
+  // The first course is made, so its setup task is done (and the whole list is gone once the demo platform has done
+  // every task, e.g. after the invoicing spec connected a service).
+  await expect(page.getByRole('link', { name: /Utwórz pierwszy kurs/ })).toHaveCount(0);
   await expectAccessible(page, 'dashboard with courses');
 
   await page.goto('/admin/settings/data');

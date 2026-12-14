@@ -20,7 +20,9 @@ import {
   orderCanceled,
   orderPaid,
   orderRefunded,
+  ordersByIds,
   paidAtFor,
+  paidOrders,
   purchasedItems,
   salesCounts,
   receiveStripeEvent,
@@ -609,10 +611,114 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
       status: 'partially-refunded',
       refunded: 16_568,
     });
-    expect(emittedNames()).not.toContain(orderRefunded.name);
+    // ADR 0033: invoicing corrects the invoice by what was refunded, so a partial refund is announced too.
+    expect(bus.emitted).toContainEqual({
+      name: orderRefunded.name,
+      payload: { orderId: started.orderId },
+    });
     expect(await purchased(tenant, started.orderId)).toEqual([
       { kind: 'course', refId: courseId, userId: BUYER.userId, paidAt: expect.any(Date) },
     ]);
+  });
+
+  it('announces every refund of an order, in part or whole, from the dashboard too (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const { orderId, paid } = await paidOrder(tenant, courseId);
+    const refundedEvents = () =>
+      bus.emitted.filter(({ name }) => name === orderRefunded.name).map(({ payload }) => payload);
+
+    // A part of the payment refunded in Stripe's dashboard.
+    const charge = stripe.refundCharge(paid.paymentIntentId ?? '', 10_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      status: 'partially-refunded',
+      refunded: 10_000,
+    });
+    expect(refundedEvents()).toEqual([{ orderId }]);
+
+    // Stripe tells again without a new refund: nothing more to announce.
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(refundedEvents()).toEqual([{ orderId }]);
+
+    // Another part, then the rest: each is announced; the whole refund as before.
+    stripe.refundCharge(paid.paymentIntentId ?? '', 20_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    stripe.refundCharge(paid.paymentIntentId ?? '');
+    await deliver(tenant, 'charge.refunded', charge.id);
+    expect(await inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      status: 'refunded',
+      refunded: 49_700,
+    });
+    expect(refundedEvents()).toEqual([{ orderId }, { orderId }, { orderId }]);
+  });
+
+  it('lists the orders paid in a period, with their items, for invoicing’s records (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    const second = await paidOrder(tenant, courseId);
+    await checkout(tenant, courseId); // never paid
+    const charge = stripe.refundCharge(second.paid.paymentIntentId ?? '', 7_000);
+    await deliver(tenant, 'charge.refunded', charge.id);
+    // Paid long ago: outside the period.
+    const old = await paidOrder(tenant, courseId);
+    await inTenant(tenant, async ({ em }) => {
+      const row = await em.findOneOrFail(PaymentOrder, { id: old.orderId });
+      row.paidAt = new Date('2020-01-01T10:00:00Z');
+      await em.flush();
+    });
+
+    const from = new Date(Date.now() - 60 * 60 * 1000);
+    const to = new Date(Date.now() + 60 * 60 * 1000);
+    const orders = await inTenant(tenant, (ctx) => paidOrders(ctx, { from, to }));
+    expect(orders.map((order) => order.id)).toEqual([first.orderId, second.orderId]);
+    expect(orders[1]).toMatchObject({
+      number: second.number,
+      status: 'partially-refunded',
+      currency: 'PLN',
+      total: 49_700,
+      refunded: 7_000,
+      paidAt: expect.any(Date),
+      buyer: BUYER,
+      items: [{ kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 }],
+    });
+    expect(await inTenant(randomUUID(), (ctx) => paidOrders(ctx, { from, to }))).toEqual([]);
+    // The end of the period is not in it.
+    expect(
+      await inTenant(tenant, (ctx) =>
+        paidOrders(ctx, { from: new Date('2019-01-01'), to: new Date('2020-01-01T10:00:00Z') }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads many orders at once by their ids, with their items, for invoicing’s lists (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    const second = await paidOrder(tenant, courseId);
+    const orders = await inTenant(tenant, (ctx) =>
+      ordersByIds(ctx, [second.orderId, first.orderId, randomUUID(), 'not-an-id']),
+    );
+    expect([...orders.keys()].sort()).toEqual([first.orderId, second.orderId].sort());
+    expect(orders.get(first.orderId)).toEqual(
+      await inTenant(tenant, (ctx) => getOrder(ctx, first.orderId)),
+    );
+    expect(orders.get(second.orderId)?.items).toEqual([
+      { kind: 'course', refId: courseId, title: 'Pewność siebie', amount: 49_700 },
+    ]);
+    expect(await inTenant(tenant, (ctx) => ordersByIds(ctx, []))).toEqual(new Map());
+    // Another platform's orders are not found.
+    expect(await inTenant(randomUUID(), (ctx) => ordersByIds(ctx, [first.orderId]))).toEqual(
+      new Map(),
+    );
+  });
+
+  it('lists at most as many paid orders as asked, the earliest paid first (ADR 0033)', async () => {
+    const { tenant, courseId } = await sellingPlatform();
+    const first = await paidOrder(tenant, courseId);
+    await paidOrder(tenant, courseId);
+    const from = new Date(Date.now() - 60 * 60 * 1000);
+    const to = new Date(Date.now() + 60 * 60 * 1000);
+    const orders = await inTenant(tenant, (ctx) => paidOrders(ctx, { from, to, limit: 1 }));
+    expect(orders.map((order) => order.id)).toEqual([first.orderId]);
   });
 
   it('cancels the platform’s installment plans when its deletion is scheduled', async () => {

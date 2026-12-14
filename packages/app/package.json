@@ -23,12 +23,14 @@
     "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
+    "@openeduro/invoicing": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/pages": "workspace:*",
     "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/products": "workspace:*",
-    "@openeduro/video": "workspace:*"
+    "@openeduro/video": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@mikro-orm/postgresql": "^7.2.13",

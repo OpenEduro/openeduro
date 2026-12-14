@@ -254,6 +254,14 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
     { orderBy: { position: 'asc' } },
   );
   return {
+    ...detailOf(order),
+    items: items.map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
+  };
+}
+
+/** An order's detail without its items. */
+function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
+  return {
     id: order.id,
     number: order.number,
     status: statusOf(order.status),
@@ -263,7 +271,6 @@ async function orderDetail(context: TenantContext, order: OrderRow): Promise<Ord
     installments: order.installments,
     paidInstallments: order.paidInstallments,
     buyer: { userId: order.buyerUserId, email: order.buyerEmail, name: order.buyerName },
-    items: items.map(({ kind, refId, title, amount }) => ({ kind, refId, title, amount })),
     paidAt: order.paidAt ?? null,
     createdAt: order.createdAt,
   };
@@ -361,6 +368,54 @@ export async function salesCounts(
     orders.set(key, (orders.get(key) ?? new Set()).add(item.order.id));
   }
   return refs.map(({ kind, refId }) => orders.get(`${kind}:${refId}`)?.size ?? 0);
+}
+
+/** Orders with their items, read in two queries whatever their number. */
+async function withItems({ em }: TenantContext, orders: OrderRow[]): Promise<OrderDetail[]> {
+  if (orders.length === 0) return [];
+  const items = await em.find(
+    PaymentOrderItem,
+    { order: { $in: orders.map((order) => order.id) } },
+    { orderBy: { position: 'asc' } },
+  );
+  const byOrder = new Map<string, OrderDetail['items']>();
+  for (const { order, kind, refId, title, amount } of items) {
+    byOrder.set(order.id, [...(byOrder.get(order.id) ?? []), { kind, refId, title, amount }]);
+  }
+  return orders.map((order) => ({ ...detailOf(order), items: byOrder.get(order.id) ?? [] }));
+}
+
+/**
+ * The orders paid in a period (`from` included, `to` not), by when they were paid, with their items: whatever happened
+ * to them since (refunded in part or whole, a plan given up). At most `limit`, the earliest paid first, when given.
+ * For invoicing's sales record and CSV (ADR 0033).
+ */
+export async function paidOrders(
+  context: TenantContext,
+  { from, to, limit }: { from: Date; to: Date; limit?: number },
+): Promise<OrderDetail[]> {
+  const orders = await context.em.find(
+    PaymentOrder,
+    { paidAt: { $gte: from, $lt: to } },
+    { orderBy: { paidAt: 'asc', number: 'asc' }, ...(limit === undefined ? {} : { limit }) },
+  );
+  return withItems(context, orders);
+}
+
+const ORDER_ID = z.uuid();
+
+/**
+ * Many orders at once by their ids, with their items, by id (e.g. invoicing's documents list, ADR 0033); ids that are
+ * not the platform's orders are left out.
+ */
+export async function ordersByIds(
+  context: TenantContext,
+  ids: readonly string[],
+): Promise<Map<string, OrderDetail>> {
+  const valid = [...new Set(ids.filter((id) => ORDER_ID.safeParse(id).success))];
+  if (valid.length === 0) return new Map();
+  const orders = await context.em.find(PaymentOrder, { id: { $in: valid } });
+  return new Map((await withItems(context, orders)).map((order) => [order.id, order]));
 }
 
 /** An order in the platform's data export (ADR 0015): the order, its items and Stripe's payments for it. */

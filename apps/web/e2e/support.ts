@@ -394,3 +394,28 @@ export function dayFromToday(days: number): string {
     timeZone: 'UTC',
   }).format(date);
 }
+
+// ---- Sales (PLAN 3) -----------------------------------------------------------------------------------------------
+
+/** A published video course of this run, sold at `price` zł (mockup CourseSettings, "Cena"); returns its id. */
+export async function courseForSale(
+  page: Page,
+  title: string,
+  slug: string,
+  price = '497',
+): Promise<string> {
+  const courseId = await newCourse(page, title, slug, 'video');
+  await publishCourse(page);
+  await page.goto(`/admin/courses/${courseId}/settings`);
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  await hydrated(save);
+  await page.getByRole('textbox', { name: 'Cena', exact: true }).fill(price);
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+  return courseId;
+}
+
+/** The calendar day of now in the platform's time zone, `YYYY-MM-DD` (the invoicing records' days). */
+export function todayIn(timeZone = 'Europe/Warsaw'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+}

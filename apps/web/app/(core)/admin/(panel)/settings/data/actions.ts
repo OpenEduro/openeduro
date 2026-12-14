@@ -8,6 +8,7 @@ import { exportProducts } from '@openeduro/products';
 import { withTenant } from '@openeduro/db';
 import { exportEnrolments, type ExportedEnrolment } from '@openeduro/enrolments';
 import { exportFiles } from '@openeduro/files';
+import { exportInvoicing } from '@openeduro/invoicing';
 import { exportPages } from '@openeduro/pages';
 import {
   cancelDeletion,
@@ -183,6 +184,8 @@ export async function exportData(): Promise<ExportResult> {
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
       products: await exportProducts(context),
       orders: await exportOrders(context),
+      // The invoicing service (never its keys), VAT settings, buyers' billing data and documents (ADR 0033).
+      invoicing: await exportInvoicing(context),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);

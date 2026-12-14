@@ -27,6 +27,7 @@
     "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",
+    "@openeduro/invoicing": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/page-document": "workspace:*",
     "@openeduro/pages": "workspace:*",
