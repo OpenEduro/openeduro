@@ -3048,5 +3048,23 @@
       "duplicate": "Ta pozycja jest już w innej ofercie.",
       "maxLength": "Maksymalnie {max} znaków."
     }
+  },
+  "richText": {
+    "toolbar": "Formatowanie",
+    "heading2": "Nagłówek",
+    "heading3": "Podtytuł",
+    "bold": "Pogrubienie",
+    "italic": "Kursywa",
+    "bullets": "Lista punktowana",
+    "numbers": "Lista numerowana",
+    "link": "Link",
+    "unlink": "Usuń link",
+    "linkTitle": "Dodaj link",
+    "address": "Adres",
+    "addressHint": "np. https://twojastrona.pl, /kursy albo mailto:kontakt@…",
+    "addressInvalid": "Wpisz adres strony (https://…), ścieżkę (/…) albo mailto:.",
+    "apply": "Zastosuj",
+    "cancel": "Anuluj",
+    "close": "Zamknij"
   }
 }

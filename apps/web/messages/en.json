@@ -3048,5 +3048,23 @@
       "duplicate": "This item is already in another offer.",
       "maxLength": "At most {max} characters."
     }
+  },
+  "richText": {
+    "toolbar": "Formatting",
+    "heading2": "Heading",
+    "heading3": "Subheading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "link": "Link",
+    "unlink": "Remove link",
+    "linkTitle": "Add link",
+    "address": "Address",
+    "addressHint": "e.g. https://yoursite.com, /courses or mailto:hello@…",
+    "addressInvalid": "Enter a web address (https://…), a path (/…) or mailto:.",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "close": "Close"
   }
 }
