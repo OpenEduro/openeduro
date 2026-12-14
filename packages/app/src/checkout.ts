@@ -183,10 +183,19 @@ async function couponOf(
 
 /**
  * The checkout's summary (mockup Checkout, ADR 0034): the cart at today's prices with the offers it can take and the
- * coupon's discount on each item, checked against the buyer as far as they are known. Every price comes from the
- * server; the browser only names items, offers and a code. Nothing is taken: `startCartCheckout` does.
+ * coupon's discount on each item. Every price comes from the server; the browser only names items, offers and a code.
+ * The buyer is not asked here: the coupon's email list and a person's uses are checked when the checkout starts (D2),
+ * so the summary never tells whether an email is on a list or used a code. Nothing is taken: `startCartCheckout` does.
  */
 export async function cartSale(
+  context: TenantContext,
+  request: CartRequest & { now?: Date },
+): Promise<CartSale> {
+  return saleFor(context, request);
+}
+
+/** The cart's sale, the coupon checked against the buyer when one is given. */
+async function saleFor(
   context: TenantContext,
   request: CartRequest & { buyer?: CouponBuyer | null; now?: Date },
 ): Promise<CartSale> {
@@ -239,7 +248,7 @@ export async function startCartCheckout(
   input: CartCheckoutInput,
 ): Promise<StartedCheckout & { sale: CartSale }> {
   const now = input.now ?? new Date();
-  const sale = await cartSale(context, { ...input, now });
+  const sale = await saleFor(context, { ...input, now });
   if (sale.unavailable.length > 0) throw new CartChangedError();
   if (sale.couponError) throw new CouponError(sale.couponError);
   const started = await startCheckout(
