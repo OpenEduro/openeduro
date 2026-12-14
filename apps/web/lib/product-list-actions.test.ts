@@ -2,7 +2,13 @@ import { CourseError } from '@openeduro/courses';
 import { UsageLimitReached } from '@openeduro/platform';
 import { ProductError } from '@openeduro/products';
 import { describe, expect, it } from 'vitest';
-import { catalogCsv, copyTitle, listFailure, type CatalogCsvLabels } from './product-list-actions';
+import {
+  catalogCsv,
+  copyTitle,
+  listFailure,
+  onlySelected,
+  type CatalogCsvLabels,
+} from './product-list-actions';
 
 // ADR 0035: what the list's row menu, bulk bar, saved views and CSV export show.
 describe('listFailure', () => {
@@ -108,5 +114,27 @@ describe('catalogCsv', () => {
       '"Kurs, start",Kurs,Aktywny,,,0,nie,kurs,2026-11-02',
       '',
     ]);
+  });
+});
+
+describe('onlySelected', () => {
+  const rows = [
+    { kind: 'course' as const, id: 'a' },
+    { kind: 'product' as const, id: 'a' },
+    { kind: 'product' as const, id: 'b' },
+  ];
+
+  it('keeps every row without a selection', () => {
+    expect(onlySelected(rows, undefined)).toEqual(rows);
+    expect(onlySelected(rows, '')).toEqual(rows);
+  });
+
+  it('keeps the selected rows, telling a course from a product with the same id', () => {
+    expect(onlySelected(rows, 'product:a,product:b')).toEqual(rows.slice(1));
+    expect(onlySelected(rows, 'course:a')).toEqual([rows[0]]);
+  });
+
+  it('keeps nothing for keys that match no row', () => {
+    expect(onlySelected(rows, 'product:zzz,nonsense')).toEqual([]);
   });
 });

@@ -26,6 +26,12 @@ export interface QaProduct {
   leadMagnet?: boolean;
   /** The sale ended a day before seeding: the product is active, but not for sale. */
   saleEnded?: boolean;
+  /** A promo running from a day before seeding to a week after (ADR 0035). */
+  promo?: number;
+  /** A cover image and a long description (ADR 0035). */
+  cover?: boolean;
+  /** Archived after seeding: off the list, its buyers keep access (ADR 0035). */
+  archived?: boolean;
 }
 
 export interface QaCoupon {
@@ -114,6 +120,23 @@ export const QA = {
       status: 'active',
       price: { amount: 3_900, currency: 'PLN' },
       saleEnded: true,
+    },
+    {
+      slug: 'warsztat-promocja',
+      title: 'Warsztat: planowanie tygodnia',
+      kind: 'file',
+      status: 'active',
+      price: { amount: 9_900, currency: 'PLN' },
+      promo: 5_900,
+      cover: true,
+    },
+    {
+      slug: 'poradnik-archiwum',
+      title: 'Poradnik 2025 (archiwum)',
+      kind: 'file',
+      status: 'active',
+      price: { amount: 2_900, currency: 'PLN' },
+      archived: true,
     },
     {
       slug: 'audiobook-szkic',

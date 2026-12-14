@@ -4,7 +4,8 @@ import { expectAccessible, hydrated, newCourse, signInAsAnna } from './support';
 
 // PLAN 3 products (D4) on the demo platform: one creator panel "Produkty" for courses and products, with the type
 // tabs, search, sorting by every column, pages, "+ Nowy", the old course list's address and the sidebar (mockups
-// ProductList and CourseList). The e2e database is reused between runs, so every course gets this run's own title;
+// ProductList and CourseList), and the workspace of ADR 0035: filters, saved views, the row menu, bulk status
+// changes, the archive, deleting, the CSV export and the cards on phones. The e2e database is reused between runs, so every course gets this run's own title;
 // the empty states of a new platform live in e2e/fresh-install. Products are created by their own editor's specs.
 test.use({ locale: 'pl-PL' });
 
@@ -77,23 +78,27 @@ test('lists a course with its type, price, sales and status, filtered by type', 
   await expect(rows(page)).toHaveCount(1);
   const row = rows(page).first();
   await expect(row.getByRole('cell')).toHaveText([
+    '',
     'Kurs · 0 lekcji',
     '—Bez ceny',
     '0',
     'Szkic',
     /^\d{2}\.\d{2}\.\d{4}$/,
+    '',
   ]);
   await expect(row.getByRole('link', { name: title })).toHaveAttribute(
     'href',
     `/admin/courses/${id}`,
   );
   await expect(table(page).getByRole('columnheader')).toHaveText([
+    '',
     'Nazwa',
     'Typ',
     'Cena',
     'Sprzedaż',
     'Status',
     'Dodano',
+    'Akcje',
   ]);
   await expectAccessible(page, 'product list');
 
@@ -216,4 +221,181 @@ test('"+ Nowy" offers a course, a file and a bundle', async ({ page }) => {
   await page.getByRole('link', { name: 'Kurs', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/courses\/new$/);
   await expect(heading(page)).toHaveText('Nowy kurs');
+});
+
+const rowOf = (page: Page, title: string) => rows(page).filter({ hasText: title });
+const rowMenu = async (page: Page, title: string) => {
+  const button = page.getByRole('button', { name: `Akcje: ${title}` });
+  await hydrated(button);
+  await button.click();
+  return page.getByRole('menu');
+};
+const snackbar = (page: Page, text: string | RegExp) =>
+  page.getByRole('status').filter({ hasText: text });
+
+test('the row menu duplicates a course as a draft and opens the copy', async ({ page }) => {
+  const title = `Do skopiowania ${run}`;
+  await newCourse(page, title, `do-skopiowania-${run}`);
+  await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
+  const menu = await rowMenu(page, title);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Edytuj',
+    'Podgląd',
+    'Kopiuj link „Kup”',
+    'Duplikuj',
+    'Opublikuj',
+    'Archiwizuj',
+    'Usuń…',
+  ]);
+  await expectAccessible(page, 'product list with a row menu open');
+  await menu.getByRole('menuitem', { name: 'Duplikuj' }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/[0-9a-f-]{36}$/);
+  await expect(heading(page)).toHaveText(`${title} (kopia)`);
+
+  await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
+  await expect(rows(page)).toHaveCount(2);
+});
+
+test('rows are archived in bulk, found in the archive and restored', async ({ page }) => {
+  const first = `Archiwum ${run} A`;
+  const second = `Archiwum ${run} B`;
+  await newCourse(page, first, `archiwum-a-${run}`);
+  await newCourse(page, second, `archiwum-b-${run}`);
+  await page.goto(`/admin/products?q=${encodeURIComponent(`archiwum ${run}`)}`);
+  const selectAll = page.getByRole('checkbox', { name: 'Zaznacz wszystkie na tej stronie' });
+  await hydrated(selectAll);
+  await selectAll.click();
+  const bar = page.getByRole('region', { name: 'Akcje dla zaznaczonych' });
+  await expect(bar).toContainText('Zaznaczono: 2');
+  await expectAccessible(page, 'product list with rows selected');
+  await bar.getByRole('button', { name: 'Archiwizuj' }).click();
+  await expect(snackbar(page, 'Zmieniono 2 pozycje.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByText('Nic nie pasuje do filtrów')).toHaveCount(0);
+
+  // The archive: its own filter, with what was archived.
+  await page.getByRole('checkbox', { name: 'Pokaż archiwum' }).click();
+  await expect(page).toHaveURL(/archived=1/);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rowOf(page, first)).toContainText('Archiwum');
+  await expectAccessible(page, 'product list archive');
+  const menu = await rowMenu(page, first);
+  await menu.getByRole('menuitem', { name: 'Przywróć z archiwum' }).click();
+  await expect(snackbar(page, 'Zmieniono 1 pozycję.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+});
+
+test('a course nobody bought is deleted after typing its name', async ({ page }) => {
+  const title = `Do usunięcia ${run}`;
+  await newCourse(page, title, `do-usuniecia-${run}`);
+  await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
+  const menu = await rowMenu(page, title);
+  await menu.getByRole('menuitem', { name: 'Usuń…' }).click();
+  const dialog = page.getByRole('dialog', { name: `Usunąć „${title}”?` });
+  const confirm = dialog.getByRole('button', { name: 'Usuń na zawsze' });
+  await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+  await expectAccessible(page, 'delete dialog');
+  await dialog
+    .getByRole('textbox', { name: `Wpisz nazwę „${title}”, aby potwierdzić` })
+    .fill(title);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(snackbar(page, `Usunięto „${title}”.`)).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test('filters live in the address and a view saves them under a name', async ({ page }) => {
+  const title = `Filtrowany ${run}`;
+  await newCourse(page, title, `filtrowany-${run}`);
+  await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
+  const status = page.getByRole('combobox', { name: 'Status' });
+  await hydrated(status);
+  await status.selectOption('live');
+  await expect(page).toHaveURL(/status=live/);
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByText('Nic nie pasuje do filtrów')).toHaveCount(0);
+  await status.selectOption('draft');
+  await page.getByRole('combobox', { name: 'Cena' }).selectOption('paid');
+  await expect(page).toHaveURL(/status=draft&price=paid/);
+  await page.getByRole('combobox', { name: 'Cena' }).selectOption('');
+  await expect(rows(page)).toHaveCount(1);
+
+  // "Widoki" keeps the search and the filters.
+  const views = page.getByRole('button', { name: 'Widoki' });
+  await views.click();
+  await page.getByRole('menuitem', { name: 'Zapisz bieżący widok…' }).click();
+  const save = page.getByRole('dialog', { name: 'Zapisz widok' });
+  await save.getByRole('button', { name: 'Zapisz widok' }).click();
+  await expect(save.getByText('Wpisz nazwę widoku.')).toBeVisible();
+  await save.getByRole('textbox', { name: 'Nazwa widoku' }).fill(`Szkice ${run}`);
+  await save.getByRole('button', { name: 'Zapisz widok' }).click();
+  await expect(snackbar(page, `Zapisano widok „Szkice ${run}”.`)).toBeVisible();
+
+  await page.goto('/admin/products');
+  await page.getByRole('button', { name: 'Widoki' }).click();
+  await page.getByRole('menuitem', { name: `Szkice ${run}` }).click();
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page.getByRole('searchbox', { name: 'Szukaj produktu…' })).toHaveValue(title);
+  await expect(rows(page)).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Widoki' }).click();
+  await page.getByRole('menuitem', { name: 'Zarządzaj widokami…' }).click();
+  const manage = page.getByRole('dialog', { name: 'Zapisane widoki' });
+  await manage.getByRole('button', { name: `Usuń widok „Szkice ${run}”` }).click();
+  await expect(snackbar(page, 'Usunięto widok.')).toBeVisible();
+});
+
+test('the CSV export holds the rows the filters show', async ({ page }) => {
+  const title = `Eksport ${run}`;
+  await newCourse(page, title, `eksport-${run}`);
+  const response = await page.request.get(
+    `/admin/products/csv?q=${encodeURIComponent(title)}&status=draft`,
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/csv');
+  const lines = (await response.text()).split('\r\n');
+  expect(lines[0]).toBe('\uFEFFNazwa,Typ,Status,Cena,Waluta,Sprzedaż,W sprzedaży,Adres,Dodano');
+  expect(lines[1]).toMatch(
+    new RegExp(`^${title},Kurs,Szkic,,,0,nie,eksport-${run},\\d{4}-\\d{2}-\\d{2}$`),
+  );
+  expect(lines).toHaveLength(3);
+});
+
+test('the bulk bar exports only the selected rows', async ({ page }) => {
+  const kept = `Wybór ${run} A`;
+  await newCourse(page, kept, `wybor-a-${run}`);
+  await newCourse(page, `Wybór ${run} B`, `wybor-b-${run}`);
+  await page.goto(`/admin/products?q=${encodeURIComponent(`Wybór ${run}`)}`);
+  const row = page.getByRole('checkbox', { name: `Zaznacz: ${kept}` });
+  await hydrated(row);
+  await row.click();
+  const bar = page.getByRole('region', { name: 'Akcje dla zaznaczonych' });
+  const href = await bar.getByRole('link', { name: 'Eksportuj zaznaczone' }).getAttribute('href');
+  const lines = (await (await page.request.get(href ?? '')).text()).split('\r\n');
+  expect(lines).toHaveLength(3);
+  expect(lines[1]).toMatch(new RegExp(`^${kept},Kurs,`));
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('rows are cards with their menu, and the filters open in a sheet', async ({ page }) => {
+    const title = `Na telefonie ${run}`;
+    await newCourse(page, title, `na-telefonie-${run}`);
+    await page.goto(`/admin/products?q=${encodeURIComponent(title)}`);
+    await expect(table(page)).toBeHidden();
+    const cards = page.getByRole('list', { name: 'Kursy i produkty' }).getByRole('listitem');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('Kurs · 0 lekcji');
+    await expect(page.getByRole('button', { name: `Akcje: ${title}` })).toBeVisible();
+    const filters = page.getByRole('button', { name: 'Filtry' });
+    await hydrated(filters);
+    await filters.click();
+    const sheet = page.getByRole('dialog', { name: 'Filtry' });
+    await sheet.getByRole('checkbox', { name: 'Tylko w sprzedaży teraz' }).click();
+    await expect(page).toHaveURL(/sale=1/);
+    await expectAccessible(page, 'product list filters on a phone');
+    await sheet.getByRole('button', { name: 'Pokaż wyniki' }).click();
+    await expect(page.getByRole('button', { name: 'Filtry (1)' })).toBeVisible();
+  });
 });

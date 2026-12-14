@@ -50,7 +50,17 @@
     "openEditor": "Open the editor",
     "editorTitle": "Lesson 1",
     "editorBody": "Lesson content",
-    "closeEditor": "Close the editor"
+    "closeEditor": "Close the editor",
+    "menuLabel": "Actions: demo course",
+    "menuDuplicate": "Duplicate",
+    "menuArchive": "Archive",
+    "menuDelete": "Delete",
+    "sheetOpen": "Filters",
+    "sheetBody": "List filters in a side panel.",
+    "confirmTitle": "Delete the course?",
+    "confirmDescription": "This cannot be undone.",
+    "confirmType": "Type the name to confirm",
+    "deleted": "Deleted."
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -2808,7 +2818,8 @@
         "row": "Select: {title}",
         "selected": "Selected: {count}",
         "clear": "Clear selection",
-        "bar": "Actions for selected"
+        "bar": "Actions for selected",
+        "exportCsv": "Export selected"
       },
       "actions": {
         "menu": "Actions: {title}",

@@ -82,3 +82,16 @@ export function catalogCsv<R extends CsvRow>(
   );
   return `${CSV_BOM}${csvRow(labels.header)}${lines.join('')}`;
 }
+
+/**
+ * The rows of an export limited to the bulk bar's selection (ADR 0035): `only` holds `kind:id` keys, comma separated.
+ * Without it, every row stays. Keys that match no row are ignored.
+ */
+export function onlySelected<R extends { kind: string; id: string }>(
+  rows: readonly R[],
+  only: string | undefined,
+): R[] {
+  if (!only) return [...rows];
+  const keys = new Set(only.split(','));
+  return rows.filter((row) => keys.has(`${row.kind}:${row.id}`));
+}

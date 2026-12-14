@@ -3,12 +3,15 @@
 import {
   Breadcrumbs,
   Button,
+  ConfirmDialog,
   DataList,
   Dialog,
   EmptyState,
   FormField,
   FullScreenEditor,
   Input,
+  Menu,
+  Sheet,
   SnackbarProvider,
   Tabs,
   useFocusFirstInvalid,
@@ -67,6 +70,45 @@ function CourseList() {
   );
 }
 
+/** The products workspace's pieces (ADR 0035): a row menu, a side sheet and a confirmation with a typed name. */
+function WorkspaceDemo() {
+  const t = useTranslations('web.showcase');
+  const { show } = useSnackbar();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Menu
+        label={t('menuLabel')}
+        items={[
+          { label: t('menuDuplicate'), onSelect: () => show(t('saved')) },
+          { label: t('menuArchive'), onSelect: () => show(t('saved')), disabled: true },
+          'separator',
+          { label: t('menuDelete'), tone: 'danger', onSelect: () => setConfirming(true) },
+        ]}
+      />
+      <Sheet
+        trigger={<Button variant="outline">{t('sheetOpen')}</Button>}
+        title={t('sheetOpen')}
+        closeLabel={t('close')}
+      >
+        <p>{t('sheetBody')}</p>
+      </Sheet>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('confirmTitle')}
+        description={t('confirmDescription')}
+        confirmLabel={t('menuDelete')}
+        cancelLabel={t('cancel')}
+        closeLabel={t('close')}
+        tone="danger"
+        typeToConfirm={{ text: t('currentCourse'), label: t('confirmType') }}
+        onConfirm={async () => show(t('deleted'))}
+      />
+    </div>
+  );
+}
+
 /** Client-side half of the component reference: dialog, snackbar, tabs, breadcrumbs, lists, forms, editor. */
 export function CompositeDemo() {
   const t = useTranslations('web.showcase');
@@ -114,6 +156,7 @@ export function CompositeDemo() {
         action={<Button>{t('create')}</Button>}
       />
       <CourseList />
+      <WorkspaceDemo />
       {editorOpen ? (
         <FullScreenEditor
           title={t('editorTitle')}

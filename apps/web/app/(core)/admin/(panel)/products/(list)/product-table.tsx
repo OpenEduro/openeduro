@@ -96,7 +96,6 @@ export function ProductTable({
         <thead>
           <tr className="bg-background text-text-secondary">
             <th scope="col" className="w-10 py-2 pl-4">
-              <span className="sr-only">{t('columns.select')}</span>
               <Checkbox
                 aria-label={t('select.page')}
                 checked={all ? true : some ? 'indeterminate' : false}

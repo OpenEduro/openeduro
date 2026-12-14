@@ -112,6 +112,16 @@ describe('QA seed (pnpm db:seed:qa)', () => {
     const ended = products.find((row) => row.slug === 'kalendarz-2026');
     const sale = await inTenant(first.tenants.akademia, (ctx) => productSale(ctx, ended?.id ?? ''));
     expect(sale?.forSale ?? false).toBe(false);
+
+    // ADR 0035: a running promo with a cover, and an archived product.
+    const promo = products.find((row) => row.slug === 'warsztat-promocja');
+    const promoSale = await inTenant(first.tenants.akademia, (ctx) =>
+      productSale(ctx, promo?.id ?? ''),
+    );
+    expect(promoSale?.price).toMatchObject({ amount: 5_900, compareAt: 9_900 });
+    expect(promo?.coverFileId).not.toBeNull();
+    const archived = products.find((row) => row.slug === 'poradnik-archiwum');
+    expect(archived?.archivedAt).not.toBeNull();
   });
 
   it('gives every coupon of the test cases, in its tab', async () => {

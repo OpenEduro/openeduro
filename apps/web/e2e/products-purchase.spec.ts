@@ -21,7 +21,6 @@ test.use({ locale: 'pl-PL' });
 const run = randomUUID().slice(0, 8);
 const PRODUCT_URL = /\/admin\/products\/[0-9a-f-]{36}$/;
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Zapisz produkt' });
-const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
 
 function pdf(name: string) {
   const body = `%PDF-1.4\n% ${name} ${run}\ntrailer << >>\n%%EOF\n`;
@@ -47,7 +46,6 @@ async function fileProduct(page: Page, title: string, price: string): Promise<st
   await create.click();
   await expect(page).toHaveURL(PRODUCT_URL);
   await hydrated(saveButton(page));
-  await tab(page, 'Zawartość').click();
   await chooseFiles(
     page,
     page.getByRole('button', { name: 'wybierz z dysku' }),
@@ -58,9 +56,7 @@ async function fileProduct(page: Page, title: string, price: string): Promise<st
       .getByRole('list', { name: 'Pliki produktu' })
       .getByRole('link', { name: new RegExp(`^${slug}\\.pdf · `) }),
   ).toBeVisible();
-  await tab(page, 'Cena').click();
   await page.getByRole('textbox', { name: 'Cena', exact: true }).fill(price);
-  await tab(page, 'Dostępność').click();
   await page.getByRole('combobox', { name: 'Status' }).selectOption('active');
   await saveButton(page).click();
   await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
@@ -166,12 +162,9 @@ test('a bundle opens its course to the buyer', async ({ page, browser, baseURL, 
   await create.click();
   await expect(page).toHaveURL(PRODUCT_URL);
   await hydrated(saveButton(page));
-  await tab(page, 'Zawartość').click();
   await page.getByRole('checkbox', { name: course, exact: true }).click();
   await page.getByRole('checkbox', { name: ebook, exact: true }).click();
-  await tab(page, 'Cena').click();
   await page.getByRole('textbox', { name: 'Cena', exact: true }).fill('99');
-  await tab(page, 'Dostępność').click();
   await page.getByRole('combobox', { name: 'Status' }).selectOption('active');
   await saveButton(page).click();
   await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
@@ -251,4 +244,46 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
     buyer.getByText(/^Cena zmieniła się od dodania do koszyka\. Do zapłaty: 120,00\szł\.$/),
   ).toBeVisible();
   await expect(buyer.getByRole('button', { name: /^Zapłać 120,00\szł$/ })).toBeVisible();
+});
+
+test('a running promo is the price at checkout, and a coupon applies to it', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await signInAsAnna(page, baseURL);
+  await linkStripe(page);
+  const title = `Promocja w koszyku ${run}`;
+  const slug = await fileProduct(page, title, '100');
+  await page.getByRole('textbox', { name: 'Cena promocyjna' }).fill('60');
+  await page.getByLabel('Promocja od').fill('2020-01-01T00:00');
+  await page.getByLabel('Promocja do').fill('2099-12-31T23:00');
+  await saveButton(page).click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+
+  // 10% off for everyone: it takes 10% of the promo price.
+  const code = `PROMO${run.toUpperCase()}`;
+  await page.goto('/admin/coupons');
+  const open = page.getByRole('button', { name: '+ Nowy kupon' }).first();
+  await hydrated(open);
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Nowy kupon' });
+  await dialog.getByRole('textbox', { name: 'Kod' }).fill(code);
+  await dialog.getByRole('radio', { name: /^Procentowy/ }).click();
+  await dialog.getByRole('textbox', { name: /^Wartość/ }).fill('10');
+  await dialog.getByRole('button', { name: 'Utwórz kupon' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const buyer = await cartWith(browser, baseURL, [`product:${slug}`]);
+  const summary = buyer.getByRole('region', { name: 'Podsumowanie' });
+  await expect(summary).toContainText(/Do zapłaty\s*60,00\szł/);
+  await hydrated(buyer.getByRole('button', { name: 'Zastosuj' }));
+  await buyer.getByRole('textbox', { name: 'Kod rabatowy' }).fill(code);
+  await buyer.getByRole('button', { name: 'Zastosuj' }).click();
+  await expect(summary.getByText(`Kod ${code} dodany`)).toBeVisible();
+  await expect(summary).toContainText(/Do zapłaty\s*54,00\szł/);
+  const person = newStudent(run, 'Promo Kupująca');
+  await payDetails(buyer, person.email, person.name);
+  await expect(buyer.getByRole('button', { name: /^Zapłać 54,00\szł$/ })).toBeVisible();
 });

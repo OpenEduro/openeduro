@@ -93,3 +93,39 @@ test('breadcrumbs navigate with the app router, without a full page reload', asy
   await expect(page).toHaveURL(/\/dev\/ui\?view=courses$/);
   expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true);
 });
+
+test('row menu, sheet and typed confirmation work with the keyboard (ADR 0035)', async ({
+  page,
+}) => {
+  await page.goto('/dev/ui');
+  const menu = page.getByRole('button', { name: 'Akcje: kurs demo' });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Duplikuj' })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Archiwizuj' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Usuń' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Usunąć kurs?' });
+  const remove = confirm.getByRole('button', { name: 'Usuń' });
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  await confirm.getByRole('textbox', { name: 'Wpisz nazwę, aby potwierdzić' }).fill('nie ta');
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  const sheetButton = page.getByRole('button', { name: 'Filtry' });
+  await sheetButton.click();
+  const sheet = page.getByRole('dialog', { name: 'Filtry' });
+  await expect(sheet).toContainText('Filtry listy w panelu bocznym.');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(sheetButton).toBeFocused();
+});

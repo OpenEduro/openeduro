@@ -50,7 +50,17 @@
     "openEditor": "Otwórz edytor",
     "editorTitle": "Lekcja 1",
     "editorBody": "Treść lekcji",
-    "closeEditor": "Zamknij edytor"
+    "closeEditor": "Zamknij edytor",
+    "menuLabel": "Akcje: kurs demo",
+    "menuDuplicate": "Duplikuj",
+    "menuArchive": "Archiwizuj",
+    "menuDelete": "Usuń",
+    "sheetOpen": "Filtry",
+    "sheetBody": "Filtry listy w panelu bocznym.",
+    "confirmTitle": "Usunąć kurs?",
+    "confirmDescription": "Tego nie da się cofnąć.",
+    "confirmType": "Wpisz nazwę, aby potwierdzić",
+    "deleted": "Usunięto."
   },
   "shell": {
     "skipToContent": "Przejdź do treści",
@@ -2808,7 +2818,8 @@
         "row": "Zaznacz: {title}",
         "selected": "Zaznaczono: {count}",
         "clear": "Odznacz wszystko",
-        "bar": "Akcje dla zaznaczonych"
+        "bar": "Akcje dla zaznaczonych",
+        "exportCsv": "Eksportuj zaznaczone"
       },
       "actions": {
         "menu": "Akcje: {title}",

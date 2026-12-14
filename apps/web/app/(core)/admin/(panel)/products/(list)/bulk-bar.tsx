@@ -2,9 +2,10 @@
 
 import type { CatalogStatusAction } from '@openeduro/app';
 import { Button } from '@openeduro/ui';
-import { X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ProductListRow } from './product-list';
+import { rowKey } from './selection';
 
 /** What the bar offers for the selected rows: the archive restores, the list publishes, drafts, retires, archives. */
 export function bulkActions(
@@ -21,12 +22,15 @@ export function BulkBar({
   selected,
   archived,
   busy,
+  csvHref,
   onAction,
   onClear,
 }: {
   selected: readonly ProductListRow[];
   archived: boolean;
   busy: boolean;
+  /** The list's CSV export with its filters; the bar adds the selection. */
+  csvHref: string;
   onAction: (action: CatalogStatusAction) => void;
   onClear: () => void;
 }) {
@@ -54,6 +58,12 @@ export function BulkBar({
           {t(`actions.${action}`)}
         </Button>
       ))}
+      <Button asChild variant="outline" size="sm">
+        <a href={`${csvHref}&only=${encodeURIComponent(selected.map(rowKey).join(','))}`} download>
+          <Download aria-hidden="true" />
+          {t('select.exportCsv')}
+        </a>
+      </Button>
       <Button variant="ghost" size="icon" aria-label={t('select.clear')} onClick={onClear}>
         <X aria-hidden="true" />
       </Button>

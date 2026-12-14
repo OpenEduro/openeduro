@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { alertBox, expectAccessible, hydrated, signInAsAnna } from './support';
+import {
+  alertBox,
+  chooseFiles,
+  expectAccessible,
+  hydrated,
+  pngImage,
+  signInAsAnna,
+} from './support';
 
 // PLAN item 2.1 on the demo platform: the course list, a new course, the program with its module and lesson dialogs,
 // the lesson editor, the course settings, publishing, the panel search and the dashboard (mockups CourseList,
@@ -732,4 +739,33 @@ test('the panel search, the dashboard and the data export include courses', asyn
   expect(exported.platform.courses).toContainEqual(
     expect.objectContaining({ id, title, slug: `wyszukiwany-${run}` }),
   );
+});
+
+test('a course gets a cover and a formatted long description in its settings (ADR 0035)', async ({
+  page,
+}) => {
+  const id = await newCourse(page, `Prezentacja ${run}`, `prezentacja-${run}`);
+  await page.goto(`/admin/courses/${id}/settings`);
+  const presentation = page.getByRole('region', { name: 'Prezentacja' });
+  const save = presentation.getByRole('button', { name: 'Zapisz opis' });
+  await hydrated(save);
+  const editor = presentation.getByRole('textbox', { name: 'Długi opis' });
+  await editor.click();
+  await presentation.getByRole('button', { name: 'Lista punktowana' }).click();
+  await page.keyboard.type('Moduł pierwszy');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisano opis kursu.' })).toBeVisible();
+  await chooseFiles(page, presentation.getByRole('button', { name: 'Wybierz okładkę' }), {
+    name: 'okladka.png',
+    mimeType: 'image/png',
+    buffer: pngImage(40, 30),
+  });
+  await expect(
+    presentation.getByRole('status').filter({ hasText: 'Dodano okładkę.' }),
+  ).toBeVisible();
+  await expectAccessible(page, 'CourseSettings · Prezentacja');
+
+  await page.reload();
+  await expect(editor.getByRole('listitem')).toHaveText('Moduł pierwszy');
+  await expect(presentation.getByRole('button', { name: 'Zmień okładkę' })).toBeVisible();
 });

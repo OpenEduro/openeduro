@@ -1,6 +1,6 @@
 # 0035 — The products panel as a workspace
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
@@ -34,7 +34,7 @@ The developer's decisions (audit and interview, 2026-12-14):
   - "Duplikuj";
   - the status changes allowed from its state;
   - "Archiwizuj", or "Usuń" when nothing has ever been bought.
-- Rows can be selected (a page, or every row of the filter). The bulk actions are: status change, archive and CSV.
+- Rows can be selected (on the page shown). The bulk actions are: status change, archive and CSV.
 - **The CSV export** covers the selected rows, or the filtered list. Its columns are name, type, status, price, currency, sales, date added and address.
 - **Filters**, kept in the address like the type tabs:
   - status, mapped per kind: course draft / published / hidden / private; product draft / active / retired;
@@ -138,3 +138,10 @@ The developer's decisions (audit and interview, 2026-12-14):
 - Courses get no promo price in this change.
 - A bundle given by hand also enrols its courses by hand; revoking the bundle later leaves those enrolments, which the course's students screen removes.
 - Manual grants can skip their email: `products.access-granted` carries `notify` (jobs queued before default to sending).
+
+## Implementation notes (2026-12-14)
+
+Where the shipped change differs from the text above:
+
+- **Selection is per page.** "Every row of the filter" was not built: the bulk bar acts on the page's selected rows. The header's "Eksport CSV" still exports the whole filter. The list shows 20 rows a page (was 5).
+- **Rich text uses tiptap's single extensions** (document, paragraph, text, hard break, headings 2–3, bold, italic, lists, link) at 3.35.1, not `@tiptap/starter-kit`: the editor allows only what the allowlist keeps.

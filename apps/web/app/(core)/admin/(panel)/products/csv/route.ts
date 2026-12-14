@@ -8,19 +8,21 @@ import {
   productListParams,
   productTypeLabel,
 } from '../../../../../../lib/product-list';
-import { catalogCsv } from '../../../../../../lib/product-list-actions';
+import { catalogCsv, onlySelected } from '../../../../../../lib/product-list-actions';
 
 /**
  * "Eksport CSV" of the products list (ADR 0035): every row the list's filters and search show (all pages), sorted as
- * it is, for owners and admins. The rows are read in one go: a platform's catalog is hundreds of items at most.
+ * it is, for owners and admins; with `only`, just the rows selected in the bulk bar. The rows are read in one go: a platform's catalog is hundreds of items at most.
  */
 export async function GET(request: Request): Promise<Response> {
   const tenantId = await managedPlatform();
   if (!tenantId) return new Response(null, { status: 403 });
-  const state = productListParams(Object.fromEntries(new URL(request.url).searchParams));
-  const rows = await withTenant(await getOrm(), tenantId, (em) =>
+  const params = new URL(request.url).searchParams;
+  const state = productListParams(Object.fromEntries(params));
+  const all = await withTenant(await getOrm(), tenantId, (em) =>
     catalogRows({ em, tenantId }, catalogFilter(state)),
   );
+  const rows = onlySelected(all, params.get('only') ?? undefined);
   const t = await getTranslations('web.products.list');
   const timeZone = platformTimeZone(await platformProfile(tenantId));
   const header = [

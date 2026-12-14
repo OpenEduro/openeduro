@@ -248,8 +248,13 @@ export function ProductList({
             )}
           >
             {t(`types.${type}`)}
+            {/* Read as "Kursy (3)"; the chip shows only a count above zero. */}
+            <span className="sr-only"> ({counts[type]})</span>
             {counts[type] > 0 ? (
-              <span className="ml-1.5 rounded-full bg-surface-muted px-1.5 py-0.5 text-xs tabular-nums">
+              <span
+                aria-hidden="true"
+                className="ml-1.5 rounded-full bg-surface-muted px-1.5 py-0.5 text-xs tabular-nums"
+              >
                 {counts[type]}
               </span>
             ) : null}
@@ -384,6 +389,7 @@ export function ProductList({
             selected={selection.of(rows)}
             archived={state.archived}
             busy={working}
+            csvHref={`${PRODUCTS_PATH}/csv?${viewQuery(state)}`}
             onAction={(action) => void changeStatus(selection.of(rows), action)}
             onClear={selection.clear}
           />
