@@ -24,6 +24,7 @@ import {
 } from '@openeduro/platform';
 import { productsModule } from '@openeduro/products';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
+import { couponUsesModule } from './coupon-uses';
 import { invoiceIssuingModule } from './invoices';
 import { platformDeletionModule } from './platform-deletion';
 import { purchaseAccessModule } from './purchases';
@@ -76,6 +77,7 @@ export const installedModules: ModuleDefinition[] = [
   couponsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
+  couponUsesModule(),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),
   invoiceIssuingModule({ events: eventBus }),
   platformDeletionModule({

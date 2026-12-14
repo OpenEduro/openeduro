@@ -1,6 +1,20 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
+export {
+  CartChangedError,
+  cartSale,
+  offerEditor,
+  saveOffers,
+  startCartCheckout,
+  type CartCheckoutInput,
+  type CartOfferLine,
+  type CartRequest,
+  type CartSale,
+  type OfferEditorInput,
+  type OfferEditorRow,
+} from './checkout';
+export { couponUsesModule } from './coupon-uses';
 export { invoiceDocuments, type InvoiceDocumentRow } from './invoice-documents';
 export { invoiceIssuingModule, platformTimeZone } from './invoices';
 export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from './lesson-images';

@@ -1,0 +1,352 @@
+import { coursePrice } from '@openeduro/courses';
+import {
+  CouponError,
+  offersFor,
+  offersOf,
+  quoteCoupon,
+  redeemCoupon,
+  setOffers,
+  type CouponBuyer,
+  type CouponErrorCode,
+  type CouponQuote,
+} from '@openeduro/coupons';
+import {
+  startCheckout,
+  type Buyer,
+  type PaymentDeps,
+  type SaleItem,
+  type StartedCheckout,
+} from '@openeduro/payments';
+import type { EventBus, TenantContext } from '@openeduro/platform';
+import { productSale } from '@openeduro/products';
+import { saleItems, type CatalogKind, type CatalogRef } from './catalog';
+
+/**
+ * The cart changed since the buyer saw it (an item is no longer for sale, or an offer lost its item): the checkout shows
+ * the cart again.
+ */
+export class CartChangedError extends Error {
+  constructor() {
+    super('The cart changed');
+    this.name = 'CartChangedError';
+  }
+}
+
+/** An offer "Dodaj do koszyka teraz" (D5) as the checkout shows it under the summary. */
+export interface CartOfferLine {
+  /** The cart's item the offer belongs to. */
+  main: CatalogRef;
+  kind: CatalogKind;
+  id: string;
+  title: string;
+  /** Its price now, shown struck through. */
+  price: number;
+  /** What it costs in this order. */
+  amount: number;
+  currency: string;
+  description: string | null;
+  /** The buyer added it ("✓ Dodano"). */
+  taken: boolean;
+}
+
+export interface CartRequest {
+  /** What the browser's cart holds (ADR 0032). */
+  refs: readonly CatalogRef[];
+  /** The offers the buyer added: kinds and ids only, the price comes from the server. */
+  offers?: readonly CatalogRef[];
+  /** The code typed in "Kod rabatowy". */
+  couponCode?: string | null;
+}
+
+/** A cart as the platform sells it now (ADR 0032, 0034). */
+export interface CartSale {
+  /** Its items, then the offers taken, each with what the coupon takes off (`discount`): what payments is given. */
+  items: SaleItem[];
+  /** What the browser kept that is no longer for sale, or offers whose item left the cart. */
+  unavailable: CatalogRef[];
+  /** At most two offers of the cart's items, taken or not. */
+  offers: CartOfferLine[];
+  coupon: { code: string; discount: number } | null;
+  /** Why the typed code gives nothing (`coupons.errors.<code>`); null without a code or when it works. */
+  couponError: CouponErrorCode | null;
+  currency: string | null;
+  /** Before the coupon. */
+  subtotal: number;
+  discount: number;
+  total: number;
+  /** The installments the cart may be paid in (every item paid for has them: the fewest); null for at once only. */
+  installments: number | null;
+}
+
+/** At most this many offers under a cart's summary (PLAN 3). */
+const CART_OFFERS_MAX = 2;
+
+const refKey = (kind: string, id: string) => `${kind}:${id}`;
+const catalogKind = (kind: string): CatalogKind => (kind === 'product' ? 'product' : 'course');
+
+/**
+ * The offers of the cart's items that can be sold now: the offered item is for sale, in the cart's currency, and the
+ * offer is below its price; each item once (the first offer of it), at most two.
+ */
+async function cartOffers(
+  context: TenantContext,
+  items: readonly SaleItem[],
+): Promise<Omit<CartOfferLine, 'taken'>[]> {
+  const currency = items[0]?.currency;
+  const offers = await offersFor(
+    context,
+    items.map((item) => ({ kind: catalogKind(item.kind), refId: item.refId })),
+  );
+  const lines: Omit<CartOfferLine, 'taken'>[] = [];
+  // One read after another: they share the transaction's connection.
+  for (const offer of offers) {
+    if (lines.length >= CART_OFFERS_MAX) break;
+    if (lines.some((line) => line.kind === offer.kind && line.id === offer.refId)) continue;
+    const [sold] = (await saleItems(context, [{ kind: offer.kind, id: offer.refId }])).items;
+    if (!sold || sold.currency !== currency || offer.currency !== currency) continue;
+    if (offer.amount >= sold.amount) continue;
+    lines.push({
+      main: { kind: offer.main.kind, id: offer.main.refId },
+      kind: offer.kind,
+      id: offer.refId,
+      title: sold.title,
+      price: sold.amount,
+      amount: offer.amount,
+      currency: sold.currency,
+      description: offer.description,
+    });
+  }
+  return lines;
+}
+
+/** The fewest installments every item paid for allows, or null when one has none (ADR 0032). */
+function allowedInstallments(items: readonly SaleItem[]): number | null {
+  const paid = items.filter((item) => item.amount - (item.discount ?? 0) > 0);
+  if (paid.length === 0 || paid.some((item) => item.installments === null)) return null;
+  return Math.min(...paid.map((item) => item.installments ?? 0));
+}
+
+/** The cart's lines as the coupon sees them: their price now. */
+const linesOf = (items: readonly SaleItem[]) =>
+  items.map(({ kind, refId, amount, currency }) => ({ kind, refId, amount, currency }));
+
+/** The cart's items and offers at today's prices, before any coupon. */
+async function pricedCart(context: TenantContext, request: CartRequest) {
+  const cart = await saleItems(context, request.refs);
+  const available = await cartOffers(context, cart.items);
+  const wanted = request.offers ?? [];
+  const taken = available.filter((offer) =>
+    wanted.some((ref) => ref.kind === offer.kind && ref.id === offer.id),
+  );
+  // An offer the cart cannot take now (its item left the cart, it ended): the buyer sees the cart again.
+  const lost = wanted.filter(
+    (ref) => !taken.some((offer) => offer.kind === ref.kind && offer.id === ref.id),
+  );
+  const takenKeys = new Set(taken.map((offer) => refKey(offer.kind, offer.id)));
+  const items: SaleItem[] = [
+    // A taken offer replaces the same item at its full price.
+    ...cart.items.filter((item) => !takenKeys.has(refKey(item.kind, item.refId))),
+  ];
+  for (const offer of taken) {
+    const [sold] = (await saleItems(context, [{ kind: offer.kind, id: offer.id }])).items;
+    if (sold) items.push({ ...sold, amount: offer.amount });
+  }
+  return {
+    items,
+    unavailable: [...cart.unavailable, ...lost.map(({ kind, id }) => ({ kind, id }))],
+    offers: available.map((offer) => ({
+      ...offer,
+      taken: takenKeys.has(refKey(offer.kind, offer.id)),
+    })),
+  };
+}
+
+/** The coupon's quote, or why it gives nothing. */
+async function couponOf(
+  context: TenantContext,
+  code: string | null | undefined,
+  items: readonly SaleItem[],
+  buyer: CouponBuyer | null | undefined,
+  now: Date,
+): Promise<{ quote: CouponQuote | null; error: CouponErrorCode | null }> {
+  if (!code?.trim() || items.length === 0) return { quote: null, error: null };
+  try {
+    return {
+      quote: await quoteCoupon(context, { code, lines: linesOf(items), buyer, now }),
+      error: null,
+    };
+  } catch (error) {
+    if (error instanceof CouponError) return { quote: null, error: error.code };
+    throw error;
+  }
+}
+
+/**
+ * The checkout's summary (mockup Checkout, ADR 0034): the cart at today's prices with the offers it can take and the
+ * coupon's discount on each item, checked against the buyer as far as they are known. Every price comes from the
+ * server; the browser only names items, offers and a code. Nothing is taken: `startCartCheckout` does.
+ */
+export async function cartSale(
+  context: TenantContext,
+  request: CartRequest & { buyer?: CouponBuyer | null; now?: Date },
+): Promise<CartSale> {
+  const now = request.now ?? new Date();
+  const priced = await pricedCart(context, request);
+  const { quote, error } = await couponOf(
+    context,
+    request.couponCode,
+    priced.items,
+    request.buyer,
+    now,
+  );
+  const items = priced.items.map((item, index) => ({
+    ...item,
+    discount: quote?.discounts[index] ?? 0,
+  }));
+  const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
+  const discount = quote?.discount ?? 0;
+  return {
+    items,
+    unavailable: priced.unavailable,
+    offers: priced.offers,
+    coupon: quote ? { code: quote.code, discount } : null,
+    couponError: error,
+    currency: items[0]?.currency ?? null,
+    subtotal,
+    discount,
+    total: subtotal - discount,
+    installments: allowedInstallments(items),
+  };
+}
+
+export interface CartCheckoutInput extends CartRequest {
+  buyer: Buyer;
+  installments: number;
+  returnUrl: string;
+  now?: Date;
+}
+
+/**
+ * "Dalej" on mockup Checkout (ADR 0030, 0032, 0034): the cart is priced again here, the coupon checked against the
+ * buyer, and payments start the order with the discounted items (a cart discounted to nothing is paid at once, D3);
+ * then the coupon's use is taken under its lock. Run it in one transaction: a refused coupon rolls the order back.
+ * Throws `CartChangedError` when the cart changed, `CouponError` when the code gives nothing, and payments' errors.
+ */
+export async function startCartCheckout(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  input: CartCheckoutInput,
+): Promise<StartedCheckout & { sale: CartSale }> {
+  const now = input.now ?? new Date();
+  const sale = await cartSale(context, { ...input, now });
+  if (sale.unavailable.length > 0) throw new CartChangedError();
+  if (sale.couponError) throw new CouponError(sale.couponError);
+  const started = await startCheckout(
+    context,
+    deps,
+    {
+      items: sale.items,
+      buyer: input.buyer,
+      installments: input.installments,
+      returnUrl: input.returnUrl,
+      couponCode: sale.coupon?.code ?? null,
+    },
+    events,
+  );
+  if (sale.coupon) {
+    const redeemed = await redeemCoupon(context, {
+      code: sale.coupon.code,
+      lines: linesOf(sale.items),
+      buyer: input.buyer,
+      orderId: started.orderId,
+      now,
+    });
+    // The coupon cannot change but for its end, which refuses it: the same cart has the same discounts.
+    if (redeemed.discounts.some((part, index) => part !== sale.items[index]?.discount)) {
+      throw new CouponError('not-applicable');
+    }
+  }
+  return { ...started, sale };
+}
+
+/** An offer as the editor of a course or product lists it ("Oferty w koszyku"). */
+export interface OfferEditorRow {
+  kind: CatalogKind;
+  id: string;
+  /** Null when the item is gone. */
+  title: string | null;
+  /** Its price now; null when it is not for sale (it is not offered then). */
+  price: number | null;
+  amount: number;
+  currency: string;
+  description: string | null;
+  forSale: boolean;
+}
+
+/** The item's title whatever its state, or null when the platform no longer has it. */
+async function titleOf(context: TenantContext, ref: CatalogRef): Promise<string | null> {
+  const sale =
+    ref.kind === 'course' ? await coursePrice(context, ref.id) : await productSale(context, ref.id);
+  return sale?.title ?? null;
+}
+
+/** The offers of a course or product for its editor, each with the offered item's title and price now. */
+export async function offerEditor(
+  context: TenantContext,
+  main: CatalogRef,
+): Promise<OfferEditorRow[]> {
+  const offers = await offersOf(context, { kind: main.kind, refId: main.id });
+  const rows: OfferEditorRow[] = [];
+  for (const offer of offers) {
+    const ref = { kind: offer.kind, id: offer.refId };
+    const [sold] = (await saleItems(context, [ref])).items;
+    rows.push({
+      kind: offer.kind,
+      id: offer.refId,
+      title: sold?.title ?? (await titleOf(context, ref)),
+      price: sold?.amount ?? null,
+      amount: offer.amount,
+      currency: offer.currency,
+      description: offer.description,
+      forSale: Boolean(sold),
+    });
+  }
+  return rows;
+}
+
+/** An offer as the editor saves it: the offered item and its price in this offer. */
+export interface OfferEditorInput {
+  kind: CatalogKind;
+  id: string;
+  amount: number;
+  description?: string | null;
+}
+
+/**
+ * Saves the offers of a course or product (D5): at most two other items of the platform, each for sale now and
+ * offered below its price, in its currency. `CouponError('invalid-offer')` otherwise.
+ */
+export async function saveOffers(
+  context: TenantContext,
+  main: CatalogRef,
+  offers: readonly OfferEditorInput[],
+): Promise<OfferEditorRow[]> {
+  if ((await titleOf(context, main).catch(() => null)) === null) {
+    throw new CouponError('invalid-offer');
+  }
+  const priced = [];
+  for (const offer of offers) {
+    const [sold] = (await saleItems(context, [{ kind: offer.kind, id: offer.id }])).items;
+    if (!sold || !(offer.amount < sold.amount)) throw new CouponError('invalid-offer');
+    priced.push({
+      kind: offer.kind,
+      refId: offer.id,
+      amount: offer.amount,
+      currency: sold.currency,
+      description: offer.description ?? null,
+    });
+  }
+  await setOffers(context, { kind: main.kind, refId: main.id }, priced);
+  return offerEditor(context, main);
+}
