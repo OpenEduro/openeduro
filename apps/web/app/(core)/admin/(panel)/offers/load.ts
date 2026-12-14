@@ -1,35 +1,69 @@
-import {
-  CATALOG_LIST_PAGE_SIZE_MAX,
-  catalogList,
-  offerEditor,
-  type CatalogKind,
-  type CatalogListRow,
-} from '@openeduro/app';
-import type { TenantContext } from '@openeduro/platform';
+import { offerEditor, type CatalogKind } from '@openeduro/app';
+import { listCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
+import type { TenantContext } from '@openeduro/platform';
+import { listProducts } from '@openeduro/products';
 import { getOrm } from '../../../../../lib/db';
 import type { OfferCandidate } from '../../../../../lib/offer-forms';
 import type { OfferEditorData } from './offers-editor';
 
-/** At most this many pages of the catalog are read: 2 000 courses and products. */
-const PAGES_MAX = 20;
+/** Rows read from a module at once (its largest page), and the most pages read: 2 000 courses and 2 000 products. */
+const READ_PAGE_SIZE = 100;
+const READ_PAGES_MAX = 20;
 
-/** The platform's courses and products by title, for the pickers of coupons and offers. */
-export async function catalogRows(context: TenantContext): Promise<CatalogListRow[]> {
-  const rows: CatalogListRow[] = [];
-  // One read after another: they share the transaction's connection.
-  for (let page = 1; page <= PAGES_MAX; page += 1) {
-    const found = await catalogList(context, {
-      type: 'all',
-      sort: 'name',
-      dir: 'asc',
-      page,
-      pageSize: CATALOG_LIST_PAGE_SIZE_MAX,
-    });
-    rows.push(...found.rows);
-    if (found.page < page || rows.length >= found.total) break;
+/** A course or product of the platform, for the pickers of coupons and offers. */
+export interface CatalogItem {
+  kind: CatalogKind;
+  id: string;
+  title: string;
+  /** Published and not private (a course), or active (a product): what may be sold. */
+  live: boolean;
+  price: { amount: number; currency: string } | null;
+}
+
+/** Every page of a module's list, up to the bound. One read after another: they share the transaction's connection. */
+async function readAll<T>(
+  read: (page: number) => Promise<{ items: T[]; total: number }>,
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= READ_PAGES_MAX; page += 1) {
+    const found = await read(page);
+    items.push(...found.items);
+    if (found.items.length < READ_PAGE_SIZE || items.length >= found.total) break;
   }
-  return rows;
+  return items;
+}
+
+/**
+ * The platform's courses and products by title, each module's list read once through its public function (the
+ * panel's catalog list reads everything for each of its pages, and counts sales, which pickers do not need).
+ */
+export async function catalogItems(context: TenantContext): Promise<CatalogItem[]> {
+  const courses = await readAll(async (page) => {
+    const found = await listCourses(context, { page, pageSize: READ_PAGE_SIZE });
+    return { items: found.courses, total: found.total };
+  });
+  const products = await readAll(async (page) => {
+    const found = await listProducts(context, { page, pageSize: READ_PAGE_SIZE });
+    return { items: found.products, total: found.total };
+  });
+  const items: CatalogItem[] = [
+    ...courses.map((course) => ({
+      kind: 'course' as const,
+      id: course.id,
+      title: course.title,
+      live: course.status === 'published' && course.visibility !== 'private',
+      price: course.price,
+    })),
+    ...products.map((product) => ({
+      kind: 'product' as const,
+      id: product.id,
+      title: product.title,
+      live: product.status === 'active',
+      price: product.price,
+    })),
+  ];
+  return items.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
 }
 
 /**
@@ -44,21 +78,20 @@ export async function loadOffers(
   return withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const saved = await offerEditor(context, main);
-    const rows = await catalogRows(context);
-    const own = rows.find((row) => row.kind === main.kind && row.id === main.id);
+    const items = await catalogItems(context);
+    const own = items.find((item) => item.kind === main.kind && item.id === main.id);
     const currency = own?.price?.currency ?? null;
-    const candidates: OfferCandidate[] = rows.flatMap((row) => {
-      const live = row.kind === 'course' ? row.status === 'published' : row.status === 'active';
-      if (!live || !row.price || row.price.amount <= 0) return [];
-      if (row.kind === main.kind && row.id === main.id) return [];
-      if (currency && row.price.currency !== currency) return [];
+    const candidates: OfferCandidate[] = items.flatMap((item) => {
+      if (!item.live || !item.price || item.price.amount <= 0) return [];
+      if (item.kind === main.kind && item.id === main.id) return [];
+      if (currency && item.price.currency !== currency) return [];
       return [
         {
-          kind: row.kind,
-          id: row.id,
-          title: row.title,
-          price: row.price.amount,
-          currency: row.price.currency,
+          kind: item.kind,
+          id: item.id,
+          title: item.title,
+          price: item.price.amount,
+          currency: item.price.currency,
         },
       ];
     });

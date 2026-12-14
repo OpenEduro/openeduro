@@ -15,7 +15,7 @@ import {
 } from '../../../../../lib/coupon-forms';
 import { getOrm } from '../../../../../lib/db';
 import { platformTimeZone, requirePlatform } from '../../../../../lib/platform';
-import { catalogRows } from '../offers/load';
+import { catalogItems } from '../offers/load';
 import { CouponList, type CouponItemOption, type CouponRow } from './coupon-list';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,8 +38,8 @@ async function listPage(context: TenantContext, state: CouponListState) {
 
 /** The platform's courses and products a coupon may name, by title. */
 async function itemOptions(context: TenantContext): Promise<CouponItemOption[]> {
-  const rows = await catalogRows(context);
-  return rows.map((row) => ({ kind: row.kind, refId: row.id, title: row.title }));
+  const items = await catalogItems(context);
+  return items.map((item) => ({ kind: item.kind, refId: item.id, title: item.title }));
 }
 
 /**

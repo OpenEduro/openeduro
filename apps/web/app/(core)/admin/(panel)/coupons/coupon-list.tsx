@@ -81,19 +81,32 @@ export function CouponList({
   const [input, setInput] = useState(state.query);
   const [pending, startTransition] = useTransition();
   const sent = useRef(state.query);
+  // The list last asked for: a tab, a search or a page asked before the address answered builds on it, never on the
+  // older state the server rendered (a search typed right after a tab would bring the previous tab back).
+  const [requested, setRequested] = useState(state);
+  const wanted = useRef(state);
   const listRef = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // Once the address has answered (or back and forward changed it), the list asked for is the one shown.
+  useEffect(() => {
+    if (pending) return;
+    wanted.current = state;
+    setRequested(state);
+  }, [state, pending]);
+
   // Back and forward change the address, not the field: follow them, but never undo what is being typed.
   useEffect(() => {
-    if (state.query === sent.current) return;
+    if (pending || state.query === sent.current) return;
     sent.current = state.query;
     setInput(state.query);
-  }, [state.query]);
+  }, [state.query, pending]);
 
   const show = useCallback(
     (next: CouponListState) => {
       sent.current = next.query;
+      wanted.current = next;
+      setRequested(next);
       startTransition(() => {
         router.replace(couponListHref(next), { scroll: false });
       });
@@ -104,13 +117,16 @@ export function CouponList({
   useEffect(() => {
     const term = searchTerm(input);
     if (term === sent.current) return;
-    const timer = setTimeout(() => show({ ...state, query: term, page: 1 }), SEARCH_DELAY_MS);
+    const timer = setTimeout(
+      () => show({ ...wanted.current, query: term, page: 1 }),
+      SEARCH_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [input, show, state]);
+  }, [input, show]);
 
   function clearSearch() {
     setInput('');
-    show({ ...state, query: '', page: 1 });
+    show({ ...wanted.current, query: '', page: 1 });
     listRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
   }
 
@@ -143,12 +159,12 @@ export function CouponList({
             <button
               key={tab}
               type="button"
-              aria-pressed={state.status === tab}
+              aria-pressed={requested.status === tab}
               onClick={() => show({ status: tab, query: searchTerm(input), page: 1 })}
               className={cn(
                 '-mb-px border-b-2 px-4 py-2 text-sm font-medium',
                 focusRing,
-                state.status === tab
+                requested.status === tab
                   ? 'border-primary text-primary'
                   : 'border-transparent text-text-secondary hover:text-text-primary',
               )}
@@ -176,7 +192,7 @@ export function CouponList({
           onQueryChange={setInput}
           page={state.page}
           pageCount={pageCount(total, COUPON_LIST_PAGE_SIZE)}
-          onPageChange={(page) => show({ ...state, query: searchTerm(input), page })}
+          onPageChange={(page) => show({ ...wanted.current, query: searchTerm(input), page })}
           items={rows}
           getKey={(row) => row.id}
           renderItem={(row) => <Row row={row} items={items} fallbackFocus={heading} />}
