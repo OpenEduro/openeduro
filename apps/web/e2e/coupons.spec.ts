@@ -343,7 +343,8 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
   browser,
   baseURL,
 }) => {
-  // Only for the VIP's email: anyone else is refused at the start, at the field.
+  // Only for the VIP's email: anyone else is refused at the start, at the field, with the neutral refusal that never
+  // tells whether an email is on the list or used the code.
   const stranger = await buyerWith(browser, baseURL, main.slug);
   await applyCode(stranger, code.emails);
   await expect(stranger.getByText(`Kod ${code.emails} dodany`)).toBeVisible();
@@ -351,7 +352,7 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
   await stranger.getByRole('button', { name: 'Dalej' }).click();
   const field = stranger.getByRole('textbox', { name: 'Kod rabatowy' });
   await expect(field).toHaveAccessibleDescription(
-    'Ten kod nie jest dostępny dla tego adresu e-mail.',
+    'Ten kod nie może być użyty przy tym zamówieniu.',
   );
   await expect(field).toBeFocused();
   await expect(summary(stranger)).toContainText(/Do zapłaty\s*497,00\szł/);
@@ -368,7 +369,7 @@ test('"Dalej" refuses a coupon not for this email, used by this person, or used 
   await fillDetails(second, person);
   await second.getByRole('button', { name: 'Dalej' }).click();
   await expect(second.getByRole('textbox', { name: 'Kod rabatowy' })).toHaveAccessibleDescription(
-    'Ten kod został już przez Ciebie wykorzystany.',
+    'Ten kod nie może być użyty przy tym zamówieniu.',
   );
 
   // One use in all: taken by the first order, refused to the next buyer already at the summary.

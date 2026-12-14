@@ -3,6 +3,7 @@ import {
   checkoutErrors,
   checkoutNotice,
   couponRefusal,
+  couponRefusalOf,
   paidThankYouPath,
   thankYouUrl,
   type CheckoutValues,
@@ -64,8 +65,16 @@ describe('couponRefusal (ADR 0034)', () => {
   const coupon = (code: string) => Object.assign(new Error(code), { name: 'CouponError', code });
 
   it('names the coupons module’s refusal, for the coupon field', () => {
-    expect(couponRefusal(coupon('used-by-you'))).toBe('used-by-you');
-    expect(couponRefusal(coupon('not-for-you'))).toBe('not-for-you');
+    expect(couponRefusal(coupon('used-up'))).toBe('used-up');
+    expect(couponRefusal(coupon('below-minimum'))).toBe('below-minimum');
+  });
+
+  it('never tells whether an email is on a list or used the code: one neutral refusal', () => {
+    expect(couponRefusal(coupon('used-by-you'))).toBe('notUsable');
+    expect(couponRefusal(coupon('not-for-you'))).toBe('notUsable');
+    expect(couponRefusalOf('not-for-you')).toBe('notUsable');
+    expect(couponRefusalOf('not-found')).toBe('not-found');
+    expect(couponRefusalOf(null)).toBeNull();
   });
 
   it('is null for anything else, and for codes the module does not have', () => {
