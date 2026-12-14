@@ -42,7 +42,7 @@ import {
   checkoutErrors,
   checkoutNotice,
   couponRefusal,
-  COUPON_REFUSALS,
+  couponRefusalOf,
   paidThankYouPath,
   thankYouUrl,
   type CheckoutErrors,
@@ -171,8 +171,6 @@ async function client(): Promise<string> {
 const cartKind = (kind: string): CartRef['kind'] => (kind === 'product' ? 'product' : 'course');
 const sameRef = (a: { kind: string; id: string }, b: { kind: string; id: string }) =>
   a.kind === b.kind && a.id === b.id;
-const knownRefusal = (code: string | null): CouponRefusal | null =>
-  COUPON_REFUSALS.find((known) => known === code) ?? null;
 
 /** The sale as the browser shows it: ids, titles and amounts only. */
 function quoteOf(sale: CartSale): CartQuote {
@@ -199,7 +197,7 @@ function quoteOf(sale: CartSale): CartQuote {
       taken: offer.taken,
     })),
     coupon: sale.coupon,
-    couponError: knownRefusal(sale.couponError),
+    couponError: couponRefusalOf(sale.couponError),
     subtotal: sale.subtotal,
     discount: sale.discount,
     total: sale.total,
@@ -284,7 +282,7 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
     const sale = await withTenant(orm, tenantId, (em) => cartSale({ em, tenantId }, cartRequest));
     if (sale.unavailable.length > 0) return { ok: false, notice: 'changed' };
     if (sale.items.length === 0 || sale.subtotal === 0) return { ok: false, notice: 'notForSale' };
-    const refused = knownRefusal(sale.couponError);
+    const refused = couponRefusalOf(sale.couponError);
     if (refused) return { ok: false, coupon: refused };
     const allowed = sale.installments;
     const fields = checkoutErrors(input.data, { installments: allowed });

@@ -2605,7 +2605,8 @@
       "applied": "Kod {code} dodany",
       "remove": "Usuń",
       "removeCode": "Usuń kod {code}",
-      "tooMany": "Za dużo prób wpisania kodu. Spróbuj ponownie za godzinę."
+      "tooMany": "Za dużo prób wpisania kodu. Spróbuj ponownie za godzinę.",
+      "notUsable": "Ten kod nie może być użyty przy tym zamówieniu."
     },
     "offers": {
       "title": "Dodaj do koszyka teraz",

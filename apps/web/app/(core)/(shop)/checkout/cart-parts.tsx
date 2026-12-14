@@ -39,8 +39,8 @@ export function CouponField({
     (removeButton.current ?? inputRef.current)?.focus();
   }, [focusRequest, inputRef]);
   const message = error
-    ? error.code === 'tooMany'
-      ? t('tooMany')
+    ? error.code === 'tooMany' || error.code === 'notUsable'
+      ? t(error.code)
       : tCoupons(`errors.${error.code}`, { code: error.typed })
     : undefined;
 

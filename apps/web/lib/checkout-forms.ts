@@ -64,22 +64,30 @@ export function checkoutNotice(error: unknown): CheckoutNotice {
   return 'unexpected';
 }
 
-/** The coupons module's refusals (`coupons.errors.<code>`) a buyer may see at the coupon field. */
+/** The coupons module's refusals (`coupons.errors.<code>`) a buyer may see at the coupon field as they are. */
 export const COUPON_REFUSALS = [
   'not-found',
   'not-active',
   'used-up',
-  'used-by-you',
-  'not-for-you',
   'not-applicable',
   'below-minimum',
 ] as const;
-export type CouponRefusal = (typeof COUPON_REFUSALS)[number];
+/**
+ * A refusal at the coupon field: the module's own, or `notUsable` (`web.checkout.coupon.notUsable`) for a code that is
+ * not for this email or was used by this person: one neutral text, so the checkout never tells whether an email is
+ * on a coupon's list or has used it.
+ */
+export type CouponRefusal = (typeof COUPON_REFUSALS)[number] | 'notUsable';
+
+/** The refusal shown for a coupons module's code, or null for codes the buyer is not shown. */
+export function couponRefusalOf(code: unknown): CouponRefusal | null {
+  if (code === 'not-for-you' || code === 'used-by-you') return 'notUsable';
+  return COUPON_REFUSALS.find((known) => known === code) ?? null;
+}
 
 /** The code of a coupon refused at the checkout's start, or null for anything else (ADR 0034). */
 export function couponRefusal(error: unknown): CouponRefusal | null {
-  const code = errorNamed(error, 'CouponError')?.code;
-  return COUPON_REFUSALS.find((known) => known === code) ?? null;
+  return couponRefusalOf(errorNamed(error, 'CouponError')?.code);
 }
 
 /** The ThankYou page of an order paid at once without Stripe (a cart discounted to nothing, ADR 0034 D3). */

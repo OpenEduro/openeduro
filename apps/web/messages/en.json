@@ -2605,7 +2605,8 @@
       "applied": "Code {code} applied",
       "remove": "Remove",
       "removeCode": "Remove code {code}",
-      "tooMany": "Too many codes tried. Try again in an hour."
+      "tooMany": "Too many codes tried. Try again in an hour.",
+      "notUsable": "This code cannot be used with this order."
     },
     "offers": {
       "title": "Add to your cart now",
