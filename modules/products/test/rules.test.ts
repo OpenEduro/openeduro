@@ -223,6 +223,11 @@ describe('promo price and long description (ADR 0035)', () => {
     expect(effectivePrice(price, null, start)).toEqual(price);
   });
 
+  it('never sells above the regular price, whatever wrote the promo', () => {
+    const price = { amount: 3900, compareAt: null };
+    expect(effectivePrice(price, promo, start)).toEqual(price);
+  });
+
   it('sells nothing archived', () => {
     const state = {
       status: 'active',

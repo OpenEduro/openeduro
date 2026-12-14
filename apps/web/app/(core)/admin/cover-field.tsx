@@ -40,6 +40,8 @@ export function CoverField({
   const [progress, setProgress] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  // "Usuń" clicked again before the first answer removes once.
+  const removing = useRef(false);
 
   async function pick(file: File) {
     const local = fileProblem('image', file);
@@ -59,6 +61,7 @@ export function CoverField({
     setProgress(null);
     if (result?.ok) {
       setFileId(result.value.fileId);
+      setProblem(null);
       setStatus(t('uploaded'));
       return;
     }
@@ -66,9 +69,13 @@ export function CoverField({
   }
 
   async function remove() {
+    if (removing.current) return;
+    removing.current = true;
     const result = await removeCoverAction(item).catch(() => null);
+    removing.current = false;
     if (result?.ok) {
       setFileId(null);
+      setProblem(null);
       setStatus(t('removed'));
       return;
     }

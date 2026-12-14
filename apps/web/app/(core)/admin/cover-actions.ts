@@ -9,11 +9,12 @@ import {
   startUpload,
   type UploadTarget,
 } from '@openeduro/files';
-import type { TenantContext } from '@openeduro/platform';
+import { secretBoxFromEnv, type TenantContext } from '@openeduro/platform';
 import { setProductCover } from '@openeduro/products';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getBus } from '../../../lib/bus';
+import { coverTicket, coverUpload } from '../../../lib/cover-ticket';
 import { getOrm } from '../../../lib/db';
 import { getStorage, usage } from '../../../lib/media';
 import { mediaNotice, type MediaResult } from '../../../lib/media-forms';
@@ -24,8 +25,7 @@ import { managedPlatform } from '../../../lib/platform';
 
 const UNEXPECTED: MediaResult<never> = { ok: false, notice: 'unexpected' };
 const PICKED = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
-const ID = z.uuid();
-const ITEM = z.object({ kind: z.enum(['course', 'product']), id: ID });
+const ITEM = z.object({ kind: z.enum(['course', 'product']), id: z.uuid() });
 
 async function inCovers<T>(
   tenantId: string,
@@ -57,7 +57,10 @@ async function setCover(
   else await setCourseCover(context, events, item.id, fileId);
 }
 
-/** "Wybierz okładkę": the signed request the browser sends the image with. */
+/**
+ * "Wybierz okładkę": the signed request the browser sends the image with. Its `fileId` is a ticket (`coverTicket`):
+ * only it completes or aborts this upload.
+ */
 export async function startCoverAction(
   picked: unknown,
 ): Promise<MediaResult<{ fileId: string; target: UploadTarget }>> {
@@ -70,37 +73,40 @@ export async function startCoverAction(
       ...input.data,
     });
     if (plan.method !== 'single') return UNEXPECTED;
-    return { ok: true, value: { fileId: plan.fileId, target: plan.target } };
+    const ticket = coverTicket(secretBoxFromEnv(), tenantId, plan.fileId);
+    return { ok: true, value: { fileId: ticket, target: plan.target } };
   });
 }
 
 /** The image arrived: once the files module accepts it, it becomes the item's cover. */
 export async function completeCoverAction(
   item: unknown,
-  fileId: unknown,
+  ticket: unknown,
 ): Promise<MediaResult<{ fileId: string }>> {
   const tenantId = await managedPlatform();
   const ref = ITEM.safeParse(item);
-  const file = ID.safeParse(fileId);
-  if (!tenantId || !ref.success || !file.success) return UNEXPECTED;
+  const fileId = tenantId ? coverUpload(secretBoxFromEnv(), tenantId, ticket) : null;
+  if (!tenantId || !ref.success || !fileId) return UNEXPECTED;
   // One transaction: an image that cannot become the cover (the item is gone) is not left ready and unowned.
   return inCovers(tenantId, async (context) => {
     // Only an image's upload is completed here, never another file of the platform.
-    if ((await getFile(context, file.data))?.purpose !== 'image') return UNEXPECTED;
-    const result = await completeUpload(context, getStorage(), file.data);
+    if ((await getFile(context, fileId))?.purpose !== 'image') return UNEXPECTED;
+    const result = await completeUpload(context, getStorage(), fileId);
     if (!result.ok) return { ok: false, notice: 'invalidFile' };
-    await setCover(context, ref.data, file.data);
-    return { ok: true, value: { fileId: file.data } };
+    await setCover(context, ref.data, fileId);
+    return { ok: true, value: { fileId } };
   });
 }
 
 /** A cancelled or failed transfer: storage keeps nothing of it. */
-export async function abortCoverAction(fileId: unknown): Promise<MediaResult> {
+export async function abortCoverAction(ticket: unknown): Promise<MediaResult> {
   const tenantId = await managedPlatform();
-  const file = ID.safeParse(fileId);
-  if (!tenantId || !file.success) return UNEXPECTED;
+  // Only a cover's own upload: never another pending file of the platform (a lesson file, a page image).
+  const fileId = tenantId ? coverUpload(secretBoxFromEnv(), tenantId, ticket) : null;
+  if (!tenantId || !fileId) return UNEXPECTED;
   return inCovers(tenantId, async (context) => {
-    await abortUpload(context, getStorage(), file.data);
+    if ((await getFile(context, fileId))?.purpose !== 'image') return UNEXPECTED;
+    await abortUpload(context, getStorage(), fileId);
     return { ok: true, value: null };
   });
 }

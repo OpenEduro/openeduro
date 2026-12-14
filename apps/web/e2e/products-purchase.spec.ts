@@ -283,7 +283,7 @@ test('a running promo is the price at checkout, and a coupon applies to it', asy
   await buyer.getByRole('button', { name: 'Zastosuj' }).click();
   await expect(summary.getByText(`Kod ${code} dodany`)).toBeVisible();
   await expect(summary).toContainText(/Do zapłaty\s*54,00\szł/);
-  const person = newStudent(run, 'Promo Kupująca');
+  const person = newStudent(run, 'promo');
   await payDetails(buyer, person.email, person.name);
   await expect(buyer.getByRole('button', { name: /^Zapłać 54,00\szł$/ })).toBeVisible();
 });

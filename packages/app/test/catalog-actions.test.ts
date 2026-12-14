@@ -33,7 +33,7 @@ import {
 import { withDatabase, testAppUrl } from '@openeduro/testing';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   changeCatalogStatus,
   deleteCatalogItem,
@@ -282,6 +282,23 @@ describe('status changes (ADR 0035)', () => {
 });
 
 describe('buyers (mockup ProductBuyers, ADR 0035)', () => {
+  it('makes no account when the product is gone', async () => {
+    const tenant = await platform();
+    const ensure = vi.spyOn(auth, 'ensureStudent');
+    try {
+      await expect(
+        grantProductByHand({ auth, orm: db.orm, events: bus }, tenant, {
+          productId: '00000000-0000-4000-8000-000000000000',
+          email: 'nikt@example.com',
+          notify: false,
+        }),
+      ).rejects.toMatchObject({ code: 'not-found' });
+      expect(ensure).not.toHaveBeenCalled();
+    } finally {
+      ensure.mockRestore();
+    }
+  });
+
   it('grants a bundle by hand: its products and its courses open, and the list names the person', async () => {
     const tenant = await platform();
     const services = { auth, orm: db.orm, events: bus };

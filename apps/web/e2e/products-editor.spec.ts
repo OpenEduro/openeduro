@@ -251,8 +251,11 @@ test('a promo lowers the price for a time inside the sale window', async ({ page
   await page.getByLabel('Promocja od').fill('2020-01-01T00:00');
   await page.getByLabel('Promocja do').fill('2099-12-31T23:00');
   // Running now: the preview shows the promo with the regular price struck through.
-  await expect(section(page, 'Cena')).toContainText('−40%');
-  await expect(section(page, 'Cena').getByText('Promocja', { exact: true })).toBeVisible();
+  const preview = section(page, 'Cena').getByRole('group', {
+    name: 'Tak zobaczy to kupujący teraz',
+  });
+  await expect(preview).toContainText('−40%');
+  await expect(preview.getByText('Promocja', { exact: true })).toBeVisible();
   await page.getByLabel('Sprzedaż do').fill('2098-01-01T00:00');
   await saveButton(page).click();
   await expect(page.getByText('Promocja musi mieścić się w oknie sprzedaży.')).toBeVisible();
@@ -288,6 +291,30 @@ test('the long description keeps its formatting and the cover shows in the list'
   await page.reload();
   await hydrated(saveButton(page));
   await expect(editor.getByRole('heading', { name: 'Co dostajesz' })).toBeVisible();
+  await expect(editor.locator('strong')).toHaveText('30 ćwiczeń');
+
+  // A link: Enter in its dialog applies it and saves nothing; the arrows move the caret in the address field.
+  await editor.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' tutaj');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Dodaj link' });
+  const address = dialog.getByRole('textbox', { name: 'Adres' });
+  await address.fill('example.com/kur');
+  await address.press('ArrowLeft');
+  await address.press('ArrowLeft');
+  await address.press('ArrowLeft');
+  await expect(address).toBeFocused();
+  await address.press('End');
+  await address.pressSequentially('sy');
+  await address.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com/kursy');
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toHaveCount(0);
+  // "Anuluj" takes the editor back to what was saved, link and all.
+  await page.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(editor.locator('a')).toHaveCount(0);
   await expect(editor.locator('strong')).toHaveText('30 ćwiczeń');
 
   // The cover saves at once and shows in the list.

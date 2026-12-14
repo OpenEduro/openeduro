@@ -28,6 +28,8 @@ import {
   type GrantError,
 } from '../../../../../../../lib/product-buyers';
 import { PRODUCTS_PATH } from '../../../../../../../lib/product-list';
+import { useLastPresent } from '../../../../../../../lib/use-last-present';
+import { useNow } from '../../../../../../../lib/use-now';
 import { grantAccessAction, resendAccessAction, revokeAccessAction } from './actions';
 
 const SOURCE_BADGES: Record<AccessSource, NonNullable<BadgeProps['variant']>> = {
@@ -41,10 +43,16 @@ export function BuyersScreen({
   productId,
   buyers,
   timeZone,
+  now: serverNow,
+  bundle,
 }: {
   productId: string;
+  /** A bundle's courses stay with a person whose bundle access is revoked: the dialog says so. */
+  bundle: boolean;
   buyers: readonly BuyerView[];
   timeZone: string;
+  /** The server's render time (ISO): "ended" badges judge by it, so the first render matches the server's. */
+  now: string;
 }) {
   const t = useTranslations('web.buyers');
   const format = useFormatter();
@@ -55,8 +63,10 @@ export function BuyersScreen({
   const [granting, setGranting] = useState(false);
   const [revoking, setRevoking] = useState<BuyerView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The dialog keeps the buyer's email while it closes.
+  const revoked = useLastPresent(revoking);
   const shown = matchingBuyers(buyers, query);
-  const now = Date.now();
+  const now = useNow(serverNow);
 
   async function resend(buyer: BuyerView) {
     const result = await resendAccessAction(productId, buyer.userId).catch(() => null);
@@ -215,8 +225,8 @@ export function BuyersScreen({
         onOpenChange={(open) => {
           if (!open) setRevoking(null);
         }}
-        title={t('revokeTitle', { email: revoking?.email ?? '' })}
-        description={t('revokeDescription')}
+        title={t('revokeTitle', { email: revoked?.email ?? '' })}
+        description={t(bundle ? 'revokeDescriptionBundle' : 'revokeDescription')}
         confirmLabel={t('revoke')}
         cancelLabel={t('cancel')}
         closeLabel={t('close')}

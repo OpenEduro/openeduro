@@ -52,7 +52,8 @@ export function grantErrors(values: { email: string }): { email?: GrantError } {
   return isStudentEmail(email) ? {} : { email: 'email' };
 }
 
-export type BuyerNotice = 'notRevocable' | 'notFound' | 'hasAccess' | 'tooMany' | 'unexpected';
+export type BuyerNotice =
+  'notRevocable' | 'notFound' | 'hasAccess' | 'tooMany' | 'tooManyGrants' | 'unexpected';
 
 const NOTICES: Readonly<Record<string, BuyerNotice>> = {
   'not-revocable': 'notRevocable',

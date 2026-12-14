@@ -7,6 +7,7 @@ import {
   copyTitle,
   listFailure,
   onlySelected,
+  settle,
   type CatalogCsvLabels,
 } from './product-list-actions';
 
@@ -36,6 +37,14 @@ describe('listFailure', () => {
     expect(listFailure(new ProductError('too-many-views'))).toEqual({
       kind: 'notice',
       notice: 'tooManyViews',
+    });
+    expect(listFailure(new ProductError('in-bundle'))).toEqual({
+      kind: 'notice',
+      notice: 'inBundle',
+    });
+    expect(listFailure(new CourseError('slug-taken'))).toEqual({
+      kind: 'notice',
+      notice: 'slugTaken',
     });
     expect(listFailure(new UsageLimitReached({ kind: 'product', amount: 1 }, 25, 25))).toEqual({
       kind: 'limit',
@@ -136,5 +145,21 @@ describe('onlySelected', () => {
 
   it('keeps nothing for keys that match no row', () => {
     expect(onlySelected(rows, 'product:zzz,nonsense')).toEqual([]);
+  });
+});
+
+describe('settle', () => {
+  it('passes an answer through', async () => {
+    await expect(settle(Promise.resolve({ ok: true as const, value: 3 }))).resolves.toEqual({
+      ok: true,
+      value: 3,
+    });
+  });
+
+  it('turns a failed call (network, an expired action) into the generic notice', async () => {
+    await expect(settle(Promise.reject(new Error('Failed to fetch')))).resolves.toEqual({
+      ok: false,
+      failure: { kind: 'notice', notice: 'unexpected' },
+    });
   });
 });

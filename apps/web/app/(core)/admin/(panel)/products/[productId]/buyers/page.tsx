@@ -1,6 +1,9 @@
 import { Breadcrumbs } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { getAuth } from '../../../../../../../lib/auth';
 import { platformTimeZone } from '../../../../../../../lib/platform';
 import { PRODUCTS_PATH } from '../../../../../../../lib/product-list';
 import { loadProduct } from '../product';
@@ -21,6 +24,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function ProductBuyersPage({ params }: { params: Params }) {
   const { tenantId, profile, product } = await loadProduct((await params).productId);
+  // Buyers' names, emails and payments: for the platform's owners and admins only, like its export.
+  if (!(await getAuth().canManageOrganization(await headers()))) notFound();
   const t = await getTranslations('web.buyers');
   const tEditor = await getTranslations('web.products.editor');
   return (
@@ -43,6 +48,8 @@ export default async function ProductBuyersPage({ params }: { params: Params }) 
         productId={product.id}
         buyers={await loadBuyers(tenantId, product.id)}
         timeZone={platformTimeZone(profile)}
+        now={new Date().toISOString()}
+        bundle={product.kind === 'bundle'}
       />
     </div>
   );

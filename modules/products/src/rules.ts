@@ -98,14 +98,15 @@ export function isPromoActive(promo: PromoState | null, now: Date): boolean {
 
 /**
  * The price a product sells at `now`: its promo while that applies, with the regular price struck through unless a
- * higher "compare at" price is set; otherwise the price as it is.
+ * higher "compare at" price is set; otherwise the price as it is. A promo never raises the price.
  */
 export function effectivePrice<Price extends { amount: number; compareAt: number | null }>(
   price: Price,
   promo: PromoState | null,
   now: Date,
 ): Price {
-  if (!promo || !isPromoActive(promo, now)) return price;
+  // A promo is lower than the price (`checkPromo` on save); one that is not, written by any other path, is ignored.
+  if (!promo || !isPromoActive(promo, now) || promo.amount >= price.amount) return price;
   return {
     ...price,
     amount: promo.amount,

@@ -29,6 +29,11 @@ const ID = z.uuid();
 const GRANT = z.object({ email: z.string().max(320), notify: z.boolean() });
 /** Emails sent again for one buyer per hour: enough to help, too few to spam them. */
 const RESENDS_PER_HOUR = 3;
+/**
+ * Grants by hand per platform per hour: each may make an account and send an email, so a taken-over admin account
+ * cannot mass-mail. Like every `takeClaim` limit it is counted per web process.
+ */
+const GRANTS_PER_HOUR = 50;
 
 function failed(error: unknown, action: string): BuyerActionResult {
   const notice = buyerFailure(error);
@@ -51,6 +56,9 @@ export async function grantAccessAction(
   if (!tenantId || !id.success || !input.success) return UNEXPECTED;
   const field = grantErrors(input.data).email;
   if (field) return { ok: false, field };
+  if (!takeClaim(`grant:${tenantId}`, Date.now(), GRANTS_PER_HOUR)) {
+    return { ok: false, notice: 'tooManyGrants' };
+  }
   try {
     await grantProductByHand(
       { auth: getAuth(), orm: await getOrm(), events: await getBus() },
@@ -75,7 +83,7 @@ export async function revokeAccessAction(
 ): Promise<BuyerActionResult> {
   const tenantId = await managedPlatform();
   const id = ID.safeParse(productId);
-  const user = z.string().min(1).max(100).safeParse(userId);
+  const user = ID.safeParse(userId);
   if (!tenantId || !id.success || !user.success) return UNEXPECTED;
   try {
     await withTenant(await getOrm(), tenantId, (em) =>
@@ -95,7 +103,7 @@ export async function resendAccessAction(
 ): Promise<BuyerActionResult> {
   const tenantId = await managedPlatform();
   const id = ID.safeParse(productId);
-  const user = z.string().min(1).max(100).safeParse(userId);
+  const user = ID.safeParse(userId);
   if (!tenantId || !id.success || !user.success) return UNEXPECTED;
   if (!takeClaim(`resend:${tenantId}:${id.data}:${user.data}`, Date.now(), RESENDS_PER_HOUR)) {
     return { ok: false, notice: 'tooMany' };

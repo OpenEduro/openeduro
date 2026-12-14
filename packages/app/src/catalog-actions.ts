@@ -13,7 +13,7 @@ import {
   unpublishCourse,
 } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import { EnrolmentError, courseStudents, enrolStudent } from '@openeduro/enrolments';
+import { EnrolmentError, courseStudents, enrolStudent, lockCourse } from '@openeduro/enrolments';
 import { hasOrdersFor, itemPayments, type ItemPayment } from '@openeduro/payments';
 import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
 import {
@@ -25,6 +25,7 @@ import {
   freeProductSlug,
   getProduct,
   grantProductAccess,
+  lockBundles,
   productBuyers,
   restoreProduct,
   setProductStatus,
@@ -79,6 +80,10 @@ export async function deleteCatalogItem(
   ref: CatalogItemRef,
   now: Date = new Date(),
 ): Promise<DeleteRefusal | null> {
+  // From the checks to the delete, no bundle takes the item and no one enrols in the course: those writers wait for
+  // these locks and then find the item gone. Prerequisites wait in `deleteCourse`.
+  await lockBundles(context);
+  if (ref.kind === 'course') await lockCourse(context, ref.id);
   if (await hasBuyers(context, ref)) return { reason: 'has-buyers' };
   const bundles = await bundleTitles(context, ref);
   const { coupons, offers } = await itemReferences(context, { kind: ref.kind, refId: ref.id }, now);
@@ -87,13 +92,23 @@ export async function deleteCatalogItem(
   }
   try {
     if (ref.kind === 'course') await deleteCourse(context, events, ref.id);
-    else await deleteProduct(context, events, ref.id);
+    else await deleteProduct(context, events, ref.id, now);
   } catch (error) {
     if (error instanceof CourseError && error.code === 'is-prerequisite') {
       return { reason: 'is-prerequisite' };
     }
-    if (error instanceof ProductError && error.code === 'has-buyers')
+    if (error instanceof ProductError && error.code === 'has-buyers') {
       return { reason: 'has-buyers' };
+    }
+    // A bundle took it in between the check above and the delete.
+    if (error instanceof ProductError && error.code === 'in-bundle') {
+      return {
+        reason: 'in-use',
+        bundles: await bundleTitles(context, ref),
+        coupons: [],
+        offers: 0,
+      };
+    }
     throw error;
   }
   return null;
@@ -173,6 +188,12 @@ export async function grantProductByHand(
   input: { productId: string; email: string; notify: boolean },
   now: Date = new Date(),
 ): Promise<{ userId: string }> {
+  // A product that is gone makes no account: the account is made outside the tenant's transaction, so nothing
+  // would undo it.
+  const found = await withTenant(orm, tenantId, (em) =>
+    getProduct({ em, tenantId }, input.productId),
+  );
+  if (!found) throw new ProductError('not-found');
   // Whether the account existed is not passed on (ADR 0028).
   const { userId } = await auth.ensureStudent(tenantId, input.email);
   await withTenant(orm, tenantId, async (em) => {

@@ -2863,7 +2863,9 @@
         "emptyLessons": "A course with empty text lessons cannot be published.",
         "tooManyViews": "You already have 20 views. Delete one to save a new one.",
         "unexpected": "Something went wrong. Try again.",
-        "limit": "Plan limit reached ({used}/{limit})."
+        "limit": "Plan limit reached ({used}/{limit}).",
+        "inBundle": "This product is in a bundle. Remove it from the bundle or archive it.",
+        "slugTaken": "Someone has just taken this address. Try again."
       },
       "archivedBadge": "Archive",
       "archivedTitle": "Archive",
@@ -3276,6 +3278,7 @@
     "revoke": "Revoke access",
     "revokeTitle": "Revoke access for {email}?",
     "revokeDescription": "They lose access at once. Purchases cannot be revoked — they end with a refund.",
+    "revokeDescriptionBundle": "They lose access to the bundle at once. Their enrolments in the bundle's courses stay: remove them on each course's students list.",
     "revoked": "Revoked access for {email}.",
     "purchaseHint": "Access from a purchase ends with a refund of the order.",
     "grantTitle": "Grant access",
@@ -3296,6 +3299,7 @@
       "notFound": "This person no longer has access. Refresh the page.",
       "hasAccess": "This person already has access.",
       "tooMany": "The link was already sent several times this hour. Try later.",
+      "tooManyGrants": "Many accesses were already granted this hour. Try again later.",
       "unexpected": "Something went wrong. Try again."
     },
     "csv": {

@@ -13,11 +13,11 @@ import Text from '@tiptap/extension-text';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { Button, cn, Dialog, FormField, Input } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { linkTarget } from '../../../lib/rich-text-editor';
 
 export interface RichTextEditorProps {
-  /** Stored HTML; the editor reads it once, on mount. */
+  /** Stored HTML. A value changed from outside (cancel, a save that normalised it) replaces the content. */
   value: string;
   onChange: (html: string) => void;
   /** The field's visible label, linked to the editable area. */
@@ -45,6 +45,25 @@ const EXTENSIONS = [
   }),
 ];
 
+const EDITABLE_CLASS =
+  'prose-content min-h-48 px-3 py-2 text-sm text-text-primary outline-none [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-6';
+
+/** The editable area's attributes: its label, hint or error, and whether it is invalid. */
+function editableAttributes({
+  labelId,
+  describedBy,
+  invalid,
+}: Pick<RichTextEditorProps, 'labelId' | 'describedBy' | 'invalid'>): Record<string, string> {
+  return {
+    role: 'textbox',
+    'aria-multiline': 'true',
+    'aria-labelledby': labelId,
+    ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+    ...(invalid ? { 'aria-invalid': 'true' } : {}),
+    class: EDITABLE_CLASS,
+  };
+}
+
 /** An empty document is stored as no description, not as `<p></p>`. */
 function htmlOf(editor: Editor): string {
   return editor.isEmpty ? '' : editor.getHTML();
@@ -66,19 +85,23 @@ export function RichTextEditor({
     extensions: EXTENSIONS,
     content: value,
     immediatelyRender: false,
-    editorProps: {
-      attributes: {
-        role: 'textbox',
-        'aria-multiline': 'true',
-        'aria-labelledby': labelId,
-        ...(describedBy ? { 'aria-describedby': describedBy } : {}),
-        ...(invalid ? { 'aria-invalid': 'true' } : {}),
-        class:
-          'prose-content min-h-48 px-3 py-2 text-sm text-text-primary outline-none [&_h2]:mt-3 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-2 [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2 [&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-6',
-      },
-    },
+    editorProps: { attributes: editableAttributes({ labelId, describedBy, invalid }) },
     onUpdate: ({ editor: current }) => onChange(htmlOf(current)),
   });
+
+  // The form owns the value: when it changes from outside (cancel, a save), the content follows. Typing changes it
+  // to the editor's own HTML, so this does nothing then.
+  useEffect(() => {
+    if (editor && value !== htmlOf(editor))
+      editor.commands.setContent(value, { emitUpdate: false });
+  }, [editor, value]);
+
+  // A new error or hint is announced from the field itself.
+  useEffect(() => {
+    editor?.setOptions({
+      editorProps: { attributes: editableAttributes({ labelId, describedBy, invalid }) },
+    });
+  }, [editor, labelId, describedBy, invalid]);
 
   return (
     <div
@@ -121,7 +144,8 @@ function Tool({ label, pressed, onPress, icon }: ToolProps) {
 /** Roving focus: the first button is the toolbar's one tab stop, the arrows, Home and End move along it. */
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-  if (!keys.includes(event.key)) return;
+  // Keys typed in the link dialog (a React child, rendered elsewhere) are not the toolbar's.
+  if (!keys.includes(event.key) || !event.currentTarget.contains(event.target as Node)) return;
   const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
   const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
   const last = buttons.length - 1;
@@ -155,99 +179,101 @@ function Toolbar({ editor, label }: { editor: Editor; label: string }) {
   const chain = () => editor.chain().focus();
 
   return (
-    <div
-      role="toolbar"
-      aria-label={label}
-      className="flex flex-wrap gap-1 border-b border-border p-1"
-      onKeyDown={moveFocus}
-      onFocus={(event) => {
-        // One tab stop: the button that last held focus is the one Tab returns to.
-        event.currentTarget.querySelectorAll('button').forEach((button) => {
-          button.tabIndex = button === (event.target as Node) ? 0 : -1;
-        });
-      }}
-      ref={(node) => {
-        const buttons = node ? [...node.querySelectorAll('button')] : [];
-        const [first] = buttons;
-        if (first && !buttons.some((button) => button.tabIndex === 0)) first.tabIndex = 0;
-      }}
-    >
-      <Tool
-        label={t('heading2')}
-        pressed={state.h2}
-        icon={<Heading2 aria-hidden="true" />}
-        onPress={() => chain().toggleHeading({ level: 2 }).run()}
-      />
-      <Tool
-        label={t('heading3')}
-        pressed={state.h3}
-        icon={<Heading3 aria-hidden="true" />}
-        onPress={() => chain().toggleHeading({ level: 3 }).run()}
-      />
-      <Tool
-        label={t('bold')}
-        pressed={state.bold}
-        icon={<Bold aria-hidden="true" />}
-        onPress={() => chain().toggleBold().run()}
-      />
-      <Tool
-        label={t('italic')}
-        pressed={state.italic}
-        icon={<Italic aria-hidden="true" />}
-        onPress={() => chain().toggleItalic().run()}
-      />
-      <Tool
-        label={t('bullets')}
-        pressed={state.bullets}
-        icon={<List aria-hidden="true" />}
-        onPress={() => chain().toggleBulletList().run()}
-      />
-      <Tool
-        label={t('numbers')}
-        pressed={state.numbers}
-        icon={<ListOrdered aria-hidden="true" />}
-        onPress={() => chain().toggleOrderedList().run()}
-      />
-      <Tool
-        label={t('link')}
-        pressed={state.link}
-        icon={<Link2 aria-hidden="true" />}
-        onPress={() => setLinkOpen(true)}
-      />
-      {state.link ? (
+    <>
+      <div
+        role="toolbar"
+        aria-label={label}
+        className="flex flex-wrap gap-1 border-b border-border p-1"
+        onKeyDown={moveFocus}
+        onFocus={(event) => {
+          // One tab stop: the button that last held focus is the one Tab returns to.
+          event.currentTarget.querySelectorAll('button').forEach((button) => {
+            button.tabIndex = button === (event.target as Node) ? 0 : -1;
+          });
+        }}
+        ref={(node) => {
+          const buttons = node ? [...node.querySelectorAll('button')] : [];
+          const [first] = buttons;
+          if (first && !buttons.some((button) => button.tabIndex === 0)) first.tabIndex = 0;
+        }}
+      >
         <Tool
-          label={t('unlink')}
-          icon={<Link2Off aria-hidden="true" />}
-          onPress={() => chain().extendMarkRange('link').unsetLink().run()}
+          label={t('heading2')}
+          pressed={state.h2}
+          icon={<Heading2 aria-hidden="true" />}
+          onPress={() => chain().toggleHeading({ level: 2 }).run()}
+        />
+        <Tool
+          label={t('heading3')}
+          pressed={state.h3}
+          icon={<Heading3 aria-hidden="true" />}
+          onPress={() => chain().toggleHeading({ level: 3 }).run()}
+        />
+        <Tool
+          label={t('bold')}
+          pressed={state.bold}
+          icon={<Bold aria-hidden="true" />}
+          onPress={() => chain().toggleBold().run()}
+        />
+        <Tool
+          label={t('italic')}
+          pressed={state.italic}
+          icon={<Italic aria-hidden="true" />}
+          onPress={() => chain().toggleItalic().run()}
+        />
+        <Tool
+          label={t('bullets')}
+          pressed={state.bullets}
+          icon={<List aria-hidden="true" />}
+          onPress={() => chain().toggleBulletList().run()}
+        />
+        <Tool
+          label={t('numbers')}
+          pressed={state.numbers}
+          icon={<ListOrdered aria-hidden="true" />}
+          onPress={() => chain().toggleOrderedList().run()}
+        />
+        <Tool
+          label={t('link')}
+          pressed={state.link}
+          icon={<Link2 aria-hidden="true" />}
+          onPress={() => setLinkOpen(true)}
+        />
+        {state.link ? (
+          <Tool
+            label={t('unlink')}
+            icon={<Link2Off aria-hidden="true" />}
+            onPress={() => chain().extendMarkRange('link').unsetLink().run()}
+          />
+        ) : null}
+      </div>
+      {linkOpen ? (
+        <LinkDialog
+          onClose={() => setLinkOpen(false)}
+          initial={(editor.getAttributes('link').href as string | undefined) ?? ''}
+          onApply={(href) => chain().extendMarkRange('link').setLink({ href }).run()}
         />
       ) : null}
-      <LinkDialog
-        open={linkOpen}
-        onOpenChange={setLinkOpen}
-        initial={(editor.getAttributes('link').href as string | undefined) ?? ''}
-        onApply={(href) => chain().extendMarkRange('link').setLink({ href }).run()}
-      />
-    </div>
+    </>
   );
 }
 
 interface LinkDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
+  /** The link under the cursor, read each time the dialog opens. */
   initial: string;
   onApply: (href: string) => void;
 }
 
-function LinkDialog({ open, onOpenChange, initial, onApply }: LinkDialogProps) {
+/** Mounted only while open, so each opening starts from the link under the cursor. */
+function LinkDialog({ onClose, initial, onApply }: LinkDialogProps) {
   const t = useTranslations('web.richText');
   const fieldId = useId();
   const [address, setAddress] = useState(initial);
   const [error, setError] = useState(false);
 
   function change(next: boolean) {
-    if (next) setAddress(initial);
-    setError(false);
-    onOpenChange(next);
+    if (!next) onClose();
   }
 
   function apply() {
@@ -262,7 +288,7 @@ function LinkDialog({ open, onOpenChange, initial, onApply }: LinkDialogProps) {
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={change}
       title={t('linkTitle')}
       closeLabel={t('close')}
@@ -278,6 +304,8 @@ function LinkDialog({ open, onOpenChange, initial, onApply }: LinkDialogProps) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          // The dialog is a React child of the editor's form: Enter here must not save the form behind it.
+          event.stopPropagation();
           apply();
         }}
       >

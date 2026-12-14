@@ -36,6 +36,7 @@ import {
   type ProductSection,
   type ProductValues,
 } from '../../../../../../lib/product-forms';
+import { useNow } from '../../../../../../lib/use-now';
 import { RequiredLabel } from '../../../../(auth)/form-kit';
 import { CoverField } from '../../../cover-field';
 import { RichTextEditor } from '../../../rich-text-editor';
@@ -148,6 +149,7 @@ export function ProductEditor({
   mediaBase,
   origin,
   stats,
+  now: serverNow,
   timeZone,
 }: {
   productId: string;
@@ -160,14 +162,28 @@ export function ProductEditor({
   mediaBase: string;
   origin: string;
   stats: ProductStats;
+  /** The server's render time (ISO): the price preview and the countdown judge by it. */
+  now: string;
   /** The platform's time zone: the windows are its dates and times. */
   timeZone: string;
 }) {
   const t = useTranslations('web.products.editor');
   const errorText = useProductErrorText();
+  const now = new Date(useNow(serverNow));
   const [baseline, setBaseline] = useState(initial);
   const [current, setValues] = useState(initial);
   const values = current;
+  // The server's values change after a refresh (archive, restore, another tab's save). An untouched form takes them;
+  // one being edited keeps what the creator typed.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    const changed = JSON.stringify(seen) !== JSON.stringify(initial);
+    if (changed && JSON.stringify(current) === JSON.stringify(baseline)) {
+      setBaseline(initial);
+      setValues(initial);
+    }
+  }
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<ProductFieldErrors>({});
   const [notice, setNotice] = useState<ProductNotice>();
@@ -372,7 +388,7 @@ export function ProductEditor({
           </span>
         </div>
         <RichTextEditor
-          value={initial.longDescription}
+          value={values.longDescription}
           onChange={(longDescription) => change({ longDescription })}
           labelId={longDescriptionLabel}
           describedBy={error('longDescription') ? 'longDescription-error' : 'longDescription-hint'}
@@ -469,7 +485,7 @@ export function ProductEditor({
           })}
         </div>
       </fieldset>
-      <PricePreview summary={priceSummary(values, timeZone)} currency={values.currency} />
+      <PricePreview summary={priceSummary(values, timeZone, now)} currency={values.currency} />
       <CheckField
         id="requireConfirmation"
         label={t('fields.requireConfirmation')}
@@ -560,7 +576,8 @@ export function ProductEditor({
             {...(error('status') ? { statusError: error('status') } : {})}
             onStatus={(status: ProductStatus) => change({ status })}
             onPublish={() => void submit(undefined, { status: 'active' })}
-            moment={saleMoment(baseline, timeZone)}
+            moment={saleMoment(baseline, timeZone, now)}
+            now={now}
             origin={origin}
             stats={stats}
             pending={pending}

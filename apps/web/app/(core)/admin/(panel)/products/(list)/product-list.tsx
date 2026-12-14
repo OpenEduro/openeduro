@@ -33,6 +33,7 @@ import {
   type ProductListState,
   type ProductTypeLabel,
 } from '../../../../../../lib/product-list';
+import { settle } from '../../../../../../lib/product-list-actions';
 import { pageButtons, pageRange } from '../../../../../../lib/student-forms';
 import { changeStatusAction, duplicateItemAction } from './actions';
 import { BulkBar } from './bulk-bar';
@@ -107,18 +108,33 @@ export function ProductList({
   const [input, setInput] = useState(state.query);
   const [pending, startTransition] = useTransition();
   const sent = useRef(state.query);
+  // Searches this field sent and that may still answer: a late answer to an older one must not undo newer typing.
+  const asked = useRef(new Set<string>());
   const searchRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
 
-  // Back and forward change the address, not the field: follow them, but never undo what is being typed.
+  // Back and forward (or a saved view) change the address, not the field: follow them, but never undo what is being
+  // typed. The field's own latest search clears the older ones; an older one landing late is ignored.
   useEffect(() => {
-    if (state.query === sent.current) return;
+    if (state.query === sent.current) {
+      asked.current.clear();
+      return;
+    }
+    if (asked.current.has(state.query)) return;
     sent.current = state.query;
     setInput(state.query);
   }, [state.query]);
 
+  // The list as last asked for: a second filter changed before the first one's page arrives builds on the first.
+  const requested = useRef(state);
+  useEffect(() => {
+    if (!pending) requested.current = state;
+  }, [state, pending]);
+
   const show = useCallback(
     (next: ProductListState) => {
+      requested.current = next;
+      asked.current.add(sent.current);
       sent.current = next.query;
       startTransition(() => {
         router.replace(productListHref(next), { scroll: false });
@@ -130,14 +146,17 @@ export function ProductList({
   useEffect(() => {
     const term = searchTerm(input);
     if (term === sent.current) return;
-    const timer = setTimeout(() => show({ ...state, query: term, page: 1 }), SEARCH_DELAY_MS);
+    const timer = setTimeout(
+      () => show({ ...requested.current, query: term, page: 1 }),
+      SEARCH_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [input, show, state]);
+  }, [input, show]);
 
   // A tab, a header or a page clicked while the search waits for its pause takes what is typed, in one navigation.
   const typed = searchTerm(input);
   const go = (change: Partial<ProductListState>) =>
-    show({ ...state, query: typed, page: 1, ...change });
+    show({ ...requested.current, query: typed, page: 1, ...change });
 
   function clearSearch() {
     setInput('');
@@ -152,17 +171,24 @@ export function ProductList({
   const selection = useSelection();
   const [deleting, setDeleting] = useState<ProductListRow | null>(null);
   const [working, setWorking] = useState(false);
+  // One action at a time: a second click before the first answers does nothing.
+  const workingRef = useRef(false);
 
   // A selection belongs to the rows shown: another page, filter or search starts without one.
   const shown = productListHref(state);
   useEffect(() => selection.clear(), [shown, selection.clear]);
 
   async function changeStatus(selected: readonly ProductListRow[], action: CatalogStatusAction) {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
-    const result = await changeStatusAction(
-      selected.map(({ kind, id }) => ({ kind, id })),
-      action,
+    const result = await settle(
+      changeStatusAction(
+        selected.map(({ kind, id }) => ({ kind, id })),
+        action,
+      ),
     );
+    workingRef.current = false;
     setWorking(false);
     if (!result.ok) return feedback.fail(result.failure);
     const failed = result.value;
@@ -183,7 +209,12 @@ export function ProductList({
   const handlers: RowHandlers = {
     onStatus: (row, action) => void changeStatus([row], action),
     onDuplicate: async (row) => {
-      const result = await duplicateItemAction({ kind: row.kind, id: row.id }, row.title);
+      if (workingRef.current) return;
+      workingRef.current = true;
+      setWorking(true);
+      const result = await settle(duplicateItemAction({ kind: row.kind, id: row.id }, row.title));
+      workingRef.current = false;
+      setWorking(false);
       if (!result.ok) return feedback.fail(result.failure);
       feedback.succeed(tActions('duplicated'));
       router.push(editorOf(row, result.value));
@@ -200,6 +231,7 @@ export function ProductList({
     onDelete: setDeleting,
   };
 
+  const selectedCount = selection.of(rows).length;
   const filtered = activeFilterCount(state) > 0;
   const pages = pageCount(total, PRODUCT_LIST_PAGE_SIZE);
   const range = pageRange(state.page, total, PRODUCT_LIST_PAGE_SIZE);
@@ -370,13 +402,6 @@ export function ProductList({
               </div>
             </>
           )}
-          <p role="status" className="sr-only">
-            {pending
-              ? t('loading')
-              : rows.length === 0
-                ? t('noResults', { query: state.query })
-                : t('pagination.range', range)}
-          </p>
           {rows.length > 0 ? (
             <Pagination
               page={state.page}
@@ -395,6 +420,17 @@ export function ProductList({
           />
         </div>
       )}
+      {/* Always mounted, so screen readers announce each change of their text. */}
+      <p role="status" className="sr-only">
+        {pending
+          ? t('loading')
+          : rows.length === 0
+            ? t('noResults', { query: state.query })
+            : t('pagination.range', range)}
+      </p>
+      <p role="status" className="sr-only">
+        {selectedCount > 0 ? t('select.selected', { count: selectedCount }) : ''}
+      </p>
       <DeleteDialog
         row={deleting}
         onClose={() => setDeleting(null)}

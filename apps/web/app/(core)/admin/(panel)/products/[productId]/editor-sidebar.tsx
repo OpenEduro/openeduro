@@ -5,9 +5,10 @@ import { Button, Card, CardContent, FormField, Link, Select, useSnackbar } from 
 import { Archive, ArchiveRestore, Copy, ExternalLink, Link2, Trash2, Users } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatMoney } from '../../../../../../lib/price-forms';
 import { buyLink, PRODUCTS_PATH } from '../../../../../../lib/product-list';
+import { settle } from '../../../../../../lib/product-list-actions';
 import type { SaleMoment } from '../../../../../../lib/product-forms';
 import { changeStatusAction, duplicateItemAction } from '../(list)/actions';
 import { DeleteDialog } from '../(list)/delete-dialog';
@@ -34,6 +35,7 @@ export function EditorSidebar({
   onStatus,
   onPublish,
   moment,
+  now,
   origin,
   stats,
   pending,
@@ -45,6 +47,8 @@ export function EditorSidebar({
   /** "Opublikuj": the status becomes active and the form is saved. */
   onPublish: () => void;
   moment: SaleMoment;
+  /** The editor's "now", so the countdown matches the server's render. */
+  now: Date;
   origin: string;
   stats: ProductStats;
   pending: boolean;
@@ -58,6 +62,8 @@ export function EditorSidebar({
   const failureText = useFailureText();
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // One action at a time: a double click on "Duplikuj" makes one copy.
+  const busy = useRef(false);
   const ref = { kind: 'product' as const, id: product.id };
   const link = buyLink(origin, { kind: 'product', slug: product.slug });
 
@@ -71,14 +77,20 @@ export function EditorSidebar({
   }
 
   async function duplicate() {
-    const result = await duplicateItemAction(ref, product.title);
+    if (busy.current) return;
+    busy.current = true;
+    const result = await settle(duplicateItemAction(ref, product.title));
+    busy.current = false;
     if (!result.ok) return setProblem(failureText(result.failure));
     snackbar.show(tActions('duplicated'));
     router.push(`${PRODUCTS_PATH}/${result.value}`);
   }
 
   async function archive(action: 'archive' | 'restore') {
-    const result = await changeStatusAction([ref], action);
+    if (busy.current) return;
+    busy.current = true;
+    const result = await settle(changeStatusAction([ref], action));
+    busy.current = false;
     const failed = result.ok ? result.value[0]?.failure : result.failure;
     if (failed) return setProblem(failureText(failed));
     snackbar.show(tActions('changed', { count: 1 }));
@@ -118,7 +130,7 @@ export function EditorSidebar({
           {moment ? (
             <p className="text-sm text-text-secondary">
               {t(`sidebar.${moment.kind}`, {
-                when: format.relativeTime(moment.at),
+                when: format.relativeTime(moment.at, now),
                 date: format.dateTime(moment.at, { dateStyle: 'medium', timeStyle: 'short' }),
               })}
             </p>

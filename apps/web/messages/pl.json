@@ -2863,7 +2863,9 @@
         "emptyLessons": "Nie można opublikować kursu z pustymi lekcjami tekstowymi.",
         "tooManyViews": "Masz już 20 widoków. Usuń któryś, aby zapisać nowy.",
         "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
-        "limit": "Osiągnięto limit planu ({used}/{limit})."
+        "limit": "Osiągnięto limit planu ({used}/{limit}).",
+        "inBundle": "Ten produkt jest w pakiecie. Usuń go z pakietu albo zarchiwizuj.",
+        "slugTaken": "Ten adres właśnie ktoś zajął. Spróbuj jeszcze raz."
       },
       "archivedBadge": "Archiwum",
       "archivedTitle": "Archiwum",
@@ -3276,6 +3278,7 @@
     "revoke": "Odbierz dostęp",
     "revokeTitle": "Odebrać dostęp {email}?",
     "revokeDescription": "Ta osoba straci dostęp od razu. Zakupów nie da się odebrać — kończą się zwrotem płatności.",
+    "revokeDescriptionBundle": "Ta osoba straci dostęp do pakietu od razu. Zapisy na kursy z pakietu zostają: usuniesz je na liście kursantów kursu.",
     "revoked": "Odebrano dostęp {email}.",
     "purchaseHint": "Dostęp z zakupu kończy się zwrotem płatności w zamówieniu.",
     "grantTitle": "Przyznaj dostęp",
@@ -3296,6 +3299,7 @@
       "notFound": "Ta osoba nie ma już dostępu. Odśwież stronę.",
       "hasAccess": "Ta osoba ma już dostęp.",
       "tooMany": "Link wysłano już kilka razy w tej godzinie. Spróbuj później.",
+      "tooManyGrants": "Przyznano już wiele dostępów w tej godzinie. Spróbuj później.",
       "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
     },
     "csv": {

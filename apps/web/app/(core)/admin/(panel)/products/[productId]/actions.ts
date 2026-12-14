@@ -3,6 +3,7 @@
 import {
   ProductError,
   getProduct,
+  lockBundles,
   setBundleItems,
   setProductStatus,
   updateProduct,
@@ -72,6 +73,8 @@ export async function saveProductAction(
     async (context) => {
       const product = await getProduct(context, id.data);
       if (!product) throw new ProductError('not-found');
+      // Before the row's lock, in the order a delete takes them, so the two never wait on each other.
+      if (product.kind === 'bundle') await lockBundles(context);
       seen.kind = product.kind;
       const fields = productErrors(input.data, productContent(product));
       if (Object.keys(fields).length > 0) return { ok: false, failure: { kind: 'fields', fields } };

@@ -151,6 +151,17 @@ async function validItem(
   return product?.kind === 'file';
 }
 
+/**
+ * Bundle changes and deletes of what bundles may hold run one after another until their transactions end (ADR 0035):
+ * a bundle saved with an item being deleted then finds the item gone (`invalid-item`), and a delete finds the bundle
+ * that took the item (`in-bundle`). The app takes it before deleting a course.
+ */
+export async function lockBundles({ em, tenantId }: TenantContext): Promise<void> {
+  await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `products-bundles:${tenantId}`,
+  ]);
+}
+
 /** Replaces a bundle's items with 2–20 courses and file products of the platform, in order (`invalid-item`). */
 export async function setBundleItems(
   context: TenantContext,
@@ -158,6 +169,7 @@ export async function setBundleItems(
   input: BundleItemsInput,
 ): Promise<void> {
   const items = BUNDLE_ITEMS_SCHEMA.parse(input);
+  await lockBundles(context);
   const bundle = await requireProduct(context, bundleId, { lock: true });
   if (bundle.kind !== 'bundle') throw new ProductError('wrong-kind');
   for (const item of items) {

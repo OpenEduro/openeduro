@@ -145,3 +145,9 @@ Where the shipped change differs from the text above:
 
 - **Selection is per page.** "Every row of the filter" was not built: the bulk bar acts on the page's selected rows. The header's "Eksport CSV" still exports the whole filter. The list shows 20 rows a page (was 5).
 - **Rich text uses tiptap's single extensions** (document, paragraph, text, hard break, headings 2–3, bold, italic, lists, link) at 3.35.1, not `@tiptap/starter-kit`: the editor allows only what the allowlist keeps.
+- **From the code review:**
+  - A cover's upload is completed or aborted only with the ticket its start returned (the file id sealed for the platform), so no other pending image of the platform can become a cover.
+  - Deleting a lead magnet is refused (`has-buyers`) while an emailed claim can still be confirmed.
+  - A delete and the writers that could name the item run one after another: bundle saves (`lockBundles`), enrolments and purchases (the course's lock, taken before the course is read) and prerequisites. A writer that waited finds the item gone.
+  - A promo at or above the price is ignored when pricing.
+  - Grants by hand are limited to 50 an hour per platform; the buyers screen is for owners and admins.

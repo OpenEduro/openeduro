@@ -4,7 +4,8 @@ import type { DeleteRefusal } from '@openeduro/app';
 import { Alert, Button, ConfirmDialog } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { ListFailure } from '../../../../../../lib/product-list-actions';
+import { settle, type ListFailure } from '../../../../../../lib/product-list-actions';
+import { useLastPresent } from '../../../../../../lib/use-last-present';
 import { deleteItemAction } from './actions';
 import { useFailureText } from './list-feedback';
 import type { ProductListRow } from './product-list';
@@ -58,6 +59,8 @@ export function DeleteDialog({
   const failureText = useFailureText();
   const [refusal, setRefusal] = useState<DeleteRefusal | null>(null);
   const [failure, setFailure] = useState<ListFailure | null>(null);
+  // The texts keep the row's name while the dialog closes.
+  const named = useLastPresent(row);
 
   function close() {
     setRefusal(null);
@@ -68,7 +71,7 @@ export function DeleteDialog({
   async function confirm() {
     if (!row) return;
     setFailure(null);
-    const result = await deleteItemAction({ kind: row.kind, id: row.id });
+    const result = await settle(deleteItemAction({ kind: row.kind, id: row.id }));
     if (!result.ok) {
       setFailure(result.failure);
       throw new Error('refused');
@@ -87,14 +90,14 @@ export function DeleteDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title={t('title', { title: row?.title ?? '' })}
+      title={t('title', { title: named?.title ?? '' })}
       description={t('description')}
       confirmLabel={t('confirm')}
       cancelLabel={t('cancel')}
       closeLabel={t('close')}
       tone="danger"
-      {...(row
-        ? { typeToConfirm: { text: row.title, label: t('typeLabel', { title: row.title }) } }
+      {...(named
+        ? { typeToConfirm: { text: named.title, label: t('typeLabel', { title: named.title }) } }
         : {})}
       onConfirm={confirm}
     >

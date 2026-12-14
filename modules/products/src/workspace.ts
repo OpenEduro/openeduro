@@ -3,7 +3,7 @@ import { courseSlug, numberedCourseSlug, searchKey } from '@openeduro/courses/ru
 import { FileError, requireReadyFile } from '@openeduro/files';
 import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
 import { z } from 'zod';
-import { releaseFiles } from './content';
+import { lockBundles, releaseFiles } from './content';
 import { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
 import { ProductError, assertId } from './errors';
 import {
@@ -128,21 +128,29 @@ export async function duplicateProduct(
 }
 
 /**
- * Deletes a product that nobody has or had (`has-buyers`; it can be archived instead) and no bundle holds
- * (`in-bundle`), with its files and cover unless another product uses them. Orders, coupons and offers that name it
+ * Deletes a product that nobody has or had, and that no emailed free claim still waits on (`has-buyers`; it can be
+ * archived instead), and that no bundle holds (`in-bundle`), with its files and cover unless another product uses them. Orders, coupons and offers that name it
  * are checked by the app first (ADR 0035).
  */
 export async function deleteProduct(
   context: TenantContext,
   events: EventBus,
   id: string,
+  now: Date = new Date(),
 ): Promise<void> {
+  await lockBundles(context);
   await lockFiles(context);
   const row = await requireProduct(context, id, { lock: true });
   const { em } = context;
   if ((await em.count(ProductAccess, { product: row.id })) > 0) {
     throw new ProductError('has-buyers');
   }
+  const waiting = await em.count(ProductFreeClaim, {
+    product: row.id,
+    confirmedAt: null,
+    expiresAt: { $gt: now },
+  });
+  if (waiting > 0) throw new ProductError('has-buyers');
   if ((await em.count(ProductBundleItem, { kind: 'product', refId: row.id })) > 0) {
     throw new ProductError('in-bundle');
   }

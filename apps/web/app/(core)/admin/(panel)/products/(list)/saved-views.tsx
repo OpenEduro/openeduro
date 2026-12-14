@@ -5,8 +5,9 @@ import { Button, Dialog, FormField, Input, Menu, type MenuItem } from '@openedur
 import { Bookmark, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { PRODUCTS_PATH } from '../../../../../../lib/product-list';
+import { settle } from '../../../../../../lib/product-list-actions';
 import { deleteViewAction, saveViewAction } from './actions';
 import { useFailureText, type ListFeedback } from './list-feedback';
 
@@ -36,6 +37,7 @@ export function SavedViews({
   const [managing, setManaging] = useState(false);
   const items: (MenuItem | 'separator')[] = [
     ...views.map((view) => ({
+      id: view.id,
       label: view.name,
       onSelect: () => router.push(view.query ? `${PRODUCTS_PATH}?${view.query}` : PRODUCTS_PATH),
     })),
@@ -75,7 +77,7 @@ export function SavedViews({
                   size="icon"
                   aria-label={t('delete', { name: view.name })}
                   onClick={async () => {
-                    const result = await deleteViewAction(view.id);
+                    const result = await settle(deleteViewAction(view.id));
                     if (result.ok) feedback.succeed(t('deleted'));
                     else feedback.fail(result.failure);
                   }}
@@ -108,6 +110,8 @@ function SaveViewDialog({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
+  // A double click or a second Enter while saving saves once.
+  const pendingRef = useRef(false);
 
   function change(next: boolean) {
     if (!next) {
@@ -123,8 +127,11 @@ function SaveViewDialog({
       setError(t('nameRequired'));
       return;
     }
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     setPending(true);
-    const result = await saveViewAction({ name: trimmed, query });
+    const result = await settle(saveViewAction({ name: trimmed, query }));
+    pendingRef.current = false;
     setPending(false);
     if (!result.ok) {
       setError(failureText(result.failure));

@@ -636,7 +636,10 @@ test('publishing needs a lesson and shows in the list', async ({ page }) => {
 });
 
 test('the list: search without diacritics, no results and pages', async ({ page }) => {
-  for (const n of [1, 2, 3, 4, 5, 6]) {
+  // One more course than a page holds (20 rows, ADR 0035). Numbers are padded so the names sort as numbers.
+  test.setTimeout(120_000);
+  const numbers = Array.from({ length: 21 }, (_, index) => String(index + 1).padStart(2, '0'));
+  for (const n of numbers) {
     await newCourse(page, `Strony ${run} ${n}`, `strony-${run}-${n}`);
   }
   await newCourse(page, `Łagodny start ${run}`, `lagodny-${run}`);
@@ -659,13 +662,13 @@ test('the list: search without diacritics, no results and pages', async ({ page 
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader') });
   const pagination = page.getByRole('navigation', { name: 'Paginacja' });
-  await expect(rows).toHaveText([1, 2, 3, 4, 5].map((n) => new RegExp(`Strony ${run} ${n}`)));
+  await expect(rows).toHaveText(numbers.slice(0, 20).map((n) => new RegExp(`Strony ${run} ${n}`)));
   await expect(rows.first()).toContainText('Szkic');
   await expect(rows.first()).toContainText('0 lekcji');
-  await expect(pagination).toContainText('1–5 z 6');
+  await expect(pagination).toContainText('1–20 z 21');
   await pagination.getByRole('button', { name: 'Następna strona' }).click();
-  await expect(rows).toHaveText([new RegExp(`Strony ${run} 6`)]);
-  await expect(pagination).toContainText('6–6 z 6');
+  await expect(rows).toHaveText([new RegExp(`Strony ${run} 21`)]);
+  await expect(pagination).toContainText('21–21 z 21');
   await expect(pagination.getByRole('button', { name: 'Strona 2' })).toHaveAttribute(
     'aria-current',
     'page',

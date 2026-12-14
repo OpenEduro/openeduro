@@ -19,10 +19,12 @@ import {
   grantProductAccess,
   listCatalogViews,
   listProducts,
+  lockBundles,
   productAccessGranted,
   productBuyers,
   productSale,
   removeProductFile,
+  requestFreeClaim,
   resendProductAccess,
   restoreProduct,
   revokeProductAccess,
@@ -307,6 +309,67 @@ describe('delete (ADR 0035)', () => {
         { kind: 'product', refId: held },
       ]);
       expect(await codeOf(deleteProduct(ctx, events, held))).toBe('in-bundle');
+    });
+  });
+
+  it('saves a bundle only after a delete of its item ends, then refuses the gone item', async () => {
+    const anna = randomUUID();
+    const events = recordingBus();
+    const { bundle, courseId, ebook } = await inTenant(anna, async (ctx) => ({
+      bundle: await product(ctx, { kind: 'bundle' }),
+      courseId: await course(ctx),
+      ebook: await product(ctx, { kind: 'file' }),
+    }));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = () => {};
+    const locked = new Promise<void>((resolve) => (held = resolve));
+    // A delete in progress: it holds the bundles' lock (as the app's delete does) until it ends.
+    const deleting = inTenant(anna, async (ctx) => {
+      await lockBundles(ctx);
+      held();
+      await gate;
+      await deleteProduct(ctx, events, ebook);
+    });
+    await locked;
+    const saving = codeOf(
+      inTenant(anna, (ctx) =>
+        setBundleItems(ctx, bundle, [
+          { kind: 'course', refId: courseId },
+          { kind: 'product', refId: ebook },
+        ]),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await deleting;
+    expect(await saving).toBe('invalid-item');
+  });
+
+  it('refuses a lead magnet while an emailed claim can still be confirmed', async () => {
+    const anna = randomUUID();
+    const events = recordingBus();
+    await inTenant(anna, async (ctx) => {
+      const id = await product(ctx, {
+        kind: 'file',
+        price: PLN(0),
+        leadMagnet: true,
+        requireConfirmation: true,
+      });
+      await addProductFile(ctx, id, { fileId: await storedFile(ctx) });
+      await setProductStatus(ctx, id, 'active');
+      await requestFreeClaim(ctx, {
+        productId: id,
+        email: 'ola@example.com',
+        name: 'Ola',
+        now: NOW,
+      });
+      // Its link would stop working: the person is about to get the product.
+      expect(await codeOf(deleteProduct(ctx, events, id, NOW))).toBe('has-buyers');
+      // Once the link has expired, nothing waits on it.
+      const later = new Date(NOW.getTime() + 25 * 60 * 60 * 1000);
+      await deleteProduct(ctx, events, id, later);
+      expect(await getProduct(ctx, id)).toBeNull();
     });
   });
 });

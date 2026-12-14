@@ -160,9 +160,10 @@ export async function enrolStudent(
 ): Promise<string> {
   const { courseId, userId, accessUntil, welcome, now = new Date() } = ENROL_SCHEMA.parse(input);
   if (!hasAccess(accessUntil, now)) throw new EnrolmentError('invalid-access');
+  // The lock first: a course deleted while this waited for it is then not found (ADR 0035).
+  await lockCourse(context, courseId);
   const course = await getCourse(context, courseId);
   if (!course) throw new EnrolmentError('not-found');
-  await lockCourse(context, course.id);
   const { em, tenantId } = context;
   if ((await em.count(Enrolment, { courseId: course.id, userId })) > 0) {
     throw new EnrolmentError('already-enrolled');

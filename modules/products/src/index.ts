@@ -21,6 +21,7 @@ export {
   moveProductFile,
   removeProductFile,
   renameProductFile,
+  lockBundles,
   setBundleItems,
 } from './content';
 export {

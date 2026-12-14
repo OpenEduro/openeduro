@@ -63,6 +63,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
         coverFileId={product.coverFileId}
         mediaBase={`/media/${tenantId}`}
         origin={await platformOrigin(tenantId)}
+        now={new Date().toISOString()}
         stats={stats}
         timeZone={timeZone}
       />

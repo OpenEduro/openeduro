@@ -256,6 +256,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - Buyers screen: search, grant by email, revoke, resend (3 an hour per buyer), CSV.
   - QA seed: a product with a promo and a cover, an archived product (`regression.md`, TC-REG-11).
 - **Tests:** module and app tests for each rule above (incl. tenant isolation of `catalog_view`), `lib` tests for filters, CSV, prices, windows and buyers, `packages/ui` tests for the new components. E2E: `products-panel.spec.ts` (row menu, bulk, delete, filters, views, CSV, phone), `products-editor.spec.ts` (sections, sidebar, lead magnet, promo, cover and long description), `products-buyers.spec.ts` (new), `products-purchase.spec.ts` (promo with a coupon), `courses.spec.ts` (cover and long description), `ui-composite.spec.ts` (the new components). Manual: `docs/test-cases/3-creator-screens.md` TC-3-CS-01 … 11.
+- **Review:** `/code-review` with the TypeScript, React and security reviewers; every finding fixed (see ADR 0035, implementation notes): the link dialog's Enter and arrows, "Anuluj" and the long description, late search answers, two quick filter changes, double clicks, live regions, render-time clocks, the cover ticket, deletes racing bundle saves, enrolments and prerequisites, waiting free claims, the grant limit and the buyers page's access.
 - **Deviations:** selection is per page (no "every row of the filter"); single tiptap extensions instead of `starter-kit`. Both noted in ADR 0035.
 - **Follow-ups:**
   - Select every row of the filter for bulk actions.

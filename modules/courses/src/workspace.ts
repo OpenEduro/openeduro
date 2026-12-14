@@ -2,7 +2,7 @@ import { FileError, requireReadyFile } from '@openeduro/files';
 import { sanitizeRichTextHtml } from '@openeduro/page-document/rich-text';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
-import { requireCourse } from './courses';
+import { lockPrerequisites, requireCourse } from './courses';
 import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError } from './errors';
 import { lockMedia, mediaOf, releaseMedia } from './media';
@@ -79,7 +79,9 @@ export async function deleteCourse(
   events: EventBus,
   id: string,
 ): Promise<void> {
-  // Media first, as every media change (media.ts).
+  // Prerequisite changes wait for this delete, so none can name the course once it is gone; then media, as every
+  // media change (media.ts).
+  await lockPrerequisites(context);
   await lockMedia(context);
   const course = await requireCourse(context, id);
   const { em } = context;

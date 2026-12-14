@@ -7,6 +7,8 @@ import { Button } from './button';
 import { cn } from './cn';
 
 export interface MenuItem {
+  /** Tells apart items whose labels may repeat (e.g. saved views of the same name). */
+  id?: string;
   label: string;
   onSelect: () => void;
   icon?: ReactNode;
@@ -26,11 +28,12 @@ export interface MenuProps {
 
 /**
  * An actions menu (Radix): arrows move between items, Enter runs one, Escape closes it and focus returns to the
- * trigger. Disabled items stay visible so the creator sees the action exists.
+ * trigger. Disabled items stay visible so the creator sees the action exists. Not modal: the page behind is not
+ * hidden from screen readers, so nothing focusable sits under `aria-hidden`; a click outside closes it.
  */
 export function Menu({ label, items, trigger, align = 'end' }: MenuProps) {
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         {trigger ?? (
           <Button variant="ghost" size="icon" aria-label={label}>
@@ -49,7 +52,7 @@ export function Menu({ label, items, trigger, align = 'end' }: MenuProps) {
               <DropdownMenu.Separator key={`separator-${index}`} className="my-1 h-px bg-border" />
             ) : (
               <DropdownMenu.Item
-                key={item.label}
+                key={item.id ?? `${index}-${item.label}`}
                 disabled={item.disabled ?? false}
                 onSelect={item.onSelect}
                 className={cn(

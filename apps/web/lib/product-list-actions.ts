@@ -10,7 +10,14 @@ import { errorNamed } from './course-forms';
 const TITLE_MAX_LENGTH = 120;
 
 export type ListNotice =
-  'notFound' | 'notReady' | 'noLessons' | 'emptyLessons' | 'tooManyViews' | 'unexpected';
+  | 'notFound'
+  | 'notReady'
+  | 'noLessons'
+  | 'emptyLessons'
+  | 'tooManyViews'
+  | 'inBundle'
+  | 'slugTaken'
+  | 'unexpected';
 
 export type ListFailure =
   { kind: 'notice'; notice: ListNotice } | { kind: 'limit'; used: number; limit: number };
@@ -23,7 +30,24 @@ const NOTICES: Readonly<Record<string, ListNotice>> = {
   'no-lessons': 'noLessons',
   'empty-text-lessons': 'emptyLessons',
   'too-many-views': 'tooManyViews',
+  'in-bundle': 'inBundle',
+  'slug-taken': 'slugTaken',
 };
+
+/** What a list action answers: its value, or what the panel shows instead. */
+export type Settled<T> = { ok: true; value: T } | { ok: false; failure: ListFailure };
+
+/**
+ * A server action called from the panel, settled: a call that fails on its way (network, an expired action) becomes
+ * the generic notice, so no click ends in an unhandled rejection or a button left busy.
+ */
+export async function settle<T>(action: Promise<Settled<T>>): Promise<Settled<T>> {
+  try {
+    return await action;
+  } catch {
+    return { ok: false, failure: UNEXPECTED };
+  }
+}
 
 /** What a refused list action shows; anything not named here is the generic notice. */
 export function listFailure(error: unknown): ListFailure {

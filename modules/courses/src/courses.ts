@@ -429,7 +429,7 @@ export async function hasCourses({ em }: TenantContext): Promise<boolean> {
  * Prerequisite changes of one platform run one after another until their transactions end: two of them could
  * otherwise close a cycle together (A set to require B while B is set to require A).
  */
-async function lockPrerequisites({ em, tenantId }: TenantContext): Promise<void> {
+export async function lockPrerequisites({ em, tenantId }: TenantContext): Promise<void> {
   await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
     `courses-prerequisites:${tenantId}`,
   ]);

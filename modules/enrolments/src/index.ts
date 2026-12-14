@@ -5,6 +5,7 @@ export {
   exportEnrolments,
   getEnrolment,
   hasCourseAccess,
+  lockCourse,
   studentCourses,
   type CourseStudent,
   type EnrolmentSummary,

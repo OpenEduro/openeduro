@@ -42,7 +42,7 @@ export function BulkBar({
       aria-label={t('select.bar')}
       className="sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-elevated p-2 pl-4 shadow-lg"
     >
-      <span className="mr-auto text-sm font-medium" aria-live="polite">
+      <span className="mr-auto text-sm font-medium">
         {t('select.selected', { count: selected.length })}
       </span>
       {bulkActions(selected, archived).map((action) => (

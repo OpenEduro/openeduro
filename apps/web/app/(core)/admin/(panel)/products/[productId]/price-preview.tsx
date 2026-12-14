@@ -2,6 +2,7 @@
 
 import { Badge } from '@openeduro/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { formatMoney } from '../../../../../../lib/price-forms';
 import type { PriceSummary } from '../../../../../../lib/product-forms';
 
@@ -16,12 +17,17 @@ export function PricePreview({
   const t = useTranslations('web.products.editor.preview');
   const locale = useLocale();
   const money = (amount: number) => formatMoney(amount, currency, locale);
+  const titleId = useId();
   return (
     <div
+      role="group"
+      aria-labelledby={titleId}
       className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3"
       aria-live="polite"
     >
-      <span className="text-xs font-medium text-text-secondary">{t('title')}</span>
+      <span id={titleId} className="text-xs font-medium text-text-secondary">
+        {t('title')}
+      </span>
       {summary === null ? (
         <span className="text-sm text-text-secondary">{t('none')}</span>
       ) : (

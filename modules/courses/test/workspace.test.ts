@@ -229,4 +229,41 @@ describe('course delete (ADR 0035)', () => {
       expect(await codeOf(deleteCourse(ctx, events, first))).toBe('is-prerequisite');
     });
   });
+
+  it('sets a prerequisite only after a delete of that course ends, then refuses it', async () => {
+    const anna = randomUUID();
+    const events = recordingBus();
+    const { gone, other, slug } = await inTenant(anna, async (ctx) => {
+      const gone = await newCourse(ctx);
+      const other = await newCourse(ctx);
+      return { gone, other, slug: (await getCourse(ctx, other))?.slug ?? '' };
+    });
+    const { updateCourseSettings } = await import('../src/index');
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = () => {};
+    const deleted = new Promise<void>((resolve) => (held = resolve));
+    // The delete is done but not committed yet: its transaction waits.
+    const deleting = inTenant(anna, async (ctx) => {
+      await deleteCourse(ctx, events, gone);
+      held();
+      await gate;
+    });
+    await deleted;
+    const setting = codeOf(
+      inTenant(anna, (ctx) =>
+        updateCourseSettings(ctx, other, {
+          slug,
+          visibility: 'public',
+          access: 'lifetime',
+          prerequisiteCourseId: gone,
+          capacity: null,
+        }),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await deleting;
+    expect(await setting).toBe('invalid-prerequisite');
+  });
 });
