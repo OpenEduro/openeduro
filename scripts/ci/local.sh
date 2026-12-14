@@ -57,8 +57,8 @@ export PLATFORM_DOMAIN="localhost:${E2E_PORT:-3100}"
 # `next start` runs in production mode, so e2e must pass the production checks of ADR 0009.
 export BETTER_AUTH_SECRET="$(node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64'))")"
 export EMAIL_FROM="OpenEduro E2E <e2e@localhost>"
-export SMTP_URL="smtp://localhost:1025"
-export MAILPIT_URL="http://localhost:8025"
+export SMTP_URL="smtp://localhost:${MAILPIT_SMTP_PORT:-1025}"
+export MAILPIT_URL="http://localhost:${MAILPIT_UI_PORT:-8025}"
 # Requests reach Next.js from this machine; trust the local hop so tests can set their client IP.
 export TRUSTED_PROXIES="127.0.0.1,::1"
 # The component reference page (/dev/ui) is only served for tests.
