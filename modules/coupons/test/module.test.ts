@@ -22,6 +22,7 @@ const CODES: Record<CouponErrorCode, true> = {
   'not-applicable': true,
   'below-minimum': true,
   'invalid-offer': true,
+  'unknown-item': true,
 };
 
 describe('the coupons module (ADR 0034)', () => {

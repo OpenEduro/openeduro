@@ -44,6 +44,7 @@ import {
   CartChangedError,
   cartSale,
   couponUsesModule,
+  createCouponForPlatform,
   offerEditor,
   saveOffers,
   startCartCheckout,
@@ -532,5 +533,55 @@ describe('offers "Dodaj do koszyka teraz" (D5, ADR 0034)', () => {
       (await inTenant(tenantId, (ctx) => cartSale(ctx, { refs: [{ kind: 'course', id: main }] })))
         .offers,
     ).toEqual([]);
+  });
+});
+
+describe('coupons for chosen items (D2, ADR 0034)', () => {
+  it('creates a coupon only for courses and products the platform has', async () => {
+    const { tenantId, main, ebook } = await shop();
+    const create = (items: { kind: 'course' | 'product'; refId: string }[], code = 'WYBRANE') =>
+      inTenant(tenantId, (ctx) =>
+        createCouponForPlatform(ctx, {
+          code,
+          kind: 'percent',
+          value: 10,
+          appliesTo: 'items',
+          items,
+          startsAt: new Date(NOW.getTime() - DAY_MS),
+        }),
+      );
+    await expect(
+      create([
+        { kind: 'course', refId: main },
+        { kind: 'product', refId: randomUUID() },
+      ]),
+    ).rejects.toMatchObject({ name: 'CouponError', code: 'unknown-item' });
+    // A product's id named as a course is not a course.
+    await expect(create([{ kind: 'course', refId: ebook }])).rejects.toMatchObject({
+      code: 'unknown-item',
+    });
+    // Another platform's course is unknown here.
+    const other = await shop();
+    await expect(create([{ kind: 'course', refId: other.main }])).rejects.toMatchObject({
+      code: 'unknown-item',
+    });
+    await expect(
+      create([
+        { kind: 'course', refId: main },
+        { kind: 'product', refId: ebook },
+      ]),
+    ).resolves.toMatchObject({ code: 'WYBRANE', appliesTo: 'items' });
+    // Without chosen items nothing is looked up.
+    await expect(
+      inTenant(tenantId, (ctx) =>
+        createCouponForPlatform(ctx, {
+          code: 'WSZYSTKO',
+          kind: 'percent',
+          value: 10,
+          appliesTo: 'all',
+          startsAt: NOW,
+        }),
+      ),
+    ).resolves.toMatchObject({ appliesTo: 'all', items: [] });
   });
 });
