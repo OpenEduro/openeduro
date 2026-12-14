@@ -84,6 +84,7 @@ docs/           PLAN.md, adr/, mockups/, design-system.json, test-cases/, phases
 
 - **Look and layout.** Google-app simplicity, with a Google Classroom-style layout. Use the design tokens only, never raw colors in components: colours are Tailwind utilities generated from `@openeduro/design-tokens` (`bg-surface`, `text-text-secondary`, `text-danger-foreground`, …); status text uses the `*-foreground` tokens. Build screens from `@openeduro/ui`. To change tokens, edit `docs/design-system.json` or the generator and run `pnpm --filter @openeduro/design-tokens generate`.
 - **Creator sidebar.** Groups: Pulpit · Treści · Sprzedaż · Ludzie · Marketing · Ustawienia at the bottom. The usage block from the mockups is an extension slot; the open-source app leaves it empty.
+- **Full width.** Panel screens (lists, editors, settings, detail pages) use the whole width the layout gives them: no `max-w-*` on a page or section container. Lay out wide screens with columns and grids instead (e.g. a form beside a sidebar). Only single controls (a search field, a select, a QR code), dialogs and sheets have their own size.
 - **Lists.**
   - Lists are full width, with search, pagination, a "no results" state and empty/loading/error/limit states.
   - Create actions and row actions open a **dialog**. On success the dialog closes and a snackbar appears.

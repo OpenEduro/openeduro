@@ -23,7 +23,7 @@ export default async function NewProductPage({
   const t = await getTranslations('web.products.editor');
   const kind = newProductKind((await searchParams).kind);
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Breadcrumbs
           label={t('breadcrumbs')}

@@ -31,7 +31,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
   const stats = await loadProductStats(tenantId, product.id);
   const timeZone = platformTimeZone(profile);
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Breadcrumbs
           label={t('breadcrumbs')}
@@ -67,9 +67,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
         stats={stats}
         timeZone={timeZone}
       />
-      <div className="max-w-3xl">
-        <OffersEditor data={offers} />
-      </div>
+      <OffersEditor data={offers} />
     </div>
   );
 }
