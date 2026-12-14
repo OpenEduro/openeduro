@@ -50,15 +50,41 @@ export type CheckoutNotice =
   | 'stripeUnreachable'
   /** The cart changed on the server (an item is no longer for sale): the page shows it again. */
   | 'changed'
+  /** Too many checkouts started from this client or for this email (ADR 0034): later. */
+  | 'tooMany'
   | 'unexpected';
 
 /** Turns what the checkout action caught into its notice. */
 export function checkoutNotice(error: unknown): CheckoutNotice {
+  if (errorNamed(error, 'CartChangedError')) return 'changed';
   const code = errorNamed(error, 'PaymentError')?.code;
   if (code === 'not-for-sale') return 'notForSale';
   if (code === 'not-ready') return 'notReady';
   if (code === 'stripe-unreachable') return 'stripeUnreachable';
   return 'unexpected';
+}
+
+/** The coupons module's refusals (`coupons.errors.<code>`) a buyer may see at the coupon field. */
+export const COUPON_REFUSALS = [
+  'not-found',
+  'not-active',
+  'used-up',
+  'used-by-you',
+  'not-for-you',
+  'not-applicable',
+  'below-minimum',
+] as const;
+export type CouponRefusal = (typeof COUPON_REFUSALS)[number];
+
+/** The code of a coupon refused at the checkout's start, or null for anything else (ADR 0034). */
+export function couponRefusal(error: unknown): CouponRefusal | null {
+  const code = errorNamed(error, 'CouponError')?.code;
+  return COUPON_REFUSALS.find((known) => known === code) ?? null;
+}
+
+/** The ThankYou page of an order paid at once without Stripe (a cart discounted to nothing, ADR 0034 D3). */
+export function paidThankYouPath(checkoutSessionId: string): string {
+  return `/thank-you?session_id=${encodeURIComponent(checkoutSessionId)}`;
 }
 
 /** The ThankYou page on the platform's address; Stripe puts the checkout session's id in place of its placeholder. */

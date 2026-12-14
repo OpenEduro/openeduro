@@ -20,6 +20,7 @@
     "@openeduro/app": "workspace:*",
     "@openeduro/auth": "workspace:*",
     "@openeduro/comments": "workspace:*",
+    "@openeduro/coupons": "workspace:*",
     "@openeduro/courses": "workspace:*",
     "@openeduro/db": "workspace:*",
     "@openeduro/design-tokens": "workspace:*",
