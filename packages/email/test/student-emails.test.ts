@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import type { StudentBrand } from '../src/layout';
+import {
+  freeClaimEmail,
+  orderConfirmationEmail,
+  studentAccessEmail,
+  studentLinkEmail,
+  type OrderConfirmationInput,
+} from '../src/student-emails';
+
+const BRAND: StudentBrand = {
+  platform: 'Akademia Anny',
+  color: '#C2410C',
+  seller: {
+    name: 'Anna Kowalska',
+    street: 'ul. Przykładowa 1',
+    postalCode: '00-001',
+    city: 'Warszawa',
+  },
+};
+const pln = (minor: number, locale = 'pl-PL') =>
+  new Intl.NumberFormat(locale, { style: 'currency', currency: 'PLN' }).format(minor / 100);
+
+describe('emails to students in the branded layout (ADR 0036)', () => {
+  it('sends every email from the platform, as HTML and text, with the transactional line', () => {
+    const email = studentLinkEmail('loginLink', {
+      locale: 'pl',
+      to: 'marta@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://anna.example.com/learn/magic?token=t',
+    });
+    expect(email).toMatchObject({ to: 'marta@example.com', fromName: 'Akademia Anny' });
+    expect(email.html).toContain('<html lang="pl">');
+    expect(email.text).toContain(
+      'Wiadomość transakcyjna — dostajesz ją, bo masz konto na platformie Akademia Anny.',
+    );
+  });
+
+  it('builds the login link as in the mockup EmailLoginLink', () => {
+    const email = studentLinkEmail('loginLink', {
+      locale: 'pl',
+      to: 'marta@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://anna.example.com/learn/magic?token=t',
+    });
+    expect(email.subject).toBe('Twój link do logowania');
+    expect(email.text).toContain('Link działa 15 minut i można go użyć tylko raz.');
+    expect(email.text).toContain('Zaloguj się: https://anna.example.com/learn/magic?token=t');
+  });
+
+  it('builds the password reset and the address verification, each with its button', () => {
+    const input = {
+      locale: 'pl' as const,
+      to: 'm@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://a.example.com/x',
+    };
+    const reset = studentLinkEmail('resetPassword', input);
+    const verify = studentLinkEmail('verifyEmail', input);
+    expect(reset.subject).toBe('Ustaw nowe hasło');
+    expect(reset.text).toContain('Ustaw nowe hasło: https://a.example.com/x');
+    expect(verify.subject).toBe('Potwierdź adres e-mail');
+    expect(verify.text).toContain('Potwierdź adres: https://a.example.com/x');
+    expect(studentLinkEmail('resetPassword', { ...input, locale: 'en' }).subject).toBe(
+      'Set a new password',
+    );
+  });
+
+  it('builds the access to a course as in the mockup EmailWelcome, with its title in bold', () => {
+    const email = studentAccessEmail({
+      locale: 'pl',
+      to: 'm@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://a.example.com/learn/magic?token=t',
+      title: 'Pewność siebie w pracy',
+      item: 'course',
+      accessUntil: null,
+      timeZone: 'Europe/Warsaw',
+      magicLink: true,
+    });
+    expect(email.subject).toBe('Masz dostęp: Pewność siebie w pracy');
+    expect(email.html).toContain('<strong>Pewność siebie w pracy</strong>');
+    expect(email.text).toContain('Cześć Marta,');
+    expect(email.text).toContain('Dostęp jest bez limitu czasu.');
+    expect(email.text).toContain('link działa 15 minut.');
+    expect(email.text).toContain('Zacznij kurs: https://a.example.com/learn/magic?token=t');
+  });
+
+  it("gives a product its own button and an access end date in the platform's time zone", () => {
+    const email = studentAccessEmail({
+      locale: 'pl',
+      to: 'm@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://a.example.com/learn/login',
+      title: 'Ebook',
+      item: 'product',
+      accessUntil: new Date('2027-01-31T23:30:00Z'),
+      timeZone: 'Europe/Warsaw',
+      magicLink: false,
+    });
+    expect(email.text).toContain('Dostęp masz do 01.02.2027.');
+    expect(email.text).toContain('Zaloguj się tym samym adresem e-mail co zwykle.');
+    expect(email.text).toContain('Pobierz pliki: https://a.example.com/learn/login');
+  });
+
+  it('builds the free-product confirmation with one button per item', () => {
+    const email = freeClaimEmail({
+      locale: 'pl',
+      to: 'm@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      items: [
+        { title: 'Checklista', url: 'https://a.example.com/checkout/confirm?token=1' },
+        { title: 'Ebook', url: 'https://a.example.com/checkout/confirm?token=2' },
+      ],
+    });
+    expect(email.subject).toBe('Potwierdź odbiór: Akademia Anny');
+    expect(email.html.match(/>Potwierdź odbiór<\/a>/g)).toHaveLength(2);
+    expect(email.text).toContain('Checklista');
+    expect(email.text).toContain(
+      'Potwierdź odbiór: https://a.example.com/checkout/confirm?token=2',
+    );
+    expect(email.text).toContain('Linki działają 24 godziny.');
+  });
+});
+
+describe('the order confirmation (mockup EmailReceipt, ADR 0036)', () => {
+  const ORDER: OrderConfirmationInput = {
+    locale: 'pl',
+    to: 'm@example.com',
+    brand: BRAND,
+    url: 'https://a.example.com/learn',
+    number: 10482,
+    currency: 'PLN',
+    items: [
+      { kind: 'course', title: 'Pewność siebie w pracy', amount: 49700 },
+      { kind: 'file', title: '30 dni nawyków', amount: 2900 },
+    ],
+    total: 52600,
+    coupon: null,
+    vatIncluded: true,
+    installments: null,
+    seller: { name: 'Anna Kowalska', taxId: '5250000000' },
+    invoice: null,
+  };
+
+  it('lists each item with its kind and price and the total with VAT', () => {
+    const email = orderConfirmationEmail(ORDER);
+    expect(email.subject).toBe('Zamówienie #10482 — potwierdzenie');
+    expect(email.text).toContain('Dziękujemy za zamówienie.');
+    expect(email.text).toContain(`Kurs: Pewność siebie w pracy — ${pln(49700)}`);
+    expect(email.text).toContain(`Produkt: 30 dni nawyków — ${pln(2900)}`);
+    expect(email.text).toContain(`Razem (w tym VAT) — ${pln(52600)}`);
+    expect(email.text).toContain('Sprzedawca: Anna Kowalska, NIP 5250000000.');
+    expect(email.text).toContain('Przejdź do swoich kursów: https://a.example.com/learn');
+    expect(email.text).not.toMatch(/Faktura|Rachunek|Kod|Rata/);
+  });
+
+  it('names a bundle, the coupon with what it took off, and a seller that is not a VAT payer', () => {
+    const email = orderConfirmationEmail({
+      ...ORDER,
+      items: [{ kind: 'bundle', title: 'Wszystko', amount: 8000 }],
+      total: 8000,
+      coupon: { code: 'JESIEN20', discount: 2000 },
+      vatIncluded: false,
+      seller: { name: 'Anna Kowalska', taxId: null },
+    });
+    expect(email.text).toContain(`Pakiet: Wszystko — ${pln(8000)}`);
+    expect(email.text).toContain(`Razem — ${pln(8000)}`);
+    expect(email.text).toContain(`Kod JESIEN20 obniżył cenę o ${pln(2000)}.`);
+    expect(email.text).toContain('Sprzedawca: Anna Kowalska.');
+  });
+
+  it('shows the first of the installments, and says that the invoice comes from the invoicing service', () => {
+    const email = orderConfirmationEmail({
+      ...ORDER,
+      installments: { count: 3, first: 17534 },
+      invoice: { document: 'invoice', service: 'Fakturownia' },
+    });
+    expect(email.text).toContain(
+      `Rata 1 z 3: ${pln(17534)}. Kolejne raty pobierzemy co miesiąc z tej samej karty.`,
+    );
+    expect(email.text).toContain('Faktura przyjdzie osobnym e-mailem od Fakturownia.');
+    expect(
+      orderConfirmationEmail({ ...ORDER, invoice: { document: 'bill', service: 'wFirma' } }).text,
+    ).toContain('Rachunek przyjdzie osobnym e-mailem od wFirma.');
+  });
+
+  it('confirms an order discounted to 0, and leaves out the seller line without seller data', () => {
+    const email = orderConfirmationEmail({
+      ...ORDER,
+      total: 0,
+      seller: null,
+      brand: { ...BRAND, seller: null },
+    });
+    expect(email.text).toContain(`Razem (w tym VAT) — ${pln(0)}`);
+    expect(email.text).not.toContain('Sprzedawca');
+  });
+
+  it('is written in English for an English-speaking student', () => {
+    const email = orderConfirmationEmail({
+      ...ORDER,
+      locale: 'en',
+      invoice: { document: 'invoice', service: 'inFakt' },
+    });
+    expect(email.subject).toBe('Order #10482 — confirmation');
+    expect(email.html).toContain('<html lang="en">');
+    expect(email.text).toContain(`Course: Pewność siebie w pracy — ${pln(49700, 'en-GB')}`);
+    expect(email.text).toContain('The invoice will come in a separate email from inFakt.');
+    expect(email.text).toContain(
+      'This is a transactional message: you get it because you have an account on Akademia Anny.',
+    );
+  });
+});

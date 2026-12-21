@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 
 export * from './layout';
+export * from './student-emails';
 
 export interface EmailMessage {
   to: string;
