@@ -246,7 +246,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 ## 2026-12-14 — 3 Creator screens: the products panel as a workspace
 
 - **Item:** `docs/PLAN.md` 3 "Creator screens", the products part only (ProductList, ProductEditor, ProductBuyers). Orders, subscriptions, students and the other screens of the item stay open, so the item is not ticked. Decisions: [ADR 0035](../adr/0035-products-panel-workspace.md).
-- **Change:** PR (this branch, `feat/3-products-ux`).
+- **Change:** PR #45 (`feat/3-products-ux`).
 - **Built:**
   - Modules: covers (`coverFileId`, files of purpose `image`), a long description (rich text through the builder's allowlist), `archivedAt` for courses and products; a product promo (`promoAmount`, `promoStartsAt`, `promoEndsAt`) that `productSale` applies, coupons on top; duplicates sharing media by reference counting (ADR 0025); delete only for items nobody bought and nothing refers to (bundles, coupons, offers); the buyers of a product with grants by hand, revoking (manual and free access only) and a resent link; saved views (`catalog_view`, 20 per person). Migrations `ProductWorkspace`, `CourseWorkspace`.
   - `@openeduro/app`: `deleteCatalogItem`, `duplicateCatalogItem`, `changeCatalogStatus`, `grantProductByHand`, `productBuyerRows`, `catalogStatus`.
