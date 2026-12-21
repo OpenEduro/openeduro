@@ -136,7 +136,7 @@ test('one cart pays a course and a file product; the file downloads from "Twoje 
     student.email,
     new RegExp(`^Masz dostęp: ${ebook}$`),
   );
-  expect(access.text).toContain('pobierz pliki');
+  expect(access.text).toContain('Pobierz pliki');
   await buyer.goto(access.link);
   const products = buyer.getByRole('region', { name: 'Twoje produkty' });
   await expect(products).toContainText(ebook);

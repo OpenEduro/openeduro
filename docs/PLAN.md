@@ -213,7 +213,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [x] **Invoicing** (ADR 0033). Invoice data, numbering pattern with `{NR}`, VAT active or exempt, correction invoice on refund.
   - A private seller (unregistered activity, 1.6b) issues receipts (rachunki) instead of invoices and keeps a simple sales record; the panel warns before the revenue limit is reached.
   - Developer's decisions (ADR 0033): documents are issued by the creator's own invoicing service (Fakturownia, inFakt or wFirma; it numbers them and sends them to KSeF), never by OpenEduro; nothing is issued without a connected service (a CSV of paid orders instead); VAT rates 23/8/5/0/zw plus the platform's own; corrections on every refund; the sales record without a revenue-limit warning (the limit changes every year).
-- [ ] **Transactional emails.** Course access, order confirmation, login link (mockups `Email*`).
+- [x] **Transactional emails** (ADR 0036). Course access, order confirmation, login link (mockups `Email*`).
+  - Developer's decisions (ADR 0036): our own HTML layout in the platform's brand (no email framework), for every email to students; the order confirmation names the invoicing service, which emails the invoice itself (ADR 0033); a purchase brings two emails, the confirmation and the access; sends from jobs are retried.
 - [ ] **Creator screens.** `ProductList`, `ProductEditor`, `ProductBuyers`, `Orders`, `OrderDetail` (refund dialog), `Subscriptions`, `Coupons`, `SettingsPayments`, `Students`, `StudentDetail` (with students in the panel search and the CSV student import, from 2.3).
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
 - [ ] **Creator's legal links.** The creator sets the terms and privacy policy URLs in the panel's settings; `Checkout`, `LeadMagnet` and the student sign-up show them where students accept them (ADR 0013).

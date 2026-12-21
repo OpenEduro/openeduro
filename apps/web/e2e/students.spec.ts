@@ -240,6 +240,9 @@ test('a student signs in with a link from the login page, a used link is refused
 
   const login = await emailWithSubject(request, student.email, /^Twój link do logowania$/);
   expect(login.text).toContain('Akademia Anny');
+  // The mockup EmailLoginLink: the platform's brand and one button that signs in (ADR 0036).
+  expect(login.html).toMatch(/<a href="[^"]+"[^>]*>Zaloguj się<\/a>/);
+  expect(login.html).toContain('Link działa 15 minut i można go użyć tylko raz.');
   await learner.goto(login.link);
   await expect(learner).toHaveURL(`${area}/learn`);
   await expect(heading(learner)).toHaveText(`Dzień dobry, ${student.name}`);

@@ -38,6 +38,7 @@ import {
   type PaymentDeps,
 } from '@openeduro/payments';
 import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
+import type { EmailMessage } from '@openeduro/email';
 import { productsModule } from '@openeduro/products';
 import {
   createRegistry,
@@ -52,6 +53,7 @@ import { saleItems } from '../src/catalog';
 import { checkoutBillingOffer, saveCheckoutBilling } from '../src/checkout-billing';
 import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
+import { orderConfirmationModule, type ConfirmationAuth } from '../src/order-confirmation';
 import {
   PAID_ORDERS_CSV_MAX_ROWS,
   paidOrdersCsv,
@@ -79,6 +81,26 @@ const bus: EventBus = {
   },
   close: () => Promise.resolve(),
 };
+/** Stands in for auth: builds each email for the buyer as auth would and keeps it (ADR 0036). */
+const confirmations: EmailMessage[] = [];
+const confirmationAuth: ConfirmationAuth = {
+  sendToStudent: ({ build, brand }) => {
+    confirmations.push(
+      build({
+        locale: 'pl',
+        to: BUYER.email,
+        name: BUYER.name,
+        origin: 'https://anna.test',
+        brand: {
+          platform: 'Akademia Anny',
+          color: brand?.color ?? '#000000',
+          seller: brand?.seller ?? null,
+        },
+      }),
+    );
+    return Promise.resolve(true);
+  },
+};
 const box = createSecretBox(randomBytes(32));
 const usage = usageGate(createRegistry([]));
 const RETURN = 'https://anna.test/checkout/done';
@@ -104,6 +126,7 @@ beforeAll(async () => {
     productsModule,
     invoicingModule({ deps: () => invoicing, events: () => Promise.resolve(bus) }),
     invoiceIssuingModule({ events: () => Promise.resolve(bus) }),
+    orderConfirmationModule({ auth: () => confirmationAuth }),
   ]);
 });
 
@@ -620,5 +643,49 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
         paidOrdersCsv(ctx, { from: '2026-11-30', to: '2026-11-01' }, { headers }),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('the order confirmation (PLAN 3 transactional emails, ADR 0036)', () => {
+  beforeEach(() => {
+    confirmations.length = 0;
+  });
+
+  it("emails the buyer the order, the seller and that the invoice comes from the platform's service", async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const { orderId } = await buy(tenantId, courseId);
+    const number = await inTenant(
+      tenantId,
+      async ({ em }) => (await em.findOneOrFail(PaymentOrder, orderId)).number,
+    );
+
+    await runJob(tenantId, 'order-confirmation', orderPaid.name, { orderId });
+
+    expect(confirmations).toHaveLength(1);
+    const [email] = confirmations;
+    const pln = (minor: number) =>
+      new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(minor / 100);
+    expect(email?.subject).toBe(`Zamówienie #${number} — potwierdzenie`);
+    expect(email?.text).toContain(`Kurs: Pewność siebie — ${pln(49_700)}`);
+    expect(email?.text).toContain(`Razem (w tym VAT) — ${pln(49_700)}`);
+    expect(email?.text).toContain('Faktura przyjdzie osobnym e-mailem od Fakturownia.');
+    expect(email?.text).toContain('Sprzedawca: Akademia Anny Sp. z o.o., NIP 5213017228.');
+    expect(email?.text).toContain('Przejdź do swoich kursów: https://anna.test/learn');
+    // The platform's brand as the job reads it: no colour saved, so the default accent; the seller in the footer.
+    expect(email?.html).toContain('background:#C2410C;color:#FFFFFF');
+    expect(email?.html).toContain(
+      'Akademia Anny Sp. z o.o. · Akademia Anny · Długa 1, 00-950 Warszawa',
+    );
+  });
+
+  it('says nothing about invoices when none will be issued, and sends nothing for an order the platform lacks', async () => {
+    const { tenantId, courseId } = await invoicingPlatform({ connect: false });
+    const { orderId } = await buy(tenantId, courseId, null);
+
+    await runJob(tenantId, 'order-confirmation', orderPaid.name, { orderId });
+    await runJob(tenantId, 'order-confirmation', orderPaid.name, { orderId: randomUUID() });
+
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]?.text).not.toMatch(/Faktura|Rachunek/);
   });
 });

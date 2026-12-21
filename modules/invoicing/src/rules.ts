@@ -12,6 +12,13 @@ import type { SellerKind, VatStatus } from '@openeduro/organization/rules';
 export const INVOICING_PROVIDERS = ['fakturownia', 'infakt', 'wfirma'] as const;
 export type InvoicingProvider = (typeof INVOICING_PROVIDERS)[number];
 
+/** Each service's own name, as buyers know it (brand names: never translated). */
+export const INVOICING_PROVIDER_NAMES: Record<InvoicingProvider, string> = {
+  fakturownia: 'Fakturownia',
+  infakt: 'inFakt',
+  wfirma: 'wFirma',
+};
+
 /**
  * - `invoice`: a VAT invoice (a VAT-exempt seller's carries `zw` and the exemption basis);
  * - `bill`: a bill (rachunek) of a seller outside VAT registration (unregistered activity);

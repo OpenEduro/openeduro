@@ -124,6 +124,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `3-creator-screens.md`                              | Warsztat: planowanie tygodnia (promo, cover), Poradnik 2025 (archive), Ola as a buyer of the e-book                                |
 | `3-coupons.md`                                      | the seeded coupons stand in for the ones TC-3-COU-01 creates: still create one new coupon there, and try `jesien20` as a duplicate |
 | `3-invoicing.md`                                    | the seeded invoice data; a sandbox account                                                                                         |
+| `3-transactional-emails.md`                         | Jan buys Nawyki w 30 dni with `JESIEN20` and Poranna rutyna in installments; Studio Bartka for TC-3-EM-05                          |
 | `4-pages.md`                                        | the two seeded pages                                                                                                               |
 | `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                    |
 

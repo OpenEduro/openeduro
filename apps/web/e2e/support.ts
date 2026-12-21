@@ -62,7 +62,7 @@ export async function emailedSubject(
 }
 
 /**
- * The newest email to `to` whose subject matches: its text and its first link. Waits up to `timeoutMs`, as emails
+ * The newest email to `to` whose subject matches: its text, its HTML (empty for plain-text emails) and its first link. Waits up to `timeoutMs`, as emails
  * from the worker's jobs (e.g. a student's welcome) take a moment.
  */
 export async function emailWithSubject(
@@ -70,7 +70,7 @@ export async function emailWithSubject(
   to: string,
   subject: RegExp,
   timeoutMs = 30_000,
-): Promise<{ subject: string; text: string; link: string }> {
+): Promise<{ subject: string; text: string; html: string; link: string }> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
@@ -84,8 +84,13 @@ export async function emailWithSubject(
     const found = messages.find((message) => subject.test(message.Subject));
     if (found) {
       const message = await request.get(`${MAILPIT_URL}/api/v1/message/${found.ID}`);
-      const { Text } = (await message.json()) as { Text: string };
-      return { subject: found.Subject, text: Text, link: Text.match(/https?:\/\/\S+/)?.[0] ?? '' };
+      const { Text, HTML } = (await message.json()) as { Text: string; HTML: string };
+      return {
+        subject: found.Subject,
+        text: Text,
+        html: HTML,
+        link: Text.match(/https?:\/\/\S+/)?.[0] ?? '',
+      };
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }

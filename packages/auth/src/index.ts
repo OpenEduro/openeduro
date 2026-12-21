@@ -12,6 +12,7 @@ export {
   type Auth,
   type AuthConfig,
   type OrganizationPolicy,
+  type StudentRecipient,
 } from './auth';
 export { type DeletionNotice } from './deletion-notice';
 export { smtpSender, type EmailMessage, type EmailSender } from './email';

@@ -2673,11 +2673,6 @@
       "stripeUnreachable": "Something went wrong. Try again.",
       "unexpected": "Something went wrong. Try again."
     },
-    "email": {
-      "subject": "Confirm: {platform}",
-      "text": "Hi {name},\n\nsomeone (hopefully you) wants to get free materials on {platform}. Confirm here:\n\n{links}\n\nThe links work for 24 hours. If it was not you, ignore this message.",
-      "item": "“{product}”:\n{url}"
-    },
     "confirm": {
       "title": "Confirm",
       "text": "Press the button and we will send the access to the files to your email.",

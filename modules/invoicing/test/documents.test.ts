@@ -20,6 +20,7 @@ import {
   orderDocuments,
   processDocument,
   queueOrderCorrection,
+  orderDocumentPlan,
   queueOrderInvoice,
   retryDocument,
   saveInvoicingSettings,
@@ -343,6 +344,41 @@ describe('issuing a paid order’s document', () => {
       number: 'FV 1/2026',
     });
     expect(services.fakturownia.invoices.size).toBe(0);
+  });
+});
+
+describe('the document an order gets, named in its confirmation (ADR 0036)', () => {
+  it('names the document and the service when one will be issued, and nothing when none will', async () => {
+    const { tenant, order } = await platformWith('infakt');
+    const plan = (o: InvoicedOrder, seller: InvoicingSeller | null = VAT_ACTIVE) =>
+      inTenant(tenant, (ctx) => orderDocumentPlan(ctx, { order: o, seller }));
+
+    expect(await plan(order)).toEqual({ kind: 'invoice', provider: 'infakt', service: 'inFakt' });
+    expect(await plan(order, { kind: 'private', vatStatus: 'exempt' })).toEqual({
+      kind: 'bill',
+      provider: 'infakt',
+      service: 'inFakt',
+    });
+    expect(await plan(orderOf())).toBeNull();
+    expect(await plan(order, null)).toBeNull();
+    expect(await plan({ ...order, total: 0 })).toBeNull();
+
+    const unconnected = randomUUID();
+    const other = orderOf();
+    await inTenant(unconnected, (ctx) => saveOrderBilling(ctx, other.id, COMPANY, VAT_ACTIVE));
+    expect(
+      await inTenant(unconnected, (ctx) =>
+        orderDocumentPlan(ctx, { order: other, seller: VAT_ACTIVE }),
+      ),
+    ).toBeNull();
+    // Only a question: nothing is queued.
+    expect(await documentsOf(tenant)).toEqual([]);
+
+    // A connection to a service the app does not know promises nothing rather than a guess.
+    await inTenant(tenant, ({ em }) =>
+      em.nativeUpdate(InvoicingConnection, {}, { provider: 'unknown' }),
+    );
+    expect(await plan(order)).toBeNull();
   });
 });
 

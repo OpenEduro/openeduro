@@ -8,8 +8,10 @@ import {
   startCartCheckout,
   type CartSale,
   type CatalogRef,
+  studentBrand,
 } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
+import { FALLBACK_BRAND_COLOR, freeClaimEmail } from '@openeduro/email';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
 import {
   ProductError,
@@ -18,7 +20,7 @@ import {
   productSaleBySlug,
   requestFreeClaim,
 } from '@openeduro/products';
-import { getTranslations } from 'next-intl/server';
+import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getBus } from '../../../../lib/bus';
 import {
@@ -395,8 +397,7 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
     }
     const auth = getAuth();
     const origin = auth.studentAreaOrigin(area.platform);
-    const t = await getTranslations('web.freeClaim.email');
-    const links: string[] = [];
+    const links: { title: string; url: string }[] = [];
     // Each product once, however often the cart names it.
     const items = cart.items.filter(
       (item, index) => cart.items.findIndex((other) => other.refId === item.refId) === index,
@@ -406,12 +407,10 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
         requestFreeClaim({ em, tenantId }, { productId: item.refId, email, name, now: new Date() }),
       );
       if (claim.status === 'confirm') {
-        links.push(
-          t('item', {
-            product: item.title,
-            url: `${origin}/checkout/confirm?token=${encodeURIComponent(claim.token)}`,
-          }),
-        );
+        links.push({
+          title: item.title,
+          url: `${origin}/checkout/confirm?token=${encodeURIComponent(claim.token)}`,
+        });
         continue;
       }
       const { userId } = await auth.ensureStudent(tenantId, email);
@@ -422,12 +421,19 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
     }
     // One email for the whole cart, whatever it holds.
     if (links.length > 0) {
-      await getMailer().send({
-        to: email,
-        fromName: area.platform.name,
-        subject: t('subject', { platform: area.platform.name }),
-        text: t('text', { name, platform: area.platform.name, links: links.join('\n\n') }),
-      });
+      // The claims exist already: a failed brand lookup sends the email with the default accent rather than failing.
+      const brand = await withTenant(orm, tenantId, (em) => studentBrand({ em, tenantId })).catch(
+        () => ({ color: FALLBACK_BRAND_COLOR, seller: null }),
+      );
+      await getMailer().send(
+        freeClaimEmail({
+          locale: (await getLocale()) === 'en' ? 'en' : 'pl',
+          to: email,
+          brand: { platform: area.platform.name, ...brand },
+          name,
+          items: links,
+        }),
+      );
     }
     return { ok: true, status: links.length > 0 ? 'confirm' : 'granted' };
   } catch (error) {

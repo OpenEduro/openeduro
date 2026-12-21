@@ -1,0 +1,65 @@
+{
+  "layout": {
+    "transactional": "This is a transactional message: you get it because you have an account on {platform}.",
+    "greeting": "Hi {name},"
+  },
+  "loginLink": {
+    "subject": "Your sign-in link",
+    "preheader": "The link works for 15 minutes.",
+    "body": "Someone (hopefully you) asked to sign in to {platform}. The link works for 15 minutes and only once. If it was not you, ignore this message.",
+    "button": "Sign in"
+  },
+  "resetPassword": {
+    "subject": "Set a new password",
+    "preheader": "The link is valid for 1 hour.",
+    "body": "set a new password for your account on {platform}. The link is valid for 1 hour. If you did not ask to change your password, ignore this message.",
+    "button": "Set a new password"
+  },
+  "verifyEmail": {
+    "subject": "Confirm your email address",
+    "preheader": "One click and your account is ready.",
+    "body": "confirm the email address of your account on {platform}. If it was not you, ignore this message.",
+    "button": "Confirm address"
+  },
+  "access": {
+    "subject": "You have access: {title}",
+    "preheaderMagicLink": "Sign in with one click and get started.",
+    "preheaderLogin": "Sign in and get started.",
+    "course": "you have access to the course {title} on {platform}.",
+    "product": "you have access to {title} on {platform}.",
+    "lifetime": "Your access has no time limit.",
+    "until": "Your access lasts until {date}.",
+    "magicLinkNote": "Sign in with the button below; the link works for 15 minutes. After that you can sign in with a link sent to this address or set a password.",
+    "loginNote": "Sign in with the same email address as usual.",
+    "courseButton": "Start the course",
+    "productButton": "Download the files"
+  },
+  "freeClaim": {
+    "subject": "Confirm your request: {platform}",
+    "preheader": "The links work for 24 hours.",
+    "body": "someone (hopefully you) wants to get free materials on {platform}. Confirm your request:",
+    "button": "Confirm",
+    "note": "The links work for 24 hours. If it was not you, ignore this message."
+  },
+  "order": {
+    "subject": "Order #{number} — confirmation",
+    "preheader": "{total} · thank you for your order",
+    "thanks": "Thank you for your order.",
+    "kind": {
+      "course": "Course",
+      "file": "Product",
+      "bundle": "Bundle",
+      "other": "Item"
+    },
+    "item": "{kind}: {title}",
+    "total": "Total",
+    "totalVat": "Total (incl. VAT)",
+    "coupon": "The code {code} took {discount} off the price.",
+    "installments": "Installment 1 of {count}: {first}. The next installments are charged monthly to the same card.",
+    "invoice": "The invoice will come in a separate email from {service}.",
+    "bill": "The bill will come in a separate email from {service}.",
+    "seller": "Seller: {name}.",
+    "sellerTaxId": "Seller: {name}, tax ID {taxId}.",
+    "button": "Go to your courses"
+  }
+}

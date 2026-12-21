@@ -1,0 +1,65 @@
+{
+  "layout": {
+    "transactional": "Wiadomość transakcyjna — dostajesz ją, bo masz konto na platformie {platform}.",
+    "greeting": "Cześć {name},"
+  },
+  "loginLink": {
+    "subject": "Twój link do logowania",
+    "preheader": "Link działa 15 minut.",
+    "body": "Ktoś (mamy nadzieję, że Ty) poprosił o zalogowanie się na platformie {platform}. Link działa 15 minut i można go użyć tylko raz. Jeśli to nie Ty — zignoruj tę wiadomość.",
+    "button": "Zaloguj się"
+  },
+  "resetPassword": {
+    "subject": "Ustaw nowe hasło",
+    "preheader": "Link jest ważny przez 1 godzinę.",
+    "body": "ustaw nowe hasło do konta na platformie {platform}. Link jest ważny przez 1 godzinę. Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość.",
+    "button": "Ustaw nowe hasło"
+  },
+  "verifyEmail": {
+    "subject": "Potwierdź adres e-mail",
+    "preheader": "Jedno kliknięcie i konto jest gotowe.",
+    "body": "potwierdź adres e-mail swojego konta na platformie {platform}. Jeśli to nie Ty, zignoruj tę wiadomość.",
+    "button": "Potwierdź adres"
+  },
+  "access": {
+    "subject": "Masz dostęp: {title}",
+    "preheaderMagicLink": "Zaloguj się jednym kliknięciem i zacznij.",
+    "preheaderLogin": "Zaloguj się i zacznij.",
+    "course": "masz dostęp do kursu {title} na platformie {platform}.",
+    "product": "masz dostęp do {title} na platformie {platform}.",
+    "lifetime": "Dostęp jest bez limitu czasu.",
+    "until": "Dostęp masz do {date}.",
+    "magicLinkNote": "Zaloguj się przyciskiem poniżej — link działa 15 minut. Potem możesz logować się linkiem wysyłanym na ten adres albo ustawić hasło.",
+    "loginNote": "Zaloguj się tym samym adresem e-mail co zwykle.",
+    "courseButton": "Zacznij kurs",
+    "productButton": "Pobierz pliki"
+  },
+  "freeClaim": {
+    "subject": "Potwierdź odbiór: {platform}",
+    "preheader": "Linki działają 24 godziny.",
+    "body": "ktoś (mamy nadzieję, że Ty) chce odebrać darmowe materiały na platformie {platform}. Potwierdź odbiór:",
+    "button": "Potwierdź odbiór",
+    "note": "Linki działają 24 godziny. Jeśli to nie Ty — zignoruj tę wiadomość."
+  },
+  "order": {
+    "subject": "Zamówienie #{number} — potwierdzenie",
+    "preheader": "{total} · dziękujemy za zamówienie",
+    "thanks": "Dziękujemy za zamówienie.",
+    "kind": {
+      "course": "Kurs",
+      "file": "Produkt",
+      "bundle": "Pakiet",
+      "other": "Pozycja"
+    },
+    "item": "{kind}: {title}",
+    "total": "Razem",
+    "totalVat": "Razem (w tym VAT)",
+    "coupon": "Kod {code} obniżył cenę o {discount}.",
+    "installments": "Rata 1 z {count}: {first}. Kolejne raty pobierzemy co miesiąc z tej samej karty.",
+    "invoice": "Faktura przyjdzie osobnym e-mailem od {service}.",
+    "bill": "Rachunek przyjdzie osobnym e-mailem od {service}.",
+    "seller": "Sprzedawca: {name}.",
+    "sellerTaxId": "Sprzedawca: {name}, NIP {taxId}.",
+    "button": "Przejdź do swoich kursów"
+  }
+}

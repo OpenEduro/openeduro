@@ -1,3 +1,4 @@
+import type { StudentBrand } from '@openeduro/email';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import { platformAddressProblem } from './rules';
@@ -31,6 +32,8 @@ export interface WelcomeEmail {
   accessUntil: Date | null;
   timeZone: string;
   item?: 'course' | 'product';
+  /** The platform's brand, resolved before the link is made (ADR 0036). */
+  brand: StudentBrand;
 }
 
 /** The welcome being sent by this call chain, if any: a request from outside can never set it. */
@@ -122,6 +125,19 @@ export async function mayUseMagicLink(
     roles.rows.some((row) => row.organizationId === organizationId) &&
     roles.rows.every((row) => row.role === STUDENT_ROLE)
   );
+}
+
+/** Whether the person belongs to the platform, as a student or one of its team (ADR 0036: a platform emails only its own). */
+export async function isMemberOf(
+  pool: Pool,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const found = await pool.query(
+    'select 1 from member where "organizationId" = $1 and "userId" = $2 limit 1',
+    [organizationId, userId],
+  );
+  return (found.rowCount ?? 0) > 0;
 }
 
 /**

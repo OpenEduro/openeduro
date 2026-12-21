@@ -11,8 +11,15 @@ import {
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
-import type { EmailSender } from './email';
-import { authEmail, studentEmail, studentWelcomeEmail, type Locale } from './emails';
+import type { EmailMessage, EmailSender } from './email';
+import {
+  FALLBACK_BRAND_COLOR,
+  studentAccessEmail,
+  studentLinkEmail,
+  type StudentBrand,
+  type StudentBrandParts,
+} from '@openeduro/email';
+import { authEmail, type Locale } from './emails';
 import {
   nameProblem,
   PANEL_LOCALES,
@@ -28,6 +35,7 @@ import {
 } from './social-two-factor';
 import {
   MAGIC_LINK_SECONDS,
+  isMemberOf,
   mayUseMagicLink,
   memberRole,
   platformById,
@@ -98,6 +106,11 @@ export interface AuthConfig {
    * address serves the installation's only platform.
    */
   platformDomain?: string;
+  /**
+   * A platform's brand colour and seller data for its students' emails (ADR 0036), given by the app so that auth does
+   * not read the organization module; null or a failed lookup sends them with the default accent.
+   */
+  studentBrand?: (organizationId: string) => Promise<StudentBrandParts | null>;
 }
 
 /** Roles of a platform's members: the panel's owner, admin and member, plus students, who have no permission. */
@@ -299,13 +312,67 @@ const accountRules = (fallbackBase: URL, pool: Pool) =>
     }
   });
 
-/** Sends without making the caller wait, so response times do not reveal whether an address has an account. */
-function sendInBackground(email: EmailSender, message: Parameters<EmailSender['send']>[0]): void {
-  email.send(message).catch((error: unknown) => {
-    // Only the error code: SMTP messages often quote the recipient address, which is personal data.
-    const code = (error as { code?: unknown } | null)?.code;
-    console.error(`Sending an auth email failed (${typeof code === 'string' ? code : 'no code'})`);
-  });
+/** Who a student email goes to, as `sendToStudent` gives it to the email's builder. */
+export interface StudentRecipient {
+  locale: Locale;
+  to: string;
+  name: string;
+  brand: StudentBrand;
+  /** The platform's student area, e.g. `https://anna.example.com`. */
+  origin: string;
+}
+
+/**
+ * A failed send as a job's error: only the SMTP error code, as SMTP errors often quote the recipient and failed jobs
+ * are stored (CLAUDE.md 11).
+ */
+function sendFailure(what: string, error: unknown): Error {
+  const code = (error as { code?: unknown } | null)?.code;
+  return new Error(`Sending ${what} failed (${typeof code === 'string' ? code : 'no code'})`);
+}
+
+/** A platform's brand for its students' emails: `given` (a job's), else the app's, else the default accent. */
+async function brandOf(
+  config: AuthConfig,
+  platform: { id: string; name: string },
+  given?: StudentBrandParts | null,
+): Promise<StudentBrand> {
+  let parts = given ?? null;
+  if (!parts && config.studentBrand) {
+    try {
+      parts = await config.studentBrand(platform.id);
+    } catch (error) {
+      // A missing brand must never stop a sign-in link; only the error's name is logged.
+      console.error(
+        `Looking up a platform's brand failed (${error instanceof Error ? error.name : 'unknown'})`,
+      );
+    }
+  }
+  return {
+    platform: platform.name,
+    color: parts?.color ?? FALLBACK_BRAND_COLOR,
+    seller: parts?.seller ?? null,
+  };
+}
+
+/**
+ * Builds and sends without making the caller wait, so response times do not reveal whether an address has an account:
+ * whatever the message needs (e.g. the platform's brand) is looked up in the background too.
+ */
+function sendInBackground(
+  email: EmailSender,
+  message: Parameters<EmailSender['send']>[0] | (() => Promise<Parameters<EmailSender['send']>[0]>),
+): void {
+  const built = typeof message === 'function' ? message() : Promise.resolve(message);
+  built
+    .then((ready) => email.send(ready))
+    .catch((error: unknown) => {
+      // Only the error code: SMTP messages often quote the recipient address, which is personal data.
+      const code = (error as { code?: unknown } | null)?.code;
+      console.error(
+        `Sending an auth email failed (${typeof code === 'string' ? code : 'no code'})`,
+      );
+    });
 }
 
 export function createAuth(config: AuthConfig) {
@@ -414,6 +481,7 @@ export function createAuth(config: AuthConfig) {
         accessUntil,
         timeZone = 'UTC',
         item = 'course',
+        brand: given,
       }: {
         organizationId: string;
         userId: string;
@@ -422,15 +490,18 @@ export function createAuth(config: AuthConfig) {
         accessUntil: Date | null;
         timeZone?: string;
         item?: 'course' | 'product';
+        /** The platform's brand, read by the calling job in its tenant transaction (ADR 0036). */
+        brand?: StudentBrandParts;
       }): Promise<void> => {
         const ctx = await auth.$context;
         const platform = await platformById(pool, organizationId);
         const user = await ctx.internalAdapter.findUserById(userId);
         if (!platform || !user) return;
         const origin = studentAreaOrigin(hosts, platform);
+        const brand = await brandOf(config, platform, given);
         try {
           if (await mayUseMagicLink(pool, organizationId, user)) {
-            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone, item }, () =>
+            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone, item, brand }, () =>
               auth.api.signInMagicLink({
                 body: {
                   email: user.email,
@@ -444,13 +515,13 @@ export function createAuth(config: AuthConfig) {
           }
           // Someone who also runs a platform gets the sign-in page instead of a sign-in link.
           await config.email.send(
-            studentWelcomeEmail({
+            studentAccessEmail({
               locale: localeOf(user, config.locale),
               to: user.email,
+              brand,
               name: user.name,
-              platform: platform.name,
               url: `${origin}/learn/login`,
-              course: courseTitle,
+              title: courseTitle,
               accessUntil,
               timeZone,
               magicLink: false,
@@ -458,13 +529,43 @@ export function createAuth(config: AuthConfig) {
             }),
           );
         } catch (error) {
-          // Only the error code: SMTP errors often quote the recipient, and failed jobs are stored (CLAUDE.md 11).
-          const code = (error as { code?: unknown } | null)?.code;
-          // eslint-disable-next-line preserve-caught-error -- the cause would carry the recipient into the stored job
-          throw new Error(
-            `Sending a welcome email failed (${typeof code === 'string' ? code : 'no code'})`,
-          );
+          throw sendFailure('a welcome email', error);
         }
+      },
+
+      /**
+       * Emails a platform's student a message built for them (ADR 0036, e.g. the order confirmation): their language,
+       * address and name, the platform's brand (the job's, else the app's) and its student area. False when the
+       * platform or the person no longer exists; throws only the SMTP error code, so the calling job is retried.
+       */
+      sendToStudent: async ({
+        organizationId,
+        userId,
+        brand: given,
+        build,
+      }: {
+        organizationId: string;
+        userId: string;
+        brand?: StudentBrandParts;
+        build: (recipient: StudentRecipient) => EmailMessage;
+      }): Promise<boolean> => {
+        const ctx = await auth.$context;
+        const platform = await platformById(pool, organizationId);
+        const user = await ctx.internalAdapter.findUserById(userId);
+        if (!platform || !user || !(await isMemberOf(pool, organizationId, userId))) return false;
+        const message = build({
+          locale: localeOf(user, config.locale),
+          to: user.email,
+          name: user.name,
+          brand: await brandOf(config, platform, given),
+          origin: studentAreaOrigin(hosts, platform),
+        });
+        try {
+          await config.email.send(message);
+        } catch (error) {
+          throw sendFailure('an email to a student', error);
+        }
+        return true;
       },
     });
   } catch (error) {
@@ -530,29 +631,28 @@ function buildAuth(
     const user = found.user;
     if (welcome) {
       await config.email.send(
-        studentWelcomeEmail({
+        studentAccessEmail({
           locale: localeOf(user, config.locale),
           to: user.email,
+          brand: welcome.brand,
           name: user.name,
-          platform: platform.name,
           url,
-          course: welcome.courseTitle,
+          title: welcome.courseTitle,
           accessUntil: welcome.accessUntil,
           timeZone: welcome.timeZone,
           magicLink: true,
-          ...(welcome.item ? { item: welcome.item } : {}),
+          item: welcome.item ?? 'course',
         }),
       );
       return;
     }
     if (!(await takeMagicLinkSend(pool, user.email))) return;
-    sendInBackground(
-      config.email,
-      studentEmail('studentLoginLink', {
+    sendInBackground(config.email, async () =>
+      studentLinkEmail('loginLink', {
         locale: localeOf(user, config.locale),
         to: user.email,
+        brand: await brandOf(config, platform),
         name: user.name,
-        platform: platform.name,
         url,
       }),
     );
@@ -618,13 +718,14 @@ function buildAuth(
         sendInBackground(
           config.email,
           platform
-            ? studentEmail('studentResetPassword', {
-                locale: localeOf(user, config.locale),
-                to: user.email,
-                name: user.name,
-                platform: platform.name,
-                url,
-              })
+            ? async () =>
+                studentLinkEmail('resetPassword', {
+                  locale: localeOf(user, config.locale),
+                  to: user.email,
+                  brand: await brandOf(config, platform),
+                  name: user.name,
+                  url,
+                })
             : authEmail('resetPassword', { locale, to: user.email, name: user.name, url }),
         );
       },
@@ -645,11 +746,11 @@ function buildAuth(
             : null;
         await config.email.send(
           platform
-            ? studentEmail('studentVerifyEmail', {
+            ? studentLinkEmail('verifyEmail', {
                 locale: localeOf(user, config.locale),
                 to: user.email,
+                brand: await brandOf(config, platform),
                 name: user.name,
-                platform: platform.name,
                 url,
               })
             : authEmail(changing ? 'confirmNewEmail' : 'verifyEmail', {

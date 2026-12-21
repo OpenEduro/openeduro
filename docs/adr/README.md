@@ -39,6 +39,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0033](0033-invoicing-through-invoicing-services.md)     | Invoicing through invoicing services                                  | Accepted                                              |
 | [0034](0034-coupons-and-cart-offers.md)                  | Coupons and cart offers                                               | Accepted                                              |
 | [0035](0035-products-panel-workspace.md)                 | The products panel as a workspace                                     | Accepted                                              |
+| [0036](0036-transactional-emails.md)                     | Transactional emails                                                  | Accepted                                              |
 
 ## Writing a new ADR
 

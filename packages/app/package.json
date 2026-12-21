@@ -22,6 +22,7 @@
     "@openeduro/comments": "workspace:*",
     "@openeduro/coupons": "workspace:*",
     "@openeduro/courses": "workspace:*",
+    "@openeduro/email": "workspace:*",
     "@openeduro/enrolments": "workspace:*",
     "@openeduro/files": "workspace:*",
     "@openeduro/i18n": "workspace:*",

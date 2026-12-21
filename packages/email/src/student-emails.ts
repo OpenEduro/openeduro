@@ -1,0 +1,214 @@
+/**
+ * The emails to a platform's students (ADR 0036, mockups EmailWelcome, EmailReceipt, EmailLoginLink): built from this
+ * package's PL/EN messages and sent in the platform's brand, from its name, as HTML and text.
+ */
+import { createTranslator } from 'use-intl/core';
+import type { EmailMessage } from './index';
+import { renderStudentEmail, type EmailBlock, type EmailInline, type StudentBrand } from './layout';
+import en from './messages/en.json' with { type: 'json' };
+import pl from './messages/pl.json' with { type: 'json' };
+
+export type StudentLocale = 'pl' | 'en';
+
+const MESSAGES = { pl, en } as const;
+const INTL_LOCALE: Record<StudentLocale, string> = { pl: 'pl-PL', en: 'en-GB' };
+/** Marks where a bold value goes in a translated sentence; never part of a message or a value. */
+const STRONG = '\u0000';
+
+interface StudentEmailBase {
+  locale: StudentLocale;
+  to: string;
+  brand: StudentBrand;
+}
+
+type Translator = ReturnType<typeof translator>;
+
+/** An email to a student: always with its HTML version. */
+export type StudentEmail = EmailMessage & { html: string };
+
+function translator(locale: StudentLocale) {
+  return createTranslator({ locale, messages: MESSAGES[locale] });
+}
+
+/** A translated sentence with `value` in bold where the message has `{[key]}`. */
+function withStrong(sentence: (marker: string) => string, value: string): EmailInline[] {
+  const [before = '', after = ''] = sentence(STRONG).split(STRONG);
+  return [before, { strong: value }, after].filter((part) => part !== '');
+}
+
+function message(
+  t: Translator,
+  input: StudentEmailBase,
+  content: { subject: string; preheader: string; blocks: EmailBlock[] },
+): StudentEmail {
+  const rendered = renderStudentEmail(input.brand, {
+    ...content,
+    locale: input.locale,
+    transactional: t('layout.transactional', { platform: input.brand.platform }),
+  });
+  return { to: input.to, fromName: input.brand.platform, ...rendered };
+}
+
+const paragraph = (...parts: EmailInline[]): EmailBlock => ({ kind: 'paragraph', parts });
+
+/** The login link (EmailLoginLink), the password reset and the address verification: one button each. */
+export function studentLinkEmail(
+  kind: 'loginLink' | 'resetPassword' | 'verifyEmail',
+  input: StudentEmailBase & { name: string; url: string },
+): StudentEmail {
+  const t = translator(input.locale);
+  const platform = input.brand.platform;
+  const blocks: EmailBlock[] = [
+    ...(kind === 'loginLink' ? [] : [paragraph(t('layout.greeting', { name: input.name }))]),
+    paragraph(t(`${kind}.body`, { platform })),
+    { kind: 'button', label: t(`${kind}.button`), url: input.url },
+  ];
+  return message(t, input, {
+    subject: t(`${kind}.subject`),
+    preheader: t(`${kind}.preheader`),
+    blocks,
+  });
+}
+
+/** Access to a course or a product (EmailWelcome): its title, how long it lasts, and a sign-in button. */
+export function studentAccessEmail(
+  input: StudentEmailBase & {
+    name: string;
+    url: string;
+    title: string;
+    item: 'course' | 'product';
+    accessUntil: Date | null;
+    timeZone: string;
+    /** The button signs the student in (a magic link) rather than opening the sign-in page. */
+    magicLink: boolean;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const platform = input.brand.platform;
+  const access = input.accessUntil
+    ? t('access.until', {
+        date: new Intl.DateTimeFormat(INTL_LOCALE[input.locale], {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          timeZone: input.timeZone,
+        }).format(input.accessUntil),
+      })
+    : t('access.lifetime');
+  const intro = withStrong((title) => t(`access.${input.item}`, { title, platform }), input.title);
+  return message(t, input, {
+    subject: t('access.subject', { title: input.title }),
+    preheader: t(input.magicLink ? 'access.preheaderMagicLink' : 'access.preheaderLogin'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(...intro, ` ${access}`),
+      paragraph(t(input.magicLink ? 'access.magicLinkNote' : 'access.loginNote')),
+      { kind: 'button', label: t(`access.${input.item}Button`), url: input.url },
+    ],
+  });
+}
+
+/** The double opt-in of free products (ADR 0032): one confirmation button per item. */
+export function freeClaimEmail(
+  input: StudentEmailBase & { name: string; items: readonly { title: string; url: string }[] },
+): StudentEmail {
+  const t = translator(input.locale);
+  const platform = input.brand.platform;
+  const items = input.items.flatMap((item): EmailBlock[] => [
+    paragraph({ strong: item.title }),
+    { kind: 'button', label: t('freeClaim.button'), url: item.url },
+  ]);
+  return message(t, input, {
+    subject: t('freeClaim.subject', { platform }),
+    preheader: t('freeClaim.preheader'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(t('freeClaim.body', { platform })),
+      ...items,
+      paragraph(t('freeClaim.note')),
+    ],
+  });
+}
+
+const ITEM_KINDS = ['course', 'file', 'bundle'] as const;
+
+export interface OrderConfirmationInput extends StudentEmailBase {
+  /** The student area, where the bought items are. */
+  url: string;
+  number: number;
+  currency: string;
+  /** In the cart's order; `amount` in minor units after the coupon, adding up to `total`. */
+  items: readonly { kind: string; title: string; amount: number }[];
+  total: number;
+  coupon: { code: string; discount: number } | null;
+  /** The seller is an active VAT payer: the total "includes VAT". */
+  vatIncluded: boolean;
+  /** An installment plan: how many, and the first one, paid now. */
+  installments: { count: number; first: number } | null;
+  seller: { name: string; taxId: string | null } | null;
+  /** The document the buyer asked for and the invoicing service that emails it (ADR 0033), or null. */
+  invoice: { document: 'invoice' | 'bill'; service: string } | null;
+}
+
+/** The order confirmation (EmailReceipt): what was bought, the total, and where the invoice comes from. */
+export function orderConfirmationEmail(input: OrderConfirmationInput): StudentEmail {
+  const t = translator(input.locale);
+  const money = (minor: number) =>
+    new Intl.NumberFormat(INTL_LOCALE[input.locale], {
+      style: 'currency',
+      currency: input.currency,
+    }).format(minor / 100);
+  const kindOf = (kind: string) =>
+    t(`order.kind.${ITEM_KINDS.find((known) => known === kind) ?? 'other'}`);
+  const notes: EmailBlock[] = [
+    ...(input.coupon
+      ? [
+          paragraph(
+            t('order.coupon', { code: input.coupon.code, discount: money(input.coupon.discount) }),
+          ),
+        ]
+      : []),
+    ...(input.installments
+      ? [
+          paragraph(
+            t('order.installments', {
+              count: input.installments.count,
+              first: money(input.installments.first),
+            }),
+          ),
+        ]
+      : []),
+    ...(input.invoice
+      ? [paragraph(t(`order.${input.invoice.document}`, { service: input.invoice.service }))]
+      : []),
+    ...(input.seller
+      ? [
+          paragraph(
+            input.seller.taxId
+              ? t('order.sellerTaxId', { name: input.seller.name, taxId: input.seller.taxId })
+              : t('order.seller', { name: input.seller.name }),
+          ),
+        ]
+      : []),
+  ];
+  return message(t, input, {
+    subject: t('order.subject', { number: String(input.number) }),
+    preheader: t('order.preheader', { total: money(input.total) }),
+    blocks: [
+      paragraph(t('order.thanks')),
+      {
+        kind: 'table',
+        rows: input.items.map((item) => ({
+          label: t('order.item', { kind: kindOf(item.kind), title: item.title }),
+          amount: money(item.amount),
+        })),
+        total: {
+          label: t(input.vatIncluded ? 'order.totalVat' : 'order.total'),
+          amount: money(input.total),
+        },
+      },
+      ...notes,
+      { kind: 'button', label: t('order.button'), url: input.url },
+    ],
+  });
+}

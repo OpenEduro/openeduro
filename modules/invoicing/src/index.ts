@@ -81,6 +81,7 @@ export {
 export { ownTransactions, type TenantTransactions } from './transactions';
 export {
   queueOrderCorrection,
+  orderDocumentPlan,
   queueOrderInvoice,
   type InvoicedOrder,
   type QueueResult,

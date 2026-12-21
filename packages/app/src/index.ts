@@ -1,5 +1,6 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
+export { studentBrand } from './student-brand';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export {
   CartChangedError,
@@ -18,6 +19,7 @@ export {
 export { couponUsesModule } from './coupon-uses';
 export { invoiceDocuments, type InvoiceDocumentRow } from './invoice-documents';
 export { invoiceIssuingModule, platformTimeZone } from './invoices';
+export { orderConfirmationModule, type ConfirmationAuth } from './order-confirmation';
 export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from './lesson-images';
 export { platformDeletionModule } from './platform-deletion';
 export {

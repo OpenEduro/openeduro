@@ -12,7 +12,13 @@ import { InvoicingConnection, InvoicingDocument } from './entity';
 import { documentQueued } from './events';
 import { lockOrder } from './locks';
 import type { DocumentBuyer } from './provider';
-import type { InvoicingSeller } from './rules';
+import {
+  INVOICING_PROVIDER_NAMES,
+  INVOICING_PROVIDERS,
+  type InvoicingProvider,
+  type InvoicingSeller,
+} from './rules';
+import { oneOf } from './values';
 
 type DocumentRow = InferEntity<typeof InvoicingDocument>;
 
@@ -156,6 +162,50 @@ async function queueCorrection(
 }
 
 /**
+ * Whether a paid order gets a document, and which (ADR 0033): only with a connected service, for an order above 0,
+ * whose buyer asked for one, from a seller with data. Shared by the queue and the order confirmation, so the email
+ * never promises a document that is not issued.
+ */
+async function decideDocument(
+  context: TenantContext,
+  order: Pick<InvoicedOrder, 'id' | 'total' | 'buyer'>,
+  seller: InvoicingSeller | null,
+): Promise<
+  | { skip: 'no-connection' | 'free' | 'no-invoice-wanted' | 'no-seller' }
+  | {
+      kind: 'invoice' | 'bill';
+      buyer: DocumentBuyer;
+      seller: InvoicingSeller;
+      connection: InferEntity<typeof InvoicingConnection>;
+    }
+> {
+  const connection = await context.em.findOne(InvoicingConnection, {});
+  if (!connection) return { skip: 'no-connection' };
+  if (order.total <= 0) return { skip: 'free' };
+  const billing = await getOrderBilling(context, order.id);
+  const buyer = billing ? buyerOf(billing, order.buyer.email) : null;
+  if (!buyer) return { skip: 'no-invoice-wanted' };
+  if (!seller) return { skip: 'no-seller' };
+  return { kind: seller.kind === 'private' ? 'bill' : 'invoice', buyer, seller, connection };
+}
+
+/** The document a paid order gets and the service that issues and emails it, or null (ADR 0036 confirmation). */
+export async function orderDocumentPlan(
+  context: TenantContext,
+  {
+    order,
+    seller,
+  }: { order: Pick<InvoicedOrder, 'id' | 'total' | 'buyer'>; seller: InvoicingSeller | null },
+): Promise<{ kind: 'invoice' | 'bill'; provider: InvoicingProvider; service: string } | null> {
+  const decided = await decideDocument(context, order, seller);
+  if ('skip' in decided) return null;
+  // A service the app does not know is not named: the email promises nothing rather than a guess.
+  const provider = oneOf(INVOICING_PROVIDERS, decided.connection.provider);
+  if (!provider) return null;
+  return { kind: decided.kind, provider, service: INVOICING_PROVIDER_NAMES[provider] };
+}
+
+/**
  * Queues the document of a paid order (the job of `payments.order-paid`, composed in `@openeduro/app`): an invoice, or
  * a bill for a seller outside VAT registration, issued by the platform's service in the background. Skips orders that
  * need none (see SkipReason) and orders that have one; an order refunded meanwhile gets its correction queued too.
@@ -174,13 +224,9 @@ export async function queueOrderInvoice(
   if ((await context.em.count(InvoicingDocument, { orderId: order.id, sequence: 0 })) > 0) {
     return skipped('exists');
   }
-  const connection = await context.em.findOne(InvoicingConnection, {});
-  if (!connection) return skipped('no-connection');
-  if (order.total <= 0) return skipped('free');
-  const billing = await getOrderBilling(context, order.id);
-  const buyer = billing ? buyerOf(billing, order.buyer.email) : null;
-  if (!buyer) return skipped('no-invoice-wanted');
-  if (!seller) return skipped('no-seller');
+  const decided = await decideDocument(context, order, seller);
+  if ('skip' in decided) return skipped(decided.skip);
+  const { buyer, connection } = decided;
 
   const content: InvoiceContent = {
     buyer,
@@ -190,13 +236,13 @@ export async function queueOrderInvoice(
     lines: order.items
       .filter((item) => item.amount > 0)
       .map((item) => ({ title: item.title, gross: item.amount })),
-    vatExempt: seller.vatStatus === 'exempt',
+    vatExempt: decided.seller.vatStatus === 'exempt',
     vat: null,
   };
   const queued = await create(context, events, {
     orderId: order.id,
     sequence: 0,
-    kind: seller.kind === 'private' ? 'bill' : 'invoice',
+    kind: decided.kind,
     provider: connection.provider,
     amount: order.total,
     currency: order.currency,
