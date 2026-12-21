@@ -14,6 +14,12 @@ export interface StudentBrand {
   seller: { name: string; street: string; postalCode: string; city: string } | null;
 }
 
+/** What the app knows of a platform's brand besides its name (`studentBrand` in the auth config). */
+export type StudentBrandParts = Omit<StudentBrand, 'platform'>;
+
+/** The default accent of a platform without a brand colour: the same as the organization module's default (1.6b). */
+export const FALLBACK_BRAND_COLOR = '#C2410C';
+
 /** Plain text, or a part shown in bold. */
 export type EmailInline = string | { strong: string };
 

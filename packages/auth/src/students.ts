@@ -1,3 +1,4 @@
+import type { StudentBrand } from '@openeduro/email';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import { platformAddressProblem } from './rules';
@@ -31,6 +32,8 @@ export interface WelcomeEmail {
   accessUntil: Date | null;
   timeZone: string;
   item?: 'course' | 'product';
+  /** The platform's brand, resolved before the link is made (ADR 0036). */
+  brand: StudentBrand;
 }
 
 /** The welcome being sent by this call chain, if any: a request from outside can never set it. */

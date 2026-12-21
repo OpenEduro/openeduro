@@ -7,7 +7,12 @@ import { enrolmentsModule, getEnrolment, studentEnrolled } from '@openeduro/enro
 import { filesModule } from '@openeduro/files';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { testStorage } from '@openeduro/files/testing';
-import { organizationModule, saveLocaleSettings } from '@openeduro/organization';
+import {
+  organizationModule,
+  saveBrand,
+  saveLocaleSettings,
+  saveSeller,
+} from '@openeduro/organization';
 import { createRegistry, usageGate, type EventBus } from '@openeduro/platform';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -16,6 +21,7 @@ import {
   productAccessGranted,
   productsModule,
 } from '@openeduro/products';
+import { studentBrand } from '../src/student-brand';
 import { addStudentToCourse, productWelcomeModule, studentWelcomeModule } from '../src/students';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
@@ -196,6 +202,64 @@ describe('the product access email job (PLAN 3 products)', () => {
     const sent = outbox.filter((message) => message.to === email);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.subject).toBe('Masz dostęp: Ebook 30 dni');
-    expect(sent[0]?.text).toContain('pobierz pliki');
+    expect(sent[0]?.text).toContain('Pobierz pliki');
+  });
+});
+
+describe("the platform's brand in its students' emails (ADR 0036)", () => {
+  const SELLER = {
+    kind: 'private' as const,
+    name: 'Anna Kowalska',
+    street: 'ul. Przykładowa 1',
+    postalCode: '00-001',
+    city: 'Warszawa',
+  };
+
+  it('reads the brand colour and the seller of the platform, or the default accent and no seller', async () => {
+    const { tenantId } = await platformWithCourse();
+    const before = await withTenant(db.orm, tenantId, (em) => studentBrand({ em, tenantId }));
+    await withTenant(db.orm, tenantId, async (em) => {
+      await saveBrand({ em, tenantId }, { brandColor: '#0F766E' });
+      await saveSeller({ em, tenantId }, SELLER);
+    });
+    const after = await withTenant(db.orm, tenantId, (em) => studentBrand({ em, tenantId }));
+
+    expect(before).toEqual({ color: '#C2410C', seller: null });
+    expect(after).toEqual({
+      color: '#0F766E',
+      seller: {
+        name: 'Anna Kowalska',
+        street: 'ul. Przykładowa 1',
+        postalCode: '00-001',
+        city: 'Warszawa',
+      },
+    });
+  });
+
+  it("sends the welcome job's email in the platform's brand", async () => {
+    const { tenantId, courseId } = await platformWithCourse();
+    await withTenant(db.orm, tenantId, async (em) => {
+      await saveBrand({ em, tenantId }, { brandColor: '#0F766E' });
+      await saveSeller({ em, tenantId }, SELLER);
+    });
+    const email = `ewa-${randomUUID()}@example.com`;
+    const added = await addStudentToCourse(services(recordingBus()), tenantId, {
+      courseId,
+      email,
+      accessUntil: null,
+      welcome: true,
+    });
+    const job = db.registry
+      .listenersOf(studentEnrolled.name)
+      .find((entry) => entry.moduleId === 'student-welcome');
+    if (!job) throw new Error('No welcome job');
+
+    await withTenant(db.orm, tenantId, (em) =>
+      job.listener.handle({ enrolmentId: added.enrolmentId, welcome: true }, { em, tenantId }),
+    );
+
+    const [sent] = outbox.filter((message) => message.to === email);
+    expect(sent?.html).toContain('background:#0F766E;color:#FFFFFF');
+    expect(sent?.html).toContain('Anna Kowalska · ');
   });
 });

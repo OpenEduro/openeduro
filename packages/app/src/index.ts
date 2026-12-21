@@ -1,5 +1,6 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
+export { studentBrand } from './student-brand';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export {
   CartChangedError,

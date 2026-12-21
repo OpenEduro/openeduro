@@ -6,6 +6,7 @@ import { enrolStudent, getEnrolment, studentEnrolled } from '@openeduro/enrolmen
 import { getProfile } from '@openeduro/organization';
 import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
 import { productAccess, productAccessGranted } from '@openeduro/products';
+import { studentBrand } from './student-brand';
 
 export interface StudentServices {
   auth: Auth;
@@ -67,6 +68,7 @@ export function studentWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefi
           courseTitle: course.title,
           accessUntil: enrolment.accessUntil,
           timeZone: timeZone ?? 'UTC',
+          brand: await studentBrand(context),
         });
       }),
     ],
@@ -95,6 +97,7 @@ export function productWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefi
           accessUntil: access.accessUntil,
           timeZone: timeZone ?? 'UTC',
           item: 'product',
+          brand: await studentBrand(context),
         });
       }),
     ],

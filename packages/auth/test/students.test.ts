@@ -7,6 +7,7 @@ import {
   type TestDatabase,
 } from '@openeduro/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StudentBrand } from '@openeduro/email';
 import { createAuth, migrateAuth, type Auth, type EmailMessage } from '../src/index';
 
 // PLAN 2.3a (ADR 0028): students are members of a platform with the role `student`; they sign in on the platform's
@@ -16,6 +17,9 @@ const APP = 'http://localhost:3000';
 const DOMAIN = 'localhost:3000';
 const PASSWORD = 'Correct horse 42';
 const outbox: EmailMessage[] = [];
+/** The brand the app would give each platform (ADR 0036); a platform in `failingBrand` makes the lookup throw. */
+const brands = new Map<string, Omit<StudentBrand, 'platform'>>();
+const failingBrand = new Set<string>();
 
 let db: TestDatabase;
 let auth: Auth;
@@ -87,6 +91,10 @@ beforeAll(async () => {
     email: { send: async (message) => void outbox.push(message) },
     // Several platforms in one installation, as a hosted edition has.
     organizationPolicy: () => true,
+    studentBrand: async (organizationId) => {
+      if (failingBrand.has(organizationId)) throw new Error('brand lookup failed');
+      return brands.get(organizationId) ?? null;
+    },
   });
 });
 
@@ -461,5 +469,88 @@ describe("a student's new password", () => {
     expect(message?.text).toContain('Akademia Anny');
     expect(message?.text).not.toContain('OpenEduro');
     expect(new URL(linkIn(message)).origin).toBe(anna.origin);
+  });
+});
+
+describe("student emails in the platform's brand (ADR 0036)", () => {
+  const SELLER = {
+    name: 'Anna Kowalska',
+    street: 'ul. Przykładowa 1',
+    postalCode: '00-001',
+    city: 'Warszawa',
+  };
+
+  it("sends the sign-in link as HTML in the brand the app gives for the platform, with the seller's footer", async () => {
+    const anna = await platform();
+    brands.set(anna.id, { color: '#0F766E', seller: SELLER });
+    const email = `student-${randomUUID()}@example.com`;
+    await auth.ensureStudent(anna.id, email);
+
+    await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
+    await settle();
+
+    const [message] = mailsTo(email);
+    expect(message?.html).toContain('background:#0F766E;color:#FFFFFF');
+    expect(message?.html).toContain(
+      'Anna Kowalska · Akademia Anny · ul. Przykładowa 1, 00-001 Warszawa',
+    );
+    expect(new URL(linkIn(message)).origin).toBe(anna.origin);
+  });
+
+  it('falls back to the default accent and the platform alone when the app has no brand or its lookup fails', async () => {
+    const plain = await platform();
+    const broken = await platform();
+    failingBrand.add(broken.id);
+    const one = `student-${randomUUID()}@example.com`;
+    const two = `student-${randomUUID()}@example.com`;
+    await auth.ensureStudent(plain.id, one);
+    await auth.ensureStudent(broken.id, two);
+
+    await call(plain.origin, '/sign-in/magic-link', { email: one, callbackURL: '/learn' });
+    await call(broken.origin, '/sign-in/magic-link', { email: two, callbackURL: '/learn' });
+    await settle();
+
+    for (const message of [mailsTo(one)[0], mailsTo(two)[0]]) {
+      expect(message?.html).toContain('background:#C2410C;color:#FFFFFF');
+      expect(message?.text).toContain('--\nAkademia Anny\nWiadomość transakcyjna');
+    }
+  });
+
+  it('welcomes in the brand the job passes, without asking the app again', async () => {
+    const anna = await platform();
+    failingBrand.add(anna.id);
+    const email = `student-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+
+    await auth.sendStudentWelcome({
+      organizationId: anna.id,
+      userId,
+      courseTitle: 'Pewność siebie w pracy',
+      accessUntil: null,
+      brand: { color: '#0F766E', seller: SELLER },
+    });
+
+    const [welcome] = mailsTo(email);
+    expect(welcome?.subject).toBe('Masz dostęp: Pewność siebie w pracy');
+    expect(welcome?.html).toContain('<strong>Pewność siebie w pracy</strong>');
+    expect(welcome?.html).toContain('background:#0F766E;color:#FFFFFF');
+    expect(new URL(linkIn(welcome)).origin).toBe(anna.origin);
+  });
+
+  it("sends the password reset and the address verification of a student in the platform's brand", async () => {
+    const anna = await platform();
+    brands.set(anna.id, { color: '#0F766E', seller: null });
+    const email = `student-${randomUUID()}@example.com`;
+    await auth.ensureStudent(anna.id, email);
+
+    await call(anna.origin, '/request-password-reset', {
+      email,
+      redirectTo: '/learn/new-password',
+    });
+    await settle();
+
+    const reset = mailsTo(email).find((message) => message.subject === 'Ustaw nowe hasło');
+    expect(reset?.html).toContain('background:#0F766E;color:#FFFFFF');
+    expect(reset?.fromName).toBe('Akademia Anny');
   });
 });

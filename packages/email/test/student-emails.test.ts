@@ -106,6 +106,8 @@ describe('emails to students in the branded layout (ADR 0036)', () => {
     expect(email.text).toContain('Dostęp masz do 01.02.2027.');
     expect(email.text).toContain('Zaloguj się tym samym adresem e-mail co zwykle.');
     expect(email.text).toContain('Pobierz pliki: https://a.example.com/learn/login');
+    // A product is not a course: nothing tells the buyer to start one.
+    expect(email.text).not.toMatch(/kurs/i);
   });
 
   it('builds the free-product confirmation with one button per item', () => {

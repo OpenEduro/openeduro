@@ -12,7 +12,14 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
 import type { EmailSender } from './email';
-import { authEmail, studentEmail, studentWelcomeEmail, type Locale } from './emails';
+import {
+  FALLBACK_BRAND_COLOR,
+  studentAccessEmail,
+  studentLinkEmail,
+  type StudentBrand,
+  type StudentBrandParts,
+} from '@openeduro/email';
+import { authEmail, type Locale } from './emails';
 import {
   nameProblem,
   PANEL_LOCALES,
@@ -98,6 +105,11 @@ export interface AuthConfig {
    * address serves the installation's only platform.
    */
   platformDomain?: string;
+  /**
+   * A platform's brand colour and seller data for its students' emails (ADR 0036), given by the app so that auth does
+   * not read the organization module; null or a failed lookup sends them with the default accent.
+   */
+  studentBrand?: (organizationId: string) => Promise<StudentBrandParts | null>;
 }
 
 /** Roles of a platform's members: the panel's owner, admin and member, plus students, who have no permission. */
@@ -299,6 +311,30 @@ const accountRules = (fallbackBase: URL, pool: Pool) =>
     }
   });
 
+/** A platform's brand for its students' emails: `given` (a job's), else the app's, else the default accent. */
+async function brandOf(
+  config: AuthConfig,
+  platform: { id: string; name: string },
+  given?: StudentBrandParts | null,
+): Promise<StudentBrand> {
+  let parts = given ?? null;
+  if (!parts && config.studentBrand) {
+    try {
+      parts = await config.studentBrand(platform.id);
+    } catch (error) {
+      // A missing brand must never stop a sign-in link; only the error's name is logged.
+      console.error(
+        `Looking up a platform's brand failed (${error instanceof Error ? error.name : 'unknown'})`,
+      );
+    }
+  }
+  return {
+    platform: platform.name,
+    color: parts?.color ?? FALLBACK_BRAND_COLOR,
+    seller: parts?.seller ?? null,
+  };
+}
+
 /** Sends without making the caller wait, so response times do not reveal whether an address has an account. */
 function sendInBackground(email: EmailSender, message: Parameters<EmailSender['send']>[0]): void {
   email.send(message).catch((error: unknown) => {
@@ -414,6 +450,7 @@ export function createAuth(config: AuthConfig) {
         accessUntil,
         timeZone = 'UTC',
         item = 'course',
+        brand: given,
       }: {
         organizationId: string;
         userId: string;
@@ -422,15 +459,18 @@ export function createAuth(config: AuthConfig) {
         accessUntil: Date | null;
         timeZone?: string;
         item?: 'course' | 'product';
+        /** The platform's brand, read by the calling job in its tenant transaction (ADR 0036). */
+        brand?: StudentBrandParts;
       }): Promise<void> => {
         const ctx = await auth.$context;
         const platform = await platformById(pool, organizationId);
         const user = await ctx.internalAdapter.findUserById(userId);
         if (!platform || !user) return;
         const origin = studentAreaOrigin(hosts, platform);
+        const brand = await brandOf(config, platform, given);
         try {
           if (await mayUseMagicLink(pool, organizationId, user)) {
-            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone, item }, () =>
+            await welcomeInProgress.run({ courseTitle, accessUntil, timeZone, item, brand }, () =>
               auth.api.signInMagicLink({
                 body: {
                   email: user.email,
@@ -444,13 +484,13 @@ export function createAuth(config: AuthConfig) {
           }
           // Someone who also runs a platform gets the sign-in page instead of a sign-in link.
           await config.email.send(
-            studentWelcomeEmail({
+            studentAccessEmail({
               locale: localeOf(user, config.locale),
               to: user.email,
+              brand,
               name: user.name,
-              platform: platform.name,
               url: `${origin}/learn/login`,
-              course: courseTitle,
+              title: courseTitle,
               accessUntil,
               timeZone,
               magicLink: false,
@@ -530,17 +570,17 @@ function buildAuth(
     const user = found.user;
     if (welcome) {
       await config.email.send(
-        studentWelcomeEmail({
+        studentAccessEmail({
           locale: localeOf(user, config.locale),
           to: user.email,
+          brand: welcome.brand,
           name: user.name,
-          platform: platform.name,
           url,
-          course: welcome.courseTitle,
+          title: welcome.courseTitle,
           accessUntil: welcome.accessUntil,
           timeZone: welcome.timeZone,
           magicLink: true,
-          ...(welcome.item ? { item: welcome.item } : {}),
+          item: welcome.item ?? 'course',
         }),
       );
       return;
@@ -548,11 +588,11 @@ function buildAuth(
     if (!(await takeMagicLinkSend(pool, user.email))) return;
     sendInBackground(
       config.email,
-      studentEmail('studentLoginLink', {
+      studentLinkEmail('loginLink', {
         locale: localeOf(user, config.locale),
         to: user.email,
+        brand: await brandOf(config, platform),
         name: user.name,
-        platform: platform.name,
         url,
       }),
     );
@@ -618,11 +658,11 @@ function buildAuth(
         sendInBackground(
           config.email,
           platform
-            ? studentEmail('studentResetPassword', {
+            ? studentLinkEmail('resetPassword', {
                 locale: localeOf(user, config.locale),
                 to: user.email,
+                brand: await brandOf(config, platform),
                 name: user.name,
-                platform: platform.name,
                 url,
               })
             : authEmail('resetPassword', { locale, to: user.email, name: user.name, url }),
@@ -645,11 +685,11 @@ function buildAuth(
             : null;
         await config.email.send(
           platform
-            ? studentEmail('studentVerifyEmail', {
+            ? studentLinkEmail('verifyEmail', {
                 locale: localeOf(user, config.locale),
                 to: user.email,
+                brand: await brandOf(config, platform),
                 name: user.name,
-                platform: platform.name,
                 url,
               })
             : authEmail(changing ? 'confirmNewEmail' : 'verifyEmail', {
