@@ -1,6 +1,6 @@
 # 0036 — Transactional emails
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 
 ## Context
@@ -49,8 +49,8 @@ Emails to creators keep OpenEduro's own plain text, since they are not part of a
 **The order confirmation** is new. A job on `payments.order-paid` emails the buyer once per order. On an installment plan only the first payment sends it. The email contains:
 
 - the order number;
-- each item with its kind ("Kurs", "Ebook", "Pakiet") and its price after the discount, with "(oferta)" on an added offer;
-- the coupon code and its discount, when one was used;
+- each item with its kind ("Kurs", "Produkt" for a file, "Pakiet") and its price after the discount;
+- the coupon code and what it took off, as a sentence under the table, since the prices already include it;
 - the total, with "w tym VAT" when the seller is a VAT payer;
 - for an installment plan, the instalments ("1 z 3") and the total;
 - one button to the student area.
@@ -83,3 +83,22 @@ The auth package learns a platform's brand and seller through a callback the app
 - A course or product bought by a student brings two emails: the order confirmation, and the access email with its sign-in link (as in the mockups).
 - Consumer law asks that the confirmation of a digital-content purchase records the buyer's consent to immediate supply and their loss of the right of withdrawal. That consent is collected at the checkout with the creator's legal links (PLAN 3 "Creator's legal links"). The confirmation will show it once it exists.
 - Email texts come from the modules' PL/EN messages. Creators editing them comes with the i18n overrides panel (PLAN 1.4 "Later").
+
+## Implementation notes
+
+- **`@openeduro/email`:**
+  - `renderStudentEmail` is the layout. It refuses a button link that is not absolute http(s) and a colour that is not `#RRGGBB`.
+  - The templates, with their PL/EN messages, are `studentLinkEmail`, `studentAccessEmail`, `freeClaimEmail` and `orderConfirmationEmail`.
+  - Auth's old plain-text student templates and the web's free-claim messages were removed.
+- **Auth:**
+  - Requests reach the brand through the `studentBrand` config callback.
+  - Jobs pass the brand themselves (`brand` on `sendStudentWelcome` and `sendToStudent`).
+  - A failed or missing lookup sends the email with `FALLBACK_BRAND_COLOR`, the same value as the organization module's default.
+  - `sendToStudent` is the generic send for jobs: auth resolves the platform, the person, their language and the student area, and the job builds the email.
+- **Invoicing:** `orderDocumentPlan` gives the order confirmation the same decision that `queueOrderInvoice` makes, through one shared helper, so the email never promises a document that is not issued.
+- **The `order-confirmation` module** in `@openeduro/app` composes payments, organization, products and invoicing.
+- **Deviations from the mockups:**
+  - Offers added in the cart are not marked "(oferta)", because order items do not record that they were offers.
+  - The transactional line reads "…masz konto na platformie {platform}", since the platform's name cannot be declined.
+  - The login link has no greeting, as in its mockup.
+  - The subject is "Zamówienie #N — potwierdzenie", without "i faktura", because the invoice comes from the service.

@@ -263,3 +263,45 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - Select every row of the filter for bulk actions.
   - A promo price for courses.
   - The long description and the cover on public pages arrive with the storefront and product pages (PLAN 3 "Student and public screens").
+
+## 2026-12-22 — 3 Transactional emails
+
+- **Item:** PLAN 3 "Transactional emails" (ADR 0036). The developer decided:
+  - our own HTML layout, with no email framework;
+  - every email to students in the platform's brand;
+  - the invoice stays with the invoicing service: it was first planned as our own email with the PDF, and reversed once it showed that the service already emails it (ADR 0033);
+  - sends from jobs retried;
+  - two emails per purchase, the confirmation and the access.
+- **Change:** PR (this branch, `feat/3-transactional-emails`).
+- **Built:**
+  - **`@openeduro/email`:**
+    - the branded layout `renderStudentEmail`: tables and inline styles, a hidden preheader, the seller's footer, a text version, escaping, and a check of links and colours;
+    - the student templates with PL/EN messages: login link, password reset, verification, course and product access, free-claim confirmation, and the order confirmation;
+    - `EmailMessage.html`, which SMTP sends together with the text.
+  - **`@openeduro/auth`:**
+    - the `studentBrand` config callback (requests), a `brand` from jobs, and the default accent when the lookup fails;
+    - `sendToStudent` for jobs;
+    - old student templates removed.
+  - **`@openeduro/invoicing`:** `orderDocumentPlan` and `INVOICING_PROVIDER_NAMES`, sharing their decision with `queueOrderInvoice`.
+  - **`@openeduro/app`:**
+    - `studentBrand(context)`, which the welcome jobs pass;
+    - the `order-confirmation` module (job on `payments.order-paid`);
+    - the web's auth gives the callback;
+    - the free claim uses the template.
+- **Tests:**
+  - `packages/email`: the layout and every template, including escaping and English.
+  - `packages/auth`: the brand on the sign-in link, reset and welcome, the fallback, and `sendToStudent`.
+  - `packages/app`: the brand from the organization, the welcome job's HTML, and the confirmation with and without an invoice.
+  - `modules/invoicing`: `orderDocumentPlan`.
+  - E2E:
+    - `payments.spec.ts`: the access email's HTML, the confirmation, and the installments line;
+    - `students.spec.ts`: the login link's HTML;
+    - `products-purchase.spec.ts`: wording.
+  - Manual: `docs/test-cases/3-transactional-emails.md` TC-3-EM-01 … 08, and its row in `regression.md`.
+- **Deviations:** see the ADR 0036 implementation notes (no "(oferta)" marker, the transactional line's wording, and the subject without "i faktura").
+- **Follow-ups:**
+  - A logo in the header once files have public URLs.
+  - The payment method on the confirmation once orders store it.
+  - The consent to immediate supply on the confirmation, with "Creator's legal links".
+  - Creators editing email texts, with the i18n overrides panel.
+  - After merging: run `pnpm install`, then `pnpm db:migrate` (the job queue of `order-confirmation`), and restart the worker.

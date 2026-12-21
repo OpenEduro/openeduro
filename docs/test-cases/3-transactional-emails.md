@@ -28,7 +28,7 @@ Manual checks for PLAN item 3 "Transactional emails" (ADR 0036). They cover the 
   - the header shows the platform's name in its brand colour;
   - the text says "Cześć Marta" and gives the access period;
   - the "Zacznij kurs" button is in the brand colour and signs the student in;
-  - the footer shows the seller's name, the platform and the address, and the transactional line.
+  - the footer shows the seller's name, the platform and the address, then "Wiadomość transakcyjna — dostajesz ją, bo masz konto na platformie Akademia Anny."
   - The text version has the same content and the link.
 - (3) The email gives the access end date in the platform's time zone.
 
@@ -62,8 +62,8 @@ Manual checks for PLAN item 3 "Transactional emails" (ADR 0036). They cover the 
 **Expected result:**
 
 - (1) Exactly one confirmation, whose subject carries the order number. It shows:
-  - each item with its kind and price, the ebook marked "(oferta)";
-  - the line "Rabat JESIEN20";
+  - each item with its kind and its price after the coupon ("Kurs: …", "Produkt: …");
+  - the sentence "Kod JESIEN20 obniżył cenę o …" under the table;
   - the total "w tym VAT" for a VAT payer;
   - "Faktura przyjdzie osobnym e-mailem od Fakturownia".
   - The service's own invoice email arrives separately.
@@ -92,12 +92,12 @@ Manual checks for PLAN item 3 "Transactional emails" (ADR 0036). They cover the 
 
 **Steps:**
 
-1. On the second QA platform (no brand colour, no seller data), trigger an access email and an order confirmation.
+1. On Studio Bartka (no brand colour, no seller data), add a student to Kurs Bartka by hand, and ask for a login link as Karolina.
 
 **Expected result:**
 
-- The header and the button use the default accent.
-- The footer shows only the platform's name and the transactional line, with no empty separators.
+- The header and the buttons use the default accent.
+- The footer shows only "Studio Bartka" and the transactional line, with no empty separators.
 
 ## TC-3-EM-06 — Mail clients and accessibility
 
