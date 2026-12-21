@@ -272,7 +272,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - the invoice stays with the invoicing service: it was first planned as our own email with the PDF, and reversed once it showed that the service already emails it (ADR 0033);
   - sends from jobs retried;
   - two emails per purchase, the confirmation and the access.
-- **Change:** PR (this branch, `feat/3-transactional-emails`).
+- **Change:** PR #46 (`feat/3-transactional-emails`).
 - **Built:**
   - **`@openeduro/email`:**
     - the branded layout `renderStudentEmail`: tables and inline styles, a hidden preheader, the seller's footer, a text version, escaping, and a check of links and colours;
