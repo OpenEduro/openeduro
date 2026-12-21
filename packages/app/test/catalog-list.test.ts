@@ -29,10 +29,16 @@ import {
   type EventBus,
   type TenantContext,
 } from '@openeduro/platform';
-import { createProduct, productsModule, setProductStatus } from '@openeduro/products';
+import {
+  archiveProduct,
+  createProduct,
+  productsModule,
+  restoreProduct,
+  setProductStatus,
+} from '@openeduro/products';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { catalogList, type CatalogListOptions } from '../src/catalog-list';
+import { catalogList, catalogRows, type CatalogListOptions } from '../src/catalog-list';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // PLAN 3 products (D4): one creator panel "Produkty" lists courses and products together.
@@ -206,6 +212,9 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
       lessonCount: 1,
       price: { amount: 49_700, currency: 'PLN' },
       sales: 1,
+      coverFileId: null,
+      archived: false,
+      forSale: true,
       createdAt: expect.any(Date),
       href: `/admin/courses/${ids.lagodny}`,
     });
@@ -219,6 +228,9 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
       leadMagnet: true,
       price: { amount: 0, currency: 'PLN' },
       sales: 0,
+      coverFileId: null,
+      archived: false,
+      forSale: false,
       createdAt: expect.any(Date),
       href: `/admin/products/${ids.zeszyt}`,
     });
@@ -372,5 +384,52 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
     });
     expect((await list({}, other)).rows.map((row) => row.title)).toEqual(['Kurs innej platformy']);
     expect(await titles({ query: 'innej' })).toEqual([]);
+  });
+
+  it('filters by status, mapped for courses and products (ADR 0035)', async () => {
+    expect(await titles({ status: 'draft' })).toEqual(['Asertywność', 'Ćwiczenia', 'Pakiet Lider']);
+    expect(await titles({ status: 'live' })).toEqual(['Łagodny start']);
+    expect(await titles({ status: 'retired' })).toEqual(['Zeszyt']);
+    expect(await titles({ status: 'hidden' })).toEqual([]);
+    // The type counts follow the other filters, for the tabs.
+    expect((await list({ status: 'draft' })).counts).toEqual({
+      all: 3,
+      courses: 1,
+      files: 1,
+      bundles: 1,
+    });
+    await expect(list({ status: 'gone' as never })).rejects.toThrow(RangeError);
+  });
+
+  it('filters by price and by what sells now (ADR 0035)', async () => {
+    expect(await titles({ price: 'free' })).toEqual(['Zeszyt']);
+    expect(await titles({ price: 'paid' })).toEqual(['Ćwiczenia', 'Łagodny start', 'Pakiet Lider']);
+    expect(await titles({ price: 'leadMagnet' })).toEqual(['Zeszyt']);
+    expect(await titles({ onSale: true })).toEqual(['Łagodny start']);
+    await expect(list({ price: 'cheap' as never })).rejects.toThrow(RangeError);
+  });
+
+  it('keeps archived items out of the list, and shows only them under "Zarchiwizowane"', async () => {
+    await inTenant(anna, (ctx) => archiveProduct(ctx, ids.pakiet ?? ''));
+    try {
+      expect(await titles({})).not.toContain('Pakiet Lider');
+      expect((await list({})).counts.bundles).toBe(0);
+      const archived = await list({ archived: true });
+      expect(archived.rows.map((row) => row.title)).toEqual(['Pakiet Lider']);
+      expect(archived.rows[0]).toMatchObject({ archived: true, forSale: false });
+    } finally {
+      await inTenant(anna, (ctx) => restoreProduct(ctx, ids.pakiet ?? ''));
+    }
+  });
+
+  it('gives every row of a filter at once, sorted, for the CSV and "select all" (ADR 0035)', async () => {
+    const rows = await inTenant(anna, (ctx) =>
+      catalogRows(ctx, { type: 'all', status: 'draft', sort: 'name', dir: 'desc' }),
+    );
+    expect(rows.map((row) => [row.title, row.sales])).toEqual([
+      ['Pakiet Lider', 0],
+      ['Ćwiczenia', 2],
+      ['Asertywność', 0],
+    ]);
   });
 });

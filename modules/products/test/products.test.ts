@@ -33,6 +33,8 @@ const form = (slug: string, fields: Partial<ProductInput> = {}): ProductInput =>
   requireConfirmation: true,
   saleStartsAt: null,
   saleEndsAt: null,
+  longDescription: null,
+  promo: null,
   ...fields,
 });
 
@@ -61,6 +63,11 @@ describe('products (mockups ProductList, ProductEditor; PLAN 3)', () => {
       requireConfirmation: true,
       saleStartsAt: null,
       saleEndsAt: null,
+      longDescription: null,
+      promo: null,
+      coverFileId: null,
+      archivedAt: null,
+      forSale: false,
       files: [],
       items: [],
       createdAt: expect.any(Date),
@@ -310,6 +317,8 @@ describe('products (mockups ProductList, ProductEditor; PLAN 3)', () => {
       leadMagnet: true,
       requireConfirmation: false,
       price: { amount: 0, currency: 'PLN', compareAt: null, installments: null },
+      promo: null,
+      coverFileId: null,
       items: [
         { kind: 'course', refId: courseId },
         { kind: 'product', refId: file },

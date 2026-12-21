@@ -26,6 +26,7 @@ import {
   exportEnrolments,
   getEnrolment,
   hasCourseAccess,
+  lockCourse,
   studentCourses,
   studentEnrolled,
   type StudentStatus,
@@ -201,6 +202,28 @@ describe('adding a student to a course (mockup CourseStudents "Dodaj kursanta")'
       (await inTenant(tenant, (ctx) => courseStudents(ctx, courseId, { page: 1, pageSize: 10 })))
         .total,
     ).toBe(0);
+  });
+
+  it('enrols only after a delete of the course ends, then refuses it (ADR 0035)', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = () => {};
+    const locked = new Promise<void>((resolve) => (held = resolve));
+    // The app's delete holds the course's lock from its checks until the course is gone.
+    const deleting = inTenant(tenant, async (ctx) => {
+      await lockCourse(ctx, courseId);
+      held();
+      await gate;
+      await ctx.em.nativeDelete(Course, { id: courseId });
+    });
+    await locked;
+    const enrolling = refusal(enrol(tenant, courseId));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await deleting;
+    expect(await enrolling).toMatchObject({ code: 'not-found' });
   });
 
   it("refuses a course that is not the platform's", async () => {

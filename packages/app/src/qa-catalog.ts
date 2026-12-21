@@ -27,13 +27,15 @@ import { createPage, publishPage } from '@openeduro/pages';
 import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
 import {
   addProductFile,
+  archiveProduct,
   createProduct,
   grantProductAccess,
+  setProductCover,
   setBundleItems,
   setProductStatus,
 } from '@openeduro/products';
 import { createCouponForPlatform, saveOffers } from './checkout';
-import { samplePdf, silentMp3 } from './qa-assets';
+import { samplePdf, samplePng, silentMp3 } from './qa-assets';
 import { QA, calendarDate, daysFrom, type QaCourse, type QaProduct } from './qa-data';
 
 // The catalog of Akademia Anny for `pnpm db:seed:qa`, created through the modules' public functions in one
@@ -281,6 +283,12 @@ async function newProduct(
     leadMagnet: spec.leadMagnet ?? false,
     requireConfirmation: true,
     saleEndsAt: spec.saleEnded ? daysFrom(now, -1) : null,
+    promo: spec.promo
+      ? { amount: spec.promo, startsAt: daysFrom(now, -1), endsAt: daysFrom(now, 7) }
+      : null,
+    longDescription: spec.cover
+      ? `<h2>Co dostajesz</h2><ul><li>${spec.title}: nagranie</li><li><strong>Arkusz</strong> do pracy</li></ul>`
+      : null,
   });
 }
 
@@ -297,6 +305,18 @@ async function fileProduct(
     fileId: await upload(ctx, services, 'product', `${slug}.pdf`, pdf),
   });
   if (status === 'active') await setProductStatus(ctx, id, 'active');
+  const { cover, archived } = productSpec(slug);
+  if (cover) {
+    const image = await upload(
+      ctx,
+      services,
+      'image',
+      `${slug}.png`,
+      samplePng(120, 90, [79, 70, 229]),
+    );
+    await setProductCover(ctx, services.events, id, image);
+  }
+  if (archived) await archiveProduct(ctx, id, now);
   return id;
 }
 
@@ -304,6 +324,8 @@ async function products(ctx: TenantContext, services: CatalogServices, habits: s
   const ebook = await fileProduct(ctx, services, 'ebook-nawyki', now);
   await fileProduct(ctx, services, 'checklista-poranna', now);
   await fileProduct(ctx, services, 'kalendarz-2026', now);
+  await fileProduct(ctx, services, 'warsztat-promocja', now);
+  await fileProduct(ctx, services, 'poradnik-archiwum', now);
   await newProduct(ctx, services.usage, 'audiobook-szkic', now);
   const bundle = await newProduct(ctx, services.usage, 'pakiet-nawyki', now);
   await setBundleItems(ctx, bundle, [

@@ -41,6 +41,12 @@ export const Course = defineEntity({
     compareAtAmount: p.integer().nullable(),
     /** Monthly installments the price may be paid in; null for none. */
     installments: p.integer().nullable(),
+    /** The cover: an image of the files module, by id (ADR 0035), shared by copies like lesson media. */
+    coverFileId: p.uuid().nullable().index(),
+    /** Rich text HTML, kept only after the allowlist (ADR 0022, 0035). */
+    longDescription: p.text().nullable(),
+    /** Archived: sold no more and out of the list's default view; students keep access (ADR 0035). */
+    archivedAt: p.datetime().nullable(),
     createdAt: p
       .datetime()
       .defaultRaw('current_timestamp')

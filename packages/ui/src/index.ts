@@ -23,3 +23,7 @@ export { SidebarNav, type NavGroup, type NavItem, type SidebarNavProps } from '.
 export { SnackbarProvider, useSnackbar } from './snackbar';
 export { Tabs, type TabItem } from './tabs';
 export { TopbarSearch } from './topbar-search';
+export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
+export { Menu, type MenuItem, type MenuProps } from './menu';
+export { Sheet, type SheetProps } from './sheet';
+export { Thumbnail, type ThumbnailProps } from './thumbnail';

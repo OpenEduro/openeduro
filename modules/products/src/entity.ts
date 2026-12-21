@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
 import {
+  CATALOG_VIEW_NAME_MAX_LENGTH,
+  CATALOG_VIEW_QUERY_MAX_LENGTH,
   CLAIM_NAME_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
   PRODUCT_DESCRIPTION_MAX_LENGTH,
@@ -44,6 +46,16 @@ export const Product = defineEntity({
     requireConfirmation: p.boolean().default(true),
     saleStartsAt: p.datetime().nullable(),
     saleEndsAt: p.datetime().nullable(),
+    /** The cover: an image of the files module, by id (ADR 0035). Shared by duplicates, so discarded only unused. */
+    coverFileId: p.uuid().nullable().index(),
+    /** Rich text HTML, kept only after the allowlist (ADR 0022, 0035). */
+    longDescription: p.text().nullable(),
+    /** Archived: sells no more and leaves the list's default view; access stays (ADR 0035). */
+    archivedAt: p.datetime().nullable(),
+    /** A lower price for a time, in the price's currency (ADR 0035); all three set or none. */
+    promoAmount: p.integer().nullable(),
+    promoStartsAt: p.datetime().nullable(),
+    promoEndsAt: p.datetime().nullable(),
     createdAt: p
       .datetime()
       .defaultRaw('current_timestamp')
@@ -129,5 +141,27 @@ export const ProductFreeClaim = defineEntity({
     expiresAt: p.datetime().nullable(),
     confirmedAt: p.datetime().nullable(),
     createdAt: p.datetime(),
+  },
+});
+
+/**
+ * A person's saved view of the products list (ADR 0035): a name and the list's query string, never row data. The
+ * person (a Better Auth user) is referenced by id only; views are their own, not the team's.
+ */
+export const CatalogView = defineEntity({
+  name: 'CatalogView',
+  tableName: 'catalog_view',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId', 'userId', 'name'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    userId: p.uuid().index(),
+    name: p.string().length(CATALOG_VIEW_NAME_MAX_LENGTH),
+    query: p.string().length(CATALOG_VIEW_QUERY_MAX_LENGTH),
+    createdAt: p
+      .datetime()
+      .defaultRaw('current_timestamp')
+      .onCreate(() => new Date()),
   },
 });

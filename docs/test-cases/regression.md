@@ -57,13 +57,15 @@ All accounts use the password **`Demo12345!`**. "Seeding" below means the moment
 
 **Products of Akademia Anny:**
 
-| Product                                   | State                                     | Price               | Notes                                   |
-| ----------------------------------------- | ----------------------------------------- | ------------------- | --------------------------------------- |
-| E-book: Nawyki (`ebook-nawyki`)           | active                                    | 49 zł               | one PDF                                 |
-| Checklista poranna (`checklista-poranna`) | active, lead magnet                       | 0 zł                | free claim with an emailed confirmation |
-| Pakiet: kurs + e-book (`pakiet-nawyki`)   | active, bundle                            | 229 zł (was 248 zł) | Nawyki w 30 dni + the e-book            |
-| Kalendarz nawyków 2026 (`kalendarz-2026`) | active, sale ended the day before seeding | 39 zł               | not for sale                            |
-| Audiobook (szkic) (`audiobook-szkic`)     | draft                                     | 59 zł               | no file                                 |
+| Product                                             | State                                                | Price               | Notes                                        |
+| --------------------------------------------------- | ---------------------------------------------------- | ------------------- | -------------------------------------------- |
+| E-book: Nawyki (`ebook-nawyki`)                     | active                                               | 49 zł               | one PDF                                      |
+| Checklista poranna (`checklista-poranna`)           | active, lead magnet                                  | 0 zł                | free claim with an emailed confirmation      |
+| Pakiet: kurs + e-book (`pakiet-nawyki`)             | active, bundle                                       | 229 zł (was 248 zł) | Nawyki w 30 dni + the e-book                 |
+| Kalendarz nawyków 2026 (`kalendarz-2026`)           | active, sale ended the day before seeding            | 39 zł               | not for sale                                 |
+| Audiobook (szkic) (`audiobook-szkic`)               | draft                                                | 59 zł               | no file                                      |
+| Warsztat: planowanie tygodnia (`warsztat-promocja`) | active, promo from the day before seeding for 7 days | 59 zł (was 99 zł)   | a cover and a long description               |
+| Poradnik 2025 (archiwum) (`poradnik-archiwum`)      | active, archived                                     | 29 zł               | shown only under the "Zarchiwizowane" filter |
 
 **Coupons of Akademia Anny:**
 
@@ -119,6 +121,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `2.3c-lesson-content.md`                            | Szkic kursu (empty text lesson); the second platform is Studio Bartka with Karolina                                                |
 | `3-payments.md`                                     | Poranna rutyna (installments), Nawyki w 30 dni (card, refund)                                                                      |
 | `3-products.md`                                     | the five products; Ola for "Twoje produkty"                                                                                        |
+| `3-creator-screens.md`                              | Warsztat: planowanie tygodnia (promo, cover), Poradnik 2025 (archive), Ola as a buyer of the e-book                                |
 | `3-coupons.md`                                      | the seeded coupons stand in for the ones TC-3-COU-01 creates: still create one new coupon there, and try `jesien20` as a duplicate |
 | `3-invoicing.md`                                    | the seeded invoice data; a sandbox account                                                                                         |
 | `4-pages.md`                                        | the two seeded pages                                                                                                               |
@@ -289,8 +292,22 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 
 **Expected result:**
 
-- (1) Courses (5, with their lessons), products (5, with files and bundle items), coupons (6, with the uses from TC-REG-03 to 05) and offers, enrolments with progress, comments, pages, orders and the invoice data. Nothing of Studio Bartka.
+- (1) Courses (5, with their lessons), products (7, with files, covers and bundle items), coupons (6, with the uses from TC-REG-03 to 05) and offers, enrolments with progress, comments, pages, orders and the invoice data. Nothing of Studio Bartka.
 - (2) Only Kurs Bartka, its lesson and Karolina's enrolment.
+
+## TC-REG-11 — A promo, a coupon and the buyers screen
+
+**Steps:**
+
+1. As Anna, Produkty: open the "Zarchiwizowane" filter, then restore Poradnik 2025 from its row menu and archive it again.
+2. Signed out, buy Warsztat: planowanie tygodnia with `EBOOK10` (Stripe test card).
+3. As Anna, open the product's Kupujący screen; search for the buyer, export the CSV.
+
+**Expected result:**
+
+- (1) Poradnik 2025 shows only under the filter; restoring puts it back in "Wszystkie", archiving hides it again. A buyer keeps access throughout.
+- (2) The checkout shows 59 zł crossed against 99 zł, then 49 zł with the coupon.
+- (3) The buyer is listed with the paid order; the CSV holds the same row. "Odbierz dostęp" is not offered for a paid order.
 
 ## Results sheet
 

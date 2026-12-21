@@ -12,7 +12,8 @@ import { z } from 'zod';
  * - `conflict`: the lesson's content was saved elsewhere since the editor loaded it (another tab);
  * - `invalid-document`: the lesson's content is refused (`problems` says where);
  * - `invalid-image`: an image that is not a ready image of this lesson;
- * - `empty-text-lessons`: a course cannot be published while a text lesson has no content (`lessons` names them).
+ * - `empty-text-lessons`: a course cannot be published while a text lesson has no content (`lessons` names them);
+ * - `is-prerequisite`: another course of the platform requires this one, so it cannot be deleted (ADR 0035).
  */
 export type CourseErrorCode =
   | 'not-found'
@@ -25,7 +26,8 @@ export type CourseErrorCode =
   | 'conflict'
   | 'invalid-document'
   | 'invalid-image'
-  | 'empty-text-lessons';
+  | 'empty-text-lessons'
+  | 'is-prerequisite';
 
 /** A lesson a refusal names, so the screen can say which one to fix. */
 export interface NamedLesson {

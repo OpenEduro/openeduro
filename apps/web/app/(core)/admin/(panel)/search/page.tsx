@@ -63,7 +63,7 @@ export default async function SearchPage({
           <section
             key={group.moduleId}
             aria-labelledby={`search-${group.moduleId}`}
-            className="flex max-w-3xl flex-col gap-2"
+            className="flex flex-col gap-2"
           >
             <h2 id={`search-${group.moduleId}`} className="text-lg font-semibold">
               {t(`modules.${group.moduleId}`)}

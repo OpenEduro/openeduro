@@ -102,6 +102,8 @@ describe('free claims with double opt-in (lead magnets, PLAN 3)', () => {
         requireConfirmation: true,
         saleStartsAt: null,
         saleEndsAt: null,
+        longDescription: null,
+        promo: null,
       }),
     );
     expect(await confirm(tenant, repriced)).toBeNull();

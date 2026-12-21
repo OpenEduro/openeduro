@@ -1,23 +1,17 @@
 'use client';
 
 import type { CatalogListSort, CatalogSortDirection } from '@openeduro/app';
-import { Badge, cn, Link, type BadgeProps } from '@openeduro/ui';
+import { Checkbox, cn, Link } from '@openeduro/ui';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { formatMoney } from '../../../../../../lib/price-forms';
-import { ariaSort, productTypeLabel } from '../../../../../../lib/product-list';
-import { CourseStatusBadge } from '../../courses/course-badge';
+import { useFormatter, useTranslations } from 'next-intl';
+import { ariaSort } from '../../../../../../lib/product-list';
 import type { ProductListRow } from './product-list';
+import { RowMenu, type RowHandlers } from './row-menu';
+import { RowBadges, RowPrice, RowThumbnail, RowType } from './row-parts';
+import { rowKey, type Selection } from './selection';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-
-/** The mockup's badges: "Aktywny" ok, "Szkic" warn, "Wycofany" neutral. */
-const PRODUCT_BADGES: Record<'draft' | 'active' | 'retired', NonNullable<BadgeProps['variant']>> = {
-  draft: 'warning',
-  active: 'success',
-  retired: 'neutral',
-};
 
 type Sort = { sort: CatalogListSort; dir: CatalogSortDirection };
 
@@ -59,29 +53,41 @@ function SortHeader({
   );
 }
 
-/** The table of mockup ProductList, with the date each row was added; every header sorts. */
+/**
+ * The table of mockup ProductList on wide screens (ADR 0035): a checkbox, the cover, the title, every sortable column
+ * and the row's "⋯" menu.
+ */
 export function ProductTable({
   rows,
   sort,
   onSort,
   busy,
   timeZone,
+  selection,
+  origin,
+  mediaBase,
+  handlers,
 }: {
   rows: readonly ProductListRow[];
   sort: Sort;
   onSort: (column: CatalogListSort) => void;
   busy: boolean;
   timeZone: string;
+  selection: Selection;
+  origin: string;
+  mediaBase: string;
+  handlers: RowHandlers;
 }) {
   const t = useTranslations('web.products.list');
   const format = useFormatter();
-  const locale = useLocale();
   const cell = 'px-3 py-3 text-left';
   const header = (column: CatalogListSort, align?: 'right') => (
     <SortHeader column={column} sort={sort} onSort={onSort} {...(align ? { align } : {})} />
   );
+  const all = rows.every((row) => selection.has(row));
+  const some = rows.some((row) => selection.has(row));
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="rounded-xl border border-border">
       <table
         aria-busy={busy || undefined}
         className={cn('w-full border-collapse text-sm', busy && 'opacity-60')}
@@ -89,51 +95,60 @@ export function ProductTable({
         <caption className="sr-only">{t('table')}</caption>
         <thead>
           <tr className="bg-background text-text-secondary">
+            <th scope="col" className="w-10 py-2 pl-4">
+              <Checkbox
+                aria-label={t('select.page')}
+                checked={all ? true : some ? 'indeterminate' : false}
+                onCheckedChange={() => selection.togglePage(rows)}
+              />
+            </th>
             {header('name')}
             {header('type')}
             {header('price', 'right')}
             {header('sales', 'right')}
             {header('status')}
             {header('created')}
+            <th scope="col" className="w-12 px-2 py-2">
+              <span className="sr-only">{t('columns.actions')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={`${row.kind}:${row.id}`} className="border-t border-border bg-surface">
+            <tr
+              key={rowKey(row)}
+              className={cn(
+                'border-t border-border bg-surface',
+                selection.has(row) && 'bg-accent/40',
+              )}
+            >
+              <td className="py-3 pl-4">
+                <Checkbox
+                  aria-label={t('select.row', { title: row.title })}
+                  checked={selection.has(row)}
+                  onCheckedChange={() => selection.toggle(row)}
+                />
+              </td>
               <th scope="row" className={cn(cell, 'font-medium')}>
-                <Link
-                  href={row.href}
-                  className={cn('rounded-sm text-text-primary hover:underline', focusRing)}
-                >
-                  {row.title}
-                </Link>
+                <span className="flex items-center gap-3">
+                  <RowThumbnail row={row} mediaBase={mediaBase} />
+                  <Link
+                    href={row.href}
+                    className={cn('rounded-sm text-text-primary hover:underline', focusRing)}
+                  >
+                    {row.title}
+                  </Link>
+                </span>
               </th>
               <td className={cn(cell, 'text-text-secondary')}>
-                {t(`typeLabels.${productTypeLabel(row)}`)}
-                {row.kind === 'course' ? ` · ${t('lessons', { count: row.lessonCount })}` : null}
+                <RowType row={row} />
               </td>
               <td className={cn(cell, 'text-right whitespace-nowrap tabular-nums')}>
-                {row.price ? (
-                  formatMoney(row.price.amount, row.price.currency, locale)
-                ) : (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">{t('noPrice')}</span>
-                  </>
-                )}
+                <RowPrice row={row} />
               </td>
               <td className={cn(cell, 'text-right tabular-nums')}>{format.number(row.sales)}</td>
               <td className={cell}>
-                <span className="flex flex-wrap gap-1">
-                  {row.kind === 'course' ? (
-                    <CourseStatusBadge status={row.status} visibility={row.visibility} />
-                  ) : (
-                    <Badge variant={PRODUCT_BADGES[row.status]}>{t(`status.${row.status}`)}</Badge>
-                  )}
-                  {row.kind === 'product' && row.leadMagnet ? (
-                    <Badge variant="info">{t('leadMagnet')}</Badge>
-                  ) : null}
-                </span>
+                <RowBadges row={row} />
               </td>
               <td className={cn(cell, 'whitespace-nowrap text-text-secondary')}>
                 {format.dateTime(new Date(row.createdAt), {
@@ -142,6 +157,9 @@ export function ProductTable({
                   year: 'numeric',
                   timeZone,
                 })}
+              </td>
+              <td className="px-2 py-3 text-right">
+                <RowMenu row={row} origin={origin} handlers={handlers} />
               </td>
             </tr>
           ))}

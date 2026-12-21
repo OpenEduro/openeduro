@@ -78,3 +78,10 @@ export {
   type SaveLessonContentInput,
 } from './schemas';
 export * from './rules';
+export {
+  archiveCourse,
+  deleteCourse,
+  restoreCourse,
+  setCourseCover,
+  setCourseLongDescription,
+} from './workspace';

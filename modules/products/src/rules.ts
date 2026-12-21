@@ -13,6 +13,8 @@ export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export const PRODUCT_TITLE_MIN_LENGTH = 3;
 export const PRODUCT_TITLE_MAX_LENGTH = 120;
 export const PRODUCT_DESCRIPTION_MAX_LENGTH = 500;
+/** The long description's HTML (ADR 0035), after the rich text allowlist. */
+export const PRODUCT_LONG_DESCRIPTION_MAX_LENGTH = 20_000;
 
 /** A product's address has the format of a course's; it is unique among the platform's products. */
 export const PRODUCT_SLUG = COURSE_SLUG;
@@ -51,22 +53,63 @@ export const FREE_CLAIMS_PER_EMAIL_HOUR = 10;
 export const CLAIM_NAME_MAX_LENGTH = 120;
 export const EMAIL_MAX_LENGTH = 254;
 
+/** A creator's saved views of the products list (ADR 0035): most per person, and their name's and query's length. */
+export const CATALOG_VIEWS_MAX = 20;
+export const CATALOG_VIEW_NAME_MAX_LENGTH = 60;
+export const CATALOG_VIEW_QUERY_MAX_LENGTH = 1000;
+
 export interface SaleState {
   status: ProductStatus;
   hasPrice: boolean;
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
+  /** An archived product sells no more, whatever its status (ADR 0035). */
+  archived?: boolean;
 }
 
-/** Whether a product sells at `now`: active, with a price, from its start (inclusive) until its end (exclusive). */
+/**
+ * Whether a product sells at `now`: active, not archived, with a price, from its start (inclusive) until its end
+ * (exclusive).
+ */
 export function isOnSale(
-  { status, hasPrice, saleStartsAt, saleEndsAt }: SaleState,
+  { status, hasPrice, saleStartsAt, saleEndsAt, archived = false }: SaleState,
   now: Date,
 ): boolean {
   return (
     status === 'active' &&
+    !archived &&
     hasPrice &&
     (saleStartsAt === null || saleStartsAt <= now) &&
     (saleEndsAt === null || now < saleEndsAt)
   );
+}
+
+/** A product's promo price (ADR 0035): an amount in its currency, from `startsAt` until `endsAt`. */
+export interface PromoState {
+  amount: number;
+  startsAt: Date;
+  endsAt: Date;
+}
+
+/** Whether the promo applies at `now`: from its start (inclusive) until its end (exclusive). */
+export function isPromoActive(promo: PromoState | null, now: Date): boolean {
+  return promo !== null && promo.startsAt <= now && now < promo.endsAt;
+}
+
+/**
+ * The price a product sells at `now`: its promo while that applies, with the regular price struck through unless a
+ * higher "compare at" price is set; otherwise the price as it is. A promo never raises the price.
+ */
+export function effectivePrice<Price extends { amount: number; compareAt: number | null }>(
+  price: Price,
+  promo: PromoState | null,
+  now: Date,
+): Price {
+  // A promo is lower than the price (`checkPromo` on save); one that is not, written by any other path, is ignored.
+  if (!promo || !isPromoActive(promo, now) || promo.amount >= price.amount) return price;
+  return {
+    ...price,
+    amount: promo.amount,
+    compareAt: Math.max(price.compareAt ?? 0, price.amount),
+  };
 }

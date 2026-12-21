@@ -3,6 +3,7 @@
 import {
   ProductError,
   getProduct,
+  lockBundles,
   setBundleItems,
   setProductStatus,
   updateProduct,
@@ -10,6 +11,7 @@ import {
 import {
   BUNDLE_ITEM_KINDS,
   PRODUCT_CURRENCIES,
+  PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
   PRODUCT_STATUSES,
   type ProductKind,
 } from '@openeduro/products/rules';
@@ -41,8 +43,12 @@ const SAVE_INPUT = z.object({
   leadMagnet: z.boolean(),
   requireConfirmation: z.boolean(),
   status: z.enum(PRODUCT_STATUSES),
-  saleFrom: z.string().max(10),
-  saleTo: z.string().max(10),
+  saleFrom: z.string().max(16),
+  saleTo: z.string().max(16),
+  longDescription: z.string().max(PRODUCT_LONG_DESCRIPTION_MAX_LENGTH),
+  promoPrice: z.string().max(40),
+  promoFrom: z.string().max(16),
+  promoTo: z.string().max(16),
   items: z
     .array(z.object({ kind: z.enum(BUNDLE_ITEM_KINDS), refId: z.string().max(100) }))
     .max(ITEMS_MAX),
@@ -67,6 +73,8 @@ export async function saveProductAction(
     async (context) => {
       const product = await getProduct(context, id.data);
       if (!product) throw new ProductError('not-found');
+      // Before the row's lock, in the order a delete takes them, so the two never wait on each other.
+      if (product.kind === 'bundle') await lockBundles(context);
       seen.kind = product.kind;
       const fields = productErrors(input.data, productContent(product));
       if (Object.keys(fields).length > 0) return { ok: false, failure: { kind: 'fields', fields } };

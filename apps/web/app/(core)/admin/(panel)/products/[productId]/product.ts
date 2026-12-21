@@ -1,11 +1,13 @@
 import { listCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { fileUrl, getFile } from '@openeduro/files';
+import { itemPayments } from '@openeduro/payments';
 import type { TenantContext } from '@openeduro/platform';
 import {
   LIST_PAGE_SIZE_MAX,
   getProduct,
   listProducts,
+  productBuyers,
   type ProductDetail,
 } from '@openeduro/products';
 import { notFound } from 'next/navigation';
@@ -87,5 +89,28 @@ export async function loadProductContent(
     return product.kind === 'file'
       ? { files: await fileViews(context, product), candidates: [] }
       : { files: [], candidates: await bundleCandidates(context) };
+  });
+}
+
+/** What the editor's sidebar counts (ADR 0035): paying orders, what they brought per currency, and buyers. */
+export interface ProductStats {
+  sales: number;
+  revenue: { currency: string; amount: number }[];
+  buyers: number;
+}
+
+export async function loadProductStats(tenantId: string, productId: string): Promise<ProductStats> {
+  return withTenant(await getOrm(), tenantId, async (em) => {
+    const context = { em, tenantId };
+    const payments = await itemPayments(context, { kind: 'product', refId: productId });
+    const revenue = new Map<string, number>();
+    for (const payment of payments) {
+      revenue.set(payment.currency, (revenue.get(payment.currency) ?? 0) + payment.amount);
+    }
+    return {
+      sales: payments.length,
+      revenue: [...revenue].map(([currency, amount]) => ({ currency, amount })),
+      buyers: (await productBuyers(context, productId)).length,
+    };
   });
 }

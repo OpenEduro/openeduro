@@ -50,7 +50,17 @@
     "openEditor": "Open the editor",
     "editorTitle": "Lesson 1",
     "editorBody": "Lesson content",
-    "closeEditor": "Close the editor"
+    "closeEditor": "Close the editor",
+    "menuLabel": "Actions: demo course",
+    "menuDuplicate": "Duplicate",
+    "menuArchive": "Archive",
+    "menuDelete": "Delete",
+    "sheetOpen": "Filters",
+    "sheetBody": "List filters in a side panel.",
+    "confirmTitle": "Delete the course?",
+    "confirmDescription": "This cannot be undone.",
+    "confirmType": "Type the name to confirm",
+    "deleted": "Deleted."
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -1271,6 +1281,15 @@
       "noLessons": "A course without lessons cannot be published. Add at least one lesson and try again.",
       "price": "Enter an amount, e.g. 497 or 497.50.",
       "compareAtLow": "The compare-at price must be higher than the price."
+    },
+    "presentation": {
+      "title": "Presentation",
+      "longDescription": "Long description",
+      "longDescriptionHint": "Sales copy with headings, lists and links. Shown on the course's page.",
+      "save": "Save description",
+      "saved": "Course description saved.",
+      "tooLong": "The description is too long.",
+      "unexpected": "Could not save. Try again."
     }
   },
   "students": {
@@ -2681,10 +2700,10 @@
       "atLimit": "{item} (plan limit)",
       "types": {
         "label": "Product type",
-        "all": "All ({count})",
-        "courses": "Courses ({count})",
-        "files": "Ebooks and files ({count})",
-        "bundles": "Bundles ({count})"
+        "all": "All",
+        "courses": "Courses",
+        "files": "Ebooks and files",
+        "bundles": "Bundles"
       },
       "table": "Courses and products",
       "columns": {
@@ -2693,7 +2712,9 @@
         "price": "Price",
         "sales": "Sales",
         "status": "Status",
-        "created": "Added"
+        "created": "Added",
+        "select": "Selection",
+        "actions": "Actions"
       },
       "typeLabels": {
         "course": "Course",
@@ -2748,7 +2769,123 @@
       "retry": "Try again",
       "limit": "Plan limit reached.",
       "limitCourses": "Your plan allows {limit, plural, one {# course} other {# courses}} (you have {used}/{limit}). Everything you already have keeps working.",
-      "limitProducts": "Your plan allows {limit, plural, one {# product} other {# products}} (you have {used}/{limit}). Everything you already have keeps working."
+      "limitProducts": "Your plan allows {limit, plural, one {# product} other {# products}} (you have {used}/{limit}). Everything you already have keeps working.",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "exportCsv": "Export CSV",
+      "filters": {
+        "button": "Filters",
+        "buttonCount": "Filters ({count})",
+        "title": "Filters",
+        "status": "Status",
+        "price": "Price",
+        "any": "All",
+        "onSale": "Only on sale now",
+        "archived": "Show archive",
+        "clear": "Clear filters",
+        "done": "Show results"
+      },
+      "statuses": {
+        "draft": "Draft",
+        "live": "Published and active",
+        "hidden": "Hidden",
+        "private": "Private",
+        "retired": "Retired"
+      },
+      "prices": {
+        "free": "Free",
+        "paid": "Paid",
+        "leadMagnet": "Lead magnets"
+      },
+      "views": {
+        "button": "Views",
+        "save": "Save current view…",
+        "manage": "Manage views…",
+        "saveTitle": "Save view",
+        "name": "View name",
+        "nameHint": "Saves the filters, search and sorting. The same name replaces a saved view.",
+        "nameRequired": "Enter a view name.",
+        "submit": "Save view",
+        "saved": "Saved view “{name}”.",
+        "manageTitle": "Saved views",
+        "none": "You have no saved views yet.",
+        "delete": "Delete view “{name}”",
+        "deleted": "View deleted.",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "select": {
+        "page": "Select all on this page",
+        "row": "Select: {title}",
+        "selected": "Selected: {count}",
+        "clear": "Clear selection",
+        "bar": "Actions for selected",
+        "exportCsv": "Export selected"
+      },
+      "actions": {
+        "menu": "Actions: {title}",
+        "edit": "Edit",
+        "buyers": "Buyers",
+        "preview": "Preview",
+        "copyLink": "Copy “Buy” link",
+        "copied": "“Buy” link copied.",
+        "copyFailed": "Could not copy. Link: {link}",
+        "duplicate": "Duplicate",
+        "duplicated": "Copy created. Opening the editor…",
+        "copySuffix": "(copy)",
+        "publish": "Publish",
+        "draft": "Back to draft",
+        "retire": "Retire from sale",
+        "archive": "Archive",
+        "restore": "Restore from archive",
+        "delete": "Delete…",
+        "changed": "{count, plural, one {Changed # item.} other {Changed # items.}}",
+        "partial": "Changed: {done}. Failed: {failed} — {reason}"
+      },
+      "delete": {
+        "title": "Delete “{title}”?",
+        "description": "This cannot be undone. Its content and any files nothing else uses will be deleted.",
+        "typeLabel": "Type “{title}” to confirm",
+        "confirm": "Delete forever",
+        "cancel": "Cancel",
+        "close": "Close",
+        "deleted": "Deleted “{title}”.",
+        "hasBuyers": "Someone has bought, been given or ordered this. Archive it instead — buyers keep their access.",
+        "inUse": "First remove what refers to it:",
+        "inBundles": "Bundles: {list}",
+        "inCoupons": "Coupons: {list}",
+        "inOffers": "{count, plural, one {# offer} other {# offers}}",
+        "isPrerequisite": "Another course requires this one. Change that in its settings or archive this course."
+      },
+      "notices": {
+        "notFound": "This item no longer exists. Refresh the list.",
+        "notReady": "A product without files, or a bundle without items, cannot be published.",
+        "noLessons": "A course without lessons cannot be published.",
+        "emptyLessons": "A course with empty text lessons cannot be published.",
+        "tooManyViews": "You already have 20 views. Delete one to save a new one.",
+        "unexpected": "Something went wrong. Try again.",
+        "limit": "Plan limit reached ({used}/{limit}).",
+        "inBundle": "This product is in a bundle. Remove it from the bundle or archive it.",
+        "slugTaken": "Someone has just taken this address. Try again."
+      },
+      "archivedBadge": "Archive",
+      "archivedTitle": "Archive",
+      "archivedHint": "Archived items are not for sale and are left off the list. Buyers keep their access.",
+      "noFiltered": "Nothing matches the filters",
+      "noFilteredHint": "Change or clear the filters.",
+      "emptyArchive": "The archive is empty",
+      "csv": {
+        "name": "Name",
+        "type": "Type",
+        "status": "Status",
+        "price": "Price",
+        "currency": "Currency",
+        "sales": "Sales",
+        "forSale": "For sale",
+        "slug": "Address",
+        "created": "Added",
+        "yes": "yes",
+        "no": "no"
+      }
     },
     "editor": {
       "products": "Products",
@@ -2812,7 +2949,15 @@
         "saleFrom": "On sale from",
         "saleFromHint": "Empty = right away.",
         "saleTo": "On sale until",
-        "saleToHint": "Empty = no end."
+        "saleToHint": "Empty = no end.",
+        "longDescription": "Long description",
+        "longDescriptionHint": "Sales copy with headings, lists and links. Shown on the product's page.",
+        "promo": "Promotion",
+        "promoHint": "A lower price for a set time. Coupons apply to the promo price.",
+        "promoPrice": "Promo price",
+        "promoFrom": "Promo from",
+        "promoTo": "Promo until",
+        "timeZone": "Time zone: {zone}."
       },
       "files": {
         "title": "Product files",
@@ -2865,19 +3010,46 @@
         "installmentsFree": "Installments are only possible for a price above 0.",
         "leadMagnetPrice": "A lead magnet must have a price of 0.",
         "priceRequired": "Enter a price for the product to be active. 0 = free.",
-        "activateNoFile": "To activate the product, add its file in the Content tab.",
+        "activateNoFile": "To activate the product, add its file in the Content section.",
         "notReadyFile": "The product is not ready for sale: it needs a price and a ready file.",
         "notReadyBundle": "The bundle is not ready for sale: it needs a price and at least 2 items.",
         "bundleMin": "{min, plural, one {Choose at least # item.} other {Choose at least # items.}}",
         "bundleMax": "Choose at most {max} items.",
         "invalidItem": "One of the items cannot be added to the bundle. Refresh the page and choose again.",
-        "date": "Enter a real date.",
-        "saleEndBeforeStart": "The end date must be after the start date.",
+        "date": "Enter a real date and time.",
+        "saleEndBeforeStart": "The sale must end after it starts.",
         "invalid": "Check this value.",
         "limitReached": "Your plan's product limit has been reached.",
         "unexpected": "Could not save. Check your connection and try again.",
-        "notFound": "This product no longer exists. Refresh the page."
-      }
+        "notFound": "This product no longer exists. Refresh the page.",
+        "promoHigh": "The promo price must be below the price.",
+        "promoNoPrice": "A promotion needs a paid price (not a lead magnet).",
+        "promoEndBeforeStart": "The promotion must end after it starts.",
+        "promoOutsideSale": "The promotion must fit inside the sale window."
+      },
+      "preview": {
+        "title": "What a buyer sees now",
+        "none": "Enter a price to see the preview.",
+        "free": "Free",
+        "was": "Regular price:",
+        "promo": "Promo",
+        "installments": "or {count} × {amount}"
+      },
+      "sidebar": {
+        "label": "Product status and actions",
+        "publish": "Save and publish",
+        "startsAt": "Sale starts {when} ({date}).",
+        "endsAt": "On sale for {when} more — until {date}.",
+        "ended": "Sale ended {when} ({date}).",
+        "archived": "This product is archived: not for sale, buyers keep their access.",
+        "link": "“Buy” link",
+        "sales": "Sales",
+        "revenue": "Revenue",
+        "buyers": "Buyers",
+        "manageBuyers": "Manage buyers",
+        "deleted": "Deleted “{title}”."
+      },
+      "archived": "Archive"
     }
   },
   "coupons": {
@@ -3047,6 +3219,97 @@
       "notCheaper": "The offer price must be lower than the item’s price.",
       "duplicate": "This item is already in another offer.",
       "maxLength": "At most {max} characters."
+    }
+  },
+  "richText": {
+    "toolbar": "Formatting",
+    "heading2": "Heading",
+    "heading3": "Subheading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "link": "Link",
+    "unlink": "Remove link",
+    "linkTitle": "Add link",
+    "address": "Address",
+    "addressHint": "e.g. https://yoursite.com, /courses or mailto:hello@…",
+    "addressInvalid": "Enter a web address (https://…), a path (/…) or mailto:.",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "cover": {
+    "label": "Cover",
+    "hint": "{types}, up to {max}. Best at 1200 × 900 px (4:3).",
+    "choose": "Choose cover",
+    "replace": "Change cover",
+    "remove": "Remove cover",
+    "uploading": "Uploading… {percent}%",
+    "uploaded": "Cover added.",
+    "removed": "Cover removed."
+  },
+  "buyers": {
+    "title": "Buyers",
+    "heading": "Buyers: {title}",
+    "back": "Back: {title}",
+    "count": "{count, plural, one {# person has or had access} other {# people have or had access}}",
+    "export": "Export CSV",
+    "grant": "Grant access",
+    "search": "Search by name or email…",
+    "shown": "{count, plural, one {# person} other {# people}}",
+    "noResults": "Nobody matches “{query}”",
+    "clearSearch": "Clear search",
+    "empty": {
+      "title": "Nobody has this product yet",
+      "description": "Buyers show up here after the first purchase. You can also grant access by hand."
+    },
+    "sources": {
+      "purchase": "Purchase",
+      "manual": "Granted by hand",
+      "free": "Free"
+    },
+    "ended": "Access ended",
+    "since": "since {date}",
+    "noPayment": "No payment",
+    "actions": "Actions: {name}",
+    "resend": "Send link again",
+    "resent": "We sent the link to {email}.",
+    "revoke": "Revoke access",
+    "revokeTitle": "Revoke access for {email}?",
+    "revokeDescription": "They lose access at once. Purchases cannot be revoked — they end with a refund.",
+    "revokeDescriptionBundle": "They lose access to the bundle at once. Their enrolments in the bundle's courses stay: remove them on each course's students list.",
+    "revoked": "Revoked access for {email}.",
+    "purchaseHint": "Access from a purchase ends with a refund of the order.",
+    "grantTitle": "Grant access",
+    "grantDescription": "No order or invoice. If the bundle holds courses, the person is enrolled in them too.",
+    "email": "Email",
+    "notify": "Send an email with the product link",
+    "grantSubmit": "Grant access",
+    "granted": "Granted access to {email}.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "lifetime": "no end",
+    "errors": {
+      "required": "Enter an email.",
+      "email": "Enter a valid email address."
+    },
+    "notices": {
+      "notRevocable": "Access from a purchase cannot be revoked — refund the order instead.",
+      "notFound": "This person no longer has access. Refresh the page.",
+      "hasAccess": "This person already has access.",
+      "tooMany": "The link was already sent several times this hour. Try later.",
+      "tooManyGrants": "Many accesses were already granted this hour. Try again later.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "csv": {
+      "name": "Name",
+      "email": "Email",
+      "source": "Source",
+      "since": "Access from",
+      "until": "Access until",
+      "amount": "Amount",
+      "currency": "Currency"
     }
   }
 }

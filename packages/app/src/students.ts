@@ -83,7 +83,8 @@ export function productWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefi
     version: '1.0.0',
     dependsOn: ['organization', 'products'],
     listens: [
-      on(productAccessGranted, 'job', async ({ accessId }, context) => {
+      on(productAccessGranted, 'job', async ({ accessId, notify }, context) => {
+        if (!notify) return;
         const access = await productAccess(context, accessId);
         if (!access) return;
         const { timeZone } = await getProfile(context);

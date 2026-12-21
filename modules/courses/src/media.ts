@@ -3,7 +3,7 @@ import { FileError, discardFile, requireReadyFile } from '@openeduro/files';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { VideoError, discardVideo, requireVideo } from '@openeduro/video';
 import type { LessonRow } from './courses';
-import { CourseLesson, CourseLessonFile, CourseLessonImage } from './entity';
+import { Course, CourseLesson, CourseLessonFile, CourseLessonImage } from './entity';
 import { CourseError, assertId } from './errors';
 import { LESSON_FILES_MAX } from './rules';
 
@@ -123,7 +123,8 @@ export async function releaseMedia(
     const used =
       (await em.count(CourseLesson, { audioFileId: fileId })) +
       (await em.count(CourseLessonFile, { fileId })) +
-      (await em.count(CourseLessonImage, { fileId }));
+      (await em.count(CourseLessonImage, { fileId })) +
+      (await em.count(Course, { coverFileId: fileId }));
     if (used > 0) continue;
     await discardFile(context, events, fileId).catch((error: unknown) => {
       if (!(error instanceof FileError && error.code === 'not-found')) throw error;

@@ -32,9 +32,10 @@ export async function followPurchase(
   { courseId, userId, paidAt }: PurchasedAccess,
   now: Date = new Date(),
 ): Promise<void> {
+  // The lock first, as enrolling: a course deleted meanwhile is then gone.
+  await lockCourse(context, courseId);
   const course = await getCourse(context, courseId);
   if (!course) return;
-  await lockCourse(context, course.id);
   const { em, tenantId } = context;
   const enrolment = await em.findOne(Enrolment, { courseId: course.id, userId });
 

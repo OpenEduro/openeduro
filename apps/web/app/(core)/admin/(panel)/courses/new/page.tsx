@@ -35,7 +35,7 @@ export default async function NewCoursePage() {
   const t = await getTranslations('web.courses');
   const courses = await withTenant(await getOrm(), tenantId, (em) => copySources({ em, tenantId }));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Breadcrumbs
           label={t('breadcrumbs')}

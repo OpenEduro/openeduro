@@ -21,10 +21,17 @@ export interface Cart {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A published course that is not private and has a price, as payments sell it. */
+/** A published course that is not private or archived and has a price, as payments sell it. */
 async function courseItem(context: TenantContext, id: string): Promise<SaleItem | null> {
   const sale = await coursePrice(context, id);
-  if (!sale?.price || sale.status !== 'published' || sale.visibility === 'private') return null;
+  if (
+    !sale?.price ||
+    sale.status !== 'published' ||
+    sale.visibility === 'private' ||
+    sale.archived
+  ) {
+    return null;
+  }
   return {
     kind: 'course',
     refId: sale.courseId,

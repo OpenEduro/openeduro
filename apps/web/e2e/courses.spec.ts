@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { alertBox, expectAccessible, hydrated, signInAsAnna } from './support';
+import {
+  alertBox,
+  chooseFiles,
+  expectAccessible,
+  hydrated,
+  pngImage,
+  signInAsAnna,
+} from './support';
 
 // PLAN item 2.1 on the demo platform: the course list, a new course, the program with its module and lesson dialogs,
 // the lesson editor, the course settings, publishing, the panel search and the dashboard (mockups CourseList,
@@ -629,7 +636,10 @@ test('publishing needs a lesson and shows in the list', async ({ page }) => {
 });
 
 test('the list: search without diacritics, no results and pages', async ({ page }) => {
-  for (const n of [1, 2, 3, 4, 5, 6]) {
+  // One more course than a page holds (20 rows, ADR 0035). Numbers are padded so the names sort as numbers.
+  test.setTimeout(120_000);
+  const numbers = Array.from({ length: 21 }, (_, index) => String(index + 1).padStart(2, '0'));
+  for (const n of numbers) {
     await newCourse(page, `Strony ${run} ${n}`, `strony-${run}-${n}`);
   }
   await newCourse(page, `Łagodny start ${run}`, `lagodny-${run}`);
@@ -652,13 +662,13 @@ test('the list: search without diacritics, no results and pages', async ({ page 
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader') });
   const pagination = page.getByRole('navigation', { name: 'Paginacja' });
-  await expect(rows).toHaveText([1, 2, 3, 4, 5].map((n) => new RegExp(`Strony ${run} ${n}`)));
+  await expect(rows).toHaveText(numbers.slice(0, 20).map((n) => new RegExp(`Strony ${run} ${n}`)));
   await expect(rows.first()).toContainText('Szkic');
   await expect(rows.first()).toContainText('0 lekcji');
-  await expect(pagination).toContainText('1–5 z 6');
+  await expect(pagination).toContainText('1–20 z 21');
   await pagination.getByRole('button', { name: 'Następna strona' }).click();
-  await expect(rows).toHaveText([new RegExp(`Strony ${run} 6`)]);
-  await expect(pagination).toContainText('6–6 z 6');
+  await expect(rows).toHaveText([new RegExp(`Strony ${run} 21`)]);
+  await expect(pagination).toContainText('21–21 z 21');
   await expect(pagination.getByRole('button', { name: 'Strona 2' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -732,4 +742,33 @@ test('the panel search, the dashboard and the data export include courses', asyn
   expect(exported.platform.courses).toContainEqual(
     expect.objectContaining({ id, title, slug: `wyszukiwany-${run}` }),
   );
+});
+
+test('a course gets a cover and a formatted long description in its settings (ADR 0035)', async ({
+  page,
+}) => {
+  const id = await newCourse(page, `Prezentacja ${run}`, `prezentacja-${run}`);
+  await page.goto(`/admin/courses/${id}/settings`);
+  const presentation = page.getByRole('region', { name: 'Prezentacja' });
+  const save = presentation.getByRole('button', { name: 'Zapisz opis' });
+  await hydrated(save);
+  const editor = presentation.getByRole('textbox', { name: 'Długi opis' });
+  await editor.click();
+  await presentation.getByRole('button', { name: 'Lista punktowana' }).click();
+  await page.keyboard.type('Moduł pierwszy');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisano opis kursu.' })).toBeVisible();
+  await chooseFiles(page, presentation.getByRole('button', { name: 'Wybierz okładkę' }), {
+    name: 'okladka.png',
+    mimeType: 'image/png',
+    buffer: pngImage(40, 30),
+  });
+  await expect(
+    presentation.getByRole('status').filter({ hasText: 'Dodano okładkę.' }),
+  ).toBeVisible();
+  await expectAccessible(page, 'CourseSettings · Prezentacja');
+
+  await page.reload();
+  await expect(editor.getByRole('listitem')).toHaveText('Moduł pierwszy');
+  await expect(presentation.getByRole('button', { name: 'Zmień okładkę' })).toBeVisible();
 });

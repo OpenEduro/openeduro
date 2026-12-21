@@ -73,6 +73,11 @@ export interface CourseDetail {
   prerequisiteCourseId: string | null;
   /** Most students at once; null is no limit. */
   capacity: number | null;
+  /** An image of the files module (ADR 0035). */
+  coverFileId: string | null;
+  /** Rich text HTML after the allowlist (ADR 0035). */
+  longDescription: string | null;
+  archivedAt: Date | null;
   modules: ModuleDetail[];
 }
 
@@ -86,6 +91,8 @@ export interface CourseSummary {
   lessonCount: number;
   /** Null when the course is not sold. */
   price: CoursePrice | null;
+  coverFileId: string | null;
+  archivedAt: Date | null;
   createdAt: Date;
 }
 
@@ -169,6 +176,9 @@ async function detailOf(context: TenantContext, course: CourseRow): Promise<Cour
     accessDays: course.accessDays ?? null,
     prerequisiteCourseId: course.prerequisiteCourseId ?? null,
     capacity: course.capacity ?? null,
+    coverFileId: course.coverFileId ?? null,
+    longDescription: course.longDescription ?? null,
+    archivedAt: course.archivedAt ?? null,
     modules: modules.map((module) => ({
       id: module.id,
       title: module.title,
@@ -259,6 +269,9 @@ export async function createCourse(
     priceCurrency: source?.priceCurrency ?? null,
     compareAtAmount: source?.compareAtAmount ?? null,
     installments: source?.installments ?? null,
+    // Shared with the source, as its lessons' media are (ADR 0025, 0035).
+    coverFileId: source?.coverFileId ?? null,
+    longDescription: source?.longDescription ?? null,
   });
   if (source) await copyProgram(context, source.id, course);
   if (data.start === 'video') videoTemplate(context, course);
@@ -400,6 +413,8 @@ export async function listCourses(
         row.id,
       ),
       price: priceOf(row),
+      coverFileId: row.coverFileId ?? null,
+      archivedAt: row.archivedAt ?? null,
       createdAt: row.createdAt,
     })),
   };
@@ -414,7 +429,7 @@ export async function hasCourses({ em }: TenantContext): Promise<boolean> {
  * Prerequisite changes of one platform run one after another until their transactions end: two of them could
  * otherwise close a cycle together (A set to require B while B is set to require A).
  */
-async function lockPrerequisites({ em, tenantId }: TenantContext): Promise<void> {
+export async function lockPrerequisites({ em, tenantId }: TenantContext): Promise<void> {
   await em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
     `courses-prerequisites:${tenantId}`,
   ]);
@@ -592,6 +607,9 @@ export interface CourseSale {
   accessDays: number | null;
   /** Null when the course is not sold. */
   price: CoursePrice | null;
+  /** An archived course is sold no more (ADR 0035). */
+  archived: boolean;
+  coverFileId: string | null;
 }
 
 /** Sets whether and at what price the course is sold. */
@@ -625,6 +643,8 @@ export async function coursePrice(context: TenantContext, id: string): Promise<C
     visibility: oneOf(COURSE_VISIBILITIES, course.visibility),
     accessDays: course.accessDays ?? null,
     price: priceOf(course),
+    archived: course.archivedAt != null,
+    coverFileId: course.coverFileId ?? null,
   };
 }
 

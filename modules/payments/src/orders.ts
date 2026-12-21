@@ -470,6 +470,48 @@ export async function paidAtFor(
   return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
+/** A paying order's payment for one item (mockup ProductBuyers): who, which order, how much and when. */
+export interface ItemPayment {
+  userId: string;
+  orderId: string;
+  /** What the item cost in the order, after its discount. */
+  amount: number;
+  currency: string;
+  paidAt: Date | null;
+}
+
+/** The payments of the orders that still pay for the item (paid, or refunded in part), newest first. */
+export async function itemPayments(
+  { em }: TenantContext,
+  { kind, refId }: { kind: string; refId: string },
+): Promise<ItemPayment[]> {
+  if (!z.uuid().safeParse(refId).success) return [];
+  const items = await em.find(
+    PaymentOrderItem,
+    { kind, refId, order: { status: { $in: PAYING } } },
+    { populate: ['order'], orderBy: { order: { paidAt: 'desc' }, id: 'asc' } },
+  );
+  return items.map((item) => ({
+    userId: item.order.buyerUserId,
+    orderId: item.order.id,
+    amount: item.amount,
+    currency: item.order.currency,
+    paidAt: item.order.paidAt ?? null,
+  }));
+}
+
+/**
+ * Whether any order of the platform, in any state, holds the item: a course or product that was ever in a checkout
+ * can only be archived, never deleted (ADR 0035).
+ */
+export async function hasOrdersFor(
+  { em }: TenantContext,
+  { kind, refId }: { kind: string; refId: string },
+): Promise<boolean> {
+  if (!z.uuid().safeParse(refId).success) return false;
+  return (await em.count(PaymentOrderItem, { kind, refId })) > 0;
+}
+
 /** How many paid orders hold each item (the panel's "Sprzedaż"), in the order asked. */
 export async function salesCounts(
   { em }: TenantContext,

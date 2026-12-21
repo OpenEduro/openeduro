@@ -24,15 +24,17 @@ const card = (page: Page) =>
   page.locator('form').filter({ has: page.getByRole('heading', { level: 1 }) });
 const viewportWidth = (page: Page) => page.evaluate(() => document.documentElement.clientWidth);
 
-test('the step sits in a centred card, with NIP and VAT status on one line', async ({ page }) => {
+test("the step's card uses the full width, with NIP and VAT status on one line", async ({
+  page,
+}) => {
   const form = await box(card(page));
   const nip = await box(page.getByRole('textbox', { name: 'NIP' }));
   const vat = await box(page.getByRole('combobox', { name: 'Status VAT' }));
   const hint = await box(page.getByText('10 cyfr, bez kresek.'));
-  const middle = (await viewportWidth(page)) / 2;
+  const screen = await viewportWidth(page);
 
-  expect(Math.abs(form.x + form.width / 2 - middle)).toBeLessThanOrEqual(2);
-  expect(form.width).toBeLessThanOrEqual(600);
+  // Panel screens are not capped (CLAUDE.md "Full width"): only the page's padding (2rem a side) is left.
+  expect(form.width).toBeGreaterThanOrEqual(screen - 64 - 2);
   expect(Math.abs(nip.y - vat.y)).toBeLessThanOrEqual(1);
   expect(hint.y).toBeGreaterThanOrEqual(nip.y + nip.height);
   for (const kind of ['Jednoosobowa działalność', 'Spółka']) {

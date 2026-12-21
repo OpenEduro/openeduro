@@ -41,6 +41,9 @@ const COURSE: CourseDetail = {
   accessDays: null,
   prerequisiteCourseId: null,
   capacity: null,
+  coverFileId: null,
+  longDescription: null,
+  archivedAt: null,
   modules: [
     {
       id: 'm1',

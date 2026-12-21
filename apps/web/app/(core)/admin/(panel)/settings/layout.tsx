@@ -13,7 +13,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
       </div>
       <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
         <SettingsNav />
-        <div className="flex min-w-0 max-w-3xl flex-col gap-6">{children}</div>
+        <div className="flex min-w-0 flex-col gap-6">{children}</div>
       </div>
     </div>
   );

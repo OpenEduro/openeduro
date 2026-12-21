@@ -12,6 +12,7 @@ import { OffersEditor } from '../../../offers/offers-editor';
 import { platformHost } from '../../platform-host';
 import { loadCourse } from '../course';
 import { CourseHeader } from '../course-header';
+import { CoursePresentation } from './course-presentation';
 import { CourseSettingsForm } from './settings-form';
 
 type Params = Promise<{ courseId: string }>;
@@ -59,6 +60,12 @@ export default async function CourseSettingsPage({ params }: { params: Params })
         }}
         otherCourses={courses.filter((other) => other.id !== course.id)}
         platformHost={await platformHost(tenantId)}
+      />
+      <CoursePresentation
+        courseId={course.id}
+        mediaBase={`/media/${tenantId}`}
+        coverFileId={course.coverFileId}
+        longDescription={course.longDescription ?? ''}
       />
       <OffersEditor data={offers} />
     </div>

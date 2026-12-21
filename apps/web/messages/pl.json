@@ -50,7 +50,17 @@
     "openEditor": "Otwórz edytor",
     "editorTitle": "Lekcja 1",
     "editorBody": "Treść lekcji",
-    "closeEditor": "Zamknij edytor"
+    "closeEditor": "Zamknij edytor",
+    "menuLabel": "Akcje: kurs demo",
+    "menuDuplicate": "Duplikuj",
+    "menuArchive": "Archiwizuj",
+    "menuDelete": "Usuń",
+    "sheetOpen": "Filtry",
+    "sheetBody": "Filtry listy w panelu bocznym.",
+    "confirmTitle": "Usunąć kurs?",
+    "confirmDescription": "Tego nie da się cofnąć.",
+    "confirmType": "Wpisz nazwę, aby potwierdzić",
+    "deleted": "Usunięto."
   },
   "shell": {
     "skipToContent": "Przejdź do treści",
@@ -1271,6 +1281,15 @@
       "noLessons": "Nie można opublikować kursu bez lekcji. Dodaj co najmniej jedną lekcję i spróbuj ponownie.",
       "price": "Wpisz kwotę, np. 497 albo 497,50.",
       "compareAtLow": "Cena przekreślona musi być wyższa od ceny."
+    },
+    "presentation": {
+      "title": "Prezentacja",
+      "longDescription": "Długi opis",
+      "longDescriptionHint": "Opis sprzedażowy z nagłówkami, listami i linkami. Pokażemy go na stronie kursu.",
+      "save": "Zapisz opis",
+      "saved": "Zapisano opis kursu.",
+      "tooLong": "Opis jest za długi.",
+      "unexpected": "Nie udało się zapisać. Spróbuj ponownie."
     }
   },
   "students": {
@@ -2681,10 +2700,10 @@
       "atLimit": "{item} (limit planu)",
       "types": {
         "label": "Typ produktu",
-        "all": "Wszystkie ({count})",
-        "courses": "Kursy ({count})",
-        "files": "Ebooki i pliki ({count})",
-        "bundles": "Pakiety ({count})"
+        "all": "Wszystkie",
+        "courses": "Kursy",
+        "files": "Ebooki i pliki",
+        "bundles": "Pakiety"
       },
       "table": "Kursy i produkty",
       "columns": {
@@ -2693,7 +2712,9 @@
         "price": "Cena",
         "sales": "Sprzedaż",
         "status": "Status",
-        "created": "Dodano"
+        "created": "Dodano",
+        "select": "Zaznaczenie",
+        "actions": "Akcje"
       },
       "typeLabels": {
         "course": "Kurs",
@@ -2748,7 +2769,123 @@
       "retry": "Spróbuj ponownie",
       "limit": "Osiągnięto limit planu.",
       "limitCourses": "Twój plan pozwala na {limit, plural, one {# kurs} few {# kursy} many {# kursów} other {# kursu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian.",
-      "limitProducts": "Twój plan pozwala na {limit, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+      "limitProducts": "Twój plan pozwala na {limit, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}} (masz {used}/{limit}). Istniejące elementy działają bez zmian.",
+      "count": "{count, plural, one {# pozycja} few {# pozycje} many {# pozycji} other {# pozycji}}",
+      "exportCsv": "Eksport CSV",
+      "filters": {
+        "button": "Filtry",
+        "buttonCount": "Filtry ({count})",
+        "title": "Filtry",
+        "status": "Status",
+        "price": "Cena",
+        "any": "Wszystkie",
+        "onSale": "Tylko w sprzedaży teraz",
+        "archived": "Pokaż archiwum",
+        "clear": "Wyczyść filtry",
+        "done": "Pokaż wyniki"
+      },
+      "statuses": {
+        "draft": "Szkic",
+        "live": "Opublikowane i aktywne",
+        "hidden": "Ukryte",
+        "private": "Prywatne",
+        "retired": "Wycofane"
+      },
+      "prices": {
+        "free": "Darmowe",
+        "paid": "Płatne",
+        "leadMagnet": "Lead magnety"
+      },
+      "views": {
+        "button": "Widoki",
+        "save": "Zapisz bieżący widok…",
+        "manage": "Zarządzaj widokami…",
+        "saveTitle": "Zapisz widok",
+        "name": "Nazwa widoku",
+        "nameHint": "Zapisuje filtry, wyszukiwanie i sortowanie. Ta sama nazwa zastąpi zapisany widok.",
+        "nameRequired": "Wpisz nazwę widoku.",
+        "submit": "Zapisz widok",
+        "saved": "Zapisano widok „{name}”.",
+        "manageTitle": "Zapisane widoki",
+        "none": "Nie masz jeszcze zapisanych widoków.",
+        "delete": "Usuń widok „{name}”",
+        "deleted": "Usunięto widok.",
+        "cancel": "Anuluj",
+        "close": "Zamknij"
+      },
+      "select": {
+        "page": "Zaznacz wszystkie na tej stronie",
+        "row": "Zaznacz: {title}",
+        "selected": "Zaznaczono: {count}",
+        "clear": "Odznacz wszystko",
+        "bar": "Akcje dla zaznaczonych",
+        "exportCsv": "Eksportuj zaznaczone"
+      },
+      "actions": {
+        "menu": "Akcje: {title}",
+        "edit": "Edytuj",
+        "buyers": "Kupujący",
+        "preview": "Podgląd",
+        "copyLink": "Kopiuj link „Kup”",
+        "copied": "Skopiowano link „Kup”.",
+        "copyFailed": "Nie udało się skopiować. Link: {link}",
+        "duplicate": "Duplikuj",
+        "duplicated": "Utworzono kopię. Otwieram edytor…",
+        "copySuffix": "(kopia)",
+        "publish": "Opublikuj",
+        "draft": "Cofnij do szkicu",
+        "retire": "Wycofaj ze sprzedaży",
+        "archive": "Archiwizuj",
+        "restore": "Przywróć z archiwum",
+        "delete": "Usuń…",
+        "changed": "{count, plural, one {Zmieniono # pozycję.} few {Zmieniono # pozycje.} many {Zmieniono # pozycji.} other {Zmieniono # pozycji.}}",
+        "partial": "Zmieniono: {done}. Nie udało się: {failed} — {reason}"
+      },
+      "delete": {
+        "title": "Usunąć „{title}”?",
+        "description": "Tego nie da się cofnąć. Usuniemy treść oraz pliki, których nie używa nic innego.",
+        "typeLabel": "Wpisz nazwę „{title}”, aby potwierdzić",
+        "confirm": "Usuń na zawsze",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "deleted": "Usunięto „{title}”.",
+        "hasBuyers": "Ktoś już to kupił, dostał albo zamówił. Zarchiwizuj zamiast usuwać — kupujący zachowają dostęp.",
+        "inUse": "Najpierw usuń odwołania do tej pozycji:",
+        "inBundles": "Pakiety: {list}",
+        "inCoupons": "Kupony: {list}",
+        "inOffers": "{count, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}}",
+        "isPrerequisite": "Inny kurs wymaga ukończenia tego kursu. Zmień to w jego ustawieniach albo zarchiwizuj ten kurs."
+      },
+      "notices": {
+        "notFound": "Ta pozycja już nie istnieje. Odśwież listę.",
+        "notReady": "Nie można opublikować produktu bez plików albo pakietu bez pozycji.",
+        "noLessons": "Nie można opublikować kursu bez lekcji.",
+        "emptyLessons": "Nie można opublikować kursu z pustymi lekcjami tekstowymi.",
+        "tooManyViews": "Masz już 20 widoków. Usuń któryś, aby zapisać nowy.",
+        "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+        "limit": "Osiągnięto limit planu ({used}/{limit}).",
+        "inBundle": "Ten produkt jest w pakiecie. Usuń go z pakietu albo zarchiwizuj.",
+        "slugTaken": "Ten adres właśnie ktoś zajął. Spróbuj jeszcze raz."
+      },
+      "archivedBadge": "Archiwum",
+      "archivedTitle": "Archiwum",
+      "archivedHint": "Zarchiwizowane pozycje nie są w sprzedaży i nie ma ich na liście. Kupujący zachowują dostęp.",
+      "noFiltered": "Nic nie pasuje do filtrów",
+      "noFilteredHint": "Zmień albo wyczyść filtry.",
+      "emptyArchive": "Archiwum jest puste",
+      "csv": {
+        "name": "Nazwa",
+        "type": "Typ",
+        "status": "Status",
+        "price": "Cena",
+        "currency": "Waluta",
+        "sales": "Sprzedaż",
+        "forSale": "W sprzedaży",
+        "slug": "Adres",
+        "created": "Dodano",
+        "yes": "tak",
+        "no": "nie"
+      }
     },
     "editor": {
       "products": "Produkty",
@@ -2812,7 +2949,15 @@
         "saleFrom": "Sprzedaż od",
         "saleFromHint": "Puste = od razu.",
         "saleTo": "Sprzedaż do",
-        "saleToHint": "Puste = bez końca."
+        "saleToHint": "Puste = bez końca.",
+        "longDescription": "Długi opis",
+        "longDescriptionHint": "Opis sprzedażowy z nagłówkami, listami i linkami. Pokażemy go na stronie produktu.",
+        "promo": "Promocja",
+        "promoHint": "Niższa cena przez określony czas. Kupony działają na cenę promocyjną.",
+        "promoPrice": "Cena promocyjna",
+        "promoFrom": "Promocja od",
+        "promoTo": "Promocja do",
+        "timeZone": "Strefa czasowa: {zone}."
       },
       "files": {
         "title": "Pliki produktu",
@@ -2865,19 +3010,46 @@
         "installmentsFree": "Raty są możliwe tylko przy cenie wyższej niż 0.",
         "leadMagnetPrice": "Lead magnet musi mieć cenę 0.",
         "priceRequired": "Wpisz cenę, aby produkt był aktywny. 0 = bezpłatny.",
-        "activateNoFile": "Aby aktywować produkt, dodaj jego plik w zakładce Zawartość.",
+        "activateNoFile": "Aby aktywować produkt, dodaj jego plik w sekcji Zawartość.",
         "notReadyFile": "Produkt nie jest gotowy do sprzedaży: potrzebuje ceny i gotowego pliku.",
         "notReadyBundle": "Pakiet nie jest gotowy do sprzedaży: potrzebuje ceny i co najmniej 2 pozycji.",
         "bundleMin": "{min, plural, one {Wybierz co najmniej # pozycję.} few {Wybierz co najmniej # pozycje.} other {Wybierz co najmniej # pozycji.}}",
         "bundleMax": "Wybierz najwyżej {max} pozycji.",
         "invalidItem": "Jednej z pozycji nie można dodać do pakietu. Odśwież stronę i wybierz ponownie.",
-        "date": "Wpisz prawdziwą datę.",
-        "saleEndBeforeStart": "Data końca musi być po dacie początku.",
+        "date": "Wpisz prawdziwą datę i godzinę.",
+        "saleEndBeforeStart": "Koniec sprzedaży musi być po jej początku.",
         "invalid": "Sprawdź tę wartość.",
         "limitReached": "Osiągnięto limit produktów w planie.",
         "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
-        "notFound": "Tego produktu już nie ma. Odśwież stronę."
-      }
+        "notFound": "Tego produktu już nie ma. Odśwież stronę.",
+        "promoHigh": "Cena promocyjna musi być niższa od ceny.",
+        "promoNoPrice": "Promocja jest możliwa tylko przy płatnej cenie (nie dla lead magnetu).",
+        "promoEndBeforeStart": "Koniec promocji musi być po jej początku.",
+        "promoOutsideSale": "Promocja musi mieścić się w oknie sprzedaży."
+      },
+      "preview": {
+        "title": "Tak zobaczy to kupujący teraz",
+        "none": "Wpisz cenę, aby zobaczyć podgląd.",
+        "free": "Bezpłatnie",
+        "was": "Cena regularna:",
+        "promo": "Promocja",
+        "installments": "albo {count} × {amount}"
+      },
+      "sidebar": {
+        "label": "Status i akcje produktu",
+        "publish": "Zapisz i opublikuj",
+        "startsAt": "Sprzedaż rusza {when} ({date}).",
+        "endsAt": "W sprzedaży jeszcze {when} — do {date}.",
+        "ended": "Sprzedaż zakończyła się {when} ({date}).",
+        "archived": "Produkt jest w archiwum: nie ma go w sprzedaży, kupujący zachowują dostęp.",
+        "link": "Link „Kup”",
+        "sales": "Sprzedaż",
+        "revenue": "Przychód",
+        "buyers": "Kupujący",
+        "manageBuyers": "Zarządzaj kupującymi",
+        "deleted": "Usunięto „{title}”."
+      },
+      "archived": "Archiwum"
     }
   },
   "coupons": {
@@ -3047,6 +3219,97 @@
       "notCheaper": "Cena oferty musi być niższa od ceny pozycji.",
       "duplicate": "Ta pozycja jest już w innej ofercie.",
       "maxLength": "Maksymalnie {max} znaków."
+    }
+  },
+  "richText": {
+    "toolbar": "Formatowanie",
+    "heading2": "Nagłówek",
+    "heading3": "Podtytuł",
+    "bold": "Pogrubienie",
+    "italic": "Kursywa",
+    "bullets": "Lista punktowana",
+    "numbers": "Lista numerowana",
+    "link": "Link",
+    "unlink": "Usuń link",
+    "linkTitle": "Dodaj link",
+    "address": "Adres",
+    "addressHint": "np. https://twojastrona.pl, /kursy albo mailto:kontakt@…",
+    "addressInvalid": "Wpisz adres strony (https://…), ścieżkę (/…) albo mailto:.",
+    "apply": "Zastosuj",
+    "cancel": "Anuluj",
+    "close": "Zamknij"
+  },
+  "cover": {
+    "label": "Okładka",
+    "hint": "{types}, do {max}. Najlepiej 1200 × 900 px (4:3).",
+    "choose": "Wybierz okładkę",
+    "replace": "Zmień okładkę",
+    "remove": "Usuń okładkę",
+    "uploading": "Wysyłanie… {percent}%",
+    "uploaded": "Dodano okładkę.",
+    "removed": "Usunięto okładkę."
+  },
+  "buyers": {
+    "title": "Kupujący",
+    "heading": "Kupujący: {title}",
+    "back": "Wróć: {title}",
+    "count": "{count, plural, one {# osoba ma albo miała dostęp} few {# osoby mają albo miały dostęp} many {# osób ma albo miało dostęp} other {# osoby ma albo miało dostęp}}",
+    "export": "Eksport CSV",
+    "grant": "Przyznaj dostęp",
+    "search": "Szukaj po imieniu lub e-mailu…",
+    "shown": "{count, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}",
+    "noResults": "Nikt nie pasuje do „{query}”",
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "empty": {
+      "title": "Nikt jeszcze nie ma tego produktu",
+      "description": "Kupujący pojawią się tu po pierwszym zakupie. Możesz też przyznać dostęp ręcznie."
+    },
+    "sources": {
+      "purchase": "Zakup",
+      "manual": "Przyznany ręcznie",
+      "free": "Za darmo"
+    },
+    "ended": "Dostęp zakończony",
+    "since": "od {date}",
+    "noPayment": "Bez płatności",
+    "actions": "Akcje: {name}",
+    "resend": "Wyślij link ponownie",
+    "resent": "Wysłaliśmy link do {email}.",
+    "revoke": "Odbierz dostęp",
+    "revokeTitle": "Odebrać dostęp {email}?",
+    "revokeDescription": "Ta osoba straci dostęp od razu. Zakupów nie da się odebrać — kończą się zwrotem płatności.",
+    "revokeDescriptionBundle": "Ta osoba straci dostęp do pakietu od razu. Zapisy na kursy z pakietu zostają: usuniesz je na liście kursantów kursu.",
+    "revoked": "Odebrano dostęp {email}.",
+    "purchaseHint": "Dostęp z zakupu kończy się zwrotem płatności w zamówieniu.",
+    "grantTitle": "Przyznaj dostęp",
+    "grantDescription": "Bez zamówienia i faktury. Jeśli pakiet zawiera kursy, osoba zostanie też na nie zapisana.",
+    "email": "E-mail",
+    "notify": "Wyślij e-mail z linkiem do produktu",
+    "grantSubmit": "Przyznaj dostęp",
+    "granted": "Przyznano dostęp {email}.",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "lifetime": "bez końca",
+    "errors": {
+      "required": "Wpisz e-mail.",
+      "email": "Wpisz poprawny adres e-mail."
+    },
+    "notices": {
+      "notRevocable": "Dostępu z zakupu nie można odebrać — zwróć płatność w zamówieniu.",
+      "notFound": "Ta osoba nie ma już dostępu. Odśwież stronę.",
+      "hasAccess": "Ta osoba ma już dostęp.",
+      "tooMany": "Link wysłano już kilka razy w tej godzinie. Spróbuj później.",
+      "tooManyGrants": "Przyznano już wiele dostępów w tej godzinie. Spróbuj później.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    },
+    "csv": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "source": "Źródło",
+      "since": "Dostęp od",
+      "until": "Dostęp do",
+      "amount": "Kwota",
+      "currency": "Waluta"
     }
   }
 }

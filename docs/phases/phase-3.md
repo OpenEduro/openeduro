@@ -242,3 +242,24 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Follow-ups:**
   - The seed links no Stripe account and no invoicing service: they need the tester's own test keys.
   - TC-REG-06 records the message for a cart in two currencies; there is no dedicated one yet.
+
+## 2026-12-14 — 3 Creator screens: the products panel as a workspace
+
+- **Item:** `docs/PLAN.md` 3 "Creator screens", the products part only (ProductList, ProductEditor, ProductBuyers). Orders, subscriptions, students and the other screens of the item stay open, so the item is not ticked. Decisions: [ADR 0035](../adr/0035-products-panel-workspace.md).
+- **Change:** PR #45 (`feat/3-products-ux`).
+- **Built:**
+  - Modules: covers (`coverFileId`, files of purpose `image`), a long description (rich text through the builder's allowlist), `archivedAt` for courses and products; a product promo (`promoAmount`, `promoStartsAt`, `promoEndsAt`) that `productSale` applies, coupons on top; duplicates sharing media by reference counting (ADR 0025); delete only for items nobody bought and nothing refers to (bundles, coupons, offers); the buyers of a product with grants by hand, revoking (manual and free access only) and a resent link; saved views (`catalog_view`, 20 per person). Migrations `ProductWorkspace`, `CourseWorkspace`.
+  - `@openeduro/app`: `deleteCatalogItem`, `duplicateCatalogItem`, `changeCatalogStatus`, `grantProductByHand`, `productBuyerRows`, `catalogStatus`.
+  - `@openeduro/ui`: `Menu`, `Sheet`, `ConfirmDialog` (with typing to confirm), `Thumbnail`. `apps/web`: a tiptap `RichTextEditor`.
+  - List: thumbnails, filters (status, price, on sale now, archive) inline on wide screens and in a sheet on phones, saved views, a row menu (edit, preview, copy the "Kup" link, duplicate, status, archive, delete), a bulk bar (status, archive, CSV of the selection), a CSV of the filtered list, cards below `md`, 20 rows a page.
+  - Editor: one page of sections (Podstawy, Cena, Zawartość, Dostępność) with a sidebar (status, publish, the "Kup" link, sales, buyers, duplicate, archive, delete); a price preview (discount, installments, promo); sale and promo windows with times in the platform's zone and a countdown; a lead magnet locks its price fields. Course settings get the cover and long description.
+  - Buyers screen: search, grant by email, revoke, resend (3 an hour per buyer), CSV.
+  - QA seed: a product with a promo and a cover, an archived product (`regression.md`, TC-REG-11).
+- **Tests:** module and app tests for each rule above (incl. tenant isolation of `catalog_view`), `lib` tests for filters, CSV, prices, windows and buyers, `packages/ui` tests for the new components. E2E: `products-panel.spec.ts` (row menu, bulk, delete, filters, views, CSV, phone), `products-editor.spec.ts` (sections, sidebar, lead magnet, promo, cover and long description), `products-buyers.spec.ts` (new), `products-purchase.spec.ts` (promo with a coupon), `courses.spec.ts` (cover and long description), `ui-composite.spec.ts` (the new components). Manual: `docs/test-cases/3-creator-screens.md` TC-3-CS-01 … 11.
+- **Review:** `/code-review` with the TypeScript, React and security reviewers; every finding fixed (see ADR 0035, implementation notes): the link dialog's Enter and arrows, "Anuluj" and the long description, late search answers, two quick filter changes, double clicks, live regions, render-time clocks, the cover ticket, deletes racing bundle saves, enrolments and prerequisites, waiting free claims, the grant limit and the buyers page's access.
+- **Full width (developer, 2026-12-15):** a new UI rule in `CLAUDE.md`: panel screens use the whole width, no `max-w-*` on page or section containers. Removed from the product screens and every other panel screen (settings, account, search, new course, course settings, program, lesson editor, setup list, onboarding); `e2e/onboarding-layout.spec.ts` and TC-1.6b now expect the onboarding card at full width.
+- **Deviations:** selection is per page (no "every row of the filter"); single tiptap extensions instead of `starter-kit`. Both noted in ADR 0035.
+- **Follow-ups:**
+  - Select every row of the filter for bulk actions.
+  - A promo price for courses.
+  - The long description and the cover on public pages arrive with the storefront and product pages (PLAN 3 "Student and public screens").

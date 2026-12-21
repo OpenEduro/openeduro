@@ -288,7 +288,7 @@ export function OnboardingWizard({
       aria-busy={pending || undefined}
       // Mockups Onboarding1–8: each step is a card, 600px at most.
       className={cn(
-        'flex w-full max-w-150 min-w-0 flex-col gap-6 rounded-xl border border-border bg-surface p-5 sm:p-8',
+        'flex w-full min-w-0 flex-col gap-6 rounded-xl border border-border bg-surface p-5 sm:p-8',
         only ? 'mx-auto' : 'max-lg:mx-auto',
       )}
     >
@@ -427,10 +427,7 @@ export function OnboardingWizard({
       <Progress aria-label={t('progress')} value={Math.round((index / total) * 100)} />
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-center">
         {/* Below lg the step list sits above the card, as wide as the card, both centred. */}
-        <nav
-          aria-label={t('stepsNav')}
-          className="w-full max-w-150 max-lg:mx-auto lg:w-60 lg:shrink-0"
-        >
+        <nav aria-label={t('stepsNav')} className="w-full lg:w-60 lg:shrink-0">
           <ol className="flex flex-col gap-1">
             {steps.map((item, position) => (
               <StepItem
