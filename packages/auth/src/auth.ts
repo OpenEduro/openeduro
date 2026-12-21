@@ -11,7 +11,7 @@ import {
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
-import type { EmailSender } from './email';
+import type { EmailMessage, EmailSender } from './email';
 import {
   FALLBACK_BRAND_COLOR,
   studentAccessEmail,
@@ -311,6 +311,25 @@ const accountRules = (fallbackBase: URL, pool: Pool) =>
     }
   });
 
+/** Who a student email goes to, as `sendToStudent` gives it to the email's builder. */
+export interface StudentRecipient {
+  locale: Locale;
+  to: string;
+  name: string;
+  brand: StudentBrand;
+  /** The platform's student area, e.g. `https://anna.example.com`. */
+  origin: string;
+}
+
+/**
+ * A failed send as a job's error: only the SMTP error code, as SMTP errors often quote the recipient and failed jobs
+ * are stored (CLAUDE.md 11).
+ */
+function sendFailure(what: string, error: unknown): Error {
+  const code = (error as { code?: unknown } | null)?.code;
+  return new Error(`Sending ${what} failed (${typeof code === 'string' ? code : 'no code'})`);
+}
+
 /** A platform's brand for its students' emails: `given` (a job's), else the app's, else the default accent. */
 async function brandOf(
   config: AuthConfig,
@@ -498,13 +517,43 @@ export function createAuth(config: AuthConfig) {
             }),
           );
         } catch (error) {
-          // Only the error code: SMTP errors often quote the recipient, and failed jobs are stored (CLAUDE.md 11).
-          const code = (error as { code?: unknown } | null)?.code;
-          // eslint-disable-next-line preserve-caught-error -- the cause would carry the recipient into the stored job
-          throw new Error(
-            `Sending a welcome email failed (${typeof code === 'string' ? code : 'no code'})`,
-          );
+          throw sendFailure('a welcome email', error);
         }
+      },
+
+      /**
+       * Emails a platform's student a message built for them (ADR 0036, e.g. the order confirmation): their language,
+       * address and name, the platform's brand (the job's, else the app's) and its student area. False when the
+       * platform or the person no longer exists; throws only the SMTP error code, so the calling job is retried.
+       */
+      sendToStudent: async ({
+        organizationId,
+        userId,
+        brand: given,
+        build,
+      }: {
+        organizationId: string;
+        userId: string;
+        brand?: StudentBrandParts;
+        build: (recipient: StudentRecipient) => EmailMessage;
+      }): Promise<boolean> => {
+        const ctx = await auth.$context;
+        const platform = await platformById(pool, organizationId);
+        const user = await ctx.internalAdapter.findUserById(userId);
+        if (!platform || !user) return false;
+        const message = build({
+          locale: localeOf(user, config.locale),
+          to: user.email,
+          name: user.name,
+          brand: await brandOf(config, platform, given),
+          origin: studentAreaOrigin(hosts, platform),
+        });
+        try {
+          await config.email.send(message);
+        } catch (error) {
+          throw sendFailure('an email to a student', error);
+        }
+        return true;
       },
     });
   } catch (error) {

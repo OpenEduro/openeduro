@@ -537,6 +537,48 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
     expect(new URL(linkIn(welcome)).origin).toBe(anna.origin);
   });
 
+  it("sends any email built for a student: their language and address, the platform's brand and student area", async () => {
+    const anna = await platform();
+    const email = `student-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+    const seen: unknown[] = [];
+
+    const sent = await auth.sendToStudent({
+      organizationId: anna.id,
+      userId,
+      brand: { color: '#0F766E', seller: SELLER },
+      build: (recipient) => {
+        seen.push(recipient);
+        return {
+          to: recipient.to,
+          subject: 'Test',
+          text: recipient.origin,
+          fromName: recipient.brand.platform,
+        };
+      },
+    });
+    const gone = await auth.sendToStudent({
+      organizationId: anna.id,
+      userId: randomUUID(),
+      build: () => {
+        throw new Error('never built');
+      },
+    });
+
+    expect(sent).toBe(true);
+    expect(gone).toBe(false);
+    expect(seen).toEqual([
+      {
+        locale: 'pl',
+        to: email,
+        name: expect.any(String),
+        origin: anna.origin,
+        brand: { platform: 'Akademia Anny', color: '#0F766E', seller: SELLER },
+      },
+    ]);
+    expect(mailsTo(email).at(-1)?.text).toBe(anna.origin);
+  });
+
   it("sends the password reset and the address verification of a student in the platform's brand", async () => {
     const anna = await platform();
     brands.set(anna.id, { color: '#0F766E', seller: null });
