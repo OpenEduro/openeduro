@@ -152,12 +152,35 @@ test('a creator links Stripe and sells a course; a buyer pays and the course ope
     new RegExp(`^Masz dostęp: ${title}$`),
   );
   const area = demoStudentArea(baseURL);
+  // Every email to a student is in the platform's brand, as HTML with a text version (ADR 0036).
+  expect(welcome.html).toContain('<html lang="pl">');
+  expect(welcome.html).toContain(`<strong>${title}</strong>`);
+  expect(welcome.html).toContain(
+    'Wiadomość transakcyjna — dostajesz ją, bo masz konto na platformie Akademia Anny.',
+  );
+
+  // The order confirmation (mockup EmailReceipt): the order, its total and a link to the student area.
+  const receipt = await emailWithSubject(
+    request,
+    student.email,
+    /^Zamówienie #\d+ — potwierdzenie$/,
+  );
+  expect(receipt.text).toMatch(new RegExp(`Kurs: ${title} — 497,00\\szł`));
+  expect(receipt.text).toMatch(/Razem( \(w tym VAT\))? — 497,00\szł/);
+  expect(receipt.link).toBe(`${area}/learn`);
+  expect(receipt.html).toMatch(/>Akademia Anny<\/td>/);
+
   await buyer.goto(welcome.link);
   await expect(buyer).toHaveURL(`${area}/learn`);
   await expect(buyer.getByRole('listitem').filter({ hasText: title })).toBeVisible();
 });
 
-test('a buyer pays a course in installments by card', async ({ page, browser, baseURL }) => {
+test('a buyer pays a course in installments by card', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
   await signInAsAnna(page, baseURL);
   await linkStripe(page);
   const title = `Kurs na raty ${run}`;
@@ -177,6 +200,15 @@ test('a buyer pays a course in installments by card', async ({ page, browser, ba
   // The first installment is paid now.
   await buyer.getByRole('button', { name: /^Zapłać 165,68\szł$/ }).click();
   await expect(heading(buyer)).toHaveText('Dziękujemy, Ola!');
+  // One confirmation, with the first installment paid now (ADR 0036).
+  const receipt = await emailWithSubject(
+    request,
+    student.email,
+    /^Zamówienie #\d+ — potwierdzenie$/,
+  );
+  expect(receipt.text).toMatch(
+    /Rata 1 z 3: 165,68\szł\. Kolejne raty pobierzemy co miesiąc z tej samej karty\./,
+  );
 });
 
 test('only a course for sale goes into the cart, and Stripe’s webhook takes only signed events', async ({
