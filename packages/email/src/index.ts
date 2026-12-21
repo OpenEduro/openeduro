@@ -1,9 +1,13 @@
 import nodemailer from 'nodemailer';
 
+export * from './layout';
+
 export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
+  /** The HTML version (ADR 0036: emails to students); sent alongside `text`, never instead of it. */
+  html?: string;
   /**
    * The name shown as the sender, e.g. a platform's name on its students' emails (ADR 0028); the address stays the
    * installation's (EMAIL_FROM).
@@ -33,8 +37,8 @@ export function senderAddress(from: string, fromName?: string): { name: string; 
 export function smtpSender({ url, from }: { url: string; from: string }): EmailSender {
   const transport = nodemailer.createTransport(url);
   return {
-    async send({ to, subject, text, fromName }) {
-      await transport.sendMail({ from: senderAddress(from, fromName), to, subject, text });
+    async send({ to, subject, text, html, fromName }) {
+      await transport.sendMail({ from: senderAddress(from, fromName), to, subject, text, html });
     },
   };
 }
