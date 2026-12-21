@@ -199,7 +199,9 @@ export async function orderDocumentPlan(
 ): Promise<{ kind: 'invoice' | 'bill'; provider: InvoicingProvider; service: string } | null> {
   const decided = await decideDocument(context, order, seller);
   if ('skip' in decided) return null;
-  const provider = oneOf(INVOICING_PROVIDERS, decided.connection.provider) ?? 'fakturownia';
+  // A service the app does not know is not named: the email promises nothing rather than a guess.
+  const provider = oneOf(INVOICING_PROVIDERS, decided.connection.provider);
+  if (!provider) return null;
   return { kind: decided.kind, provider, service: INVOICING_PROVIDER_NAMES[provider] };
 }
 

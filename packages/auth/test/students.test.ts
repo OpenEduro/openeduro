@@ -579,6 +579,22 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
     expect(mailsTo(email).at(-1)?.text).toBe(anna.origin);
   });
 
+  it("never sends one platform's email to a person who is not on that platform", async () => {
+    const anna = await platform();
+    const other = await platform();
+    const { userId } = await auth.ensureStudent(other.id, `student-${randomUUID()}@example.com`);
+
+    const sent = await auth.sendToStudent({
+      organizationId: anna.id,
+      userId,
+      build: () => {
+        throw new Error('never built');
+      },
+    });
+
+    expect(sent).toBe(false);
+  });
+
   it("sends the password reset and the address verification of a student in the platform's brand", async () => {
     const anna = await platform();
     brands.set(anna.id, { color: '#0F766E', seller: null });

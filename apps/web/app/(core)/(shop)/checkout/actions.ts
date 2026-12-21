@@ -11,7 +11,7 @@ import {
   studentBrand,
 } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
-import { freeClaimEmail } from '@openeduro/email';
+import { FALLBACK_BRAND_COLOR, freeClaimEmail } from '@openeduro/email';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
 import {
   ProductError,
@@ -421,7 +421,10 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
     }
     // One email for the whole cart, whatever it holds.
     if (links.length > 0) {
-      const brand = await withTenant(orm, tenantId, (em) => studentBrand({ em, tenantId }));
+      // The claims exist already: a failed brand lookup sends the email with the default accent rather than failing.
+      const brand = await withTenant(orm, tenantId, (em) => studentBrand({ em, tenantId })).catch(
+        () => ({ color: FALLBACK_BRAND_COLOR, seller: null }),
+      );
       await getMailer().send(
         freeClaimEmail({
           locale: (await getLocale()) === 'en' ? 'en' : 'pl',

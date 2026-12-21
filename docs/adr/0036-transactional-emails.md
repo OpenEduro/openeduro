@@ -82,6 +82,8 @@ The auth package learns a platform's brand and seller through a callback the app
 - The payment method ("BLIK" in the mockup's preheader) is not shown, because orders do not store it (ADR 0033 deviation).
 - A course or product bought by a student brings two emails: the order confirmation, and the access email with its sign-in link (as in the mockups).
 - Consumer law asks that the confirmation of a digital-content purchase records the buyer's consent to immediate supply and their loss of the right of withdrawal. That consent is collected at the checkout with the creator's legal links (PLAN 3 "Creator's legal links"). The confirmation will show it once it exists.
+- The order confirmation keeps no record of being sent. A retry after a failed send is safe, because the send is the job's last step. A send that reached the mailbox but reported a failure, or a job delivered twice, would send it twice; that is rare and does little harm.
+- The sender's display name is the platform's name, which the creator chooses (ADR 0028). A name that copies another sender (e.g. "PayPal") is possible; the address stays the installation's `EMAIL_FROM`. A reserved-name check is a follow-up.
 - Email texts come from the modules' PL/EN messages. Creators editing them comes with the i18n overrides panel (PLAN 1.4 "Later").
 
 ## Implementation notes
@@ -97,6 +99,12 @@ The auth package learns a platform's brand and seller through a callback the app
   - `sendToStudent` is the generic send for jobs: auth resolves the platform, the person, their language and the student area, and the job builds the email.
 - **Invoicing:** `orderDocumentPlan` gives the order confirmation the same decision that `queueOrderInvoice` makes, through one shared helper, so the email never promises a document that is not issued.
 - **The `order-confirmation` module** in `@openeduro/app` composes payments, organization, products and invoicing.
+- **Review fixes:**
+  - The sign-in link and the password reset look up the brand in the background, so response times still do not tell whether an address has an account.
+  - `sendToStudent` sends only to members of the platform.
+  - Access dates follow the student's language.
+  - An unknown invoicing service is not named.
+  - A free claim whose brand lookup fails is still emailed.
 - **Deviations from the mockups:**
   - Offers added in the cart are not marked "(oferta)", because order items do not record that they were offers.
   - The transactional line reads "…masz konto na platformie {platform}", since the platform's name cannot be declined.

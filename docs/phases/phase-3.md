@@ -298,10 +298,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
     - `students.spec.ts`: the login link's HTML;
     - `products-purchase.spec.ts`: wording.
   - Manual: `docs/test-cases/3-transactional-emails.md` TC-3-EM-01 … 08, and its row in `regression.md`.
+- **Review:** the `typescript-reviewer` and `security-reviewer` agents found no CRITICAL or HIGH issues. The MEDIUM and LOW findings are fixed; see the ADR 0036 implementation notes, "Review fixes".
 - **Deviations:** see the ADR 0036 implementation notes (no "(oferta)" marker, the transactional line's wording, and the subject without "i faktura").
 - **Follow-ups:**
   - A logo in the header once files have public URLs.
   - The payment method on the confirmation once orders store it.
   - The consent to immediate supply on the confirmation, with "Creator's legal links".
   - Creators editing email texts, with the i18n overrides panel.
+  - A reserved-name check for platform names, which are the student emails' sender name.
   - After merging: run `pnpm install`, then `pnpm db:migrate` (the job queue of `order-confirmation`), and restart the worker.

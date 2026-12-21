@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StudentBrand } from '../src/layout';
+import en from '../src/messages/en.json' with { type: 'json' };
+import pl from '../src/messages/pl.json' with { type: 'json' };
 import {
   freeClaimEmail,
   orderConfirmationEmail,
@@ -108,6 +110,30 @@ describe('emails to students in the branded layout (ADR 0036)', () => {
     expect(email.text).toContain('Pobierz pliki: https://a.example.com/learn/login');
     // A product is not a course: nothing tells the buyer to start one.
     expect(email.text).not.toMatch(/kurs/i);
+  });
+
+  it("dates the access end in the student's language", () => {
+    const email = studentAccessEmail({
+      locale: 'en',
+      to: 'm@example.com',
+      brand: BRAND,
+      name: 'Marta',
+      url: 'https://a.example.com/learn/login',
+      title: 'Ebook',
+      item: 'product',
+      accessUntil: new Date('2027-01-31T23:30:00Z'),
+      timeZone: 'Europe/Warsaw',
+      magicLink: false,
+    });
+    expect(email.text).toContain('Your access lasts until 01/02/2027.');
+  });
+
+  it('puts the bold title in each access sentence exactly once, in both languages', () => {
+    for (const messages of [pl, en]) {
+      for (const sentence of [messages.access.course, messages.access.product]) {
+        expect(sentence.split('{title}')).toHaveLength(2);
+      }
+    }
   });
 
   it('builds the free-product confirmation with one button per item', () => {

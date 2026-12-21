@@ -373,6 +373,12 @@ describe('the document an order gets, named in its confirmation (ADR 0036)', () 
     ).toBeNull();
     // Only a question: nothing is queued.
     expect(await documentsOf(tenant)).toEqual([]);
+
+    // A connection to a service the app does not know promises nothing rather than a guess.
+    await inTenant(tenant, ({ em }) =>
+      em.nativeUpdate(InvoicingConnection, {}, { provider: 'unknown' }),
+    );
+    expect(await plan(order)).toBeNull();
   });
 });
 

@@ -127,6 +127,19 @@ export async function mayUseMagicLink(
   );
 }
 
+/** Whether the person belongs to the platform, as a student or one of its team (ADR 0036: a platform emails only its own). */
+export async function isMemberOf(
+  pool: Pool,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const found = await pool.query(
+    'select 1 from member where "organizationId" = $1 and "userId" = $2 limit 1',
+    [organizationId, userId],
+  );
+  return (found.rowCount ?? 0) > 0;
+}
+
 /**
  * Records a sign-in link sent to `email`; false when the address had its share in the window. Requests for one address
  * wait for each other (a transaction lock), so simultaneous ones cannot all pass the count.

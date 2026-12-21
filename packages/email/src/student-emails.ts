@@ -87,7 +87,7 @@ export function studentAccessEmail(
   const platform = input.brand.platform;
   const access = input.accessUntil
     ? t('access.until', {
-        date: new Intl.DateTimeFormat('pl-PL', {
+        date: new Intl.DateTimeFormat(INTL_LOCALE[input.locale], {
           day: '2-digit',
           month: '2-digit',
           year: 'numeric',

@@ -35,6 +35,7 @@ import {
 } from './social-two-factor';
 import {
   MAGIC_LINK_SECONDS,
+  isMemberOf,
   mayUseMagicLink,
   memberRole,
   platformById,
@@ -354,13 +355,24 @@ async function brandOf(
   };
 }
 
-/** Sends without making the caller wait, so response times do not reveal whether an address has an account. */
-function sendInBackground(email: EmailSender, message: Parameters<EmailSender['send']>[0]): void {
-  email.send(message).catch((error: unknown) => {
-    // Only the error code: SMTP messages often quote the recipient address, which is personal data.
-    const code = (error as { code?: unknown } | null)?.code;
-    console.error(`Sending an auth email failed (${typeof code === 'string' ? code : 'no code'})`);
-  });
+/**
+ * Builds and sends without making the caller wait, so response times do not reveal whether an address has an account:
+ * whatever the message needs (e.g. the platform's brand) is looked up in the background too.
+ */
+function sendInBackground(
+  email: EmailSender,
+  message: Parameters<EmailSender['send']>[0] | (() => Promise<Parameters<EmailSender['send']>[0]>),
+): void {
+  const built = typeof message === 'function' ? message() : Promise.resolve(message);
+  built
+    .then((ready) => email.send(ready))
+    .catch((error: unknown) => {
+      // Only the error code: SMTP messages often quote the recipient address, which is personal data.
+      const code = (error as { code?: unknown } | null)?.code;
+      console.error(
+        `Sending an auth email failed (${typeof code === 'string' ? code : 'no code'})`,
+      );
+    });
 }
 
 export function createAuth(config: AuthConfig) {
@@ -540,7 +552,7 @@ export function createAuth(config: AuthConfig) {
         const ctx = await auth.$context;
         const platform = await platformById(pool, organizationId);
         const user = await ctx.internalAdapter.findUserById(userId);
-        if (!platform || !user) return false;
+        if (!platform || !user || !(await isMemberOf(pool, organizationId, userId))) return false;
         const message = build({
           locale: localeOf(user, config.locale),
           to: user.email,
@@ -635,8 +647,7 @@ function buildAuth(
       return;
     }
     if (!(await takeMagicLinkSend(pool, user.email))) return;
-    sendInBackground(
-      config.email,
+    sendInBackground(config.email, async () =>
       studentLinkEmail('loginLink', {
         locale: localeOf(user, config.locale),
         to: user.email,
@@ -707,13 +718,14 @@ function buildAuth(
         sendInBackground(
           config.email,
           platform
-            ? studentLinkEmail('resetPassword', {
-                locale: localeOf(user, config.locale),
-                to: user.email,
-                brand: await brandOf(config, platform),
-                name: user.name,
-                url,
-              })
+            ? async () =>
+                studentLinkEmail('resetPassword', {
+                  locale: localeOf(user, config.locale),
+                  to: user.email,
+                  brand: await brandOf(config, platform),
+                  name: user.name,
+                  url,
+                })
             : authEmail('resetPassword', { locale, to: user.email, name: user.name, url }),
         );
       },
