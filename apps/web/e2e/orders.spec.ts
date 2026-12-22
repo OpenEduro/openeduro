@@ -29,7 +29,10 @@ const buyer = newStudent(run, 'zwrot');
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const tab = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Status zamówień' }).getByRole('button', { name, exact: true });
-const search = (page: Page) => page.getByRole('searchbox');
+const search = (page: Page) =>
+  page.getByRole('searchbox', { name: 'Szukaj po numerze, kupującym lub produkcie…' });
+/** The list's "no results" line (its status line for screen readers says the same). */
+const noResults = (page: Page, text: string | RegExp) => page.locator('strong', { hasText: text });
 const orderLink = (page: Page, order: number) =>
   page.getByRole('link', { name: `Otwórz zamówienie #${order}` });
 
@@ -130,10 +133,10 @@ test('the owner finds an order by its buyer, opens it and downloads the list as 
   await tab(page, 'Opłacone').click();
   await expect(orderLink(page, order)).toBeVisible();
   await tab(page, 'Zwrócone').click();
-  await expect(page.getByText('Brak zamówień o tym statusie.')).toBeVisible();
+  await expect(noResults(page, `Brak wyników dla „${buyer.email}”`)).toBeVisible();
   await tab(page, 'Wszystkie').click();
   await search(page).fill(`brak-${run}`);
-  await expect(page.getByText(`Brak wyników dla „brak-${run}”`)).toBeVisible();
+  await expect(noResults(page, `Brak wyników dla „brak-${run}”`)).toBeVisible();
   await page.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click();
   await expect(search(page)).toHaveValue('');
   await expect(search(page)).toBeFocused();
@@ -192,7 +195,7 @@ test('the owner refunds part of an order and keeps the access, then the rest, wh
   await expect(dialog).toContainText(`Zamówienie #${order}`);
   await expect(dialog).toContainText('Karta');
   const amount = dialog.getByRole('textbox', { name: 'Kwota zwrotu' });
-  await expect(amount).toHaveValue('497,00');
+  await expect(amount).toHaveValue('497');
   await expect(
     dialog.getByText('Zwrot całości zamyka dostęp do zakupionych materiałów.'),
   ).toBeVisible();
@@ -260,7 +263,7 @@ test('the owner refunds part of an order and keeps the access, then the rest, wh
   // The rest: what is left, and the whole of it closes the access.
   await hydrated(page.getByRole('button', { name: 'Zwróć środki' }));
   await page.getByRole('button', { name: 'Zwróć środki' }).click();
-  await expect(amount).toHaveValue('397,00');
+  await expect(amount).toHaveValue('397');
   await expect(closeAccess).toHaveCount(0);
   await reason.selectOption({ label: 'Inny' });
   await note.fill('Kurs nie spełnił oczekiwań');
@@ -336,10 +339,10 @@ test('a checkout that runs out of time leaves the lists, a failed payment shows 
   await expect(async () => {
     await page.reload();
     await hydrated(search(page));
-    await expect(page.getByText(/Brak wyników dla/)).toBeVisible({ timeout: 2_000 });
+    await expect(noResults(page, /Brak wyników dla/)).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 60_000, intervals: [1_000, 2_000] });
   await searchOrders(page, 'Wszystkie', late.email);
-  await expect(page.getByText(`Brak wyników dla „${late.email}”`)).toBeVisible();
+  await expect(noResults(page, `Brak wyników dla „${late.email}”`)).toBeVisible();
   await expect(async () => {
     await searchOrders(page, 'Nieudane', failed.email);
     await expect(page.getByRole('listitem').filter({ hasText: failed.email })).toContainText(
