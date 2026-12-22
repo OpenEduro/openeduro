@@ -346,9 +346,17 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
     - `invoicing.spec.ts`: a document's row opens its order, with the invoice, the correction and the refund made in Stripe;
     - the Stripe stub: partial refunds, idempotency keys, the payment's method, and expired or failed sessions.
   - Manual: `docs/test-cases/3-orders.md` TC-3-ORD-01 … 09, and its row in `regression.md`.
+- **Review:** the `typescript-reviewer` and `security-reviewer` agents found no CRITICAL issues. Fixed:
+  - refund idempotency keys now come from the order's state, so a refund over several payments that failed halfway is retried without refunding its first parts twice;
+  - the refund email job tells one refund per run under a row lock, so a failed send never resends an earlier one;
+  - the item-title search is a subquery, not a capped list of ids.
 - **Deviations:** see the ADR 0037 implementation notes (orders are for owners and admins only; where the history lives).
 - **Follow-ups:**
   - `Subscriptions`, `Students` and `StudentDetail` for the rest of the item.
   - The payment method on the order confirmation email (an ADR 0036 follow-up), now that orders store it.
   - Orders for members with a role that allows it, once roles exist.
+  - Open for the developer: a whole refund whose plan Stripe could not stop after the refunds (ADR 0030 D6 order) leaves the plan running; proposed: stop it from the `charge.refunded` job once everything paid is refunded.
+  - Stripe's `refund.failed` (BLIK, Przelewy24): release the refund's reservation instead of leaving it waiting.
+  - Match Stripe's refunds by their id instead of the oldest waiting panel refund.
+  - A shorter Stripe client timeout: a refund holds the order's lock while it asks Stripe.
   - After merging: run `pnpm db:migrate` (the `payment_refund` table, the order's columns and the `refund-notice` job queue), and restart the worker.
