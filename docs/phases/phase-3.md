@@ -318,7 +318,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - documents on the order and in the settings;
   - our own refund email.
   - One PR; the PLAN item stays open for `Subscriptions`, `Students` and `StudentDetail`.
-- **Change:** PR (`feat/3-orders`).
+- **Change:** PR #47 (`feat/3-orders`).
 - **Built:**
   - **`@openeduro/payments`:**
     - the `payment_refund` table (RLS) and, on the order, `method`, `access_closed` and `ended_at` (migration `OrdersRefunds`);
