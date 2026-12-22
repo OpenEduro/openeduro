@@ -91,6 +91,17 @@ export function createStripeGateway({
     return idOf(payment?.payment.payment_intent);
   };
 
+  /**
+   * How a paid session was paid: its payment's method type when Stripe gave the payment expanded; an installment
+   * plan is paid by card only (`methodsFor`).
+   */
+  const methodOf = (session: Stripe.Checkout.Session, subscriptionId: string | null) => {
+    const intent = session.payment_intent;
+    const method = typeof intent === 'object' ? intent?.payment_method : null;
+    if (method && typeof method === 'object') return method.type;
+    return subscriptionId ? 'card' : null;
+  };
+
   const sessionView = async (
     stripe: Stripe,
     options: Stripe.RequestOptions,
@@ -125,6 +136,7 @@ export function createStripeGateway({
       paymentIntentId,
       subscriptionId,
       amountPaid: paid ? (session.amount_total ?? 0) : 0,
+      paymentMethod: paid ? methodOf(session, subscriptionId) : null,
     };
   };
 
@@ -240,7 +252,11 @@ export function createStripeGateway({
         return sessionView(
           stripe,
           options,
-          await stripe.checkout.sessions.retrieve(id, {}, options),
+          await stripe.checkout.sessions.retrieve(
+            id,
+            { expand: ['payment_intent.payment_method'] },
+            options,
+          ),
         );
       }),
     limitInstallments: (scope, subscriptionId, count) =>
@@ -256,10 +272,13 @@ export function createStripeGateway({
           options,
         );
       }),
-    refund: (scope, paymentIntentId) =>
+    refund: (scope, { paymentIntentId, amount, reason, idempotencyKey }) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        await stripe.refunds.create({ payment_intent: paymentIntentId }, options);
+        await stripe.refunds.create(
+          { payment_intent: paymentIntentId, amount, ...(reason ? { reason } : {}) },
+          { ...options, idempotencyKey },
+        );
       }),
     cancelSubscription: (scope, subscriptionId) =>
       call(async () => {

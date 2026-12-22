@@ -7,12 +7,14 @@ import {
   PaymentEvent,
   PaymentOrder,
   PaymentOrderItem,
+  PaymentRefund,
 } from './entity';
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { cancelPlatformSubscriptions, limitOrderInstallments } from './orders';
 import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
 import { Migration20261207093430OrderItemPosition } from './migrations/Migration20261207093430OrderItemPosition';
 import { Migration20261214132917OrderDiscount } from './migrations/Migration20261214132917OrderDiscount';
+import { Migration20261222101425OrdersRefunds } from './migrations/Migration20261222101425OrdersRefunds';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -33,7 +35,14 @@ export function paymentsModule({
     version: '1.0.0',
     dependsOn: ['organization'],
     // Parents first: a platform's deletion removes children first.
-    entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
+    entities: [
+      PaymentAccount,
+      PaymentOrder,
+      PaymentOrderItem,
+      PaymentCharge,
+      PaymentEvent,
+      PaymentRefund,
+    ],
     migrations: [
       { name: 'Migration20261204152425PaymentInit', class: Migration20261204152425PaymentInit },
       {
@@ -41,6 +50,7 @@ export function paymentsModule({
         class: Migration20261207093430OrderItemPosition,
       },
       { name: 'Migration20261214132917OrderDiscount', class: Migration20261214132917OrderDiscount },
+      { name: 'Migration20261222101425OrdersRefunds', class: Migration20261222101425OrdersRefunds },
     ],
     emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
     listens: [

@@ -6,7 +6,7 @@ import { stripeScope, type PaymentDeps } from './accounts';
 import { PaymentAccount, PaymentCharge, PaymentOrder, PaymentOrderItem } from './entity';
 import { PaymentError, assertId } from './errors';
 import { orderPaid } from './events';
-import { StripeRefused, StripeUnreachable, type StripeScope } from './gateway';
+import { StripeRefused, StripeUnreachable } from './gateway';
 import {
   AMOUNT_MAX,
   CURRENCIES,
@@ -106,6 +106,10 @@ export interface OrderDetail {
   items: OrderItem[];
   /** The coupon the buyer used (ADR 0034), or null. */
   couponCode: string | null;
+  /** How it was paid, as Stripe names the method (`card`, `blik`, `p24`, …); null when unknown (ADR 0037). */
+  method: string | null;
+  /** A refund in part closed the buyer's access (ADR 0037). */
+  accessClosed: boolean;
   paidAt: Date | null;
   createdAt: Date;
 }
@@ -391,6 +395,8 @@ function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
     paidInstallments: order.paidInstallments,
     buyer: { userId: order.buyerUserId, email: order.buyerEmail, name: order.buyerName },
     couponCode: order.couponCode ?? null,
+    method: order.method ?? null,
+    accessClosed: order.accessClosed,
     paidAt: order.paidAt ?? null,
     createdAt: order.createdAt,
   };
@@ -410,6 +416,8 @@ export interface PurchasedItem {
 
 /** Orders that pay for what they bought. */
 const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
+/** Orders that give access to what they bought: paying, and no refund in part closed it (ADR 0037). */
+const GIVES_ACCESS = { status: { $in: PAYING }, accessClosed: false };
 
 /**
  * The items of an order with what pays for them now, read again on each of the order's events: whatever order the
@@ -432,7 +440,7 @@ export async function purchasedItems(
   for (const { kind, refId } of items) {
     const paying = await em.find(
       PaymentOrderItem,
-      { kind, refId, order: { buyerUserId: userId, status: { $in: PAYING } } },
+      { kind, refId, order: { buyerUserId: userId, ...GIVES_ACCESS } },
       { populate: ['order'] },
     );
     const times = paying.flatMap((item) =>
@@ -462,7 +470,7 @@ export async function paidAtFor(
     PaymentOrderItem,
     {
       $or: refs.map(({ kind, refId }) => ({ kind, refId })),
-      order: { buyerUserId: userId, status: { $in: PAYING } },
+      order: { buyerUserId: userId, ...GIVES_ACCESS },
     },
     { populate: ['order'] },
   );
@@ -533,7 +541,7 @@ export async function salesCounts(
 }
 
 /** Orders with their items, read in two queries whatever their number. */
-async function withItems({ em }: TenantContext, orders: OrderRow[]): Promise<OrderDetail[]> {
+export async function withItems({ em }: TenantContext, orders: OrderRow[]): Promise<OrderDetail[]> {
   if (orders.length === 0) return [];
   const items = await em.find(
     PaymentOrderItem,
@@ -603,42 +611,6 @@ export async function exportOrders(context: TenantContext): Promise<ExportedOrde
     });
   }
   return exported;
-}
-
-/** Orders whose payments can be refunded: paid, refunded in part, or an installment plan given up. */
-const REFUNDABLE: OrderStatus[] = ['paid', 'partially-refunded', 'canceled'];
-
-/**
- * Refunds an order whole through Stripe (the dialog of mockup OrderDetail): every charge not refunded yet, then an
- * unfinished installment plan stops. Refunds go first, so an order whose refund failed can be refunded again. The
- * order changes when Stripe confirms (`charge.refunded`, `customer.subscription.deleted`).
- */
-export async function refundOrder(
-  context: TenantContext,
-  deps: PaymentDeps,
-  orderId: string,
-): Promise<void> {
-  const order = await requireOrder(context, orderId);
-  const charges = (await context.em.find(PaymentCharge, { order: order.id })).filter(
-    (item) => item.refunded < item.amount,
-  );
-  if (!REFUNDABLE.includes(statusOf(order.status)) || charges.length === 0) {
-    throw new PaymentError('not-refundable');
-  }
-  const scope: StripeScope | null = await stripeScope(context, deps);
-  if (!scope) throw new PaymentError('not-ready');
-  for (const charge of charges) {
-    await askStripe(() => deps.gateway.refund(scope, charge.paymentIntentId));
-  }
-  const subscriptionId = order.subscriptionId;
-  if (subscriptionId && order.paidInstallments < order.installments) {
-    const subscription = await askStripe(() =>
-      deps.gateway.retrieveSubscription(scope, subscriptionId),
-    );
-    if (subscription.status !== 'canceled') {
-      await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
-    }
-  }
 }
 
 /**

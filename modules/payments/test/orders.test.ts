@@ -9,6 +9,7 @@ import {
   PaymentEvent,
   PaymentOrder,
   PaymentOrderItem,
+  PaymentRefund,
   cancelPlatformSubscriptions,
   checkoutOrder,
   exportOrders,
@@ -48,7 +49,14 @@ const box = createSecretBox(randomBytes(32));
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [PaymentAccount, PaymentOrder, PaymentOrderItem, PaymentCharge, PaymentEvent],
+    entities: [
+      PaymentAccount,
+      PaymentOrder,
+      PaymentOrderItem,
+      PaymentCharge,
+      PaymentEvent,
+      PaymentRefund,
+    ],
   });
 });
 
