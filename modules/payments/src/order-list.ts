@@ -35,17 +35,17 @@ async function searchFilter({ em }: TenantContext, query: string) {
   // PostgreSQL refuses a NUL in a text parameter, and no order holds one.
   if (text.includes('\u0000')) return null;
   const pattern = containsPattern(text);
-  const items = await em.find(
-    PaymentOrderItem,
-    { title: { $ilike: pattern } },
-    { fields: ['order'], limit: ORDERS_READ_MAX },
-  );
+  // A subquery: every order with a matching item, however many.
+  const withTitle = em
+    .createQueryBuilder(PaymentOrderItem, 'item')
+    .select('item.order')
+    .where({ title: { $ilike: pattern } });
   const number = NUMBER.exec(text)?.[1];
   return {
     $or: [
       { buyerName: { $ilike: pattern } },
       { buyerEmail: { $ilike: pattern } },
-      { id: { $in: [...new Set(items.map((item) => item.order.id))] } },
+      { id: { $in: withTitle.getNativeQuery() } },
       ...(number ? [{ number: Number(number) }] : []),
     ],
   };

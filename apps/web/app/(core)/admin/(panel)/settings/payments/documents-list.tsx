@@ -29,6 +29,7 @@ import {
   type RetryNotice,
 } from '../../../../../../lib/invoicing-forms';
 import { PAYMENT_SETTINGS_PATH } from '../../../../../../lib/payment-forms';
+import { ORDERS_PATH } from '../../../../../../lib/order-forms';
 import { formatMoney } from '../../../../../../lib/price-forms';
 import { pageButtons, pageRange } from '../../../../../../lib/student-forms';
 import { ConfirmRetryDialog, type RetryTarget } from './confirm-retry-dialog';
@@ -338,7 +339,7 @@ export function DocumentsTable({
                     >
                       {row.order ? (
                         <Link
-                          href={`/admin/orders/${row.order.id}`}
+                          href={`${ORDERS_PATH}/${row.order.id}`}
                           className="text-primary hover:underline"
                         >
                           {t('order', { number: row.order.number })}

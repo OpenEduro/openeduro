@@ -227,7 +227,12 @@ export function fakeStripe(): FakeStripe {
       subscriptions.set(subscriptionId, { ...subscription, limit: count });
     },
     async refund(_scope, request) {
-      const { paymentIntentId, amount } = request;
+      const { paymentIntentId, amount, idempotencyKey } = request;
+      // Stripe answers a repeated key with the first refund, and refunds nothing more.
+      if (refundRequests.some((each) => each.idempotencyKey === idempotencyKey)) {
+        refundRequests.push(request);
+        return;
+      }
       const refunded = [...charges.values()].find(
         (item) => item.paymentIntentId === paymentIntentId,
       );

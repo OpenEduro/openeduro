@@ -742,6 +742,39 @@ describe('the refund email (ADR 0037)', () => {
     expect(confirmations[1]?.text).toContain(`zleciliśmy zwrot ${pln(5_000)}`);
   });
 
+  it('tells one refund a job, so a failed send never sends an earlier refund again', async () => {
+    const { tenantId, courseId } = await invoicingPlatform({ connect: false });
+    const { orderId, paymentIntentId } = await buy(tenantId, courseId, null);
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === paymentIntentId,
+    );
+    // Two refunds in Stripe's dashboard, both confirmed before the first job runs.
+    stripe.refundCharge(paymentIntentId, 1_000);
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    stripe.refundCharge(paymentIntentId, 3_000);
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+
+    const send = confirmationAuth.sendToStudent;
+    let calls = 0;
+    confirmationAuth.sendToStudent = (input) => {
+      calls += 1;
+      return calls === 2 ? Promise.reject(new Error('smtp down')) : send(input);
+    };
+    const job = () => runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    try {
+      await job();
+      await expect(job()).rejects.toThrow('smtp down');
+      await job();
+      await job();
+    } finally {
+      confirmationAuth.sendToStudent = send;
+    }
+    const amounts = confirmations.map((email) =>
+      /zwrot (\S+\s?zł)/.exec(email.text)?.[1]?.replace(/\s/u, ' '),
+    );
+    expect(amounts).toEqual(['10,00 zł', '20,00 zł']);
+  });
+
   it('leaves access open on a partial refund unless asked, and names no correction without a document', async () => {
     const { tenantId, courseId } = await invoicingPlatform({ connect: false });
     const { orderId, paymentIntentId } = await buy(tenantId, courseId, null);

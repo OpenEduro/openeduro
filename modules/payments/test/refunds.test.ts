@@ -207,6 +207,42 @@ describe('refunds (ADR 0037)', () => {
     expect((await payments(tenant, orderId))?.refundable).toBe(34_700);
   });
 
+  it('asks Stripe again with the same keys when a refund over several payments failed halfway', async () => {
+    const tenant = await h.sellingPlatform();
+    const items = [saleItem({ installments: 3 })];
+    const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+    const second = h.stripe.payInvoice(paid.subscriptionId ?? '', 16_566);
+    await h.deliver(tenant, 'invoice.paid', second.id);
+    // Stripe refunds the newest payment, then does not answer for the older one: the panel's refund rolls back.
+    const original = h.stripe.refund;
+    h.stripe.refund = async (scope, request) => {
+      if (request.paymentIntentId === paid.paymentIntentId) throw new StripeUnreachable();
+      return original(scope, request);
+    };
+    await expect(refund(tenant, orderId, { amount: 20_000 })).rejects.toMatchObject({
+      code: 'stripe-unreachable',
+    });
+    h.stripe.refund = original;
+    const firstTry = [...h.stripe.refundRequests];
+
+    // Tried again before Stripe's event arrives: the same keys, so Stripe answers with what it already refunded.
+    await refund(tenant, orderId, { amount: 20_000 });
+    expect(firstTry).toMatchObject([{ paymentIntentId: second.paymentIntentId, amount: 16_566 }]);
+    const secondTry = h.stripe.refundRequests.slice(firstTry.length);
+    expect(secondTry).toMatchObject([
+      { paymentIntentId: second.paymentIntentId, amount: 16_566 },
+      { paymentIntentId: paid.paymentIntentId, amount: 3_434 },
+    ]);
+    expect(secondTry[0]?.idempotencyKey).toBe(firstTry[0]?.idempotencyKey);
+    // Stripe refunded the newest payment once.
+    expect(h.stripe.refunds.filter((id) => id === second.paymentIntentId)).toHaveLength(1);
+
+    // A further refund is a new one, with a new key.
+    await refund(tenant, orderId, { amount: 1_000 });
+    const keys = new Set(h.stripe.refundRequests.map((request) => request.idempotencyKey));
+    expect(keys.size).toBe(3);
+  });
+
   it('refunds installments newest first; only a refund of everything stops the plan', async () => {
     const tenant = await h.sellingPlatform();
     const items = [saleItem({ installments: 3 })];

@@ -116,9 +116,14 @@ async function refundState({ em }: TenantContext, order: OrderRow) {
 /**
  * The parts of each payment a refund takes, the newest payment first. Refunds not confirmed yet took the newest
  * payments too, so what they hold is passed over first.
+ *
+ * Each part's idempotency key comes from the order's state, not from the refund's row: a refund over several payments
+ * that fails halfway rolls its row back, though Stripe already refunded the first parts. Tried again in the same state
+ * (Stripe's events not in yet), it sends the same keys and Stripe answers with what it refunded, refunding nothing
+ * twice. Any refund that went through changes the state (what is held or refunded), so the next one gets new keys.
  */
 function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
-  const parts: { paymentIntentId: string; amount: number }[] = [];
+  const parts: { paymentIntentId: string; amount: number; idempotencyKey: string }[] = [];
   let skip = held;
   let rest = amount;
   for (const charge of charges) {
@@ -126,7 +131,13 @@ function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
     const skipped = Math.min(skip, free);
     skip -= skipped;
     const taken = Math.min(rest, free - skipped);
-    if (taken > 0) parts.push({ paymentIntentId: charge.paymentIntentId, amount: taken });
+    if (taken > 0) {
+      parts.push({
+        paymentIntentId: charge.paymentIntentId,
+        amount: taken,
+        idempotencyKey: `refund:${charge.paymentIntentId}:${charge.refunded}:${skipped}:${taken}`,
+      });
+    }
     rest -= taken;
   }
   return parts;
@@ -204,7 +215,6 @@ export async function refundOrder(
       deps.gateway.refund(scope, {
         ...part,
         reason: stripeReason(reason),
-        idempotencyKey: `refund:${refund.id}:${part.paymentIntentId}`,
       }),
     );
   }
@@ -281,7 +291,7 @@ export async function orderPayments(
   };
 }
 
-/** The order's refunds Stripe confirmed whose buyer was not told yet (the refund email), the earliest first. */
+/** The order's refunds Stripe confirmed whose buyer was not told yet (the refund email), the earliest first, locked. */
 export async function refundsToNotify(
   { em }: TenantContext,
   orderId: string,
@@ -290,7 +300,8 @@ export async function refundsToNotify(
   const rows = await em.find(
     PaymentRefund,
     { order: orderId, confirmedAt: { $ne: null }, notifiedAt: null },
-    { orderBy: { createdAt: 'asc', id: 'asc' } },
+    // Locked until the job's transaction ends: a second job waits, then finds them told.
+    { orderBy: { createdAt: 'asc', id: 'asc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
   );
   return rows.map(recordOf);
 }
