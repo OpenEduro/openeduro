@@ -8,7 +8,7 @@ import {
   type EmailStatus,
   type InvoicingProvider,
 } from '@openeduro/invoicing/rules';
-import { Alert, Badge, Button, cn, EmptyState, Select, useSnackbar } from '@openeduro/ui';
+import { Alert, Badge, Button, cn, EmptyState, Link, Select, useSnackbar } from '@openeduro/ui';
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -50,7 +50,7 @@ export interface DocumentRow {
   amount: number;
   currency: string;
   retry: RetryKind;
-  order: { number: number; buyerName: string; buyerEmail: string } | null;
+  order: { id: string; number: number; buyerName: string; buyerEmail: string } | null;
 }
 
 const STATUS_BADGES: Record<DocumentStatus, 'success' | 'info' | 'danger'> = {
@@ -60,11 +60,11 @@ const STATUS_BADGES: Record<DocumentStatus, 'success' | 'info' | 'danger'> = {
 };
 
 /**
- * "Dokumenty" (PLAN 3 invoicing, ADR 0033), until they move to the Orders screens: the documents the invoicing service
+ * "Dokumenty" (PLAN 3 invoicing, ADR 0033; each order's own on its page, ADR 0037): the documents the invoicing service
  * issued (or could not), newest first, with their order and buyer, a status filter and pages in the address, read on
  * the server; while it reads, the list is marked busy and the filter shows the status asked for. "Ponów" queues a
  * failed document (or its e-mail) again; one the service may have created asks the creator to check there first. No
- * search: a recorded deviation until the list moves to the Orders screens.
+ * search: the orders list searches orders, and each order's page lists its documents.
  */
 export function DocumentsList({
   rows,
@@ -194,14 +194,20 @@ export function DocumentsList({
   );
 }
 
-function DocumentsTable({
+/**
+ * The documents with their status, the service's page and "Ponów". On an order's page (`forOrder`) the order and
+ * buyer columns are left out; elsewhere each order links to its page (ADR 0037).
+ */
+export function DocumentsTable({
   rows,
   busy,
   headingId,
+  forOrder = false,
 }: {
   rows: readonly DocumentRow[];
   busy: boolean;
   headingId: string;
+  forOrder?: boolean;
 }) {
   const t = useTranslations('web.settings.invoicing.documents');
   const tInvoicing = useTranslations('invoicing');
@@ -297,12 +303,16 @@ function DocumentsTable({
           <caption className="sr-only">{t('caption')}</caption>
           <thead className="bg-surface-muted text-text-secondary">
             <tr>
-              <th scope="col" className="px-3 py-2 font-medium">
-                {t('columns.order')}
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                {t('columns.buyer')}
-              </th>
+              {forOrder ? null : (
+                <>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.order')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t('columns.buyer')}
+                  </th>
+                </>
+              )}
               <th scope="col" className="px-3 py-2 text-right font-medium">
                 {t('columns.amount')}
               </th>
@@ -320,17 +330,33 @@ function DocumentsTable({
           <tbody className="divide-y divide-border">
             {rows.map((row) => (
               <tr key={row.id} className="align-top">
-                <th scope="row" className="px-3 py-3 font-normal whitespace-nowrap tabular-nums">
-                  {row.order ? t('order', { number: row.order.number }) : t('orderGone')}
-                </th>
-                <td className="px-3 py-3">
-                  {row.order ? (
-                    <span className="flex flex-col">
-                      <span>{row.order.buyerName}</span>
-                      <span className="text-text-secondary">{row.order.buyerEmail}</span>
-                    </span>
-                  ) : null}
-                </td>
+                {forOrder ? null : (
+                  <>
+                    <th
+                      scope="row"
+                      className="px-3 py-3 font-normal whitespace-nowrap tabular-nums"
+                    >
+                      {row.order ? (
+                        <Link
+                          href={`/admin/orders/${row.order.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {t('order', { number: row.order.number })}
+                        </Link>
+                      ) : (
+                        t('orderGone')
+                      )}
+                    </th>
+                    <td className="px-3 py-3">
+                      {row.order ? (
+                        <span className="flex flex-col">
+                          <span>{row.order.buyerName}</span>
+                          <span className="text-text-secondary">{row.order.buyerEmail}</span>
+                        </span>
+                      ) : null}
+                    </td>
+                  </>
+                )}
                 <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
                   {formatMoney(row.amount, row.currency, locale)}
                 </td>

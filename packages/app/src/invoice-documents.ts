@@ -9,7 +9,7 @@ import type { TenantContext } from '@openeduro/platform';
 /** A document with the order it was issued for, as the documents list names it. */
 export interface InvoiceDocumentRow extends DocumentSummary {
   /** Null when the platform no longer has the order. */
-  order: { number: number; buyerName: string; buyerEmail: string } | null;
+  order: { id: string; number: number; buyerName: string; buyerEmail: string } | null;
 }
 
 /**
@@ -32,7 +32,12 @@ export async function invoiceDocuments(
       return {
         ...document,
         order: order
-          ? { number: order.number, buyerName: order.buyer.name, buyerEmail: order.buyer.email }
+          ? {
+              id: order.id,
+              number: order.number,
+              buyerName: order.buyer.name,
+              buyerEmail: order.buyer.email,
+            }
           : null,
       };
     }),
