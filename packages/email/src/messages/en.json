@@ -61,5 +61,15 @@
     "seller": "Seller: {name}.",
     "sellerTaxId": "Seller: {name}, tax ID {taxId}.",
     "button": "Go to your courses"
+  },
+  "refund": {
+    "subject": "Refund for order #{number}",
+    "preheader": "{amount} is on its way back to you.",
+    "body": "we have refunded {amount} for order #{number}.",
+    "timing": "The money goes back to the payment method you used (card, BLIK or bank transfer), usually within a few working days, depending on your bank.",
+    "accessClosed": "Your access to the items of this order has ended.",
+    "accessKept": "Your access to the items of this order stays as it is.",
+    "invoice": "{service} will send the corrected invoice in a separate email.",
+    "bill": "{service} will send the corrected bill in a separate email."
   }
 }

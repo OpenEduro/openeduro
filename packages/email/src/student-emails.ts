@@ -212,3 +212,41 @@ export function orderConfirmationEmail(input: OrderConfirmationInput): StudentEm
     ],
   });
 }
+
+export interface RefundEmailInput extends StudentEmailBase {
+  name: string;
+  number: number;
+  currency: string;
+  /** What was refunded, in minor units. */
+  amount: number;
+  /** The refund closed the student's access to the order's items. */
+  accessClosed: boolean;
+  /** The order's document and the invoicing service that corrects it (ADR 0033), or null. */
+  invoice: { document: 'invoice' | 'bill'; service: string } | null;
+}
+
+/**
+ * A refund (ADR 0037), whether asked in the panel or made in Stripe's dashboard: how much for which order, when the
+ * money comes back, whether access closed, and who sends the corrected invoice.
+ */
+export function refundEmail(input: RefundEmailInput): StudentEmail {
+  const t = translator(input.locale);
+  const amount = new Intl.NumberFormat(INTL_LOCALE[input.locale], {
+    style: 'currency',
+    currency: input.currency,
+  }).format(input.amount / 100);
+  const number = String(input.number);
+  return message(t, input, {
+    subject: t('refund.subject', { number }),
+    preheader: t('refund.preheader', { amount }),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(...withStrong((value) => t('refund.body', { amount: value, number }), amount)),
+      paragraph(t('refund.timing')),
+      paragraph(t(input.accessClosed ? 'refund.accessClosed' : 'refund.accessKept')),
+      ...(input.invoice
+        ? [paragraph(t(`refund.${input.invoice.document}`, { service: input.invoice.service }))]
+        : []),
+    ],
+  });
+}

@@ -5,9 +5,11 @@ import pl from '../src/messages/pl.json' with { type: 'json' };
 import {
   freeClaimEmail,
   orderConfirmationEmail,
+  refundEmail,
   studentAccessEmail,
   studentLinkEmail,
   type OrderConfirmationInput,
+  type RefundEmailInput,
 } from '../src/student-emails';
 
 const BRAND: StudentBrand = {
@@ -243,5 +245,59 @@ describe('the order confirmation (mockup EmailReceipt, ADR 0036)', () => {
     expect(email.text).toContain(
       'This is a transactional message: you get it because you have an account on Akademia Anny.',
     );
+  });
+});
+
+describe('the refund email (ADR 0037)', () => {
+  const REFUND: RefundEmailInput = {
+    locale: 'pl',
+    to: 'm@example.com',
+    brand: BRAND,
+    name: 'Marta',
+    number: 10482,
+    currency: 'PLN',
+    amount: 10000,
+    accessClosed: false,
+    invoice: null,
+  };
+
+  it('says what was refunded for which order, and when the money comes back', () => {
+    const email = refundEmail(REFUND);
+    expect(email).toMatchObject({ to: 'm@example.com', fromName: 'Akademia Anny' });
+    expect(email.subject).toBe('Zwrot do zamówienia #10482');
+    expect(email.text).toContain('Cześć Marta,');
+    expect(email.text).toContain(`zleciliśmy zwrot ${pln(10000)} za zamówienie #10482.`);
+    expect(email.html).toContain(`<strong>${pln(10000)}</strong>`);
+    expect(email.text).toContain('zwykle w ciągu kilku dni roboczych');
+    expect(email.text).toContain('Dostęp do materiałów z zamówienia zostaje bez zmian.');
+    expect(email.text).not.toContain('Korekt');
+  });
+
+  it('says that access closed, and that the correction comes from the invoicing service', () => {
+    const email = refundEmail({
+      ...REFUND,
+      accessClosed: true,
+      invoice: { document: 'invoice', service: 'Fakturownia' },
+    });
+    expect(email.text).toContain('Dostęp do materiałów z zamówienia został zamknięty.');
+    expect(email.text).toContain('Korektę faktury wyśle Fakturownia osobnym e-mailem.');
+    expect(
+      refundEmail({ ...REFUND, invoice: { document: 'bill', service: 'wFirma' } }).text,
+    ).toContain('Korektę rachunku wyśle wFirma osobnym e-mailem.');
+  });
+
+  it('is written in English for an English-speaking student', () => {
+    const email = refundEmail({
+      ...REFUND,
+      locale: 'en',
+      currency: 'EUR',
+      accessClosed: true,
+      invoice: { document: 'invoice', service: 'inFakt' },
+    });
+    const eur = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(100);
+    expect(email.subject).toBe('Refund for order #10482');
+    expect(email.text).toContain(`we have refunded ${eur} for order #10482.`);
+    expect(email.text).toContain('Your access to the items of this order has ended.');
+    expect(email.text).toContain('inFakt will send the corrected invoice in a separate email.');
   });
 });
