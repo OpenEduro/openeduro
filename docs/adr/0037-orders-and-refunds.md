@@ -1,6 +1,6 @@
 # 0037 — Orders, order detail and refunds
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 
 ## Context
@@ -89,3 +89,10 @@ What exists today (ADR 0030, 0033, 0036):
 - Partial refunds are corrected by the invoicing service for their amount (ADR 0033 corrections already follow each refund).
 - Abandoned checkouts still leave the student accounts made when the checkout started (ADR 0030, accepted).
 - Whether Stripe also emails its own refund receipt depends on each creator's Stripe email settings (full-dashboard accounts); our email is sent either way.
+
+## Implementation notes
+
+- **Refunds in the panel and Stripe's events.** A panel refund locks the order, keeps its `payment_refund` row unconfirmed and asks Stripe in the same transaction, so a refused refund leaves nothing behind. `charge.refunded` confirms the waiting panel refunds, oldest first, and keeps only the rest as a refund made in Stripe's dashboard; the history shows a panel refund as "czeka na potwierdzenie Stripe" until then. Each refund asks Stripe with its own idempotency key.
+- **Where it lives.** `refundOrder`, `orderPayments`, `listOrders` and `revenueSince` are in `@openeduro/payments`. The history and the refund email are composed in `@openeduro/app` (`orderView`, the `refund-notice` module), which may read payments, invoicing, enrolments and products together; the modules stay independent.
+- **Who sees orders.** Orders hold the buyers' names and emails, so the list, the detail and the CSV are for owners and admins only, like the coupons; members get "not found". The ADR only named who may refund.
+- **The amount field** takes what is left as its default, and "Zwrot całości zamyka dostęp…" shows for the whole amount instead of the checkbox.

@@ -24,8 +24,8 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
 
 **Expected result:**
 
-- (1) "Jeszcze nie ma zamówień" with "Udostępnij stronę kursu".
-- (3) The orders, newest first, with number, buyer, item, amount, method ("BLIK", "Karta", "Przelewy24") and status. The header shows the last 30 days' revenue and "prowizja OpenEduro: 0 zł". The unpaid checkout is under Oczekujące only.
+- (1) "Jeszcze nie ma zamówień" with "Przejdź do kursów".
+- (3) The orders, newest first, with number, buyer, item, amount, method ("BLIK", "Karta", "Przelewy24") and status. The header shows the last 30 days' revenue and "prowizja OpenEduro: 0,00 zł". The unpaid checkout is under Oczekujące only.
 - (4) Each search finds its order; "zzz" shows "Brak wyników dla „zzz”" with "Wyczyść wyszukiwanie".
 - (5) A CSV of exactly the paid orders shown.
 - (6) Cards instead of a table, with no sideways scrolling. Every row opens with Enter, and the focus is visible.
@@ -46,7 +46,7 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
   - the buyer, date, items, amount, method "BLIK", Stripe's payment id and status "Opłacone";
   - the invoice with "Pobierz fakturę", which opens the document at the service;
   - a history with the payment, the course access opened and the invoice issued and emailed.
-- (2) "Rata 2 z 3" in the details, and both installments in the history.
+- (2) "Raty: 2 z 3" in the details, and both installments in the history.
 - (3) Method "—"; everything else shown.
 
 ## TC-3-ORD-03 — Refund dialog: validation
@@ -64,7 +64,7 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
 **Expected result:**
 
 - (1) The amount shows the whole order, with the hint "Maks. … zł. Zwrot częściowy jest możliwy." The reason is empty and the confirmation is unticked.
-- (2) "Kwota zwrotu musi być większa od 0." and "Nie możesz zwrócić więcej niż zapłacono (… zł)." under the field, and the focus goes to it.
+- (2) "Kwota zwrotu musi być większa od 0." and "Nie możesz zwrócić więcej niż zostało (… zł)."; letters show "Wpisz kwotę, np. 120,50." under the field, and the focus goes to it.
 - (3) The description is required, with at least 5 characters; its counter shows n/300.
 - (4) "Potwierdź, że rozumiesz skutki zwrotu."
 - (5) The dialog closes, the focus returns to "Zwróć środki", and nothing was refunded.
@@ -79,8 +79,8 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
 
 **Expected result:**
 
-- (1) The snackbar "Zwrot zlecony…". After Stripe confirms, the status is "Częściowo zwrócone", and the history lists the refund with its reason and Anna's name. The buyer keeps access.
-- (2) The maximum in the dialog is now 149 zł. After the refund the buyer's course closes.
+- (1) The snackbar "Zwrot zlecony…". After Stripe confirms, the status is "Zwrócone częściowo", and the history lists "zwrot 50,00 zł — Prośba kupującego, zlecony przez Anna Kowalska". The buyer keeps access.
+- (2) The maximum in the dialog is now 149 zł. The dialog says nothing about access for the rest of the order ("Zwrot całości zamyka dostęp…" shows only for the whole). After the refund the details say "Dostęp odebrany przy zwrocie", the history "zamknięto dostęp: …", and the buyer's course closes.
 - (3) Two refund emails in the platform's brand, each with its amount and when the money comes back; the second says that access closed. Stripe shows two partial refunds with the reason. The service issues a correction for each refund.
 
 ## TC-3-ORD-05 — Full refund and installments
@@ -105,7 +105,7 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
 **Expected result:**
 
 - (1) A refund email arrives once.
-- (2) The history lists "Zwrot w Stripe: 20,00 zł" with no reason, and the status is "Częściowo zwrócone".
+- (2) The history lists "zwrot 20,00 zł w panelu Stripe" with no reason, and the status is "Zwrócone częściowo".
 
 ## TC-3-ORD-07 — Abandoned and failed checkouts
 
@@ -116,19 +116,19 @@ Manual checks for the Orders and OrderDetail screens of PLAN item 3 "Creator scr
 
 **Expected result:**
 
-- (1) The order disappears from Oczekujące and from every tab.
-- (2) The order shows under Nieudane with the status "Nieudana", and no access is granted.
+- (1) The order disappears from Oczekujące and from every tab. Opened by its address, its history ends with "płatność porzucona — sesja wygasła".
+- (2) The order shows under Nieudane with the status "Nieudane" and "płatność nieudana" in its history; no access is granted and "Zwróć środki" is not offered.
 
-## TC-3-ORD-08 — Who may refund
+## TC-3-ORD-08 — Who may see orders and refund
 
 **Steps:**
 
-1. As a member (not an admin) of Akademia Anny, open an order.
+1. As a member (not an owner or admin) of Akademia Anny, open Sprzedaż › Zamówienia and an order's address.
 2. Call the refund action for an order of Studio Bartka with Anna's session (e.g. replay the request with another order id).
 
 **Expected result:**
 
-- (1) The order is visible, but "Zwróć środki" is not offered, and the action refuses.
+- (1) Both show "not found", like the coupons: orders hold the buyers' personal data, so only owners and admins see them; the refund action refuses too.
 - (2) Refused as "not found"; nothing of Studio Bartka is shown or refunded.
 
 ## TC-3-ORD-09 — English

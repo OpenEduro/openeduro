@@ -307,3 +307,48 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - Creators editing email texts, with the i18n overrides panel.
   - A reserved-name check for platform names, which are the student emails' sender name.
   - After merging: run `pnpm install`, then `pnpm db:migrate` (the job queue of `order-confirmation`), and restart the worker.
+
+## 2026-12-22 — 3 Creator screens: orders, order detail and refunds
+
+- **Item:** Phase 3, "Creator screens", the `Orders` and `OrderDetail` screens with the refund dialog (ADR 0037). Developer's decisions:
+  - partial and full refunds; "Odbierz dostęp" only on a partial refund, unticked;
+  - the payment method stored from now on;
+  - abandoned and failed checkouts handled in this change;
+  - a history built from the data the modules keep;
+  - documents on the order and in the settings;
+  - our own refund email.
+  - One PR; the PLAN item stays open for `Subscriptions`, `Students` and `StudentDetail`.
+- **Change:** PR (`feat/3-orders`).
+- **Built:**
+  - **`@openeduro/payments`:**
+    - the `payment_refund` table (RLS) and, on the order, `method`, `access_closed` and `ended_at` (migration `OrdersRefunds`);
+    - the status `expired`, from `checkout.session.expired`; `checkout.session.async_payment_failed` moves to `failed`;
+    - `refundOrder` with an amount, reason, description and access, reserved before Stripe is asked; `charge.refunded` confirms it, or keeps a refund made in Stripe's dashboard;
+    - `listOrders`, `revenueSince`, `orderPayments`, and the refunds still to email;
+    - a closed order no longer gives access (`GIVES_ACCESS`).
+  - **`@openeduro/email`:** `refundEmail`, PL and EN.
+  - **`@openeduro/enrolments`, `@openeduro/products`:** `courseAccessOf` and `productAccessOf` for the history.
+  - **`@openeduro/app`:**
+    - `orderView`: the order, its payments, documents and history;
+    - the `refund-notice` module, a job on `payments.order-refunded` that emails each refund once.
+  - **Web:**
+    - `/admin/orders`: tabs, search, pages, cards on phones, the last 30 days and the CSV;
+    - `/admin/orders/<id>`: details, documents, history, "Pobierz fakturę" and the refund dialog;
+    - the documents list in "Płatności i faktury" links each row to its order.
+- **Tests:**
+  - `modules/payments`: refunds (partial, several, Stripe's own, an unconfirmed one, tenant isolation of `payment_refund`), the list and its search, revenue, the method and ended checkouts.
+  - `packages/email`: the refund email.
+  - `packages/app`: the refund email job and the order's history.
+  - `modules/enrolments`, `modules/products`: the access lookups.
+  - `apps/web/lib/order-forms.test.ts`: the list's address, the dialog's checks and payload, the CSV.
+  - E2E:
+    - `orders.spec.ts`: the list, its tabs, search and CSV; the detail; the dialog's errors; a partial refund that keeps access, then the rest, which closes it, with both emails; an expired and a failed checkout;
+    - `invoicing.spec.ts`: a document's row opens its order, with the invoice, the correction and the refund made in Stripe;
+    - the Stripe stub: partial refunds, idempotency keys, the payment's method, and expired or failed sessions.
+  - Manual: `docs/test-cases/3-orders.md` TC-3-ORD-01 … 09, and its row in `regression.md`.
+- **Deviations:** see the ADR 0037 implementation notes (orders are for owners and admins only; where the history lives).
+- **Follow-ups:**
+  - `Subscriptions`, `Students` and `StudentDetail` for the rest of the item.
+  - The payment method on the order confirmation email (an ADR 0036 follow-up), now that orders store it.
+  - Orders for members with a role that allows it, once roles exist.
+  - After merging: run `pnpm db:migrate` (the `payment_refund` table, the order's columns and the `refund-notice` job queue), and restart the worker.
