@@ -20,6 +20,8 @@ export { couponUsesModule } from './coupon-uses';
 export { invoiceDocuments, type InvoiceDocumentRow } from './invoice-documents';
 export { invoiceIssuingModule, platformTimeZone } from './invoices';
 export { orderConfirmationModule, type ConfirmationAuth } from './order-confirmation';
+export { orderView, type OrderHistoryEntry, type OrderView } from './order-view';
+export { refundNoticeModule } from './refund-notice';
 export { LESSON_IMAGE_URL_SECONDS, lessonImageUrl, type LessonImageViewer } from './lesson-images';
 export { platformDeletionModule } from './platform-deletion';
 export {

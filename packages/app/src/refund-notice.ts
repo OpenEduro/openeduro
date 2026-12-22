@@ -1,0 +1,69 @@
+import { refundEmail } from '@openeduro/email';
+import { INVOICING_PROVIDER_NAMES, orderDocuments } from '@openeduro/invoicing';
+import {
+  getOrder,
+  markRefundNotified,
+  orderRefunded,
+  refundsToNotify,
+  type OrderDetail,
+  type RefundRecord,
+} from '@openeduro/payments';
+import { defineModule, on, type ModuleDefinition, type TenantContext } from '@openeduro/platform';
+import type { ConfirmationAuth } from './order-confirmation';
+import { studentBrand } from './student-brand';
+
+/** The order's invoice or bill and the service that corrects it, when it has one (ADR 0033). */
+async function correctedDocument(context: TenantContext, orderId: string) {
+  const documents = (await orderDocuments(context, [orderId])).get(orderId) ?? [];
+  const original = documents.find(
+    (document) => document.sequence === 0 && document.status !== 'failed',
+  );
+  if (!original || original.kind === 'correction') return null;
+  return { document: original.kind, service: INVOICING_PROVIDER_NAMES[original.provider] };
+}
+
+/** Whether the buyer's access closed with the refund: asked for, closed by an earlier refund, or refunded whole. */
+const accessClosed = (order: OrderDetail, refund: RefundRecord) =>
+  refund.closeAccess || order.accessClosed || order.status === 'refunded';
+
+/**
+ * The refund email (ADR 0037): once per refund Stripe confirmed, asked in the panel or made in Stripe's dashboard,
+ * from the job of `payments.order-refunded`. Each refund is marked as told in the job's transaction, so a retried job
+ * sends only what was not sent; a failed send throws only its code and is retried.
+ */
+export function refundNoticeModule({ auth }: { auth: () => ConfirmationAuth }): ModuleDefinition {
+  return defineModule({
+    id: 'refund-notice',
+    version: '1.0.0',
+    dependsOn: ['organization', 'payments', 'invoicing'],
+    listens: [
+      on(orderRefunded, 'job', async ({ orderId }, context) => {
+        const refunds = await refundsToNotify(context, orderId);
+        const order = refunds.length > 0 ? await getOrder(context, orderId) : null;
+        if (!order) return;
+        const invoice = await correctedDocument(context, orderId);
+        const brand = await studentBrand(context);
+        for (const refund of refunds) {
+          await markRefundNotified(context, refund.id);
+          await auth().sendToStudent({
+            organizationId: context.tenantId,
+            userId: order.buyer.userId,
+            brand,
+            build: (recipient) =>
+              refundEmail({
+                locale: recipient.locale,
+                to: recipient.to,
+                brand: recipient.brand,
+                name: recipient.name,
+                number: order.number,
+                currency: order.currency,
+                amount: refund.amount,
+                accessClosed: accessClosed(order, refund),
+                invoice,
+              }),
+          });
+        }
+      }),
+    ],
+  });
+}

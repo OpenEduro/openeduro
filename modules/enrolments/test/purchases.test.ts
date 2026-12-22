@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   Enrolment,
   StudentActivity,
+  courseAccessOf,
   enrolStudent,
   followPurchase,
   studentEnrolled,
@@ -183,5 +184,24 @@ describe('access from purchases (PLAN 3, ADR 0030)', () => {
     await follow(tenant, { courseId: 'not-an-id', userId, paidAt: PAID }, { events });
     expect(await enrolmentOf(tenant, otherCourse, userId)).toEqual([]);
     expect(events.emitted).toEqual([]);
+  });
+
+  it('tells when a buyer’s courses opened and until when, for the order history (ADR 0037)', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    const other = await course(tenant);
+    const userId = randomUUID();
+    await follow(tenant, { courseId, userId, paidAt: PAID });
+    await follow(tenant, { courseId, userId, paidAt: null }, { now: days(2) });
+
+    expect(
+      await inTenant(tenant, (ctx) => courseAccessOf(ctx, userId, [courseId, other, 'not-an-id'])),
+    ).toEqual([{ courseId, source: 'purchase', enrolledAt: PAID, accessUntil: days(2) }]);
+    expect(await inTenant(tenant, (ctx) => courseAccessOf(ctx, 'not-an-id', [courseId]))).toEqual(
+      [],
+    );
+    expect(await inTenant(randomUUID(), (ctx) => courseAccessOf(ctx, userId, [courseId]))).toEqual(
+      [],
+    );
   });
 });

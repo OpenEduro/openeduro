@@ -62,9 +62,11 @@ export {
   type Revenue,
 } from './order-list';
 export {
+  markRefundNotified,
   orderPayments,
   REFUND_SCHEMA,
   refundOrder,
+  refundsToNotify,
   type OrderPayments,
   type RefundInput,
   type RefundRecord,

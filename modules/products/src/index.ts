@@ -4,8 +4,10 @@ export {
   grantProductAccess,
   hasProductAccess,
   productAccess,
+  productAccessOf,
   productFileForStudent,
   studentProducts,
+  type ProductAccessDates,
   type PurchasedProduct,
   type StudentProduct,
 } from './access';

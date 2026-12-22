@@ -280,3 +280,26 @@ export async function orderPayments(
     endedAt: order.endedAt ?? null,
   };
 }
+
+/** The order's refunds Stripe confirmed whose buyer was not told yet (the refund email), the earliest first. */
+export async function refundsToNotify(
+  { em }: TenantContext,
+  orderId: string,
+): Promise<RefundRecord[]> {
+  if (!z.uuid().safeParse(orderId).success) return [];
+  const rows = await em.find(
+    PaymentRefund,
+    { order: orderId, confirmedAt: { $ne: null }, notifiedAt: null },
+    { orderBy: { createdAt: 'asc', id: 'asc' } },
+  );
+  return rows.map(recordOf);
+}
+
+/** The buyer was told of the refund. */
+export async function markRefundNotified({ em }: TenantContext, refundId: string): Promise<void> {
+  if (!z.uuid().safeParse(refundId).success) return;
+  const row = await em.findOne(PaymentRefund, { id: refundId });
+  if (!row || row.notifiedAt) return;
+  row.notifiedAt = new Date();
+  await em.flush();
+}

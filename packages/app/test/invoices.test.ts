@@ -34,6 +34,7 @@ import {
   paymentsModule,
   receiveStripeEvent,
   refreshPaymentAccount,
+  refundOrder,
   startCheckout,
   type PaymentDeps,
 } from '@openeduro/payments';
@@ -54,6 +55,9 @@ import { checkoutBillingOffer, saveCheckoutBilling } from '../src/checkout-billi
 import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
 import { orderConfirmationModule, type ConfirmationAuth } from '../src/order-confirmation';
+import { orderView } from '../src/order-view';
+import { purchaseAccessModule } from '../src/purchases';
+import { refundNoticeModule } from '../src/refund-notice';
 import {
   PAID_ORDERS_CSV_MAX_ROWS,
   paidOrdersCsv,
@@ -127,6 +131,8 @@ beforeAll(async () => {
     invoicingModule({ deps: () => invoicing, events: () => Promise.resolve(bus) }),
     invoiceIssuingModule({ events: () => Promise.resolve(bus) }),
     orderConfirmationModule({ auth: () => confirmationAuth }),
+    refundNoticeModule({ auth: () => confirmationAuth }),
+    purchaseAccessModule({ events: () => Promise.resolve(bus) }),
   ]);
 });
 
@@ -687,5 +693,112 @@ describe('the order confirmation (PLAN 3 transactional emails, ADR 0036)', () =>
 
     expect(confirmations).toHaveLength(1);
     expect(confirmations[0]?.text).not.toMatch(/Faktura|Rachunek/);
+  });
+});
+
+describe('the refund email (ADR 0037)', () => {
+  beforeEach(() => {
+    confirmations.length = 0;
+  });
+
+  it('emails each refund once, from the panel or Stripe’s dashboard, with the correction’s service', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const { orderId, paymentIntentId } = await buy(tenantId, courseId);
+    await runEmitted(tenantId);
+    const number = await inTenant(
+      tenantId,
+      async ({ em }) => (await em.findOneOrFail(PaymentOrder, orderId)).number,
+    );
+    const pln = (minor: number) =>
+      new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(minor / 100);
+
+    await inTenant(tenantId, (ctx) =>
+      refundOrder(ctx, payments, orderId, { amount: 10_000, closeAccess: true }),
+    );
+    // Not confirmed by Stripe yet: nothing to tell.
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    expect(confirmations).toEqual([]);
+
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === paymentIntentId,
+    );
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    // The job again: nothing new.
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]?.subject).toBe(`Zwrot do zamówienia #${number}`);
+    expect(confirmations[0]?.text).toContain(
+      `zleciliśmy zwrot ${pln(10_000)} za zamówienie #${number}.`,
+    );
+    expect(confirmations[0]?.text).toContain('Dostęp do materiałów z zamówienia został zamknięty.');
+    expect(confirmations[0]?.text).toContain('Korektę faktury wyśle Fakturownia osobnym e-mailem.');
+
+    // 5000 more in Stripe's dashboard: told too.
+    stripe.refundCharge(paymentIntentId, 15_000);
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    expect(confirmations).toHaveLength(2);
+    expect(confirmations[1]?.text).toContain(`zleciliśmy zwrot ${pln(5_000)}`);
+  });
+
+  it('leaves access open on a partial refund unless asked, and names no correction without a document', async () => {
+    const { tenantId, courseId } = await invoicingPlatform({ connect: false });
+    const { orderId, paymentIntentId } = await buy(tenantId, courseId, null);
+    stripe.refundCharge(paymentIntentId, 1_000);
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === paymentIntentId,
+    );
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId });
+    await runJob(tenantId, 'refund-notice', orderRefunded.name, { orderId: randomUUID() });
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]?.text).toContain(
+      'Dostęp do materiałów z zamówienia zostaje bez zmian.',
+    );
+    expect(confirmations[0]?.text).not.toContain('Korekt');
+  });
+});
+
+describe('the order detail (ADR 0037)', () => {
+  it('composes the history from payments, invoicing and access, the earliest first', async () => {
+    const { tenantId, courseId } = await invoicingPlatform();
+    const { orderId, paymentIntentId } = await buy(tenantId, courseId);
+    await runEmitted(tenantId);
+    await runJob(tenantId, 'purchase-access', orderPaid.name, { orderId });
+
+    await inTenant(tenantId, (ctx) =>
+      refundOrder(ctx, payments, orderId, { requestedBy: 'user-anna', reason: 'duplicate' }),
+    );
+    const charge = [...stripe.charges.values()].find(
+      (item) => item.paymentIntentId === paymentIntentId,
+    );
+    await deliver(tenantId, 'charge.refunded', charge?.id ?? '');
+    await runJob(tenantId, 'purchase-access', orderRefunded.name, { orderId });
+    await runEmitted(tenantId);
+
+    const view = await inTenant(tenantId, (ctx) => orderView(ctx, orderId));
+    expect(view?.order).toMatchObject({ status: 'refunded', method: 'card' });
+    expect(view?.payments).toMatchObject({ refundable: 0, refunds: [{ amount: 49_700 }] });
+    expect(view?.documents.map((document) => document.kind)).toEqual(['invoice', 'correction']);
+    expect(view?.history.map((entry) => entry.kind)).toEqual([
+      'placed',
+      'paid',
+      'access-opened',
+      'document',
+      'refund',
+      'access-closed',
+      'document',
+    ]);
+    expect(view?.history).toContainEqual(
+      expect.objectContaining({ kind: 'access-opened', title: 'Pewność siebie' }),
+    );
+    expect(view?.history).toContainEqual(
+      expect.objectContaining({
+        kind: 'refund',
+        refund: expect.objectContaining({ reason: 'duplicate', requestedBy: 'user-anna' }),
+      }),
+    );
+    expect(await inTenant(randomUUID(), (ctx) => orderView(ctx, orderId))).toBeNull();
   });
 });

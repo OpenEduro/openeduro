@@ -28,6 +28,7 @@ import { couponUsesModule } from './coupon-uses';
 import { invoiceIssuingModule } from './invoices';
 import { orderConfirmationModule } from './order-confirmation';
 import { platformDeletionModule } from './platform-deletion';
+import { refundNoticeModule } from './refund-notice';
 import { purchaseAccessModule } from './purchases';
 import { productWelcomeModule, studentWelcomeModule } from './students';
 
@@ -82,6 +83,7 @@ export const installedModules: ModuleDefinition[] = [
   invoicingModule({ deps: invoicingDeps, events: eventBus }),
   invoiceIssuingModule({ events: eventBus }),
   orderConfirmationModule({ auth: authInstance }),
+  refundNoticeModule({ auth: authInstance }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

@@ -6,11 +6,13 @@ import {
   PaymentRefund,
   StripeUnreachable,
   getOrder,
+  markRefundNotified,
   orderPayments,
   orderRefunded,
   paidAtFor,
   purchasedItems,
   refundOrder,
+  refundsToNotify,
   type RefundInput,
 } from '../src/index';
 import { BUYER, paymentsHarness, saleItem } from './harness';
@@ -239,6 +241,26 @@ describe('refunds (ADR 0037)', () => {
       code: 'not-found',
     });
     expect(await payments(randomUUID(), orderId)).toBeNull();
+  });
+
+  it('gives the refunds Stripe confirmed that the buyer was not told of yet', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, paid } = await h.paidOrder(tenant);
+    const toNotify = () => h.inTenant(tenant, (ctx) => refundsToNotify(ctx, orderId));
+    await refund(tenant, orderId, { amount: 10_000 });
+    expect(await toNotify()).toEqual([]);
+
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+    const [first] = await toNotify();
+    expect(first).toMatchObject({ amount: 10_000, notifiedAt: null });
+    await h.inTenant(tenant, (ctx) => markRefundNotified(ctx, first?.id ?? ''));
+    expect(await toNotify()).toEqual([]);
+    expect((await payments(tenant, orderId))?.refunds).toMatchObject([
+      { notifiedAt: expect.any(Date) },
+    ]);
+    // Not an id, or another platform's order: nothing.
+    await h.inTenant(tenant, (ctx) => markRefundNotified(ctx, 'x'));
+    expect(await h.inTenant(randomUUID(), (ctx) => refundsToNotify(ctx, orderId))).toEqual([]);
   });
 
   it('keeps each platform’s refunds to itself', async () => {
