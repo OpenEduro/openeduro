@@ -8,7 +8,7 @@ import { PaymentAccount, PaymentCharge, PaymentEvent, PaymentOrder } from './ent
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
-import { recordRefunded } from './refunds';
+import { recordRefunded, stopPlan } from './refunds';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
 
@@ -246,6 +246,10 @@ async function chargeRefunded(
   if (order.refunded > refundedBefore) {
     await recordRefunded(context, order, order.refunded - refundedBefore);
   }
+  // Everything paid is refunded (in the panel or Stripe's dashboard): the plan stops here too, in case stopping it
+  // after the panel's refund failed (ADR 0037); the order ends refunded with `customer.subscription.deleted`.
+  const paid = charges.reduce((sum, item) => sum + item.amount, 0);
+  if (paid > 0 && order.refunded >= paid) await stopPlan(context, deps, order, scope);
   const becameRefunded = order.status === 'refunded' && !wasRefunded;
   if (becameRefunded || order.refunded > refundedBefore) {
     await events.emit(context, orderRefunded, { orderId: order.id });

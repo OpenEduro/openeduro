@@ -266,6 +266,48 @@ describe('refunds (ADR 0037)', () => {
     expect(h.stripe.subscriptions.get(subscriptionId)?.status).toBe('canceled');
   });
 
+  it('stops the plan when Stripe confirms everything paid refunded, though stopping it failed after the refund', async () => {
+    const tenant = await h.sellingPlatform();
+    const items = [saleItem({ installments: 3 })];
+    const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+    const subscriptionId = paid.subscriptionId ?? '';
+    // Stripe refunds, then does not answer when the plan is stopped.
+    const cancel = h.stripe.cancelSubscription;
+    h.stripe.cancelSubscription = () => Promise.reject(new StripeUnreachable());
+    await expect(refund(tenant, orderId, {})).rejects.toMatchObject({
+      code: 'stripe-unreachable',
+    });
+    h.stripe.cancelSubscription = cancel;
+    expect(h.stripe.subscriptions.get(subscriptionId)?.status).toBe('active');
+
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+    expect(h.stripe.subscriptions.get(subscriptionId)?.status).toBe('canceled');
+    await h.deliver(tenant, 'customer.subscription.deleted', subscriptionId);
+    expect(await order(tenant, orderId)).toMatchObject({ status: 'refunded' });
+
+    // Stripe tells again: the plan is stopped already, nothing more is asked.
+    h.stripe.cancelSubscription = () => Promise.reject(new Error('asked again'));
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+    h.stripe.cancelSubscription = cancel;
+  });
+
+  it('stops the plan when everything paid is refunded in Stripe’s dashboard, not when a part is', async () => {
+    const tenant = await h.sellingPlatform();
+    const items = [saleItem({ installments: 3 })];
+    const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+    const subscriptionId = paid.subscriptionId ?? '';
+    const pi = paid.paymentIntentId ?? '';
+
+    h.stripe.refundCharge(pi, 1_000);
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(pi));
+    expect(h.stripe.subscriptions.get(subscriptionId)?.status).toBe('active');
+
+    h.stripe.refundCharge(pi);
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(pi));
+    expect(h.stripe.subscriptions.get(subscriptionId)?.status).toBe('canceled');
+    expect(await order(tenant, orderId)).toMatchObject({ status: 'partially-refunded' });
+  });
+
   it('refuses orders with nothing to refund, and other platforms’ orders', async () => {
     const tenant = await h.sellingPlatform();
     const pending = await h.checkout(tenant);

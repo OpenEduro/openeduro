@@ -146,8 +146,11 @@ function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
 const stripeReason = (reason: RefundReason): RefundRequest['reason'] =>
   reason === 'other' ? null : reason;
 
-/** Stops an unfinished installment plan: nothing more is charged once everything paid is refunded. */
-async function stopPlan(
+/**
+ * Stops an unfinished installment plan: nothing more is charged once everything paid is refunded. Asks Stripe first,
+ * so a plan already stopped is left alone and a job tried again asks nothing twice.
+ */
+export async function stopPlan(
   context: TenantContext,
   deps: PaymentDeps,
   order: OrderRow,

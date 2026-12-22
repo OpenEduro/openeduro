@@ -336,7 +336,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
     - `/admin/orders/<id>`: details, documents, history, "Pobierz fakturę" and the refund dialog;
     - the documents list in "Płatności i faktury" links each row to its order.
 - **Tests:**
-  - `modules/payments`: refunds (partial, several, Stripe's own, an unconfirmed one, tenant isolation of `payment_refund`), the list and its search, revenue, the method and ended checkouts.
+  - `modules/payments`: refunds (partial, several, Stripe's own, an unconfirmed one, the plan stopped by Stripe's confirmation, tenant isolation of `payment_refund`), the list and its search, revenue, the method and ended checkouts.
   - `packages/email`: the refund email.
   - `packages/app`: the refund email job and the order's history.
   - `modules/enrolments`, `modules/products`: the access lookups.
@@ -350,12 +350,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - refund idempotency keys now come from the order's state, so a refund over several payments that failed halfway is retried without refunding its first parts twice;
   - the refund email job tells one refund per run under a row lock, so a failed send never resends an earlier one;
   - the item-title search is a subquery, not a capped list of ids.
+  - a whole refund whose plan Stripe could not stop after the refunds left the plan running; the developer chose to stop it also from the `charge.refunded` job once everything paid is refunded (ADR 0037 implementation notes).
 - **Deviations:** see the ADR 0037 implementation notes (orders are for owners and admins only; where the history lives).
 - **Follow-ups:**
   - `Subscriptions`, `Students` and `StudentDetail` for the rest of the item.
   - The payment method on the order confirmation email (an ADR 0036 follow-up), now that orders store it.
   - Orders for members with a role that allows it, once roles exist.
-  - Open for the developer: a whole refund whose plan Stripe could not stop after the refunds (ADR 0030 D6 order) leaves the plan running; proposed: stop it from the `charge.refunded` job once everything paid is refunded.
   - Stripe's `refund.failed` (BLIK, Przelewy24): release the refund's reservation instead of leaving it waiting.
   - Match Stripe's refunds by their id instead of the oldest waiting panel refund.
   - A shorter Stripe client timeout: a refund holds the order's lock while it asks Stripe.
