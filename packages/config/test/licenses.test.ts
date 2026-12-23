@@ -48,4 +48,14 @@ describe('findDisallowedLicenses (CLAUDE.md invariant 5)', () => {
       { name: 'some-other-lgpl-lib', license: 'LGPL-3.0-or-later' },
     ]);
   });
+
+  it('accepts combine-errors without a declared license, but no other package named like it', () => {
+    const report = {
+      Unknown: [pkg('combine-errors', 'Unknown'), pkg('combine-errors-extra', 'Unknown')],
+    };
+
+    expect(findDisallowedLicenses(report)).toEqual([
+      { name: 'combine-errors-extra', license: 'Unknown' },
+    ]);
+  });
 });

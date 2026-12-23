@@ -360,3 +360,11 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - Match Stripe's refunds by their id instead of the oldest waiting panel refund.
   - A shorter Stripe client timeout: a refund holds the order's lock while it asks Stripe.
   - After merging: run `pnpm db:migrate` (the `payment_refund` table, the order's columns and the `refund-notice` job queue), and restart the worker.
+
+## 2026-12-23 — License check on Linux
+
+- **Item:** none of `docs/PLAN.md`: a fix for CI, which stopped at the license check on `main` and on pull requests.
+- **Change:** PR (this branch, `fix/license-combine-errors`).
+- **Built:** an approved exception for `combine-errors` in `packages/config/licenses.js`. The package (a dependency of `tus-js-client`, video uploads) is MIT by its `License.md`, but its `package.json` declares no license, and on Linux it is reported as `Unknown`. An exception can now name exactly one package (`name`), so another package without a license still fails.
+- **Tests:** a case in `packages/config/test/licenses.test.ts`, written first and seen failing. Manual: TC-0-06. No e2e: nothing a browser can observe.
+- **Deviations:** none.
