@@ -10,6 +10,7 @@ import {
   grantFreeProduct,
   grantProductAccess,
   productAccess,
+  productAccessOf,
   hasProductAccess,
   productAccessGranted,
   productFileForStudent,
@@ -285,5 +286,24 @@ describe('the student area (PLAN 3)', () => {
 
     await follow(tenant, { productId: ebook.productId, userId, paidAt: null }, { now: days(1) });
     expect(await file(ebook.productId, ebook.fileId, userId, days(1))).toBeNull();
+  });
+});
+
+describe('a buyer’s access for the order history (ADR 0037)', () => {
+  it('tells when a buyer’s products opened and until when', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const { productId: other } = await fileProduct(tenant);
+    const userId = randomUUID();
+    await follow(tenant, { productId, userId, paidAt: PAID });
+    await follow(tenant, { productId, userId, paidAt: null }, { now: days(3) });
+
+    expect(
+      await inTenant(tenant, (ctx) => productAccessOf(ctx, userId, [productId, other, 'x'])),
+    ).toEqual([{ productId, source: 'purchase', grantedAt: PAID, accessUntil: days(3) }]);
+    expect(await inTenant(tenant, (ctx) => productAccessOf(ctx, 'x', [productId]))).toEqual([]);
+    expect(
+      await inTenant(randomUUID(), (ctx) => productAccessOf(ctx, userId, [productId])),
+    ).toEqual([]);
   });
 });

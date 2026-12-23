@@ -33,6 +33,10 @@ interface Session {
   clientSecret: string;
   paymentIntent: string | null;
   subscription: string | null;
+  /** The payment's method type once paid (`card`, `blik`, …). */
+  method: string;
+  /** A checkout the student never paid: it ran out of time, or its delayed payment failed. */
+  ended: 'expired' | 'failed' | null;
 }
 
 interface Charge {
@@ -78,6 +82,8 @@ const charges = new Map<string, Charge>();
 const subscriptions = new Map<string, Subscription>();
 const invoices = new Map<string, Invoice>();
 const events = new Map<string, StoredEvent>();
+/** Refunds by their idempotency key: Stripe answers a repeated request with the first refund. */
+const refundsByKey = new Map<string, unknown>();
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -123,22 +129,33 @@ function accountJson(account: Account) {
   };
 }
 
-function sessionJson(session: Session) {
+/** A checkout session; its payment with the payment's method when asked for `expand[]=payment_intent.payment_method`. */
+function sessionJson(session: Session, expand: string[] = []) {
   const paid = session.paymentIntent !== null || session.subscription !== null;
+  const status =
+    paid || session.ended === 'failed' ? 'complete' : session.ended ? 'expired' : 'open';
+  const paymentIntent =
+    session.paymentIntent && expand.includes('payment_intent.payment_method')
+      ? {
+          id: session.paymentIntent,
+          object: 'payment_intent',
+          payment_method: { id: newId('pm'), object: 'payment_method', type: session.method },
+        }
+      : session.paymentIntent;
   return {
     id: session.id,
     object: 'checkout.session',
     ui_mode: 'elements',
     mode: session.mode,
     client_secret: session.clientSecret,
-    status: paid ? 'complete' : 'open',
+    status,
     payment_status: paid ? 'paid' : 'unpaid',
     amount_total: session.amountTotal,
     currency: session.currency,
     customer_email: session.customerEmail,
     metadata: session.metadata,
     return_url: session.returnUrl,
-    payment_intent: session.paymentIntent,
+    payment_intent: paymentIntent,
     subscription: session.subscription,
   };
 }
@@ -282,12 +299,14 @@ function createSession(params: URLSearchParams, scope: string | null): Session {
     clientSecret: `${id}_secret_${randomUUID().replaceAll('-', '')}`,
     paymentIntent: null,
     subscription: null,
+    method: 'card',
+    ended: null,
   };
 }
 
 /** The student paid (e2e only): the payment, or the plan with its first installment, and Stripe's event. */
 async function paySession(session: Session): Promise<void> {
-  if (session.paymentIntent || session.subscription) return;
+  if (session.paymentIntent || session.subscription || session.ended) return;
   const appOrigin = originOf(session.returnUrl);
   const paymentIntent = newId('pi');
   const charge: Charge = {
@@ -353,8 +372,29 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
   ) {
     const session = sessions.get(fourth ?? '');
     if (!session) throw new Refusal(404, 'No such checkout session.');
+    session.method = params.get('method') ?? session.method;
     await paySession(session);
     return ok({ returnUrl: session.returnUrl.replace('{CHECKOUT_SESSION_ID}', session.id) });
+  }
+  // e2e only: an unpaid checkout runs out of time, or its delayed payment (e.g. a transfer) fails, and Stripe says so.
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'checkout' &&
+    third === 'sessions' &&
+    (path[4] === 'expire' || path[4] === 'fail')
+  ) {
+    const session = sessions.get(fourth ?? '');
+    if (!session || session.paymentIntent || session.subscription) {
+      throw new Refusal(404, 'No such unpaid checkout session.');
+    }
+    session.ended = path[4] === 'expire' ? 'expired' : 'failed';
+    const type =
+      session.ended === 'expired'
+        ? 'checkout.session.expired'
+        : 'checkout.session.async_payment_failed';
+    await deliver(type, session.id, session.account, originOf(session.returnUrl));
+    return ok({ status: session.ended });
   }
   // e2e only: the creator refunds part of a paid checkout in Stripe's dashboard (`amount` in minor units; the rest of
   // the charge without one), and Stripe announces it (PLAN 3 invoicing: a correction follows each refund).
@@ -436,7 +476,10 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     return ok(sessionJson(session));
   }
   if (method === 'GET' && second === 'checkout' && path.length === 4) {
-    return ok(sessionJson(found(sessions, id, scope)));
+    const expand = [...url.searchParams]
+      .filter(([key]) => key.startsWith('expand['))
+      .map(([, value]) => value);
+    return ok(sessionJson(found(sessions, id, scope), expand));
   }
   if (second === 'subscriptions' && path.length === 3) {
     const subscription = found(subscriptions, id, scope);
@@ -463,18 +506,28 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
       (item) => item.paymentIntent === paymentIntent && item.account === scope,
     );
     if (!charge) throw new Refusal(404, `No such payment_intent: '${paymentIntent}'`);
-    if (charge.amountRefunded >= charge.amount) {
-      throw new Refusal(400, `Charge ${charge.id} has already been refunded.`);
+    const key = request.headers['idempotency-key'];
+    const repeated = typeof key === 'string' ? refundsByKey.get(key) : undefined;
+    if (repeated) return ok(repeated);
+    const left = charge.amount - charge.amountRefunded;
+    if (left <= 0) throw new Refusal(400, `Charge ${charge.id} has already been refunded.`);
+    // A partial refund names its amount; without one Stripe refunds what is left.
+    const amount = Number(params.get('amount') ?? left);
+    if (!Number.isInteger(amount) || amount <= 0) throw new Refusal(400, 'Invalid amount.');
+    if (amount > left) {
+      throw new Refusal(400, `Refund amount is greater than unrefunded amount on charge.`);
     }
-    charge.amountRefunded = charge.amount;
-    await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
-    return ok({
+    charge.amountRefunded += amount;
+    const refund = {
       id: newId('re'),
       object: 'refund',
-      amount: charge.amount,
+      amount,
       payment_intent: paymentIntent,
       status: 'succeeded',
-    });
+    };
+    if (typeof key === 'string') refundsByKey.set(key, refund);
+    await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
+    return ok(refund);
   }
   if (method === 'GET' && second === 'events' && path.length === 3) {
     return ok(eventJson(found(events, id, scope)));

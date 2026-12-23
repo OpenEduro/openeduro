@@ -36,6 +36,17 @@ export interface CheckoutView {
   paymentIntentId: string | null;
   subscriptionId: string | null;
   amountPaid: number;
+  /** How it was paid, as Stripe names the payment method's type (`card`, `blik`, `p24`, …); null until paid. */
+  paymentMethod: string | null;
+}
+
+/** Part of a payment given back; Stripe's own reason, or none. */
+export interface RefundRequest {
+  paymentIntentId: string;
+  amount: number;
+  reason: 'requested_by_customer' | 'duplicate' | 'fraudulent' | null;
+  /** The same refund asked again (a retried request) is made once. */
+  idempotencyKey: string;
 }
 
 export interface ChargeView {
@@ -78,7 +89,7 @@ export interface StripeGateway {
   retrieveCheckout(scope: StripeScope, id: string): Promise<CheckoutView>;
   /** Ends a subscription after `count` monthly payments (an installment plan). */
   limitInstallments(scope: StripeScope, subscriptionId: string, count: number): Promise<void>;
-  refund(scope: StripeScope, paymentIntentId: string): Promise<void>;
+  refund(scope: StripeScope, request: RefundRequest): Promise<void>;
   cancelSubscription(scope: StripeScope, subscriptionId: string): Promise<void>;
   retrieveEvent(scope: StripeScope, id: string): Promise<EventView>;
   retrieveCharge(scope: StripeScope, id: string): Promise<ChargeView>;

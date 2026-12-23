@@ -91,7 +91,7 @@ test('menu links navigate inside the shell; unbuilt sections show the 404 page t
     'page',
   );
   expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true);
-  expect((await page.request.get('/admin/orders')).status()).toBe(404);
+  expect((await page.request.get('/admin/subscriptions')).status()).toBe(404);
   await page.getByRole('link', { name: 'Wróć do pulpitu' }).click();
   await expect(page).toHaveURL(/\/admin$/);
 });

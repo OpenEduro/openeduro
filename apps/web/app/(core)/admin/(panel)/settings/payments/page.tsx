@@ -112,7 +112,7 @@ function queryOf(params: SearchParams): string {
 /**
  * Mockup `SettingsPayments` "Płatności i faktury" (PLAN 3, ADR 0030 and 0033): the platform's Stripe account, linked
  * through the installation's Connect platform or its own keys; then invoicing: the invoice data with the default VAT
- * rate, the VAT rates, the invoicing service that issues the documents, the documents (until the Orders screens), the
+ * rate, the VAT rates, the invoicing service that issues the documents, the documents (each linked to its order, ADR 0037), the
  * CSV of paid orders and, for an unregistered seller, the sales record. Changes are for owners and admins (their
  * actions check).
  */

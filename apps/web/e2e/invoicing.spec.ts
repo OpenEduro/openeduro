@@ -421,6 +421,23 @@ test('a company buys a course: the invoice is issued and e-mailed, a partial ref
   });
   await expectAccessible(page, 'documents list');
 
+  // The invoice's order opens its page (PLAN 3 orders, ADR 0037): both documents, and the refund made in Stripe.
+  await invoiceRow.getByRole('link', { name: `#${companyOrder.order}`, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `Zamówienie #${companyOrder.order}`,
+  );
+  const orderDocuments = region(page, 'Dokumenty').getByRole('table');
+  await expect(orderDocuments.getByRole('row').filter({ hasText: 'Faktura' })).toHaveCount(1);
+  await expect(orderDocuments.getByRole('row').filter({ hasText: 'Korekta' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Pobierz fakturę' })).toHaveAttribute(
+    'href',
+    new RegExp(`^${FAKTUROWNIA}/invoice/`),
+  );
+  await expect(region(page, 'Historia').getByRole('listitem')).toContainText([
+    /zwrot 100,00\szł w panelu Stripe/,
+  ]);
+  await page.goto(SETTINGS);
+
   // The CSV of this month's paid orders, with the company's data and its documents' numbers.
   const exportForm = region(page, 'Eksport CSV');
   await hydrated(exportForm.getByRole('button', { name: 'Pobierz CSV' }));

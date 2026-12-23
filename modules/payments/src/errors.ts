@@ -7,6 +7,8 @@ import { z } from 'zod';
  * - `invalid-keys`: keys of the wrong kind, or Stripe refused them;
  * - `no-platform`: the installation has no Connect platform (STRIPE_SECRET_KEY), so a platform uses its own keys;
  * - `not-refundable`: the order is not paid, or already refunded;
+ * - `invalid-refund`: a refund's amount, reason or description is not valid;
+ * - `refund-too-large`: more than is left to refund (refunds Stripe has not confirmed yet count);
  * - `stripe-unreachable`: Stripe did not answer.
  */
 export type PaymentErrorCode =
@@ -16,6 +18,8 @@ export type PaymentErrorCode =
   | 'invalid-keys'
   | 'no-platform'
   | 'not-refundable'
+  | 'invalid-refund'
+  | 'refund-too-large'
   | 'stripe-unreachable';
 
 /** An expected refusal; screens show their own translated text for `code`. */

@@ -8,6 +8,7 @@ import { PaymentAccount, PaymentCharge, PaymentEvent, PaymentOrder } from './ent
 import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
+import { recordRefunded, stopPlan } from './refunds';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
 
@@ -106,12 +107,39 @@ async function checkoutPaid(
   order.paidAt = new Date();
   order.paidInstallments = 1;
   order.subscriptionId = view.subscriptionId;
+  order.method = view.paymentMethod?.slice(0, 32) ?? null;
   if (view.paymentIntentId) {
     await recordCharge(context, order, view.paymentIntentId, view.amountPaid);
   }
   await context.em.flush();
   // The order's own job limits an installment plan (`limitOrderInstallments`), after this commits.
   await events.emit(context, orderPaid, { orderId: order.id });
+}
+
+/**
+ * A checkout ended unpaid (ADR 0037): abandoned (`expired`, Stripe expired its session) or its delayed payment failed
+ * (`failed`). Only a pending order moves, as Stripe says of the session now; nothing is announced, as nothing was paid
+ * or opened.
+ */
+async function checkoutEnded(
+  context: TenantContext,
+  deps: PaymentDeps,
+  scope: StripeScope,
+  checkoutId: string,
+  status: 'expired' | 'failed',
+): Promise<void> {
+  const view = await askStripe(() => deps.gateway.retrieveCheckout(scope, checkoutId));
+  if (view.paid) return;
+  if (status === 'expired' ? view.status !== 'expired' : view.status !== 'complete') return;
+  const order = await context.em.findOne(
+    PaymentOrder,
+    { checkoutSessionId: checkoutId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  if (order?.status !== 'pending') return;
+  order.status = status;
+  order.endedAt = new Date();
+  await context.em.flush();
 }
 
 const lockedOrder = (context: TenantContext, where: { subscriptionId: string }) =>
@@ -197,15 +225,17 @@ async function chargeRefunded(
   const charge = await askStripe(() => deps.gateway.retrieveCharge(scope, chargeId));
   if (!charge.paymentIntentId) return;
   const { em } = context;
-  const row = await em.findOne(PaymentCharge, { paymentIntentId: charge.paymentIntentId });
-  if (!row) return;
-  row.refunded = Math.min(row.amount, charge.amountRefunded);
-  await em.flush();
+  const found = await em.findOne(PaymentCharge, { paymentIntentId: charge.paymentIntentId });
+  if (!found) return;
+  // The order first: a refund asked in the panel is kept before Stripe hears of it (`refundOrder`).
   const order = await em.findOneOrFail(
     PaymentOrder,
-    { id: row.order.id },
+    { id: found.order.id },
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
+  const row = await em.findOneOrFail(PaymentCharge, { id: found.id }, { refresh: true });
+  // Stripe's refunded amount only grows: a late job with an older answer changes nothing.
+  row.refunded = Math.max(row.refunded, Math.min(row.amount, charge.amountRefunded));
   const charges = await em.find(PaymentCharge, { order: order.id });
   const refundedBefore = order.refunded;
   order.refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
@@ -213,6 +243,13 @@ async function chargeRefunded(
   if (await refundedWhole(context, order)) order.status = 'refunded';
   else if (order.refunded > 0 && order.status === 'paid') order.status = 'partially-refunded';
   await em.flush();
+  if (order.refunded > refundedBefore) {
+    await recordRefunded(context, order, order.refunded - refundedBefore);
+  }
+  // Everything paid is refunded (in the panel or Stripe's dashboard): the plan stops here too, in case stopping it
+  // after the panel's refund failed (ADR 0037); the order ends refunded with `customer.subscription.deleted`.
+  const paid = charges.reduce((sum, item) => sum + item.amount, 0);
+  if (paid > 0 && order.refunded >= paid) await stopPlan(context, deps, order, scope);
   const becameRefunded = order.status === 'refunded' && !wasRefunded;
   if (becameRefunded || order.refunded > refundedBefore) {
     await events.emit(context, orderRefunded, { orderId: order.id });
@@ -235,6 +272,7 @@ async function subscriptionEnded(
   if (!order || order.paidInstallments >= order.installments) return;
   if (order.status !== 'paid' && order.status !== 'partially-refunded') return;
   order.status = 'canceled';
+  order.endedAt = new Date();
   // Stopped by a whole refund (`refundOrder`), whose refunds Stripe confirmed first: the order is refunded.
   if (await refundedWhole(context, order)) order.status = 'refunded';
   await context.em.flush();
@@ -266,6 +304,12 @@ export async function handleStripeEvent(
       case 'checkout.session.completed':
       case 'checkout.session.async_payment_succeeded':
         await checkoutPaid(context, deps, events, scope, id);
+        break;
+      case 'checkout.session.expired':
+        await checkoutEnded(context, deps, scope, id, 'expired');
+        break;
+      case 'checkout.session.async_payment_failed':
+        await checkoutEnded(context, deps, scope, id, 'failed');
         break;
       case 'invoice.paid':
         await invoicePaid(context, deps, scope, id);

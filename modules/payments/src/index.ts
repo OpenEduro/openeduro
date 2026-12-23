@@ -15,6 +15,7 @@ export {
   PaymentEvent,
   PaymentOrder,
   PaymentOrderItem,
+  PaymentRefund,
 } from './entity';
 export { PaymentError, type PaymentErrorCode } from './errors';
 export { paymentsModule } from './module';
@@ -24,6 +25,7 @@ export {
   StripeUnreachable,
   type CheckoutRequest,
   type CheckoutView,
+  type RefundRequest,
   type StripeGateway,
   type StripeScope,
 } from './gateway';
@@ -42,7 +44,6 @@ export {
   paidOrders,
   purchasedItems,
   salesCounts,
-  refundOrder,
   startCheckout,
   type Buyer,
   type CheckoutInput,
@@ -52,6 +53,24 @@ export {
   type SaleItem,
   type StartedCheckout,
 } from './orders';
+export {
+  listOrders,
+  ORDERS_READ_MAX,
+  revenueSince,
+  type OrderList,
+  type OrderListQuery,
+  type Revenue,
+} from './order-list';
+export {
+  markRefundNotified,
+  orderPayments,
+  REFUND_SCHEMA,
+  refundOrder,
+  refundsToNotify,
+  type OrderPayments,
+  type RefundInput,
+  type RefundRecord,
+} from './refunds';
 export { signStripePayload, verifyStripeSignature } from './signature';
 export { createStripeGateway, stripeGatewayFromEnv } from './stripe-client';
 export {

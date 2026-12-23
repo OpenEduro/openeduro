@@ -251,3 +251,34 @@ export async function productAccess(
     accessUntil: access.accessUntil ?? null,
   };
 }
+
+/** A buyer's access to a product, as the order history tells it (ADR 0037). */
+export interface ProductAccessDates {
+  productId: string;
+  /** `purchase`, or how else it was given. */
+  source: string;
+  grantedAt: Date;
+  /** The end of access; null is access without an end. */
+  accessUntil: Date | null;
+}
+
+/** When the user's access to each of these products opened and until when; products they have none to are left out. */
+export async function productAccessOf(
+  { em }: TenantContext,
+  userId: string,
+  productIds: readonly string[],
+): Promise<ProductAccessDates[]> {
+  const ids = productIds.filter(isId);
+  if (!isId(userId) || ids.length === 0) return [];
+  const rows = await em.find(
+    ProductAccess,
+    { userId, product: { $in: ids } },
+    { orderBy: { grantedAt: 'asc', id: 'asc' } },
+  );
+  return rows.map((row) => ({
+    productId: row.product.id,
+    source: row.source,
+    grantedAt: row.grantedAt,
+    accessUntil: row.accessUntil ?? null,
+  }));
+}

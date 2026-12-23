@@ -71,7 +71,16 @@ export const PaymentOrder = defineEntity({
     subscriptionId: p.string().length(255).nullable().index(),
     /** The coupon the buyer used, as the coupons module wrote it (ADR 0034); null without one. */
     couponCode: p.string().length(20).nullable(),
+    /** How it was paid, as Stripe names the method (`card`, `blik`, `p24`, …); null before ADR 0037 or unpaid. */
+    method: p.string().length(32).nullable(),
+    /**
+     * A refund in part closed the buyer's access (ADR 0037): the order no longer pays for what it bought. A refund
+     * of everything closes it through the status.
+     */
+    accessClosed: p.boolean().default(false),
     paidAt: p.datetime().nullable(),
+    /** When it expired, failed or its installment plan was given up. */
+    endedAt: p.datetime().nullable(),
     createdAt: createdAt(),
     updatedAt: p
       .datetime()
@@ -132,5 +141,35 @@ export const PaymentEvent = defineEntity({
     type: p.string().length(100),
     processedAt: p.datetime().nullable(),
     createdAt: createdAt(),
+  },
+});
+
+/**
+ * A refund of an order (ADR 0037): asked in the panel, or found in Stripe's dashboard when Stripe reports it. A panel
+ * refund holds its amount from the moment it is asked, so two refunds never take the same money; `confirmed` is the
+ * part of it Stripe has reported (`charge.refunded`).
+ */
+export const PaymentRefund = defineEntity({
+  name: 'PaymentRefund',
+  tableName: 'payment_refund',
+  ...tenantScoped,
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    order: () => p.manyToOne(PaymentOrder).deleteRule('cascade').index(),
+    amount: p.integer(),
+    confirmed: p.integer(),
+    /** A `RefundReason`; null for a refund made in Stripe's dashboard. */
+    reason: p.string().length(32).nullable(),
+    note: p.string().length(300).nullable(),
+    closeAccess: p.boolean(),
+    /** `panel` or `stripe`. */
+    source: p.string().length(8),
+    /** Who asked for it in the panel (Better Auth's user id). */
+    requestedBy: p.string().length(64).nullable(),
+    createdAt: createdAt(),
+    confirmedAt: p.datetime().nullable(),
+    /** When the buyer was told (the refund email). */
+    notifiedAt: p.datetime().nullable(),
   },
 });

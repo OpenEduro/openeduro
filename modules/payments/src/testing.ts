@@ -6,6 +6,7 @@ import {
   type CheckoutView,
   type EventView,
   type InvoiceView,
+  type RefundRequest,
   type StripeGateway,
   type StripeScope,
   type SubscriptionView,
@@ -26,11 +27,18 @@ export interface FakeStripe extends StripeGateway {
   subscriptions: Map<string, SubscriptionView & { limit: number | null }>;
   invoices: Map<string, InvoiceView>;
   events: Map<string, EventView>;
+  /** The payments refunded through the module, in order. */
   refunds: string[];
+  /** Every refund the module asked for, in order. */
+  refundRequests: RefundRequest[];
   /** An account as Stripe would describe it, ready to take payments unless changed. */
   setAccount(id: string, fields?: Partial<StripeAccountView>): StripeAccountView;
-  /** The student paid the checkout: its payment (or first installment) and charge. */
-  pay(checkoutId: string): CheckoutView;
+  /** The student paid the checkout (by card unless `method` says otherwise): its payment (or first installment). */
+  pay(checkoutId: string, method?: string): CheckoutView;
+  /** The checkout was abandoned: Stripe expired its session. */
+  expire(checkoutId: string): CheckoutView;
+  /** The checkout's delayed payment (e.g. a bank transfer) failed. */
+  fail(checkoutId: string): CheckoutView;
   /** Stripe charged the next installment. */
   payInvoice(subscriptionId: string, amount: number): InvoiceView;
   /**
@@ -67,6 +75,7 @@ export function fakeStripe(): FakeStripe {
   const invoices: FakeStripe['invoices'] = new Map();
   const events: FakeStripe['events'] = new Map();
   const refunds: string[] = [];
+  const refundRequests: RefundRequest[] = [];
 
   const accountOf = (scope: StripeScope): StripeAccountView => {
     const id = scope.mode === 'connect' ? scope.account : keys.get(scope.secretKey);
@@ -114,10 +123,23 @@ export function fakeStripe(): FakeStripe {
     invoices,
     events,
     refunds,
+    refundRequests,
     setAccount,
     refundCharge,
     endSubscription,
-    pay(checkoutId) {
+    expire(checkoutId) {
+      const checkout = found(checkouts, checkoutId);
+      const view: CheckoutView = { ...checkout.view, clientSecret: null, status: 'expired' };
+      checkouts.set(checkoutId, { ...checkout, view });
+      return view;
+    },
+    fail(checkoutId) {
+      const checkout = found(checkouts, checkoutId);
+      const view: CheckoutView = { ...checkout.view, clientSecret: null, status: 'complete' };
+      checkouts.set(checkoutId, { ...checkout, view });
+      return view;
+    },
+    pay(checkoutId, method = 'card') {
       const checkout = found(checkouts, checkoutId);
       const { installments, amount } = checkout.request;
       const paid = installments ? installments.first : amount;
@@ -143,6 +165,7 @@ export function fakeStripe(): FakeStripe {
         paymentIntentId,
         subscriptionId,
         amountPaid: paid,
+        paymentMethod: method,
       };
       checkouts.set(checkoutId, { ...checkout, view });
       return view;
@@ -191,6 +214,7 @@ export function fakeStripe(): FakeStripe {
         paymentIntentId: null,
         subscriptionId: null,
         amountPaid: 0,
+        paymentMethod: null,
       };
       checkouts.set(id, { scope, request, view });
       return view;
@@ -202,9 +226,22 @@ export function fakeStripe(): FakeStripe {
       const subscription = found(subscriptions, subscriptionId);
       subscriptions.set(subscriptionId, { ...subscription, limit: count });
     },
-    async refund(_scope, paymentIntentId) {
-      refundCharge(paymentIntentId);
+    async refund(_scope, request) {
+      const { paymentIntentId, amount, idempotencyKey } = request;
+      // Stripe answers a repeated key with the first refund, and refunds nothing more.
+      if (refundRequests.some((each) => each.idempotencyKey === idempotencyKey)) {
+        refundRequests.push(request);
+        return;
+      }
+      const refunded = [...charges.values()].find(
+        (item) => item.paymentIntentId === paymentIntentId,
+      );
+      if (!refunded || refunded.amountRefunded + amount > refunded.amount) {
+        throw new StripeRefused('Refund exceeds the charge');
+      }
+      refundCharge(paymentIntentId, refunded.amountRefunded + amount);
       refunds.push(paymentIntentId);
+      refundRequests.push(request);
     },
     async cancelSubscription(_scope, subscriptionId) {
       endSubscription(subscriptionId);

@@ -61,5 +61,15 @@
     "seller": "Sprzedawca: {name}.",
     "sellerTaxId": "Sprzedawca: {name}, NIP {taxId}.",
     "button": "Przejdź do swoich kursów"
+  },
+  "refund": {
+    "subject": "Zwrot do zamówienia #{number}",
+    "preheader": "{amount} wraca do Ciebie.",
+    "body": "zleciliśmy zwrot {amount} za zamówienie #{number}.",
+    "timing": "Pieniądze wrócą tą samą metodą płatności (karta, BLIK lub przelew) — zwykle w ciągu kilku dni roboczych, zależnie od banku.",
+    "accessClosed": "Dostęp do materiałów z zamówienia został zamknięty.",
+    "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian.",
+    "invoice": "Korektę faktury wyśle {service} osobnym e-mailem.",
+    "bill": "Korektę rachunku wyśle {service} osobnym e-mailem."
   }
 }

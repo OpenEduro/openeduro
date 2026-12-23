@@ -1,0 +1,100 @@
+import { raw } from '@mikro-orm/core';
+import type { TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
+import { PaymentCharge, PaymentOrder, PaymentOrderItem } from './entity';
+import { withItems, type OrderDetail } from './orders';
+import { ORDERS_PAGE_SIZE, ORDER_TABS, ORDER_TAB_NAMES, type Currency } from './rules';
+
+/** At most this many orders in one read: a page, or the list's CSV. */
+export const ORDERS_READ_MAX = 10_000;
+
+const LIST_SCHEMA = z.object({
+  tab: z.enum(ORDER_TAB_NAMES).default('all'),
+  /** An order number (with or without `#`), or part of the buyer's name or email, or of an item's title. */
+  query: z.string().max(200).default(''),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(ORDERS_READ_MAX).default(ORDERS_PAGE_SIZE),
+});
+export type OrderListQuery = z.input<typeof LIST_SCHEMA>;
+
+export interface OrderList {
+  orders: OrderDetail[];
+  /** How many orders the tab and the search find, on all pages. */
+  total: number;
+}
+
+const NUMBER = /^#?(\d{1,9})$/;
+
+/** `text` as plain text for ILIKE: `%`, `_` and `\` lose their meaning. */
+const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** Which orders a search finds; null when it can find none. */
+async function searchFilter({ em }: TenantContext, query: string) {
+  const text = query.trim();
+  if (!text) return {};
+  // PostgreSQL refuses a NUL in a text parameter, and no order holds one.
+  if (text.includes('\u0000')) return null;
+  const pattern = containsPattern(text);
+  // A subquery: every order with a matching item, however many.
+  const withTitle = em
+    .createQueryBuilder(PaymentOrderItem, 'item')
+    .select('item.order')
+    .where({ title: { $ilike: pattern } });
+  const number = NUMBER.exec(text)?.[1];
+  return {
+    $or: [
+      { buyerName: { $ilike: pattern } },
+      { buyerEmail: { $ilike: pattern } },
+      { id: { $in: withTitle.getNativeQuery() } },
+      ...(number ? [{ number: Number(number) }] : []),
+    ],
+  };
+}
+
+/**
+ * The orders list (mockup Orders, ADR 0037): one tab's orders the search finds, the newest first, a page at a time,
+ * with their items.
+ */
+export async function listOrders(
+  context: TenantContext,
+  query: OrderListQuery = {},
+): Promise<OrderList> {
+  const { tab, query: text, page, pageSize } = LIST_SCHEMA.parse(query);
+  const search = await searchFilter(context, text);
+  if (!search) return { orders: [], total: 0 };
+  const [orders, total] = await context.em.findAndCount(
+    PaymentOrder,
+    { status: { $in: [...ORDER_TABS[tab]] }, ...search },
+    {
+      orderBy: { createdAt: 'desc', number: 'desc' },
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    },
+  );
+  return { orders: await withItems(context, orders), total };
+}
+
+/** Money taken in one currency. */
+export interface Revenue {
+  currency: Currency;
+  amount: number;
+}
+
+/**
+ * What the platform was paid since `since`, less what was refunded of it, per currency (the header of mockup
+ * Orders): Stripe's payments, so each installment counts when it is paid.
+ */
+export async function revenueSince({ em }: TenantContext, since: Date): Promise<Revenue[]> {
+  const rows = await em
+    .createQueryBuilder(PaymentCharge, 'charge')
+    .join('charge.order', 'o')
+    .select(['o.currency', raw('sum(charge.amount - charge.refunded)::bigint as amount')])
+    .where({ createdAt: { $gte: since } })
+    .groupBy('o.currency')
+    .orderBy({ 'o.currency': 'asc' })
+    .execute<{ currency: string; amount: string | number }[]>();
+  return rows.map((row) => ({
+    currency: row.currency === 'EUR' ? 'EUR' : 'PLN',
+    amount: Number(row.amount),
+  }));
+}

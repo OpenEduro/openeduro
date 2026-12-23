@@ -1,10 +1,12 @@
 import { getCourse } from '@openeduro/courses';
 import type { EventBus, TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
 import { lockCourse } from './enrolments';
 import { Enrolment } from './entity';
 import { studentEnrolled } from './events';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const isId = (value: string): boolean => z.uuid().safeParse(value).success;
 
 /** A course a buyer bought, as payments sees it now (ADR 0030). */
 export interface PurchasedAccess {
@@ -72,4 +74,35 @@ export async function followPurchase(
   });
   await em.flush();
   await events.emit(context, studentEnrolled, { enrolmentId: created.id, welcome: true });
+}
+
+/** A buyer's access to a course, as the order history tells it (ADR 0037). */
+export interface CourseAccess {
+  courseId: string;
+  /** `purchase` or `manual` (added by the creator). */
+  source: string;
+  enrolledAt: Date;
+  /** The end of access; null is access without an end. */
+  accessUntil: Date | null;
+}
+
+/** When the user's access to each of these courses opened and until when; courses they have none to are left out. */
+export async function courseAccessOf(
+  { em }: TenantContext,
+  userId: string,
+  courseIds: readonly string[],
+): Promise<CourseAccess[]> {
+  const ids = courseIds.filter(isId);
+  if (!isId(userId) || ids.length === 0) return [];
+  const rows = await em.find(
+    Enrolment,
+    { userId, courseId: { $in: ids } },
+    { orderBy: { enrolledAt: 'asc', id: 'asc' } },
+  );
+  return rows.map((row) => ({
+    courseId: row.courseId,
+    source: row.source,
+    enrolledAt: row.enrolledAt,
+    accessUntil: row.accessUntil ?? null,
+  }));
 }

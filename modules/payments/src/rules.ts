@@ -37,8 +37,43 @@ export const ORDER_STATUSES = [
   'refunded',
   'failed',
   'canceled',
+  'expired',
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * The tabs of the orders list (mockup Orders, ADR 0037) and the statuses each shows: `all` leaves abandoned checkouts
+ * (`expired`) out, as nothing was paid; `failed` holds installment plans given up (`canceled`) too.
+ */
+export const ORDER_TABS = {
+  all: ['pending', 'paid', 'partially-refunded', 'refunded', 'failed', 'canceled'],
+  paid: ['paid'],
+  pending: ['pending'],
+  failed: ['failed', 'canceled'],
+  refunded: ['refunded', 'partially-refunded'],
+} as const satisfies Record<string, readonly OrderStatus[]>;
+export type OrderTab = keyof typeof ORDER_TABS;
+export const ORDER_TAB_NAMES = Object.keys(ORDER_TABS) as OrderTab[];
+
+/** A page of the orders list. */
+export const ORDERS_PAGE_SIZE = 20;
+
+/**
+ * Why an order is refunded (the dialog of mockup OrderDetail): Stripe's own reasons, or `other`, which Stripe gets no
+ * reason for and which needs a description.
+ */
+export const REFUND_REASONS = [
+  'requested_by_customer',
+  'duplicate',
+  'fraudulent',
+  'other',
+] as const;
+export type RefundReason = (typeof REFUND_REASONS)[number];
+export const REFUND_NOTE_MIN = 5;
+export const REFUND_NOTE_MAX = 300;
+
+/** Who a refund came from: the panel, or Stripe's dashboard (known when Stripe reports it). */
+export type RefundSource = 'panel' | 'stripe';
 
 /** What the module reads of a Stripe account (the fields of Stripe's Account object it needs). */
 export interface StripeAccountView {
