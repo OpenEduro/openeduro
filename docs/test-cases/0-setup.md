@@ -96,6 +96,7 @@ Manual checks for the Phase 0 items in `docs/PLAN.md`. Mockup: none (tooling onl
 
 - Step 1 prints "All N production dependency licenses are allowed."
 - Step 3 exits with an error that names the package and its license and points to `packages/config/licenses.js`.
+- On Linux (CI), step 1 passes too: `combine-errors`, which declares no license there, is an approved exception.
 
 ## TC-0-07 — License files are in place
 

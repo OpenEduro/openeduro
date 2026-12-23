@@ -37,11 +37,19 @@ export const LICENSE_EXCEPTIONS = [
     reason:
       'Prebuilt libvips used unmodified by sharp for Next.js image optimization; dynamically linked.',
   },
+  {
+    // Approved by the maintainer on 2026-12-23: MIT according to the package's License.md (tus-js-client's dependency).
+    name: 'combine-errors',
+    license: 'Unknown',
+    reason:
+      'package.json declares no license and pnpm does not find License.md on case-sensitive file systems (Linux CI).',
+  },
 ];
 
 /**
  * @typedef {{ name: string, license: string }} LicensedPackage
- * @typedef {{ namePrefix: string, license: string }} LicenseException
+ * An exception names one package (`name`) or a family of packages (`namePrefix`).
+ * @typedef {{ license: string } & ({ name: string } | { namePrefix: string })} LicenseException
  */
 
 /**
@@ -62,7 +70,11 @@ function isAllowedExpression(expression, allowed) {
  */
 function isException(pkg, exceptions) {
   return exceptions.some(
-    (exception) => pkg.name.startsWith(exception.namePrefix) && pkg.license === exception.license,
+    (exception) =>
+      pkg.license === exception.license &&
+      ('name' in exception
+        ? pkg.name === exception.name
+        : pkg.name.startsWith(exception.namePrefix)),
   );
 }
 
