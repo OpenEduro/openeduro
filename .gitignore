@@ -22,3 +22,8 @@ test-results/
 
 # Next.js generated types
 next-env.d.ts
+
+# Local agent workflow: not part of the project
+/.claude/agents/cs-*.md
+/.claude/skills/cs-*/
+/.ai/
