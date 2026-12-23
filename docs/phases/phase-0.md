@@ -64,7 +64,7 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
 ## 2026-12-23 — ECC removed
 
 - **Item:** ECC (development tool only). Developer's decision: the project no longer uses ECC.
-- **Change:** PR (this branch, `chore/drop-ecc`).
+- **Change:** PR #49.
 - **Built:** `.claude/rules/ecc/` deleted. The working method in `CLAUDE.md` and `docs/PLAN.md` keeps its rules (approved plan, failing test first, e2e tests, manual cases, log, review) without ECC's commands and agents; `/security-review` takes the place of `/security-scan`. `.gitignore` covers local agent files.
 - **Tests:** none (docs and tooling only, nothing a browser can observe). TC-0-01 is withdrawn.
 - **Deviations:** none.
