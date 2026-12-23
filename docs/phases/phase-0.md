@@ -60,3 +60,12 @@ What was actually built in Phase 0 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** no e2e (docs only). Manual: TC-0-08.
 - **Deviations:** ADR 0004 is "Open core: public AGPL core + private commercial repository" instead of an `ee/` directory in this repository. ADRs carry the architectural reasoning only; business reasoning stays private.
 - **Follow-ups:** none.
+
+## 2026-12-23 — ECC removed
+
+- **Item:** ECC (development tool only). Developer's decision: the project no longer uses ECC.
+- **Change:** PR #49.
+- **Built:** `.claude/rules/ecc/` deleted. The working method in `CLAUDE.md` and `docs/PLAN.md` keeps its rules (approved plan, failing test first, e2e tests, manual cases, log, review) without ECC's commands and agents; `/security-review` takes the place of `/security-scan`. `.gitignore` covers local agent files.
+- **Tests:** none (docs and tooling only, nothing a browser can observe). TC-0-01 is withdrawn.
+- **Deviations:** none.
+- **Follow-ups:** none. Earlier log entries still name ECC's agents, as a record of what was run then.

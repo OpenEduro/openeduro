@@ -26,11 +26,7 @@ Work top to bottom. Mark items `[x]` when merged. When scope changes, update thi
 ## Phase 0 — Setup (week 1)
 
 - [x] **Repository bootstrap.** Open-source repo with `CLAUDE.md`, `docs/` and guards that keep private material out (`.gitignore` for `docs/decisions.md` and `ee/`).
-- [x] **ECC (development tool only).** Install it with one method only. Do not stack a manual install on top of the plugin.
-  - [x] Inside Claude Code run `/plugin marketplace add https://github.com/affaan-m/ECC`, then `/plugin install ecc@ecc`. The alternative is the guided setup: `npx ecc-universal@2.2.3 setup`.
-  - [x] Plugins cannot ship rules, so copy them by hand into the project: `.claude/rules/ecc/common/` and `.claude/rules/ecc/typescript/`. Copy the whole directories from a clone of the ECC repo.
-  - Plugin hooks load automatically and stay on. Never copy plugin hooks into `settings.json`, because they would run twice.
-  - Prerequisites: Node.js 18+, Git, Claude Code 2.1+.
+- [x] **ECC (development tool only).** Installed in Phase 0; removed on 2026-12-23 (developer's decision, `docs/phases/phase-0.md`).
 - [x] **Monorepo.** pnpm + Turborepo, with the layout from `CLAUDE.md`. Workspaces: `apps/web`, `apps/worker`, `modules/*`, `packages/*`.
 - [x] **Licensing files.**
   - [x] `LICENSE` (AGPL-3.0) at the root.
@@ -219,7 +215,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [ ] **Student and public screens.** `Storefront`, `Checkout`, `ThankYou`, `StudentPurchases`, `StudentAccount`, `NotFound`.
 - [ ] **Creator's legal links.** The creator sets the terms and privacy policy URLs in the panel's settings; `Checkout`, `LeadMagnet` and the student sign-up show them where students accept them (ADR 0013).
 - [ ] **Marketing consent.** An optional, unticked "news and offers" checkbox on `Checkout`, `LeadMagnet` and `StudentAccount`. Each consent is stored with its time and the consent text (GDPR proof) and can be withdrawn; the mailing integration (Phase 4b) sends only to students who consented.
-- [ ] **Done when:** e2e in Stripe test mode covers buying a course with a coupon and an added offer, getting access, and a refund that removes access. Then run `/security-scan` and **open the private beta**.
+- [ ] **Done when:** e2e in Stripe test mode covers buying a course with a coupon and an added offer, getting access, and a refund that removes access. Then run `/security-review` and **open the private beta**.
 
 ## Phase 4 — Builder and Theme SDK (weeks 23–38)
 
@@ -282,7 +278,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [ ] **Data export.** Full ZIP (JSON + CSV + files). Import to another self-hosted instance.
 - [ ] **Self-host package.** Docker images, `docker compose` file, docs, an upgrade path, and no Cloud-only services required. Ship third-party licence notices, including the LGPL-3.0 notice for libvips (used by sharp).
 - [ ] **Video extras** (from 2.2, ADR 0025): the Cloudflare Stream adapter (the creator's own account), captions, moving existing videos when the provider changes, and a clean-up of uploads that were never finished.
-- [ ] **Release checks.** Full `/security-scan`, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
+- [ ] **Release checks.** Full security review, accessibility review (WCAG 2.2 AA), load test of video and checkout paths.
 
 ---
 
@@ -298,9 +294,9 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 ## How to use this plan with Claude Code
 
-1. **Pick the next unchecked item.** Use the item text and the mockup names as the prompt, e.g. `/ecc:plan "1.2 Auth: Login, Register, ForgotPassword, NewPassword per docs/mockups"`.
+1. **Pick the next unchecked item.** Ask for a plan with the item text and the mockup names, e.g. "1.2 Auth: Login, Register, ForgotPassword, NewPassword per docs/mockups".
 2. **Get the plan approved** by the developer. No implementation before explicit approval.
-3. **Implement it** with the `tdd-workflow` skill. Follow the validation rules defined in each mockup's script (the `CFG.fields` object inside the `.dc.html` file).
+3. **Implement it** test-first. Follow the validation rules defined in each mockup's script (the `CFG.fields` object inside the `.dc.html` file).
 4. **Add Playwright e2e tests and manual test cases** (`docs/test-cases/<item>.md`) for the change, in the same PR.
-5. **Before merging,** run `/code-review`, plus `/security-scan` where `CLAUDE.md` requires it. Then run `/test-coverage` and `/update-docs`.
+5. **Before merging,** run `/code-review`, plus `/security-review` where `CLAUDE.md` requires it, and check that the docs match the change.
 6. **Tick the item** in this file and add an entry to `docs/phases/phase-<N>.md`, both within the same PR.
