@@ -379,7 +379,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - one course or product for a whole import, its welcome email off by default, and an existing student gets the tags and the access;
   - bookings, the marketing consent and deleting a student stay outside.
   - One PR; the PLAN item stays open for `Subscriptions`.
-- **Change:** PR (this branch, `feat/3-students`).
+- **Change:** PR #50 (`feat/3-students`).
 - **Built:**
   - **`@openeduro/students`** (new module): tags and the private note, the import with its rows and refusals (`student_profile`, `student_import`, `student_import_row`, RLS), and the CSV parser shared by the browser and the server.
   - **`@openeduro/auth`:** `studentPage` and `studentOf`; `ensureStudent` takes a name for a new account.
