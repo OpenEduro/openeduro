@@ -23,6 +23,7 @@ import {
   type Registry,
 } from '@openeduro/platform';
 import { productsModule } from '@openeduro/products';
+import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { couponUsesModule } from './coupon-uses';
 import { invoiceIssuingModule } from './invoices';
@@ -30,6 +31,7 @@ import { orderConfirmationModule } from './order-confirmation';
 import { platformDeletionModule } from './platform-deletion';
 import { refundNoticeModule } from './refund-notice';
 import { purchaseAccessModule } from './purchases';
+import { studentImportModule } from './student-import';
 import { productWelcomeModule, studentWelcomeModule } from './students';
 
 // Created on first use by the worker's jobs: building them here would need the auth and storage environment in every
@@ -72,6 +74,7 @@ export const installedModules: ModuleDefinition[] = [
   coursesModule,
   enrolmentsModule,
   commentsModule,
+  studentsModule,
   studentWelcomeModule({ auth: authInstance }),
   pagesModule,
   productsModule,
@@ -79,6 +82,7 @@ export const installedModules: ModuleDefinition[] = [
   couponsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
   purchaseAccessModule({ events: eventBus }),
+  studentImportModule({ auth: authInstance, events: eventBus }),
   couponUsesModule(),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),
   invoiceIssuingModule({ events: eventBus }),

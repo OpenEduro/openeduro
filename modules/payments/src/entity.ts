@@ -64,7 +64,7 @@ export const PaymentOrder = defineEntity({
     installments: p.integer(),
     paidInstallments: p.integer(),
     /** The buyer's account (a student of the platform), and how they wrote their name and email at checkout. */
-    buyerUserId: p.string().length(64),
+    buyerUserId: p.string().length(64).index(),
     buyerEmail: p.string().length(254),
     buyerName: p.string().length(120),
     checkoutSessionId: p.string().length(255).nullable().index(),

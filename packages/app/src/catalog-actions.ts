@@ -13,7 +13,7 @@ import {
   unpublishCourse,
 } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import { EnrolmentError, courseStudents, enrolStudent, lockCourse } from '@openeduro/enrolments';
+import { courseStudents, lockCourse } from '@openeduro/enrolments';
 import { hasOrdersFor, itemPayments, type ItemPayment } from '@openeduro/payments';
 import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
 import {
@@ -24,13 +24,13 @@ import {
   duplicateProduct,
   freeProductSlug,
   getProduct,
-  grantProductAccess,
   lockBundles,
   productBuyers,
   restoreProduct,
   setProductStatus,
   type AccessSource,
 } from '@openeduro/products';
+import { openProductByHand } from './student-access';
 
 // The products panel's row and bulk actions (ADR 0035): each one composed over the modules' public functions, so the
 // panel's server actions only check who asks and call these.
@@ -196,29 +196,14 @@ export async function grantProductByHand(
   if (!found) throw new ProductError('not-found');
   // Whether the account existed is not passed on (ADR 0028).
   const { userId } = await auth.ensureStudent(tenantId, input.email);
-  await withTenant(orm, tenantId, async (em) => {
-    const context = { em, tenantId };
-    const product = await getProduct(context, input.productId);
-    if (!product) throw new ProductError('not-found');
-    await grantProductAccess(
-      context,
+  await withTenant(orm, tenantId, (em) =>
+    openProductByHand(
+      { em, tenantId },
       events,
-      { productId: product.id, userId, notify: input.notify },
+      { productId: input.productId, userId, notify: input.notify },
       now,
-    );
-    for (const item of product.items) {
-      if (item.kind !== 'course') continue;
-      await enrolStudent(context, events, {
-        courseId: item.refId,
-        userId,
-        accessUntil: null,
-        welcome: false,
-        now,
-      }).catch((error: unknown) => {
-        if (!(error instanceof EnrolmentError && error.code === 'already-enrolled')) throw error;
-      });
-    }
-  });
+    ),
+  );
   return { userId };
 }
 

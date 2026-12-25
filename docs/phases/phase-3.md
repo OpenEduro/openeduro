@@ -368,3 +368,50 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Built:** an approved exception for `combine-errors` in `packages/config/licenses.js`. The package (a dependency of `tus-js-client`, video uploads) is MIT by its `License.md`, but its `package.json` declares no license, and on Linux it is reported as `Unknown`. An exception can now name exactly one package (`name`), so another package without a license still fails.
 - **Tests:** a case in `packages/config/test/licenses.test.ts`, written first and seen failing. Manual: TC-0-06. No e2e: nothing a browser can observe.
 - **Deviations:** none.
+
+## 2026-12-25 — 3 Creator screens: students, student detail and the CSV import
+
+- **Item:** Phase 3, "Creator screens", the `Students` and `StudentDetail` screens, students in the panel search and the CSV student import moved from 2.3 (ADR 0038). Developer's decisions:
+  - owners and admins only;
+  - "active" means signed in or learned this month; "Zaległości" comes with `Subscriptions`;
+  - "Wyślij e-mail" is a `mailto:` link;
+  - paid access is closed only by a refund;
+  - one course or product for a whole import, its welcome email off by default, and an existing student gets the tags and the access;
+  - bookings, the marketing consent and deleting a student stay outside.
+  - One PR; the PLAN item stays open for `Subscriptions`.
+- **Change:** PR #50 (`feat/3-students`).
+- **Built:**
+  - **`@openeduro/students`** (new module): tags and the private note, the import with its rows and refusals (`student_profile`, `student_import`, `student_import_row`, RLS), and the CSV parser shared by the browser and the server.
+  - **`@openeduro/auth`:** `studentPage` and `studentOf`; `ensureStudent` takes a name for a new account.
+  - **`@openeduro/enrolments`:** `last_seen_at` on `student_activity`, ending a course access, and reopening an ended one with its progress.
+  - **`@openeduro/payments`, `@openeduro/products`:** a buyer's orders and money spent; a student's product accesses.
+  - **`@openeduro/app`:** the list, the search and the detail; granting and ending access, with the check for an order that pays; the `student-import` job, 50 rows at a time, then 50 emails a minute.
+  - **Web:**
+    - `/admin/students`: tabs, search, pages, the CSV and "Dodaj kursanta";
+    - `/admin/students/<id>`: data, accesses, orders, tags and note;
+    - `/admin/students/import`: preview, progress, report and the refused rows as CSV;
+    - "Kursanci" in the panel search; every student in the data export; links from a course's students and from an order's buyer.
+  - **Fixed on the way:** the product's buyers screen offered to take away access given by hand that the person had bought since.
+- **Tests:**
+  - `modules/students`: the parser and tags, profiles, imports, tenant isolation.
+  - `modules/enrolments`, `modules/payments`, `modules/products`, `packages/auth`: the new reads, ending and reopening access.
+  - `packages/app`: `student-panel.test.ts`, the list, the detail, access and the import.
+  - `apps/web/lib`: `people.test.ts`; `product-buyers.test.ts` for access paid since.
+  - E2E: `people.spec.ts` (list, dialog, detail, import, search, export, phone width, a student kept out); `orders.spec.ts` checks the buyer's page.
+  - Manual: `docs/test-cases/3-students.md` TC-3-STU-01 … 10, and its row in `regression.md`.
+- **Review:** the `typescript-reviewer` and `security-reviewer` agents found one HIGH issue and no CRITICAL ones. Fixed:
+  - access given by hand, taken away and then bought stayed open after a refund (courses and products);
+  - formulas after a semicolon in every CSV export, for spreadsheets that split on semicolons;
+  - a file with a quote that never closes lost its rows without a word;
+  - an import that stopped for good never emailed those it had added; a cap on an import's emails;
+  - "Odbierz" stayed disabled after a partial refund had closed the bought access; an order whose access days ran out blocked it;
+  - the focus after the dialogs.
+- **Lint:** `pnpm lint` runs in two parts (`apps`, then the rest): one run needed more than its 8 GB of heap.
+- **Deviations:** see the ADR 0038 implementation notes.
+- **Follow-ups:**
+  - `Subscriptions` for the rest of the item, with the "Zaległości" tab.
+  - An e2e case for a member who is neither owner nor admin, once the panel can invite members; TC-3-STU-09 covers it by hand.
+  - Refused import rows and those of a stopped import stay until someone closes the report; purge them after a set time.
+  - "Dodaj kursanta" with the email of someone on the team says that they are already on the list.
+  - A hosted edition: what an import may show about accounts that exist already (ADR 0038, "Accepted for now").
+  - After merging: run `pnpm install`, `pnpm db:migrate` (three tables, a column, an index and the `student-import` job queue), and restart the worker.

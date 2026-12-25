@@ -35,6 +35,7 @@
     "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/products": "workspace:*",
+    "@openeduro/students": "workspace:*",
     "@openeduro/ui": "workspace:*",
     "@openeduro/video": "workspace:*",
     "@puckeditor/core": "0.24.2",

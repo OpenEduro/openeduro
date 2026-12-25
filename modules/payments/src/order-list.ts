@@ -12,6 +12,8 @@ const LIST_SCHEMA = z.object({
   tab: z.enum(ORDER_TAB_NAMES).default('all'),
   /** An order number (with or without `#`), or part of the buyer's name or email, or of an item's title. */
   query: z.string().max(200).default(''),
+  /** Only this buyer's orders (mockup StudentDetail, ADR 0038). */
+  buyerUserId: z.string().max(64).optional(),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(ORDERS_READ_MAX).default(ORDERS_PAGE_SIZE),
 });
@@ -59,12 +61,16 @@ export async function listOrders(
   context: TenantContext,
   query: OrderListQuery = {},
 ): Promise<OrderList> {
-  const { tab, query: text, page, pageSize } = LIST_SCHEMA.parse(query);
+  const { tab, query: text, buyerUserId, page, pageSize } = LIST_SCHEMA.parse(query);
   const search = await searchFilter(context, text);
   if (!search) return { orders: [], total: 0 };
   const [orders, total] = await context.em.findAndCount(
     PaymentOrder,
-    { status: { $in: [...ORDER_TABS[tab]] }, ...search },
+    {
+      status: { $in: [...ORDER_TABS[tab]] },
+      ...(buyerUserId === undefined ? {} : { buyerUserId }),
+      ...search,
+    },
     {
       orderBy: { createdAt: 'desc', number: 'desc' },
       limit: pageSize,
@@ -93,8 +99,36 @@ export async function revenueSince({ em }: TenantContext, since: Date): Promise<
     .groupBy('o.currency')
     .orderBy({ 'o.currency': 'asc' })
     .execute<{ currency: string; amount: string | number }[]>();
-  return rows.map((row) => ({
-    currency: row.currency === 'EUR' ? 'EUR' : 'PLN',
-    amount: Number(row.amount),
-  }));
+  return rows.map(revenueOf);
+}
+
+const revenueOf = (row: { currency: string; amount: string | number }): Revenue => ({
+  currency: row.currency === 'EUR' ? 'EUR' : 'PLN',
+  amount: Number(row.amount),
+});
+
+/**
+ * What each of these buyers paid the platform, less refunds, per currency (mockup Students "Wydał(a)", ADR 0038);
+ * buyers who never paid are left out.
+ */
+export async function spentByBuyers(
+  { em }: TenantContext,
+  userIds: readonly string[],
+): Promise<Map<string, Revenue[]>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await em
+    .createQueryBuilder(PaymentCharge, 'charge')
+    .join('charge.order', 'o')
+    .select([
+      'o.buyerUserId as buyer',
+      'o.currency',
+      raw('sum(charge.amount - charge.refunded)::bigint as amount'),
+    ])
+    .where({ 'o.buyerUserId': { $in: [...userIds] } })
+    .groupBy(['o.buyerUserId', 'o.currency'])
+    .orderBy({ 'o.currency': 'asc' })
+    .execute<{ buyer: string; currency: string; amount: string | number }[]>();
+  return new Map(
+    [...Map.groupBy(rows, (row) => row.buyer)].map(([buyer, own]) => [buyer, own.map(revenueOf)]),
+  );
 }

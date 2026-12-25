@@ -40,7 +40,8 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0034](0034-coupons-and-cart-offers.md)                  | Coupons and cart offers                                               | Accepted                                              |
 | [0035](0035-products-panel-workspace.md)                 | The products panel as a workspace                                     | Accepted                                              |
 | [0036](0036-transactional-emails.md)                     | Transactional emails                                                  | Accepted                                              |
-| [0037](0037-orders-and-refunds.md)                       | Orders, order detail and refunds                                      | Proposed                                              |
+| [0037](0037-orders-and-refunds.md)                       | Orders, order detail and refunds                                      | Accepted                                              |
+| [0038](0038-students-and-csv-import.md)                  | Students, student detail and the CSV import                           | Accepted                                              |
 
 ## Writing a new ADR
 

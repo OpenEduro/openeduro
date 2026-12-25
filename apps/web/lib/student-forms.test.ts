@@ -166,6 +166,9 @@ describe('CSV cells', () => {
     expect(csvCell('+48 123')).toBe("'+48 123");
     expect(csvCell('-1')).toBe("'-1");
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    // Polish spreadsheets split on semicolons, whatever the file's separator is.
+    expect(csvCell('a;=cmd()')).toBe('"a;\'=cmd()"');
+    expect(csvCell('a;b')).toBe('"a;b"');
     expect(csvCell('\tx')).toBe("'\tx");
   });
 });

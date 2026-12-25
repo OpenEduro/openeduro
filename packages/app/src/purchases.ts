@@ -20,7 +20,11 @@ import {
  * When the buyer last paid for a course with an order that still pays: bought on its own, or in a bundle
  * (ADR 0032). A refund of one closes the course only if nothing else pays for it.
  */
-async function coursePaidAt(context: TenantContext, courseId: string, userId: string) {
+export async function coursePaidAt(
+  context: TenantContext,
+  courseId: string,
+  userId: string,
+): Promise<Date | null> {
   const bundles = await bundlesContaining(context, { kind: 'course', refId: courseId });
   return paidAtFor(context, userId, [
     { kind: 'course', refId: courseId },

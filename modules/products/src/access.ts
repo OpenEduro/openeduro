@@ -3,11 +3,12 @@ import type { EventBus, TenantContext } from '@openeduro/platform';
 import { Product, ProductAccess, ProductBundleItem, ProductFile } from './entity';
 import { ProductError, isId } from './errors';
 import { productAccessGranted } from './events';
-import type { AccessSource } from './rules';
+import { ACCESS_SOURCES, type AccessSource } from './rules';
 import {
   fileSummary,
   findProduct,
   freeOnSale,
+  oneOf,
   productFiles,
   requireProduct,
   type ProductFileSummary,
@@ -111,6 +112,8 @@ export async function followProductPurchase(
   }
   if (access) {
     if (access.accessUntil != null) {
+      // What the purchase reopens is the purchase's: its refund closes it (ADR 0038).
+      if (!lasting(access, now)) access.source = 'purchase';
       access.accessUntil = null;
       await em.flush();
     }
@@ -281,4 +284,52 @@ export async function productAccessOf(
     grantedAt: row.grantedAt,
     accessUntil: row.accessUntil ?? null,
   }));
+}
+
+/** One of a student's products in the panel (mockup StudentDetail "Dostępy"), also one whose access ended. */
+export interface StudentProductAccess {
+  productId: string;
+  title: string;
+  kind: ProductRow['kind'];
+  source: AccessSource;
+  grantedAt: Date;
+  /** When the access ended or ends; null is access without an end. */
+  accessUntil: Date | null;
+}
+
+/** Every product the user was given or bought, the latest first (ADR 0038). */
+export async function studentProductAccesses(
+  { em }: TenantContext,
+  userId: string,
+): Promise<StudentProductAccess[]> {
+  if (!isId(userId)) return [];
+  const rows = await em.find(
+    ProductAccess,
+    { userId },
+    { populate: ['product'], orderBy: { grantedAt: 'desc', id: 'asc' } },
+  );
+  return rows.map((row) => ({
+    productId: row.product.id,
+    title: row.product.title,
+    kind: row.product.kind,
+    source: oneOf(ACCESS_SOURCES, row.source),
+    grantedAt: row.grantedAt,
+    accessUntil: row.accessUntil ?? null,
+  }));
+}
+
+/** How many products each of these users has at `now`; those who have none are left out (ADR 0038). */
+export async function lastingProductCounts(
+  { em }: TenantContext,
+  userIds: readonly string[],
+  now: Date = new Date(),
+): Promise<Map<string, number>> {
+  const ids = userIds.filter(isId);
+  if (ids.length === 0) return new Map();
+  const rows = await em.find(
+    ProductAccess,
+    { userId: { $in: ids }, $or: [{ accessUntil: null }, { accessUntil: { $gt: now } }] },
+    { fields: ['userId'] },
+  );
+  return new Map([...Map.groupBy(rows, (row) => row.userId)].map(([id, own]) => [id, own.length]));
 }

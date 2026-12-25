@@ -1,8 +1,8 @@
 'use server';
 
-import { grantProductByHand } from '@openeduro/app';
+import { endStudentAccess, grantProductByHand } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
-import { resendProductAccess, revokeProductAccess } from '@openeduro/products';
+import { resendProductAccess } from '@openeduro/products';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getAuth } from '../../../../../../../lib/auth';
@@ -76,7 +76,7 @@ export async function grantAccessAction(
   return { ok: true };
 }
 
-/** "Odbierz dostęp" after its confirmation: access given by hand or for free ends now. */
+/** "Odbierz dostęp" after its confirmation: access given by hand or for free ends now, unless an order pays for it. */
 export async function revokeAccessAction(
   productId: unknown,
   userId: unknown,
@@ -87,7 +87,10 @@ export async function revokeAccessAction(
   if (!tenantId || !id.success || !user.success) return UNEXPECTED;
   try {
     await withTenant(await getOrm(), tenantId, (em) =>
-      revokeProductAccess({ em, tenantId }, { productId: id.data, userId: user.data }),
+      endStudentAccess(
+        { em, tenantId },
+        { userId: user.data, target: { kind: 'product', refId: id.data } },
+      ),
     );
   } catch (error) {
     return failed(error, 'Revoking a product');

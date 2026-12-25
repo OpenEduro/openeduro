@@ -21,11 +21,13 @@ import {
   LessonProgress,
   StudentActivity,
   courseStudents,
+  endCourseAccess,
   enrolStudent,
   enrolmentsModule,
   exportEnrolments,
   getEnrolment,
   hasCourseAccess,
+  lastingCourseCounts,
   lockCourse,
   studentCourses,
   studentEnrolled,
@@ -237,17 +239,54 @@ describe('adding a student to a course (mockup CourseStudents "Dodaj kursanta")'
     }
   });
 
-  it('refuses a person who already has the course, also when the access expired', async () => {
+  it('refuses a person whose access to the course lasts', async () => {
     const tenant = randomUUID();
     const courseId = await course(tenant);
     const userId = randomUUID();
     await enrol(tenant, courseId, { userId, accessUntil: days(1) });
 
     const again = await refusal(enrol(tenant, courseId, { userId }));
-    const expired = await refusal(enrol(tenant, courseId, { userId, now: days(2) }));
 
     expect(again).toMatchObject({ code: 'already-enrolled' });
-    expect(expired).toMatchObject({ code: 'already-enrolled' });
+  });
+
+  it('opens an ended access again on the same enrolment, by hand and announced (ADR 0038)', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    const userId = randomUUID();
+    const first = await enrol(tenant, courseId, { userId, accessUntil: days(1) });
+    await inTenant(tenant, async ({ em }) => {
+      const row = await em.findOneOrFail(Enrolment, { id: first });
+      row.source = 'purchase';
+      row.startedAt = NOW;
+      await em.flush();
+    });
+    bus.emitted.length = 0;
+
+    const again = await enrol(tenant, courseId, { userId, now: days(2), welcome: true });
+
+    expect(again).toBe(first);
+    expect(await inTenant(tenant, (ctx) => getEnrolment(ctx, first))).toMatchObject({
+      source: 'manual',
+      accessUntil: null,
+      enrolledAt: NOW,
+      startedAt: NOW,
+    });
+    expect(bus.emitted).toEqual([
+      { name: studentEnrolled.name, payload: { enrolmentId: first, welcome: true } },
+    ]);
+  });
+
+  it('refuses to open an ended access again when the course is full', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant, 1);
+    const userId = randomUUID();
+    await enrol(tenant, courseId, { userId, accessUntil: days(1) });
+    await enrol(tenant, courseId, { now: days(2) });
+
+    const refused = await refusal(enrol(tenant, courseId, { userId, now: days(2) }));
+
+    expect(refused).toMatchObject({ code: 'course-full' });
   });
 
   it('refuses an end of access that is not in the future', async () => {
@@ -465,6 +504,7 @@ describe("a student's courses and access", () => {
       {
         enrolmentId: endedId,
         courseId: ended,
+        source: 'manual',
         accessUntil: days(-4),
         hasAccess: false,
         percent: 0,
@@ -473,6 +513,7 @@ describe("a student's courses and access", () => {
       {
         enrolmentId: lifetimeId,
         courseId: lifetime,
+        source: 'manual',
         accessUntil: null,
         hasAccess: true,
         percent: 50,
@@ -587,5 +628,68 @@ describe('the enrolments module', () => {
       entity: StudentActivity,
       makeData: () => ({ userId: randomUUID(), month: '2026-12' }),
     });
+  });
+});
+
+describe('ending access by hand (ADR 0038)', () => {
+  const end = (tenantId: string, courseId: string, userId: string, now = NOW) =>
+    inTenant(tenantId, (ctx) => endCourseAccess(ctx, { courseId, userId }, now));
+
+  it('ends access given by hand now and keeps the enrolment', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    const userId = randomUUID();
+    const id = await enrol(tenant, courseId, { userId });
+
+    await end(tenant, courseId, userId);
+
+    expect(await inTenant(tenant, (ctx) => getEnrolment(ctx, id))).toMatchObject({
+      accessUntil: NOW,
+    });
+    expect(await inTenant(tenant, (ctx) => hasCourseAccess(ctx, userId, courseId, NOW))).toBe(
+      false,
+    );
+  });
+
+  it('refuses a purchase, an access that ended and one that is not there', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant);
+    const [bought, ended] = [randomUUID(), randomUUID()];
+    const id = await enrol(tenant, courseId, { userId: bought });
+    await inTenant(tenant, async ({ em }) => {
+      (await em.findOneOrFail(Enrolment, { id })).source = 'purchase';
+      await em.flush();
+    });
+    await enrol(tenant, courseId, { userId: ended, accessUntil: days(1) });
+
+    expect(await refusal(end(tenant, courseId, bought))).toMatchObject({ code: 'not-revocable' });
+    expect(await refusal(end(tenant, courseId, ended, days(2)))).toMatchObject({
+      code: 'not-found',
+    });
+    expect(await refusal(end(tenant, courseId, randomUUID()))).toMatchObject({ code: 'not-found' });
+    expect(await refusal(end(tenant, 'nie-uuid', bought))).toMatchObject({ code: 'not-found' });
+    expect(await refusal(end(randomUUID(), courseId, bought))).toMatchObject({ code: 'not-found' });
+  });
+});
+
+describe('courses open to each student (mockup Students "Produkty")', () => {
+  it('counts the courses whose access lasts, for the students asked, on this platform', async () => {
+    const tenant = randomUUID();
+    const [first, second] = [await course(tenant), await course(tenant)];
+    const [julia, marek, other] = [randomUUID(), randomUUID(), randomUUID()];
+    await enrol(tenant, first, { userId: julia });
+    await enrol(tenant, second, { userId: julia, accessUntil: days(5) });
+    await enrol(tenant, first, { userId: marek, accessUntil: days(1) });
+    await enrol(tenant, first, { userId: other });
+
+    const counts = await inTenant(tenant, (ctx) =>
+      lastingCourseCounts(ctx, [julia, marek], days(2)),
+    );
+
+    expect(counts).toEqual(new Map([[julia, 2]]));
+    expect(await inTenant(tenant, (ctx) => lastingCourseCounts(ctx, [], NOW))).toEqual(new Map());
+    expect(await inTenant(randomUUID(), (ctx) => lastingCourseCounts(ctx, [julia], NOW))).toEqual(
+      new Map(),
+    );
   });
 });

@@ -13,6 +13,10 @@ describe('takeClaim', () => {
     const start = 1_800_000_000_000;
     for (let index = 0; index < 10; index += 1) expect(takeClaim(client, start + index)).toBe(true);
     expect(takeClaim(client, start + 11)).toBe(false);
+    // Several at once count as many, all or none.
+    expect(takeClaim(`many-${client}`, start, 10, 6)).toBe(true);
+    expect(takeClaim(`many-${client}`, start, 10, 5)).toBe(false);
+    expect(takeClaim(`many-${client}`, start, 10, 4)).toBe(true);
     expect(takeClaim(`other-${client}`, start + 11)).toBe(true);
     expect(takeClaim(client, start + 60 * 60 * 1000 + 1)).toBe(true);
   });

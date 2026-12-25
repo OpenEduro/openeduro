@@ -43,11 +43,14 @@ import {
   rolesOf,
   STUDENT_ROLE,
   studentAreaOrigin,
+  studentOf,
+  studentPage,
   studentsOf,
   takeMagicLinkSend,
   welcomeInProgress,
   type PlatformRef,
   type StudentHosts,
+  type StudentPageFilter,
 } from './students';
 
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
@@ -442,14 +445,21 @@ export function createAuth(config: AuthConfig) {
         organizationId: string,
         filter: { userIds?: readonly string[]; query?: string },
       ) => studentsOf(pool, organizationId, filter),
+      /** A page of the platform's students, for the panel's list (ADR 0038). */
+      studentPage: (organizationId: string, filter: StudentPageFilter) =>
+        studentPage(pool, organizationId, filter),
+      studentOf: (organizationId: string, userId: string) =>
+        studentOf(pool, organizationId, userId),
       /**
        * Makes the person with this email a student of the platform: a new account (no password; they sign in with a
-       * link) or an existing one, which keeps any role it already has there.
+       * link) or an existing one, which keeps its name and any role it already has there. `joined`: they were not on
+       * this platform before; `created` must never reach a creator (ADR 0028).
        */
       ensureStudent: async (
         organizationId: string,
         email: string,
-      ): Promise<{ userId: string; created: boolean }> => {
+        { name }: { name?: string | null } = {},
+      ): Promise<{ userId: string; created: boolean; joined: boolean }> => {
         const ctx = await auth.$context;
         const address = email.trim().toLowerCase();
         // One plain address: the account and every email to it use it as it is.
@@ -458,16 +468,21 @@ export function createAuth(config: AuthConfig) {
         const user =
           found?.user ??
           (await ctx.internalAdapter.createUser(
-            { email: address, name: address.split('@')[0] || address, emailVerified: false },
+            {
+              email: address,
+              name: name?.trim() || address.split('@')[0] || address,
+              emailVerified: false,
+            },
             { method: 'admin' },
           ));
-        if (!(await memberRole(pool, organizationId, user.id))) {
+        const joined = !(await memberRole(pool, organizationId, user.id));
+        if (joined) {
           await ctx.adapter.create({
             model: 'member',
             data: { organizationId, userId: user.id, role: STUDENT_ROLE, createdAt: new Date() },
           });
         }
-        return { userId: user.id, created: !found };
+        return { userId: user.id, created: !found, joined };
       },
       /**
        * Emails a student that they have access to a course (mockup EmailWelcome), with a link that signs them in on

@@ -486,6 +486,8 @@ export interface ItemPayment {
   amount: number;
   currency: string;
   paidAt: Date | null;
+  /** False once a refund in part closed the access the order opened (ADR 0037). */
+  givesAccess: boolean;
 }
 
 /** The payments of the orders that still pay for the item (paid, or refunded in part), newest first. */
@@ -505,6 +507,7 @@ export async function itemPayments(
     amount: item.amount,
     currency: item.order.currency,
     paidAt: item.order.paidAt ?? null,
+    givesAccess: !item.order.accessClosed,
   }));
 }
 

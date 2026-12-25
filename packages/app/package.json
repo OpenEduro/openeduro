@@ -32,6 +32,7 @@
     "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/products": "workspace:*",
+    "@openeduro/students": "workspace:*",
     "@openeduro/video": "workspace:*",
     "zod": "^4.6.7"
   },

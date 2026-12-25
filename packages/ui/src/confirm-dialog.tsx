@@ -22,6 +22,8 @@ export interface ConfirmDialogProps {
    */
   onConfirm: () => Promise<void>;
   children?: ReactNode;
+  /** As the dialog's: where the focus goes when there is no trigger to return it to. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Asks before an action that removes or changes a lot: a dialog with Cancel and the action itself. */
@@ -37,6 +39,7 @@ export function ConfirmDialog({
   typeToConfirm,
   onConfirm,
   children,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   const fieldId = useId();
   const [typed, setTyped] = useState('');
@@ -69,6 +72,7 @@ export function ConfirmDialog({
       title={title}
       description={description}
       closeLabel={closeLabel}
+      {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
       footer={
         <>
           <Button variant="outline" onClick={() => change(false)}>

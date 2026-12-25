@@ -62,6 +62,7 @@ export interface CourseStudent {
 export interface StudentCourse {
   enrolmentId: string;
   courseId: string;
+  source: EnrolmentSource;
   accessUntil: Date | null;
   hasAccess: boolean;
   /** Percent of the lessons of the course's current program completed, 0–100 rounded down. */
@@ -152,6 +153,9 @@ export async function lockCourse({ em, tenantId }: TenantContext, courseId: stri
  * is the caller's (null is without an end): courses that sell apply the course's access days (Phase 3). The
  * prerequisite course gates the student's access in the student area, not here. The caller makes the user a
  * student of the platform first: accounts live in the `auth` schema, which this module never reads.
+ *
+ * Access that ended opens again on the same enrolment, with its progress and its start (lessons already released stay
+ * open), and counts as given by hand from then on (ADR 0038).
  */
 export async function enrolStudent(
   context: TenantContext,
@@ -165,24 +169,29 @@ export async function enrolStudent(
   const course = await getCourse(context, courseId);
   if (!course) throw new EnrolmentError('not-found');
   const { em, tenantId } = context;
-  if ((await em.count(Enrolment, { courseId: course.id, userId })) > 0) {
+  const ended = await em.findOne(Enrolment, { courseId: course.id, userId });
+  if (ended && hasAccess(ended.accessUntil ?? null, now)) {
     throw new EnrolmentError('already-enrolled');
   }
   if (course.capacity !== null) {
     const taken = await em.count(Enrolment, { $and: [{ courseId: course.id }, lasting(now)] });
     if (taken >= course.capacity) throw new EnrolmentError('course-full');
   }
-  const enrolment = em.create(Enrolment, {
-    tenantId,
-    courseId: course.id,
-    userId,
-    accessUntil,
-    source: 'manual',
-    enrolledAt: now,
-    startedAt: null,
-    completedAt: null,
-    lastActivityAt: null,
-  });
+  const enrolment =
+    ended ??
+    em.create(Enrolment, {
+      tenantId,
+      courseId: course.id,
+      userId,
+      accessUntil,
+      source: 'manual',
+      enrolledAt: now,
+      startedAt: null,
+      completedAt: null,
+      lastActivityAt: null,
+    });
+  enrolment.accessUntil = accessUntil;
+  enrolment.source = 'manual';
   try {
     await em.flush();
   } catch (error) {
@@ -193,6 +202,43 @@ export async function enrolStudent(
   }
   await events.emit(context, studentEnrolled, { enrolmentId: enrolment.id, welcome });
   return enrolment.id;
+}
+
+/**
+ * Ends access given by hand at `now`; the enrolment stays with its progress. A purchase's access ends only with its
+ * refund (`not-revocable`); access that already ended, or was never there, is `not-found`. The caller first makes
+ * sure no order pays for the course: access given by hand keeps its source when the course is bought later.
+ */
+export async function endCourseAccess(
+  context: TenantContext,
+  { courseId, userId }: { courseId: string; userId: string },
+  now: Date = new Date(),
+): Promise<void> {
+  if (!isId(courseId) || !isId(userId)) throw new EnrolmentError('not-found');
+  await lockCourse(context, courseId);
+  const enrolment = await context.em.findOne(Enrolment, { courseId, userId });
+  if (!enrolment || !hasAccess(enrolment.accessUntil ?? null, now)) {
+    throw new EnrolmentError('not-found');
+  }
+  if (enrolment.source === 'purchase') throw new EnrolmentError('not-revocable');
+  enrolment.accessUntil = now;
+  await context.em.flush();
+}
+
+/** How many courses each of these students can open at `now`; those who can open none are left out. */
+export async function lastingCourseCounts(
+  { em }: TenantContext,
+  userIds: readonly string[],
+  now: Date = new Date(),
+): Promise<Map<string, number>> {
+  const ids = userIds.filter(isId);
+  if (ids.length === 0) return new Map();
+  const rows = await em.find(
+    Enrolment,
+    { $and: [{ userId: { $in: ids } }, lasting(now)] },
+    { fields: ['userId'] },
+  );
+  return new Map([...Map.groupBy(rows, (row) => row.userId)].map(([id, own]) => [id, own.length]));
 }
 
 /**
@@ -274,6 +320,7 @@ export async function studentCourses(
     return {
       enrolmentId: row.id,
       courseId: row.courseId,
+      source: sourceOf(row.source),
       accessUntil: row.accessUntil ?? null,
       hasAccess: hasAccess(row.accessUntil ?? null, now),
       percent: percentOf(completion.count, lessonIds.length),

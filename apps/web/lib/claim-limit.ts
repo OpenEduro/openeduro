@@ -27,24 +27,25 @@ export function clientOf(forwardedFor: string | null): string {
 
 /**
  * Whether one more claim from this client may go now; records it when it may. Other limits pass their own key (e.g.
- * `coupon:<client>`) and the most they allow per window.
+ * `coupon:<client>`) and the most they allow per window; `count` takes several at once, all or none.
  */
 export function takeClaim(
   client: string,
   now: number = Date.now(),
   max: number = CLAIMS_PER_WINDOW,
+  count = 1,
 ): boolean {
   const claims = (store.openeduroClaims ??= new Map<string, number[]>());
   for (const [key, times] of claims) {
     if (times.every((at) => at <= now - WINDOW_MS)) claims.delete(key);
   }
   const recent = (claims.get(client) ?? []).filter((at) => at > now - WINDOW_MS);
-  if (recent.length >= max) return false;
+  if (recent.length + count > max) return false;
   if (!claims.has(client) && claims.size >= CLIENTS_MAX) {
     const [oldest] = claims.keys();
     if (oldest !== undefined) claims.delete(oldest);
   }
   claims.delete(client);
-  claims.set(client, [...recent, now]);
+  claims.set(client, [...recent, ...Array<number>(count).fill(now)]);
   return true;
 }

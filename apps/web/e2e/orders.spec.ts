@@ -170,6 +170,19 @@ test('the owner finds an order by its buyer, opens it and downloads the list as 
   await expect(history).toContainText([/płatność Karta potwierdzona \(497,00\szł\)/]);
   await expect(history).toContainText([`nadano dostęp: ${course.title}`]);
   await expectAccessible(page, 'order detail');
+
+  // The buyer's page (ADR 0038): the money, the order, and an access only a refund closes.
+  await details.getByRole('link', { name: 'Ewa Zwrotna' }).click();
+  await expect(page).toHaveURL(/\/admin\/students\/[0-9a-f-]{36}$/);
+  await expect(region(page, 'Dane')).toContainText(/497,00\szł/);
+  await expect(region(page, 'Zamówienia (1)')).toContainText('Opłacone');
+  const accesses = region(page, 'Dostępy (1)');
+  await expect(accesses).toContainText(`Kurs: ${course.title}`);
+  await expect(accesses).toContainText('Opłacony: zamyka go tylko zwrot.');
+  await expect(accesses.getByRole('button')).toHaveCount(0);
+  await expectAccessible(page, 'the buyer among students');
+  await orderLink(page, order).click();
+
   await page.getByRole('link', { name: 'Wróć do zamówień' }).click();
   await expect(page).toHaveURL(new RegExp(`${ORDERS}(\\?|$)`));
 });

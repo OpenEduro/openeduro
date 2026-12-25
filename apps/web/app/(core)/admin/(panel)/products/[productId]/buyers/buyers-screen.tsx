@@ -202,7 +202,7 @@ export function BuyersScreen({
                       {
                         label: t('revoke'),
                         tone: 'danger',
-                        disabled: !canRevoke(buyer.source) || ended(buyer),
+                        disabled: !canRevoke(buyer) || ended(buyer),
                         onSelect: () => setRevoking(buyer),
                       },
                     ]}

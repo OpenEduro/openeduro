@@ -3,13 +3,16 @@ export {
   grantFreeProduct,
   grantProductAccess,
   hasProductAccess,
+  lastingProductCounts,
   productAccess,
   productAccessOf,
   productFileForStudent,
+  studentProductAccesses,
   studentProducts,
   type ProductAccessDates,
   type PurchasedProduct,
   type StudentProduct,
+  type StudentProductAccess,
 } from './access';
 export {
   confirmFreeClaim,

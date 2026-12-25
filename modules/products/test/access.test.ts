@@ -12,10 +12,13 @@ import {
   productAccess,
   productAccessOf,
   hasProductAccess,
+  lastingProductCounts,
   productAccessGranted,
   productFileForStudent,
+  revokeProductAccess,
   setBundleItems,
   setProductStatus,
+  studentProductAccesses,
   studentProducts,
 } from '../src/index';
 import {
@@ -72,6 +75,22 @@ const granted = (events: RecordingBus) =>
   });
 
 describe('access from purchases (PLAN 3, mirroring enrolments)', () => {
+  it('counts access as bought once a purchase reopens it, so a refund closes it (ADR 0038)', async () => {
+    const tenant = randomUUID();
+    const { productId } = await fileProduct(tenant);
+    const userId = randomUUID();
+    await inTenant(tenant, (ctx) => grantProductAccess(ctx, recordingBus(), { productId, userId }));
+    await inTenant(tenant, (ctx) => revokeProductAccess(ctx, { productId, userId }, new Date()));
+
+    const bought = new Date();
+    await follow(tenant, { productId, userId, paidAt: bought }, { now: bought });
+    expect(await accessOf(tenant, productId, userId)).toMatchObject([
+      { source: 'purchase', accessUntil: null },
+    ]);
+    await follow(tenant, { productId, userId, paidAt: null }, { now: bought });
+    expect(await accessOf(tenant, productId, userId)).toMatchObject([{ accessUntil: bought }]);
+  });
+
   it('opens a bought product to its buyer for good, announced once, whatever is delivered again', async () => {
     const tenant = randomUUID();
     const { productId } = await fileProduct(tenant);
@@ -305,5 +324,45 @@ describe('a buyer’s access for the order history (ADR 0037)', () => {
     expect(
       await inTenant(randomUUID(), (ctx) => productAccessOf(ctx, userId, [productId])),
     ).toEqual([]);
+  });
+});
+
+describe("a student's products in the panel (ADR 0038)", () => {
+  it('lists every access with its product, newest first, and counts those that last', async () => {
+    const tenant = randomUUID();
+    const [ola, jan] = [randomUUID(), randomUUID()];
+    const { productId } = await fileProduct(tenant);
+    const bought = (await fileProduct(tenant)).productId;
+    await inTenant(tenant, (ctx) =>
+      grantProductAccess(ctx, recordingBus(), { productId, userId: ola }, PAID),
+    );
+    await follow(tenant, { productId: bought, userId: ola, paidAt: days(1) });
+    await follow(tenant, { productId: bought, userId: ola, paidAt: null }, { now: days(2) });
+
+    const accesses = await inTenant(tenant, (ctx) => studentProductAccesses(ctx, ola));
+    const counts = await inTenant(tenant, (ctx) => lastingProductCounts(ctx, [ola, jan], days(3)));
+
+    expect(accesses).toEqual([
+      {
+        productId: bought,
+        title: 'Ebook',
+        kind: 'file',
+        source: 'purchase',
+        grantedAt: days(1),
+        accessUntil: days(2),
+      },
+      {
+        productId,
+        title: 'Ebook',
+        kind: 'file',
+        source: 'manual',
+        grantedAt: PAID,
+        accessUntil: null,
+      },
+    ]);
+    expect(counts).toEqual(new Map([[ola, 1]]));
+    expect(await inTenant(tenant, (ctx) => studentProductAccesses(ctx, 'nie-uuid'))).toEqual([]);
+    expect(await inTenant(randomUUID(), (ctx) => studentProductAccesses(ctx, ola))).toEqual([]);
+    expect(await inTenant(tenant, (ctx) => lastingProductCounts(ctx, []))).toEqual(new Map());
   });
 });

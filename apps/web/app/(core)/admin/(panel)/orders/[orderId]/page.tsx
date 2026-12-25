@@ -9,6 +9,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Link,
 } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -19,6 +20,7 @@ import { getAuth } from '../../../../../../lib/auth';
 import { getOrm } from '../../../../../../lib/db';
 import { documentLink, documentRetry } from '../../../../../../lib/invoicing-forms';
 import { ORDERS_PATH, STATUS_BADGES, methodKey } from '../../../../../../lib/order-forms';
+import { PEOPLE_PATH } from '../../../../../../lib/people';
 import { platformTimeZone, requirePlatform } from '../../../../../../lib/platform';
 import { formatMoney } from '../../../../../../lib/price-forms';
 import { DocumentsTable, type DocumentRow } from '../../settings/payments/documents-list';
@@ -88,6 +90,9 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
   const { tenantId, profile } = await requirePlatform();
   if (!(await getAuth().canManageOrganization(await headers()))) notFound();
   const { view, seller, names } = await loadOrder(tenantId, (await params).orderId);
+  // Someone of the team, or a deleted account, has no student page.
+  const student = await getAuth().studentOf(tenantId, view.order.buyer.userId);
+  const buyerHref = student ? `${PEOPLE_PATH}/${student.userId}` : null;
   const t = await getTranslations('web.orders');
   const tInvoicing = await getTranslations('invoicing');
   const locale = await getLocale();
@@ -230,7 +235,22 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
             </CardHeader>
             <CardContent>
               <dl className="flex flex-col gap-3">
-                {detail(t('detail.buyer'), `${order.buyer.name} · ${order.buyer.email}`)}
+                {detail(
+                  t('detail.buyer'),
+                  <>
+                    {buyerHref ? (
+                      <Link
+                        href={buyerHref}
+                        className="text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {order.buyer.name}
+                      </Link>
+                    ) : (
+                      order.buyer.name
+                    )}
+                    {` · ${order.buyer.email}`}
+                  </>,
+                )}
                 {detail(t('detail.date'), dateTime(order.paidAt ?? order.createdAt))}
                 {detail(
                   t('detail.items'),

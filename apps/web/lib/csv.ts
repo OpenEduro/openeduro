@@ -5,10 +5,13 @@
  * makes it text.
  */
 const FORMULA_START = /^[=+\-@\t\r]/;
-const NEEDS_QUOTES = /[",\r\n]/;
+/** Spreadsheets of some languages (Polish too) split on semicolons, so a formula can also start after one. */
+const FORMULA_INSIDE = /([;\t]\s*)(?=[=+\-@])/g;
+const NEEDS_QUOTES = /[",;\r\n]/;
 
 export function csvCell(value: string): string {
-  const text = FORMULA_START.test(value) ? `'${value}` : value;
+  const inside = value.replace(FORMULA_INSIDE, "$1'");
+  const text = FORMULA_START.test(value) ? `'${inside}` : inside;
   return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

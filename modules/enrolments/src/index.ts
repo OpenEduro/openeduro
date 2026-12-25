@@ -1,10 +1,12 @@
-export { activeStudents, recordActivity } from './activity';
+export { activeStudentIds, activeStudents, lastSeen, recordActivity } from './activity';
 export {
   courseStudents,
+  endCourseAccess,
   enrolStudent,
   exportEnrolments,
   getEnrolment,
   hasCourseAccess,
+  lastingCourseCounts,
   lockCourse,
   studentCourses,
   type CourseStudent,

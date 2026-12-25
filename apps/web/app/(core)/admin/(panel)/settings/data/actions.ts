@@ -19,6 +19,7 @@ import {
   exportOrganizationData,
   scheduleDeletion,
 } from '@openeduro/organization';
+import { exportStudentProfiles } from '@openeduro/students';
 import { exportVideos } from '@openeduro/video';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
@@ -130,6 +131,24 @@ async function withStudents(
   }));
 }
 
+/** Every student of the platform with the creator's tags and note, also those without a course (ADR 0038). */
+async function allStudents(
+  auth: Auth,
+  tenantId: string,
+  profiles: { userId: string; tags: string[]; note: string }[],
+) {
+  const profileOf = new Map(profiles.map((profile) => [profile.userId, profile]));
+  const students = [];
+  for (let page = 1; ; page += 1) {
+    const found = await auth.studentPage(tenantId, { page, pageSize: PEOPLE_PER_READ });
+    for (const student of found.students) {
+      const profile = profileOf.get(student.userId);
+      students.push({ ...student, tags: profile?.tags ?? [], note: profile?.note ?? '' });
+    }
+    if (found.students.length < PEOPLE_PER_READ) return students;
+  }
+}
+
 /** Every comment under the platform's lessons with its author's name (ADR 0029). */
 async function withAuthors(
   auth: Auth,
@@ -182,6 +201,7 @@ export async function exportData(): Promise<ExportResult> {
       videos: await exportVideos(context),
       enrolments: await exportEnrolments(context),
       comments: await exportComments(context),
+      studentProfiles: await exportStudentProfiles(context),
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
       products: await exportProducts(context),
       orders: await exportOrders(context),
@@ -192,6 +212,8 @@ export async function exportData(): Promise<ExportResult> {
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);
+  const { studentProfiles, ...moduleData } = data;
+  const students = await allStudents(auth, tenantId, studentProfiles);
   const comments = await withAuthors(auth, tenantId, data.comments);
   const exportedAt = new Date();
   const user = session.user as typeof session.user & { locale?: string | null };
@@ -212,7 +234,8 @@ export async function exportData(): Promise<ExportResult> {
       name: organization.name,
       address: organization.slug,
       createdAt: organization.createdAt,
-      ...data,
+      ...moduleData,
+      students,
       // Each student's name and email with their enrolments (PLAN 2.3a).
       enrolments,
       // The comments under lessons with their authors' names (PLAN 2.3b).

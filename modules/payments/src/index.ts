@@ -57,6 +57,7 @@ export {
   listOrders,
   ORDERS_READ_MAX,
   revenueSince,
+  spentByBuyers,
   type OrderList,
   type OrderListQuery,
   type Revenue,
