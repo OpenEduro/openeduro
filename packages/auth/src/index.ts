@@ -47,5 +47,7 @@ export {
   MAGIC_LINK_SECONDS,
   STUDENT_ROLE,
   type PlatformRef,
+  type PlatformStudent,
+  type StudentPageFilter,
   type StudentProfile,
 } from './students';

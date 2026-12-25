@@ -2,7 +2,7 @@
 
 import type { CourseDetail } from '@openeduro/courses';
 import type { StudentStatus } from '@openeduro/enrolments/rules';
-import { Badge, Button, cn, EmptyState, Input, type BadgeProps } from '@openeduro/ui';
+import { Badge, Button, cn, EmptyState, Input, Link, type BadgeProps } from '@openeduro/ui';
 import { ChevronLeft, ChevronRight, Search, Users } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
@@ -31,6 +31,8 @@ import { AddStudentDialog } from './add-student-dialog';
 /** A row of the list: the enrolment with the person's name and email, dates as ISO strings. */
 export interface StudentRow {
   id: string;
+  /** The student's page; null where the reader may not open it or there is none. */
+  href: string | null;
   name: string;
   email: string;
   progress: number;
@@ -441,7 +443,13 @@ function StudentTable({
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-border bg-surface">
               <th scope="row" className={cn(cell, 'font-medium')}>
-                {row.name}
+                {row.href ? (
+                  <Link href={row.href} className={cn('text-primary hover:underline', focusRing)}>
+                    {row.name}
+                  </Link>
+                ) : (
+                  row.name
+                )}
               </th>
               <td className={cn(cell, 'text-text-secondary')}>{row.email}</td>
               <td className={cn(cell, 'text-right font-mono tabular-nums')}>

@@ -52,6 +52,8 @@ export const StudentActivity = defineEntity({
     ...tenantProperties,
     userId: p.uuid(),
     month: p.string().length(7),
+    /** The latest visit of the month; null on rows recorded before visits had a date (ADR 0038). */
+    lastSeenAt: p.datetime().nullable(),
   },
 });
 

@@ -16,6 +16,7 @@ import {
   StudentActivity,
   courseAccessOf,
   enrolStudent,
+  endCourseAccess,
   followPurchase,
   studentEnrolled,
 } from '../src/index';
@@ -144,6 +145,29 @@ describe('access from purchases (PLAN 3, ADR 0030)', () => {
     await follow(tenant, { courseId, userId, paidAt: days(40) }, { events, now: days(40) });
     expect(await enrolmentOf(tenant, courseId, userId)).toMatchObject([{ accessUntil: days(70) }]);
     expect(events.emitted).toEqual([]);
+  });
+
+  it('counts access as bought once a purchase reopens it, so a refund closes it (ADR 0038)', async () => {
+    const tenant = randomUUID();
+    const courseId = await course(tenant, null);
+    const userId = randomUUID();
+    await inTenant(tenant, (ctx) =>
+      enrolStudent(ctx, recordingBus(), {
+        courseId,
+        userId,
+        accessUntil: null,
+        welcome: false,
+        now: PAID,
+      }),
+    );
+    await inTenant(tenant, (ctx) => endCourseAccess(ctx, { courseId, userId }, days(1)));
+
+    await follow(tenant, { courseId, userId, paidAt: days(2) }, { now: days(2) });
+    expect(await enrolmentOf(tenant, courseId, userId)).toMatchObject([
+      { source: 'purchase', accessUntil: null },
+    ]);
+    await follow(tenant, { courseId, userId, paidAt: null }, { now: days(3) });
+    expect(await enrolmentOf(tenant, courseId, userId)).toMatchObject([{ accessUntil: days(3) }]);
   });
 
   it('closes a bought course nothing pays for any more, and leaves other access alone', async () => {

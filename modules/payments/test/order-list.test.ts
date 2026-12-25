@@ -5,6 +5,7 @@ import {
   listOrders,
   orderPayments,
   revenueSince,
+  spentByBuyers,
   type OrderListQuery,
 } from '../src/index';
 import { paymentsHarness, saleItem } from './harness';
@@ -199,5 +200,55 @@ describe('order payments (ADR 0037)', () => {
       refundable: 33_134,
       endedAt: null,
     });
+  });
+});
+
+describe("a student's orders and money (ADR 0038)", () => {
+  const marta = { userId: 'u-marta', email: 'marta@example.com', name: 'Marta Nowak' };
+  const jan = { userId: 'u-jan', email: 'jan@example.com', name: 'Jan Kowalski' };
+
+  it("lists one buyer's orders, newest first, without abandoned checkouts", async () => {
+    const tenant = await h.sellingPlatform();
+    await h.paidOrder(tenant, { buyer: marta });
+    await h.paidOrder(tenant, { buyer: jan });
+    await h.checkout(tenant, { buyer: marta });
+    const expired = await h.checkout(tenant, { buyer: marta });
+    h.stripe.expire(expired.checkoutSessionId);
+    await h.deliver(tenant, 'checkout.session.expired', expired.checkoutSessionId);
+
+    const list = await h.inTenant(tenant, (ctx) => listOrders(ctx, { buyerUserId: marta.userId }));
+
+    expect(list.total).toBe(2);
+    expect(list.orders.map((order) => order.number)).toEqual([3, 1]);
+  });
+
+  it('adds up what each buyer paid less refunds, per currency', async () => {
+    const tenant = await h.sellingPlatform();
+    const first = await h.paidOrder(tenant, { buyer: marta });
+    await h.paidOrder(tenant, { buyer: marta, items: [saleItem({ amount: 4_900 })] });
+    await h.paidOrder(tenant, {
+      buyer: marta,
+      items: [saleItem({ amount: 2_000, currency: 'EUR' })],
+    });
+    await h.checkout(tenant, { buyer: jan });
+    h.stripe.refundCharge(first.paid.paymentIntentId ?? '', 9_700);
+    await h.deliver(tenant, 'charge.refunded', h.chargeOf(first.paid.paymentIntentId));
+
+    const spent = await h.inTenant(tenant, (ctx) => spentByBuyers(ctx, [marta.userId, jan.userId]));
+
+    expect(spent).toEqual(
+      new Map([
+        [
+          marta.userId,
+          [
+            { currency: 'EUR', amount: 2_000 },
+            { currency: 'PLN', amount: 44_900 },
+          ],
+        ],
+      ]),
+    );
+    expect(await h.inTenant(tenant, (ctx) => spentByBuyers(ctx, []))).toEqual(new Map());
+    const other = await h.sellingPlatform();
+    expect(await h.inTenant(other, (ctx) => spentByBuyers(ctx, [marta.userId]))).toEqual(new Map());
   });
 });

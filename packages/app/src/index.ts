@@ -86,3 +86,24 @@ export {
   type DeleteRefusal,
   type ProductBuyerRow,
 } from './catalog-actions';
+export {
+  StudentAccessError,
+  endStudentAccess,
+  grantStudentAccess,
+  type AccessTarget,
+  type StudentAccessCode,
+  type StudentPanelServices,
+} from './student-access';
+export {
+  STUDENT_ROWS_MAX,
+  addStudent,
+  findStudents,
+  studentList,
+  studentView,
+  type AddStudentToPlatformInput,
+  type StudentAccessRow,
+  type StudentList,
+  type StudentListRow,
+  type StudentTab,
+  type StudentView,
+} from './student-panel';

@@ -16,7 +16,7 @@ export interface BuyerView {
   grantedAt: string;
   accessUntil: string | null;
   /** The latest payment for the product; null for access given by hand or for free. */
-  payment: { amount: number; currency: string; orderId: string } | null;
+  payment: { amount: number; currency: string; orderId: string; givesAccess: boolean } | null;
 }
 
 /** Lower case without Polish letters, so "lecka" finds "Łęcka". */
@@ -38,9 +38,12 @@ export function matchingBuyers<B extends Pick<BuyerView, 'name' | 'email'>>(
   return buyers.filter((buyer) => folded(`${buyer.name} ${buyer.email}`).includes(term));
 }
 
-/** "Odbierz dostęp" is for access given by hand or for free; a purchase's access ends only with its refund. */
-export function canRevoke(source: AccessSource): boolean {
-  return source !== 'purchase';
+/**
+ * "Odbierz dostęp" is for access given by hand or for free that no order pays for: someone given the product may have
+ * bought it since, and what is paid for ends only with its refund (ADR 0038).
+ */
+export function canRevoke({ source, payment }: Pick<BuyerView, 'source' | 'payment'>): boolean {
+  return source !== 'purchase' && !payment?.givesAccess;
 }
 
 export type GrantError = 'required' | 'email';
@@ -63,7 +66,7 @@ const NOTICES: Readonly<Record<string, BuyerNotice>> = {
 
 /** What a refused buyers action shows. */
 export function buyerFailure(error: unknown): BuyerNotice {
-  const code = errorNamed(error, 'ProductError')?.code;
+  const code = (errorNamed(error, 'ProductError') ?? errorNamed(error, 'StudentAccessError'))?.code;
   return (typeof code === 'string' && NOTICES[code]) || 'unexpected';
 }
 

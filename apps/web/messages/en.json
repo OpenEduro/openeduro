@@ -538,10 +538,11 @@
     "noQuery": "Type what you are looking for",
     "noQueryDescription": "Use the search field at the top. Shortcut: /",
     "empty": "No results",
-    "emptyDescription": "The search covers courses. Students, orders and community posts join once they arrive in the panel.",
+    "emptyDescription": "Search covers courses, pages and students. Orders and community posts will join when they can be searched.",
     "modules": {
       "courses": "Courses",
-      "pages": "Pages"
+      "pages": "Pages",
+      "people": "Students"
     }
   },
   "settings": {
@@ -3467,6 +3468,209 @@
         "stripe-unreachable": "Stripe is not answering. Try again in a moment.",
         "unexpected": "Something went wrong. Try again."
       }
+    }
+  },
+  "people": {
+    "title": "Students",
+    "summary": "{total, plural, one {# person} other {# people}} · {active} active this month",
+    "import": "Import CSV",
+    "export": "Export CSV",
+    "add": "Add student",
+    "tabs": {
+      "label": "Student activity",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "columns": {
+      "items": "Products",
+      "spent": "Spent",
+      "tags": "Tags",
+      "lastSeen": "Last seen"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "none": "—",
+    "seen": {
+      "today": "today",
+      "yesterday": "yesterday",
+      "never": "not yet"
+    },
+    "list": {
+      "search": "Search: name, email, tag…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search by another field.",
+      "noneInTab": "No students with this status.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "No students yet",
+      "emptyDescription": "Students appear after the first purchase, a lead magnet sign-up or when you add them.",
+      "error": "The data could not be loaded.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}"
+    },
+    "kinds": {
+      "course": "Course: {title}",
+      "product": "Product: {title}"
+    },
+    "dialog": {
+      "title": "Add student",
+      "name": "Full name",
+      "email": "Email",
+      "access": "Access to",
+      "noAccess": "No access (contact only)",
+      "tags": "Tags",
+      "tagsHint": "Separated by commas: lower-case letters, digits, hyphens.",
+      "notify": "Send the access email",
+      "consent": "This person agreed to be contacted (GDPR)",
+      "cancel": "Cancel",
+      "submit": "Add",
+      "close": "Close",
+      "added": "Student added."
+    },
+    "detail": {
+      "breadcrumbs": "Breadcrumbs",
+      "back": "Back to students",
+      "subtitle": "{status} · {count, plural, one {# product} other {# products}}",
+      "mail": "Send email",
+      "details": "Details",
+      "email": "Email",
+      "since": "Since",
+      "spent": "Spent",
+      "nothingSpent": "no payments",
+      "lastSeen": "Last seen",
+      "accesses": "Access ({count})",
+      "noAccesses": "This person has no access yet.",
+      "progress": "Progress: {value}%",
+      "completed": "Completed",
+      "lifetime": "no end",
+      "until": "until {date}",
+      "ended": "ended {date}",
+      "paid": "Paid for: only a refund closes it.",
+      "orders": "Orders ({count})",
+      "noOrders": "No orders.",
+      "allOrders": "Showing the latest {shown}.",
+      "notes": "Tags and note",
+      "note": "Private note",
+      "noteCount": "{length}/{max}",
+      "noteHint": "Visible only to the owner and administrators. Do not write health data.",
+      "save": "Save changes",
+      "saved": "Changes saved"
+    },
+    "grant": {
+      "open": "Grant access",
+      "title": "Grant access",
+      "description": "Creates no order or invoice.",
+      "item": "Product",
+      "choose": "Choose…",
+      "submit": "Grant",
+      "done": "Access granted."
+    },
+    "revoke": {
+      "action": "Remove",
+      "actionLabel": "Remove access: {title}",
+      "title": "Remove access to “{title}”?",
+      "course": "The student loses access to the course right away. Their progress is kept and comes back when you grant access again.",
+      "product": "The student loses access to the files right away. Courses opened with a bundle are removed separately.",
+      "done": "Access removed."
+    },
+    "importer": {
+      "title": "Import students",
+      "intro": "A CSV file with an “email” column and, optionally, “name” and “tags”. Up to 2000 rows and 500 KB; files from Excel work too.",
+      "fileTitle": "Your students file",
+      "file": "CSV file",
+      "reading": "Reading the file…",
+      "ready": "{count, plural, =0 {No rows ready to import} one {# row ready to import} other {# rows ready to import}}",
+      "wrong": "{count, plural, one {# row will be skipped} other {# rows will be skipped}}",
+      "line": "Line {line}: {email}",
+      "noEmail": "no address",
+      "more": "{count, plural, one {and # more row} other {and # more rows}}",
+      "settings": "For everyone in the file",
+      "access": "Access to",
+      "welcome": "Send the access email",
+      "welcomeHint": "Off by default. Emails go out gradually, about 50 a minute.",
+      "consent": "These people agreed to be contacted (GDPR)",
+      "existing": "People already on the list get the access and the new tags. Their name does not change.",
+      "submit": "Import",
+      "problems": {
+        "email": "invalid email address",
+        "duplicate": "this address is in the file twice",
+        "name": "full name: 2 to 80 characters",
+        "tags": "tags: letters, digits and hyphens, 20 at most"
+      },
+      "files": {
+        "choose": "Choose a file.",
+        "empty": "The file has no rows with students.",
+        "no-email-column": "The first row has no “email” column.",
+        "too-many-rows": "The file has more than 2000 rows. Split it into smaller ones.",
+        "too-large": "The file is larger than 500 KB. Split it into smaller ones.",
+        "not-text": "This is not a CSV file.",
+        "none-ready": "Correct the file: no row can be imported.",
+        "broken-quote": "The file has a quote that never closes, so its rows cannot be read. Correct it and choose it again."
+      },
+      "running": "Import in progress",
+      "runningHint": "You can close this page. The import runs in the background.",
+      "progress": "{done} of {total} imported",
+      "stalled": "The import stopped",
+      "stalledHint": "Nothing has happened for an hour. You can close it and import the file again: nobody is added twice.",
+      "done": "Import finished",
+      "target": "Access to: {title}",
+      "added": "Added: {count}",
+      "updated": "Updated: {count}",
+      "refused": "Refused: {count}",
+      "emails": "Access emails go out gradually, about 50 a minute.",
+      "refusedTitle": "Refused rows",
+      "refusals": {
+        "course-full": "no seats left in the course",
+        "item-gone": "this course or product no longer exists",
+        "too-many-tags": "the student would have more than 20 tags"
+      },
+      "download": "Download refused (CSV)",
+      "close": "Close report",
+      "csv": {
+        "email": "Email",
+        "name": "Full name",
+        "tags": "Tags",
+        "reason": "Reason",
+        "line": "Line"
+      }
+    },
+    "errors": {
+      "required": "This field is required.",
+      "nameLength": "Enter 2 to 80 characters.",
+      "email": "Enter a valid email address, e.g. anna@domain.com.",
+      "tags": "Tags: lower-case letters, digits and hyphens, separated by commas.",
+      "tooManyTags": "20 tags at most.",
+      "consent": "Add only people who agreed to be contacted.",
+      "noteLength": "1000 characters at most.",
+      "chooseItem": "Choose a product.",
+      "alreadyStudent": "A student with this email is already on the list.",
+      "hasAccess": "This person already has this access.",
+      "courseFull": "The course has no seats left.",
+      "itemGone": "This course or product no longer exists. Refresh the page.",
+      "notFound": "This student or access no longer exists. Refresh the page.",
+      "notRevocable": "This access is paid for. Only a refund closes it.",
+      "tooMany": "Too many changes in a short time. Try again in an hour.",
+      "importRunning": "The previous import is still running. Wait until it finishes.",
+      "unexpected": "Could not save. Check your connection and try again.",
+      "courseFullAdded": "The course has no seats left. The person is on the list, without this access.",
+      "tooManyEmails": "Imports can email 2,000 people an hour. Try later, or import without the email."
+    },
+    "csv": {
+      "name": "Full name",
+      "email": "Email",
+      "items": "Products",
+      "spent": "Spent",
+      "tags": "Tags",
+      "joinedAt": "Since",
+      "lastSeen": "Last seen",
+      "status": "Status"
     }
   }
 }

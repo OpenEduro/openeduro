@@ -17,6 +17,11 @@ export interface StudentProfile {
   email: string;
 }
 
+/** A student of the platform, with when they became one. */
+export interface PlatformStudent extends StudentProfile {
+  joinedAt: Date;
+}
+
 export const STUDENT_ROLE = 'student';
 /** A magic link lives 15 minutes (mockups StudentLogin, EmailLoginLink). */
 export const MAGIC_LINK_SECONDS = 15 * 60;
@@ -215,4 +220,68 @@ export async function studentsOf(
     params,
   );
   return rows.rows;
+}
+
+export interface StudentPageFilter {
+  /** Part of a name or an email. */
+  query?: string;
+  /** Students a search elsewhere found (by tag), added to those `query` finds. */
+  orUserIds?: readonly string[];
+  /** Only these students, or all but these: who was active is known elsewhere. */
+  onlyUserIds?: readonly string[];
+  exceptUserIds?: readonly string[];
+  page: number;
+  pageSize: number;
+}
+
+const STUDENT_FROM = 'from member m join "user" u on u.id = m."userId"';
+const STUDENT_COLUMNS = 'u.id as "userId", u.name, u.email, m."createdAt" as "joinedAt"';
+
+/**
+ * A page of the platform's students (members with the role `student`), the newest first (ADR 0038). The modules keep
+ * the rest of what a list filters by, so it comes in as ids.
+ */
+export async function studentPage(
+  pool: Pool,
+  organizationId: string,
+  { query, orUserIds = [], onlyUserIds, exceptUserIds, page, pageSize }: StudentPageFilter,
+): Promise<{ students: PlatformStudent[]; total: number }> {
+  const params: unknown[] = [organizationId, STUDENT_ROLE];
+  const param = (value: unknown) => `$${params.push(value)}`;
+  const filters = ['m."organizationId" = $1', 'm.role = $2'];
+  const text = query?.trim().slice(0, MAX_QUERY_LENGTH);
+  if (text) {
+    const like = param(contains(text));
+    const ids = param([...orUserIds]);
+    filters.push(`(u.name ilike ${like} or u.email ilike ${like} or u.id = any(${ids}::uuid[]))`);
+  }
+  if (onlyUserIds) filters.push(`u.id = any(${param([...onlyUserIds])}::uuid[])`);
+  if (exceptUserIds) filters.push(`u.id <> all(${param([...exceptUserIds])}::uuid[])`);
+  const where = `where ${filters.join(' and ')}`;
+  const counted = await pool.query<{ total: number }>(
+    `select count(*)::int as total ${STUDENT_FROM} ${where}`,
+    params,
+  );
+  const limit = param(pageSize);
+  const offset = param((page - 1) * pageSize);
+  const found = await pool.query<PlatformStudent>(
+    `select ${STUDENT_COLUMNS} ${STUDENT_FROM} ${where}
+     order by m."createdAt" desc, u.id limit ${limit} offset ${offset}`,
+    params,
+  );
+  return { students: found.rows, total: counted.rows[0]?.total ?? 0 };
+}
+
+/** One student of the platform; null for its team, another platform's student or an id that is none. */
+export async function studentOf(
+  pool: Pool,
+  organizationId: string,
+  userId: string,
+): Promise<PlatformStudent | null> {
+  const found = await pool.query<PlatformStudent>(
+    `select ${STUDENT_COLUMNS} ${STUDENT_FROM}
+     where m."organizationId" = $1 and m.role = $2 and u.id::text = $3`,
+    [organizationId, STUDENT_ROLE, userId],
+  );
+  return found.rows[0] ?? null;
 }

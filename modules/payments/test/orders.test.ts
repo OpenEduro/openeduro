@@ -259,7 +259,15 @@ describe('orders and checkout (PLAN 3, ADR 0030)', () => {
         amount: course.amount,
         currency: 'PLN',
         paidAt: expect.any(Date),
+        givesAccess: true,
       },
+    ]);
+    // A refund in part that closed the access: still money taken, but nobody pays for the access any more.
+    await inTenant(tenant, ({ em }) =>
+      em.nativeUpdate(PaymentOrder, { id: started.orderId }, { accessClosed: true }),
+    );
+    expect(await inTenant(tenant, (ctx) => itemPayments(ctx, ref))).toMatchObject([
+      { givesAccess: false },
     ]);
     expect(
       await inTenant(tenant, (ctx) => itemPayments(ctx, { kind: 'course', refId: 'x' })),

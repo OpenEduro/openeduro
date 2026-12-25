@@ -538,10 +538,11 @@
     "noQuery": "Wpisz, czego szukasz",
     "noQueryDescription": "Użyj pola wyszukiwania u góry. Skrót: /",
     "empty": "Brak wyników",
-    "emptyDescription": "Wyszukiwanie obejmuje kursy. Kursanci, zamówienia i posty społeczności dojdą, gdy pojawią się w panelu.",
+    "emptyDescription": "Wyszukiwanie obejmuje kursy, strony i kursantów. Zamówienia i posty społeczności dojdą, gdy pojawią się w wyszukiwarce.",
     "modules": {
       "courses": "Kursy",
-      "pages": "Strony"
+      "pages": "Strony",
+      "people": "Kursanci"
     }
   },
   "settings": {
@@ -3467,6 +3468,209 @@
         "stripe-unreachable": "Stripe nie odpowiada. Spróbuj za chwilę.",
         "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
       }
+    }
+  },
+  "people": {
+    "title": "Kursanci",
+    "summary": "{total, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}} · {active, plural, one {# aktywna} few {# aktywne} many {# aktywnych} other {# aktywnej}} w tym miesiącu",
+    "import": "Import CSV",
+    "export": "Eksport CSV",
+    "add": "Dodaj kursanta",
+    "tabs": {
+      "label": "Aktywność kursantów",
+      "all": "Wszyscy",
+      "active": "Aktywni",
+      "inactive": "Nieaktywni"
+    },
+    "columns": {
+      "items": "Produkty",
+      "spent": "Wydane",
+      "tags": "Tagi",
+      "lastSeen": "Ostatnio"
+    },
+    "status": {
+      "active": "Aktywny",
+      "inactive": "Nieaktywny"
+    },
+    "none": "—",
+    "seen": {
+      "today": "dziś",
+      "yesterday": "wczoraj",
+      "never": "jeszcze nie"
+    },
+    "list": {
+      "search": "Szukaj: imię, e-mail, tag…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+      "noneInTab": "Brak kursantów o tym statusie.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Brak kursantów",
+      "emptyDescription": "Kursanci pojawią się po pierwszym zakupie, zapisie na lead magnet albo dodaniu ręcznym.",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}"
+    },
+    "kinds": {
+      "course": "Kurs: {title}",
+      "product": "Produkt: {title}"
+    },
+    "dialog": {
+      "title": "Dodaj kursanta",
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "access": "Dostęp do",
+      "noAccess": "Bez dostępu (tylko kontakt)",
+      "tags": "Tagi",
+      "tagsHint": "Po przecinku: małe litery, cyfry, myślniki.",
+      "notify": "Wyślij e-mail z dostępem",
+      "consent": "Ta osoba zgodziła się na kontakt (RODO)",
+      "cancel": "Anuluj",
+      "submit": "Dodaj",
+      "close": "Zamknij",
+      "added": "Dodano kursanta."
+    },
+    "detail": {
+      "breadcrumbs": "Ścieżka",
+      "back": "Wróć do kursantów",
+      "subtitle": "{status} · {count, plural, one {# produkt} few {# produkty} many {# produktów} other {# produktu}}",
+      "mail": "Wyślij e-mail",
+      "details": "Dane",
+      "email": "E-mail",
+      "since": "Od",
+      "spent": "Wydane",
+      "nothingSpent": "brak wpłat",
+      "lastSeen": "Ostatnio",
+      "accesses": "Dostępy ({count})",
+      "noAccesses": "Ta osoba nie ma jeszcze żadnego dostępu.",
+      "progress": "Postęp: {value}%",
+      "completed": "Ukończony",
+      "lifetime": "bez limitu",
+      "until": "do {date}",
+      "ended": "zakończony {date}",
+      "paid": "Opłacony: zamyka go tylko zwrot.",
+      "orders": "Zamówienia ({count})",
+      "noOrders": "Brak zamówień.",
+      "allOrders": "Pokazujemy {shown} najnowszych.",
+      "notes": "Tagi i notatka",
+      "note": "Notatka prywatna",
+      "noteCount": "{length}/{max}",
+      "noteHint": "Widoczna tylko dla właściciela i administratorów. Nie zapisuj danych o zdrowiu.",
+      "save": "Zapisz zmiany",
+      "saved": "Zapisano zmiany"
+    },
+    "grant": {
+      "open": "Przyznaj dostęp",
+      "title": "Przyznaj dostęp",
+      "description": "Nie tworzy zamówienia ani faktury.",
+      "item": "Produkt",
+      "choose": "Wybierz…",
+      "submit": "Przyznaj",
+      "done": "Przyznano dostęp."
+    },
+    "revoke": {
+      "action": "Odbierz",
+      "actionLabel": "Odbierz dostęp: {title}",
+      "title": "Odebrać dostęp do „{title}”?",
+      "course": "Kursant od razu straci dostęp do kursu. Postęp zostanie zapisany i wróci, gdy przyznasz dostęp ponownie.",
+      "product": "Kursant od razu straci dostęp do plików. Kursy otwarte razem z pakietem odbierzesz osobno.",
+      "done": "Odebrano dostęp."
+    },
+    "importer": {
+      "title": "Import kursantów",
+      "intro": "Plik CSV z kolumną „email” oraz opcjonalnie „name” i „tags”. Do 2000 wierszy i 500 KB, także z Excela.",
+      "fileTitle": "Plik z kursantami",
+      "file": "Plik CSV",
+      "reading": "Czytamy plik…",
+      "ready": "{count, plural, =0 {Brak wierszy gotowych do importu} one {# wiersz gotowy do importu} few {# wiersze gotowe do importu} many {# wierszy gotowych do importu} other {# wiersza gotowego do importu}}",
+      "wrong": "{count, plural, one {# wiersz pominiemy} few {# wiersze pominiemy} many {# wierszy pominiemy} other {# wiersza pominiemy}}",
+      "line": "Wiersz {line}: {email}",
+      "noEmail": "bez adresu",
+      "more": "{count, plural, one {i jeszcze # wiersz} few {i jeszcze # wiersze} many {i jeszcze # wierszy} other {i jeszcze # wiersza}}",
+      "settings": "Dla wszystkich z pliku",
+      "access": "Dostęp do",
+      "welcome": "Wyślij e-mail z dostępem",
+      "welcomeHint": "Domyślnie wyłączone. E-maile wychodzą stopniowo, około 50 na minutę.",
+      "consent": "Te osoby zgodziły się na kontakt (RODO)",
+      "existing": "Osoby, które już są na liście, dostaną dostęp i nowe tagi. Ich imię się nie zmieni.",
+      "submit": "Importuj",
+      "problems": {
+        "email": "niepoprawny adres e-mail",
+        "duplicate": "ten adres jest w pliku drugi raz",
+        "name": "imię i nazwisko: od 2 do 80 znaków",
+        "tags": "tagi: litery, cyfry i myślniki, najwyżej 20"
+      },
+      "files": {
+        "choose": "Wybierz plik.",
+        "empty": "Plik nie ma żadnych wierszy z kursantami.",
+        "no-email-column": "Brakuje kolumny „email” w pierwszym wierszu.",
+        "too-many-rows": "Plik ma ponad 2000 wierszy. Podziel go na mniejsze.",
+        "too-large": "Plik jest większy niż 500 KB. Podziel go na mniejsze.",
+        "not-text": "To nie jest plik CSV.",
+        "none-ready": "Popraw plik: żaden wiersz nie nadaje się do importu.",
+        "broken-quote": "Plik ma niezamknięty cudzysłów, więc nie da się odczytać wierszy. Popraw go i wybierz ponownie."
+      },
+      "running": "Import trwa",
+      "runningHint": "Możesz zamknąć tę stronę. Import działa w tle.",
+      "progress": "Zaimportowano {done} z {total}",
+      "stalled": "Import się zatrzymał",
+      "stalledHint": "Od godziny nic się nie dzieje. Możesz go zamknąć i zaimportować plik ponownie: nikt nie zostanie dodany dwa razy.",
+      "done": "Import zakończony",
+      "target": "Dostęp do: {title}",
+      "added": "Dodani: {count}",
+      "updated": "Zaktualizowani: {count}",
+      "refused": "Odrzuceni: {count}",
+      "emails": "E-maile z dostępem wychodzą stopniowo, około 50 na minutę.",
+      "refusedTitle": "Odrzucone wiersze",
+      "refusals": {
+        "course-full": "brak miejsc w kursie",
+        "item-gone": "tego kursu lub produktu już nie ma",
+        "too-many-tags": "kursant miałby ponad 20 tagów"
+      },
+      "download": "Pobierz odrzucone (CSV)",
+      "close": "Zamknij raport",
+      "csv": {
+        "email": "E-mail",
+        "name": "Imię i nazwisko",
+        "tags": "Tagi",
+        "reason": "Powód",
+        "line": "Wiersz"
+      }
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "nameLength": "Wpisz od 2 do 80 znaków.",
+      "email": "Wpisz poprawny adres e-mail, np. anna@domena.pl.",
+      "tags": "Tagi: małe litery, cyfry i myślniki, oddzielone przecinkami.",
+      "tooManyTags": "Najwyżej 20 tagów.",
+      "consent": "Dodaj tylko osoby, które zgodziły się na kontakt.",
+      "noteLength": "Maksymalnie 1000 znaków.",
+      "chooseItem": "Wybierz produkt.",
+      "alreadyStudent": "Kursant z tym e-mailem już jest na liście.",
+      "hasAccess": "Ta osoba ma już ten dostęp.",
+      "courseFull": "Kurs nie ma już wolnych miejsc.",
+      "itemGone": "Tego kursu lub produktu już nie ma. Odśwież stronę.",
+      "notFound": "Nie ma już takiego kursanta albo dostępu. Odśwież stronę.",
+      "notRevocable": "Ten dostęp jest opłacony. Zamyka go tylko zwrot.",
+      "tooMany": "Za dużo zmian w krótkim czasie. Spróbuj za godzinę.",
+      "importRunning": "Poprzedni import jeszcze trwa. Poczekaj, aż się skończy.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "courseFullAdded": "Kurs nie ma już wolnych miejsc. Osoba jest już na liście, bez tego dostępu.",
+      "tooManyEmails": "Import może wysłać e-maile do 2000 osób na godzinę. Spróbuj później albo importuj bez e-maila."
+    },
+    "csv": {
+      "name": "Imię i nazwisko",
+      "email": "E-mail",
+      "items": "Produkty",
+      "spent": "Wydane",
+      "tags": "Tagi",
+      "joinedAt": "Od",
+      "lastSeen": "Ostatnio",
+      "status": "Status"
     }
   }
 }

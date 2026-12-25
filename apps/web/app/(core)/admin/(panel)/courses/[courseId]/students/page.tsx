@@ -2,10 +2,12 @@ import { withTenant } from '@openeduro/db';
 import { courseStudents, type CourseStudentsOptions } from '@openeduro/enrolments';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import { getAuth } from '../../../../../../../lib/auth';
 import { calendarDay } from '../../../../../../../lib/calendar';
 import { pageCount, searchTerm } from '../../../../../../../lib/course-forms';
 import { getOrm } from '../../../../../../../lib/db';
+import { PEOPLE_PATH } from '../../../../../../../lib/people';
 import { platformProfile, platformTimeZone } from '../../../../../../../lib/platform';
 import { STUDENTS_PAGE_SIZE, studentFilter } from '../../../../../../../lib/student-forms';
 import { loadCourse } from '../course';
@@ -27,7 +29,8 @@ function single(value: string | string[] | undefined): string {
 /**
  * Mockup `CourseStudents`, tab "Kursanci" (PLAN 2.3a): the course's students with search (name or email, through the
  * accounts), status chips and pages, read on the server; the dialog adds a student by email. Names stay in the
- * `auth` schema, enrolments in the enrolments module (ADR 0028); names link to StudentDetail in Phase 3.
+ * `auth` schema, enrolments in the enrolments module (ADR 0028).
+ * For owners and admins the names link to StudentDetail (ADR 0038).
  */
 export default async function CourseStudentsPage({
   params,
@@ -74,8 +77,19 @@ export default async function CourseStudentsPage({
       (person) => [person.userId, person],
     ),
   );
+  // Someone of the team who also learns has no student page, and members of the team may not open one.
+  const linked = (await auth.canManageOrganization(await headers()))
+    ? (
+        await auth.studentPage(tenantId, {
+          onlyUserIds: list.items.map((item) => item.userId),
+          page: 1,
+          pageSize: STUDENTS_PAGE_SIZE,
+        })
+      ).students.map((student) => student.userId)
+    : [];
   const rows: StudentRow[] = list.items.map((item) => ({
     id: item.enrolmentId,
+    href: linked.includes(item.userId) ? `${PEOPLE_PATH}/${item.userId}` : null,
     name: people.get(item.userId)?.name ?? '',
     email: people.get(item.userId)?.email ?? '',
     progress: item.progress,

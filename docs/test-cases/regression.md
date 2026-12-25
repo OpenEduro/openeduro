@@ -109,25 +109,26 @@ About an hour, in this order. A failure here stops the run: report it before the
 
 Run each file's cases in order, with the data in the second column. "EN" cases follow each file's own rule.
 
-| File                                                | Data to use                                                                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `0-setup.md`, `1.1-db-tenancy.md`, `1.3-modules.md` | the repository; not the QA database                                                                                                |
-| `1.2a-auth-backend.md`, `1.2b-auth-screens.md`      | new addresses for sign-up (`qa+1@example.com`, …); anna@example.com for sign-in                                                    |
-| `1.4-i18n.md`, `1.5a`–`1.5c`, `1.9`, `1.10`         | anna@example.com; `ENABLE_UI_SHOWCASE=1` where the file asks                                                                       |
-| `2.1-courses.md`                                    | Nawyki w 30 dni (program, lesson editor), Szkic kursu (publishing); TC-2.1-01's empty state needs a database without the QA seed   |
-| `2.2-video-files.md`                                | "Jak działa nawyk" for a video, "Medytacja na start" and "Materiały do pobrania" for audio and files                               |
-| `2.3a-student-access.md`                            | Tomasz (password), Jan (link sign-in), Grupa mentoringowa (private, access end)                                                    |
-| `2.3b-learning.md`                                  | Tomasz in Nawyki w 30 dni: "Plan tygodnia" and "Podsumowanie" are the drip cases; the seeded comment for TC-2.3b-07                |
-| `2.3c-lesson-content.md`                            | Szkic kursu (empty text lesson); the second platform is Studio Bartka with Karolina                                                |
-| `3-payments.md`                                     | Poranna rutyna (installments), Nawyki w 30 dni (card, refund)                                                                      |
-| `3-products.md`                                     | the five products; Ola for "Twoje produkty"                                                                                        |
-| `3-creator-screens.md`                              | Warsztat: planowanie tygodnia (promo, cover), Poradnik 2025 (archive), Ola as a buyer of the e-book                                |
-| `3-coupons.md`                                      | the seeded coupons stand in for the ones TC-3-COU-01 creates: still create one new coupon there, and try `jesien20` as a duplicate |
-| `3-invoicing.md`                                    | the seeded invoice data; a sandbox account                                                                                         |
-| `3-transactional-emails.md`                         | Jan buys Nawyki w 30 dni with `JESIEN20` and Poranna rutyna in installments; Studio Bartka for TC-3-EM-05                          |
-| `3-orders.md`                                       | the paid seeded orders (Nawyki w 30 dni by card); an invoicing service for TC-3-ORD-02 and 04                                      |
-| `4-pages.md`                                        | the two seeded pages                                                                                                               |
-| `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                    |
+| File                                                | Data to use                                                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0-setup.md`, `1.1-db-tenancy.md`, `1.3-modules.md` | the repository; not the QA database                                                                                                                    |
+| `1.2a-auth-backend.md`, `1.2b-auth-screens.md`      | new addresses for sign-up (`qa+1@example.com`, …); anna@example.com for sign-in                                                                        |
+| `1.4-i18n.md`, `1.5a`–`1.5c`, `1.9`, `1.10`         | anna@example.com; `ENABLE_UI_SHOWCASE=1` where the file asks                                                                                           |
+| `2.1-courses.md`                                    | Nawyki w 30 dni (program, lesson editor), Szkic kursu (publishing); TC-2.1-01's empty state needs a database without the QA seed                       |
+| `2.2-video-files.md`                                | "Jak działa nawyk" for a video, "Medytacja na start" and "Materiały do pobrania" for audio and files                                                   |
+| `2.3a-student-access.md`                            | Tomasz (password), Jan (link sign-in), Grupa mentoringowa (private, access end)                                                                        |
+| `2.3b-learning.md`                                  | Tomasz in Nawyki w 30 dni: "Plan tygodnia" and "Podsumowanie" are the drip cases; the seeded comment for TC-2.3b-07                                    |
+| `2.3c-lesson-content.md`                            | Szkic kursu (empty text lesson); the second platform is Studio Bartka with Karolina                                                                    |
+| `3-payments.md`                                     | Poranna rutyna (installments), Nawyki w 30 dni (card, refund)                                                                                          |
+| `3-products.md`                                     | the five products; Ola for "Twoje produkty"                                                                                                            |
+| `3-creator-screens.md`                              | Warsztat: planowanie tygodnia (promo, cover), Poradnik 2025 (archive), Ola as a buyer of the e-book                                                    |
+| `3-coupons.md`                                      | the seeded coupons stand in for the ones TC-3-COU-01 creates: still create one new coupon there, and try `jesien20` as a duplicate                     |
+| `3-invoicing.md`                                    | the seeded invoice data; a sandbox account                                                                                                             |
+| `3-transactional-emails.md`                         | Jan buys Nawyki w 30 dni with `JESIEN20` and Poranna rutyna in installments; Studio Bartka for TC-3-EM-05                                              |
+| `3-orders.md`                                       | the paid seeded orders (Nawyki w 30 dni by card); an invoicing service for TC-3-ORD-02 and 04                                                          |
+| `3-students.md`                                     | Tomasz, Ewa, Jan and Ola; Karolina of Studio Bartka must never show; Poranna rutyna (capacity 50) for the import's refusals, with its capacity lowered |
+| `4-pages.md`                                        | the two seeded pages                                                                                                                                   |
+| `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                                        |
 
 ## TC-REG-01 — The seeded data in the panel
 

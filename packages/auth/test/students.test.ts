@@ -140,7 +140,9 @@ describe('students of a platform', () => {
     const owner = await auth.ensureStudent(anna.id, anna.ownerEmail);
 
     expect(added.created).toBe(true);
-    expect(again).toEqual({ userId: added.userId, created: false });
+    expect(added.joined).toBe(true);
+    expect(again).toEqual({ userId: added.userId, created: false, joined: false });
+    expect(owner.joined).toBe(false);
     expect(await auth.memberRole(anna.id, added.userId)).toBe('student');
     expect(owner.created).toBe(false);
     expect(await auth.memberRole(anna.id, owner.userId)).toBe('owner');
@@ -161,6 +163,63 @@ describe('students of a platform', () => {
     ]);
     expect(await auth.studentsOf(bob.id, { userIds: [julia.userId] })).toEqual([]);
     expect(await auth.studentsOf(anna.id, { query: '%' })).toEqual([]);
+  });
+
+  it('gives a new account the name typed for it, and never renames an existing one (ADR 0038)', async () => {
+    const [anna, bob] = [await platform(), await platform()];
+    const email = `lucja-${randomUUID()}@example.com`;
+    const nameOf = async (id: string, userId: string) => (await auth.studentOf(id, userId))?.name;
+
+    const { userId } = await auth.ensureStudent(anna.id, email, { name: ' Łucja Żak ' });
+    const again = await auth.ensureStudent(bob.id, email, { name: 'Ktoś Inny' });
+
+    expect(again).toEqual({ userId, created: false, joined: true });
+    expect(await nameOf(anna.id, userId)).toBe('Łucja Żak');
+    expect(await nameOf(bob.id, userId)).toBe('Łucja Żak');
+  });
+
+  it('answers one student of the platform, never its team or another platform (ADR 0038)', async () => {
+    const [anna, bob] = [await platform(), await platform()];
+    const email = `ewa-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+    const owner = await auth.ensureStudent(anna.id, anna.ownerEmail);
+
+    expect(await auth.studentOf(anna.id, userId)).toEqual({
+      userId,
+      email,
+      name: email.split('@')[0],
+      joinedAt: expect.any(Date),
+    });
+    expect(await auth.studentOf(anna.id, owner.userId)).toBeNull();
+    expect(await auth.studentOf(bob.id, userId)).toBeNull();
+    expect(await auth.studentOf(anna.id, 'nie-uuid')).toBeNull();
+  });
+
+  it('pages the students, newest first, by text, tags found elsewhere and activity (ADR 0038)', async () => {
+    const anna = await platform();
+    const ids: string[] = [];
+    for (const name of ['Ola Lis', 'Jan Kos', 'Ewa Bąk']) {
+      const email = `p-${randomUUID()}@example.com`;
+      ids.push((await auth.ensureStudent(anna.id, email, { name })).userId);
+    }
+    const [ola, jan, ewa] = ids;
+    const page = async (filter: Partial<Parameters<typeof auth.studentPage>[1]> = {}) => {
+      const found = await auth.studentPage(anna.id, { page: 1, pageSize: 10, ...filter });
+      return { total: found.total, ids: found.students.map((student) => student.userId) };
+    };
+
+    expect(await page()).toEqual({ total: 3, ids: [ewa, jan, ola] });
+    expect(await page({ page: 2, pageSize: 2 })).toEqual({ total: 3, ids: [ola] });
+    expect(await page({ page: 9 })).toEqual({ total: 3, ids: [] });
+    expect(await page({ query: 'jan k' })).toEqual({ total: 1, ids: [jan] });
+    expect(await page({ query: 'jan', orUserIds: [ola ?? ''] })).toEqual({
+      total: 2,
+      ids: [jan, ola],
+    });
+    expect(await page({ query: '%' })).toEqual({ total: 0, ids: [] });
+    expect(await page({ onlyUserIds: [ola ?? ''] })).toEqual({ total: 1, ids: [ola] });
+    expect(await page({ onlyUserIds: [] })).toEqual({ total: 0, ids: [] });
+    expect(await page({ exceptUserIds: [ola ?? ''] })).toEqual({ total: 2, ids: [ewa, jan] });
   });
 
   it("keeps students away from the organization's endpoints, which list members and their emails", async () => {

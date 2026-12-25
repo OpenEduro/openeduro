@@ -15,6 +15,7 @@ import { Migration20261204152425PaymentInit } from './migrations/Migration202612
 import { Migration20261207093430OrderItemPosition } from './migrations/Migration20261207093430OrderItemPosition';
 import { Migration20261214132917OrderDiscount } from './migrations/Migration20261214132917OrderDiscount';
 import { Migration20261222101425OrdersRefunds } from './migrations/Migration20261222101425OrdersRefunds';
+import { Migration20261225152849OrderBuyerIndex } from './migrations/Migration20261225152849OrderBuyerIndex';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -51,6 +52,10 @@ export function paymentsModule({
       },
       { name: 'Migration20261214132917OrderDiscount', class: Migration20261214132917OrderDiscount },
       { name: 'Migration20261222101425OrdersRefunds', class: Migration20261222101425OrdersRefunds },
+      {
+        name: 'Migration20261225152849OrderBuyerIndex',
+        class: Migration20261225152849OrderBuyerIndex,
+      },
     ],
     emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
     listens: [

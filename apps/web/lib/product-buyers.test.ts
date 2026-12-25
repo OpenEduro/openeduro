@@ -18,7 +18,7 @@ const ANNA: BuyerView = {
   source: 'purchase',
   grantedAt: '2026-12-01T10:00:00.000Z',
   accessUntil: null,
-  payment: { amount: 4900, currency: 'PLN', orderId: 'o1' },
+  payment: { amount: 4900, currency: 'PLN', orderId: 'o1', givesAccess: true },
 };
 const BOGDAN: BuyerView = {
   ...ANNA,
@@ -41,9 +41,16 @@ describe('matchingBuyers', () => {
 
 describe('canRevoke', () => {
   it('takes back access given by hand or for free, never a purchase (that ends with its refund)', () => {
-    expect(canRevoke('manual')).toBe(true);
-    expect(canRevoke('free')).toBe(true);
-    expect(canRevoke('purchase')).toBe(false);
+    expect(canRevoke({ source: 'manual', payment: null })).toBe(true);
+    expect(canRevoke({ source: 'free', payment: null })).toBe(true);
+    expect(canRevoke({ source: 'purchase', payment: null })).toBe(false);
+  });
+
+  it('keeps access given by hand that an order has paid for since', () => {
+    expect(canRevoke({ source: 'manual', payment: ANNA.payment })).toBe(false);
+    // A refund in part closed what the order opened; the access given since is the creator's.
+    const closed = { amount: 4900, currency: 'PLN', orderId: 'o1', givesAccess: false };
+    expect(canRevoke({ source: 'manual', payment: closed })).toBe(true);
   });
 });
 

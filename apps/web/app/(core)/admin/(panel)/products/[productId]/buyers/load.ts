@@ -19,7 +19,12 @@ export async function loadBuyers(tenantId: string, productId: string): Promise<B
     grantedAt: row.grantedAt.toISOString(),
     accessUntil: row.accessUntil?.toISOString() ?? null,
     payment: row.payment
-      ? { amount: row.payment.amount, currency: row.payment.currency, orderId: row.payment.orderId }
+      ? {
+          amount: row.payment.amount,
+          currency: row.payment.currency,
+          orderId: row.payment.orderId,
+          givesAccess: row.payment.givesAccess,
+        }
       : null,
   }));
 }
