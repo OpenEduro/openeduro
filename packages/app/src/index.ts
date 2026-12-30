@@ -141,3 +141,10 @@ export {
   sitemapPages,
   updatePlatformPage,
 } from './sales-pages';
+export {
+  consentsOf,
+  legalSettings,
+  recordCheckoutConsents,
+  saveLegalSettings,
+  type TickedTexts,
+} from './consents';

@@ -206,6 +206,11 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   const student = newStudent(run, 'darmowy');
   await visitor.getByRole('textbox', { name: 'E-mail' }).fill(student.email);
   await visitor.getByRole('textbox', { name: 'Imię i nazwisko' }).fill('Ola Darmowa');
+  // Optional and never ticked beforehand (ADR 0042); this platform set no documents, so none are accepted.
+  const news = visitor.getByRole('checkbox', { name: /^Chcę dostawać e-mailem nowości i oferty/ });
+  await expect(news).not.toBeChecked();
+  await expect(visitor.getByRole('checkbox', { name: /^Akceptuję/ })).toHaveCount(0);
+  await news.click();
   await expectAccessible(visitor, 'free claim');
   await visitor.getByRole('button', { name: 'Odbierz' }).click();
   await expect(visitor.getByRole('heading', { name: 'Sprawdź skrzynkę' })).toBeVisible();
@@ -223,6 +228,12 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   await confirmButton.click();
   await expect(visitor.getByRole('heading', { name: 'Gotowe!' })).toBeVisible();
   await emailWithSubject(request, student.email, new RegExp(`^Masz dostęp: ${freebie}$`));
+  // The confirmed link proves the address, and the consent given with it counts from now on.
+  await page.goto(`/admin/students?tab=marketing&q=${encodeURIComponent(student.email)}`);
+  await page.getByRole('link', { name: student.email.split('@')[0] ?? '' }).click();
+  await expect(page.getByRole('region', { name: 'Dane', exact: true })).toContainText(
+    /Zgoda marketingowaod \d/,
+  );
   // Used once.
   await visitor.goto(confirm.link);
   await hydrated(visitor.getByRole('button', { name: 'Potwierdzam' }));

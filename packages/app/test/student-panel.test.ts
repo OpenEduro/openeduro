@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createAuth, type Auth } from '@openeduro/auth';
+import { consentsModule, recordConsents, withdrawMarketing } from '@openeduro/consents';
 import {
   addLesson,
   addModule,
@@ -94,6 +95,7 @@ beforeAll(async () => {
     productsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     studentsModule,
+    consentsModule,
     studentImportModule({ auth: () => auth, events: () => Promise.resolve(bus) }),
   ]);
   auth = createAuth({
@@ -293,6 +295,42 @@ describe('the students list', () => {
     expect((await findStudents(services(), tenant, 'wiosna', 5)).map((s) => s.userId)).toEqual([
       jan,
     ]);
+  });
+});
+
+describe('the marketing consent (ADR 0042)', () => {
+  it('dates the consent in the list and on the page, and the tab lists only who agreed', async () => {
+    const tenant = await platform();
+    const agreed = await auth.ensureStudent(tenant, mail('ola'), { name: 'Ola' });
+    const changed = await auth.ensureStudent(tenant, mail('jan'), { name: 'Jan' });
+    await auth.ensureStudent(tenant, mail('ewa'), { name: 'Ewa' });
+    await inTenant(tenant, async (ctx) => {
+      for (const { userId } of [agreed, changed]) {
+        await recordConsents(
+          ctx,
+          {
+            userId,
+            locale: 'pl',
+            source: 'account',
+            consents: [{ kind: 'marketing', text: 'Tak' }],
+          },
+          NOW,
+        );
+      }
+      await withdrawMarketing(ctx, changed.userId);
+    });
+
+    const list = await studentList(services(), tenant, {
+      tab: 'marketing',
+      query: '',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(list.rows.map(({ userId, marketingSince }) => ({ userId, marketingSince }))).toEqual([
+      { userId: agreed.userId, marketingSince: NOW },
+    ]);
+    expect((await studentView(services(), tenant, agreed.userId))?.marketingSince).toEqual(NOW);
+    expect((await studentView(services(), tenant, changed.userId))?.marketingSince).toBeNull();
   });
 });
 

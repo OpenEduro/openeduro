@@ -123,6 +123,10 @@
       "invoicing": {
         "title": "Connect an invoicing service",
         "description": "Fakturownia, inFakt or wFirma issues a document for each order."
+      },
+      "legal": {
+        "title": "Add your terms",
+        "description": "Students accept your terms and privacy policy when they buy."
       }
     }
   },
@@ -553,7 +557,8 @@
       "brand": "Brand and look",
       "data": "Data and privacy",
       "video": "Video",
-      "payments": "Payments and invoices"
+      "payments": "Payments and invoices",
+      "legal": "Terms and consents"
     },
     "brand": {
       "title": "Brand and look",
@@ -919,6 +924,30 @@
         "forbidden": "Only the platform's owner and admins can download CSV files.",
         "notAvailable": "Only unregistered activity keeps a sales record. Check the invoice details.",
         "unexpected": "The file could not be downloaded. Try again."
+      }
+    },
+    "legal": {
+      "title": "Terms and consents",
+      "none": "You have no terms or privacy policy here yet. Sales work, but buyers accept nothing.",
+      "gone": {
+        "terms": "The page with your terms is no longer published, so the link does not work. Publish it or enter another address.",
+        "privacy": "The page with your privacy policy is no longer published, so the link does not work. Publish it or enter another address."
+      },
+      "documents": "Documents",
+      "description": "Buyers accept them before a purchase and before they get a free product. The links are also in the footers, on the sign-in screen and in the order confirmation.",
+      "terms": "Terms",
+      "privacy": "Privacy policy",
+      "hint": "An https:// address or a published page of the platform, e.g. /terms.",
+      "marketing": "Marketing consent",
+      "marketingText": "When buying, students can tick that they want news and offers. They withdraw it in their account settings. See who agreed in the list of students, tab “Marketing consent”.",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saved": "✓ Changes saved",
+      "errors": {
+        "tooLong": "At most {max} characters.",
+        "address": "Enter an address starting with https:// or a page of the platform, e.g. /terms.",
+        "unpublished": "No page is published at this address.",
+        "unexpected": "Saving failed. Check your connection and try again."
       }
     }
   },
@@ -2497,7 +2526,7 @@
       "passwordHint": "At least 10 characters, a letter and a digit.",
       "passwordSet": "Password set. You can sign in with it.",
       "data": "Your data",
-      "download": "Download a copy of your data: purchases, courses with progress and comments (JSON).",
+      "download": "Download a copy of your data: purchases, courses with progress, comments and consents (JSON).",
       "downloadAction": "Download data",
       "delete": {
         "description": "Delete your account and your access to all courses and products.",
@@ -2523,6 +2552,12 @@
           "not-student": "This account cannot be deleted here.",
           "unexpected": "Something went wrong. Try again."
         }
+      },
+      "marketing": {
+        "title": "News and offers",
+        "saved": "Consent saved.",
+        "withdrawn": "Consent withdrawn.",
+        "failed": "Saving failed. Try again."
       }
     }
   },
@@ -2697,7 +2732,8 @@
       "email": "Enter a valid email address, e.g. marta@example.com.",
       "maxLength": "At most {max} characters.",
       "plan": "This course has no installments.",
-      "waiver": "Tick this to get access right away."
+      "waiver": "Tick this to get access right away.",
+      "terms": "Tick this to continue."
     },
     "notices": {
       "notForSale": "This course is not for sale right now.",
@@ -2706,7 +2742,8 @@
       "paymentFailed": "The payment failed. Nothing was charged. Try again or choose another method.",
       "unexpected": "Something went wrong. Try again.",
       "changed": "The cart changed: an item is no longer for sale. Check it again.",
-      "tooMany": "Too many orders started. Try again in an hour."
+      "tooMany": "Too many orders started. Try again in an hour.",
+      "legalChanged": "The seller changed the documents. Check them and try again."
     },
     "repriced": "The price changed since you added it to the cart. Total: {total}.",
     "cart": {
@@ -2817,7 +2854,8 @@
       "notForSale": "These products cannot be claimed right now.",
       "notReady": "These products cannot be claimed right now.",
       "stripeUnreachable": "Something went wrong. Try again.",
-      "unexpected": "Something went wrong. Try again."
+      "unexpected": "Something went wrong. Try again.",
+      "legalChanged": "The seller changed the documents. Check them and try again."
     },
     "confirm": {
       "title": "Confirm",
@@ -3626,7 +3664,8 @@
       "all": "All",
       "active": "Active",
       "inactive": "Inactive",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "marketing": "Marketing consent"
     },
     "columns": {
       "items": "Products",
@@ -3707,7 +3746,10 @@
       "noteCount": "{length}/{max}",
       "noteHint": "Visible only to the owner and administrators. Do not write health data.",
       "save": "Save changes",
-      "saved": "Changes saved"
+      "saved": "Changes saved",
+      "marketing": "Marketing consent",
+      "marketingSince": "since {date}",
+      "noMarketing": "none"
     },
     "grant": {
       "open": "Grant access",
@@ -3816,7 +3858,8 @@
       "tags": "Tags",
       "joinedAt": "Since",
       "lastSeen": "Last seen",
-      "status": "Status"
+      "status": "Status",
+      "marketingSince": "Marketing consent since"
     }
   },
   "installments": {
@@ -3953,5 +3996,19 @@
     },
     "back": "Back to the catalogue",
     "closed": "Sale closed"
+  },
+  "legal": {
+    "nav": "Documents",
+    "newTab": "(opens in a new tab)",
+    "documents": {
+      "terms": "Terms",
+      "privacy": "Privacy policy"
+    },
+    "agree": {
+      "both": "I accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>",
+      "terms": "I accept the <terms>terms</terms>",
+      "privacy": "I accept the <privacy>privacy policy</privacy>"
+    },
+    "marketing": "I want to get news and offers from {platform} by email. I can withdraw this consent at any time in my account settings."
   }
 }

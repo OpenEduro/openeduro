@@ -3,6 +3,7 @@
 import {
   cartSale,
   checkoutBillingOffer,
+  recordCheckoutConsents,
   saleItems,
   saveCheckoutBilling,
   startCartCheckout,
@@ -10,6 +11,7 @@ import {
   type CatalogRef,
   studentBrand,
 } from '@openeduro/app';
+import { confirmHeldConsents, holdConsents, legalKey, recordConsents } from '@openeduro/consents';
 import { withTenant } from '@openeduro/db';
 import { FALLBACK_BRAND_COLOR, freeClaimEmail } from '@openeduro/email';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
@@ -53,6 +55,7 @@ import {
 } from '../../../../lib/checkout-forms';
 import { getOrm } from '../../../../lib/db';
 import { courseBySlug } from '../../../../lib/learning';
+import { freeClaimConsents, legalLinks, tickedTexts } from '../../../../lib/legal';
 import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
 
@@ -140,7 +143,14 @@ const CART = z.object({
 });
 const ADDRESS = z.string().max(200);
 const BILLING_TEXT = z.string().max(400);
+/** The consents under both forms (ADR 0042), and which documents the page showed with them. */
+const CONSENTS = {
+  terms: z.boolean(),
+  marketing: z.boolean(),
+  legalKey: z.string().max(2000),
+};
 const VALUES = z.object({
+  ...CONSENTS,
   email: z.string().max(400),
   name: z.string().max(400),
   plan: z.enum(['once', 'installments']),
@@ -287,7 +297,9 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
     const refused = couponRefusalOf(sale.couponError);
     if (refused) return { ok: false, coupon: refused };
     const allowed = sale.installments;
-    const fields = checkoutErrors(input.data, { installments: allowed });
+    const links = await legalLinks(area);
+    if (input.data.legalKey !== legalKey(links)) return { ok: false, notice: 'legalChanged' };
+    const fields = checkoutErrors(input.data, { installments: allowed, legal: links.length > 0 });
     if (Object.keys(fields).length > 0) return { ok: false, fields };
     // The buyer's billing data, checked like the form does against what the checkout offers now (bills to persons
     // only for an unregistered seller), then with the invoicing module's schema (ADR 0033). Where no document is
@@ -311,6 +323,8 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
     const { userId } = await auth.ensureStudent(tenantId, email);
     const installments = input.data.plan === 'installments' ? (allowed ?? 1) : 1;
     const events = await getBus();
+    const locale = await getLocale();
+    const texts = await tickedTexts(input.data, links, area.platform.name);
     const started = await withTenant(orm, tenantId, async (em) => {
       const order = await startCartCheckout({ em, tenantId }, getPaymentDeps(), events, {
         ...cartRequest,
@@ -322,6 +336,11 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
       // the offer changed meanwhile, invoicing keeps nothing (`skipped`) and the order goes on without a document;
       // a company where only bills are issued now is refused (`person-only`), and the order with it.
       if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
+      // The proof of what the buyer agreed to stands or falls with the order (ADR 0042).
+      await recordCheckoutConsents(
+        { em, tenantId },
+        { userId, orderId: order.orderId, locale, texts, links },
+      );
       return order;
     });
     if (started.paid) return { ok: true, paid: paidThankYouPath(started.checkoutSessionId) };
@@ -359,7 +378,11 @@ export type FreeClaimResult =
   | { ok: false; fields: CheckoutErrors }
   | { ok: false; notice: CheckoutNotice | 'tooMany' };
 
-const FREE_VALUES = z.object({ email: z.string().max(400), name: z.string().max(400) });
+const FREE_VALUES = z.object({
+  email: z.string().max(400),
+  name: z.string().max(400),
+  ...CONSENTS,
+});
 
 /**
  * "Odbierz" for a cart of free products (D7, ADR 0032): no payment. A product asking for a confirmation (double
@@ -370,13 +393,15 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
   const cartRefs = REFS.safeParse(refs);
   const input = FREE_VALUES.safeParse(values);
   if (!cartRefs.success || !input.success) return { ok: false, notice: 'unexpected' };
-  const fields = checkoutErrors(
-    { ...input.data, plan: 'once', waiver: true },
-    { installments: null },
-  );
-  if (Object.keys(fields).length > 0) return { ok: false, fields };
   const area = await openPlatform();
   if (!area) return { ok: false, notice: 'notForSale' };
+  const documents = await legalLinks(area);
+  if (input.data.legalKey !== legalKey(documents)) return { ok: false, notice: 'legalChanged' };
+  const fields = checkoutErrors(
+    { ...input.data, plan: 'once', waiver: true },
+    { installments: null, legal: documents.length > 0 },
+  );
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
   if (!takeClaim(await client())) {
     return { ok: false, notice: 'tooMany' };
   }
@@ -402,10 +427,24 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
     const items = cart.items.filter(
       (item, index) => cart.items.findIndex((other) => other.refId === item.refId) === index,
     );
+    const given = {
+      locale: await getLocale(),
+      source: 'free-claim' as const,
+      consents: await freeClaimConsents(input.data, documents, area.platform.name),
+    };
+    let recorded = false;
     for (const item of items) {
-      const claim = await withTenant(orm, tenantId, (em) =>
-        requestFreeClaim({ em, tenantId }, { productId: item.refId, email, name, now: new Date() }),
-      );
+      const claim = await withTenant(orm, tenantId, async (em) => {
+        const requested = await requestFreeClaim(
+          { em, tenantId },
+          { productId: item.refId, email, name, now: new Date() },
+        );
+        // Nobody proved this email is theirs yet: the consents count once the link is confirmed (ADR 0042, D7).
+        if (requested.status === 'confirm') {
+          await holdConsents({ em, tenantId }, { ...given, token: requested.token });
+        }
+        return requested;
+      });
       if (claim.status === 'confirm') {
         links.push({
           title: item.title,
@@ -415,9 +454,12 @@ export async function claimFreeAction(refs: unknown, values: unknown): Promise<F
       }
       const { userId } = await auth.ensureStudent(tenantId, email);
       const bus = await getBus();
-      await withTenant(orm, tenantId, (em) =>
-        grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId }),
-      );
+      await withTenant(orm, tenantId, async (em) => {
+        await grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId });
+        // Once for the cart, however many products open at once.
+        if (!recorded) await recordConsents({ em, tenantId }, { ...given, userId });
+      });
+      recorded = true;
     }
     // One email for the whole cart, whatever it holds.
     if (links.length > 0) {
@@ -462,9 +504,10 @@ export async function confirmFreeClaimAction(token: unknown): Promise<'granted' 
     if (!claim) return 'invalid';
     const { userId } = await getAuth().ensureStudent(tenantId, claim.email);
     const bus = await getBus();
-    await withTenant(orm, tenantId, (em) =>
-      grantFreeProduct({ em, tenantId }, bus, { productId: claim.productId, userId }),
-    );
+    await withTenant(orm, tenantId, async (em) => {
+      await grantFreeProduct({ em, tenantId }, bus, { productId: claim.productId, userId });
+      await confirmHeldConsents({ em, tenantId }, { token: value.data, userId });
+    });
     return 'granted';
   } catch (error) {
     console.error(

@@ -1,3 +1,4 @@
+import { getLegalLinks } from '@openeduro/consents';
 import { hasCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { getInvoicingSettings } from '@openeduro/invoicing';
@@ -6,11 +7,11 @@ import { paymentSettings } from '@openeduro/payments';
 import { Button, cn, Link, Progress } from '@openeduro/ui';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../lib/db';
-import { BRAND_SETTINGS_PATH } from '../../../../lib/settings-paths';
+import { BRAND_SETTINGS_PATH, LEGAL_SETTINGS_PATH } from '../../../../lib/settings-paths';
 import { hideSetup } from './actions';
 
 /** The organization module's tasks and those of other modules, composed here so no module reads another's data. */
-type TaskId = SetupTaskId | 'payments' | 'invoicing' | 'firstCourse';
+type TaskId = SetupTaskId | 'payments' | 'invoicing' | 'legal' | 'firstCourse';
 
 /** Where each task is done: its settings screen, or its onboarding step on its own until it has one (ADR 0014). */
 const TASK_LINKS: Record<TaskId, string> = {
@@ -18,6 +19,7 @@ const TASK_LINKS: Record<TaskId, string> = {
   invoiceData: '/admin/onboarding?step=invoice',
   payments: '/admin/settings/payments',
   invoicing: '/admin/settings/payments#invoicing-service',
+  legal: LEGAL_SETTINGS_PATH,
   firstCourse: '/admin/courses/new',
 };
 
@@ -29,7 +31,8 @@ const focusRing =
  * creator pressed "Ukryj". Other modules add their tasks when they arrive: the courses module's "Utwórz pierwszy
  * kurs" is done once the platform has a course (PLAN 2.1), the payments module's "Połącz Stripe" once its
  * Stripe account takes payments (PLAN 3), and invoicing's "Podłącz program do faktur" once an invoicing service is
- * connected: without one no document is issued (PLAN 3 invoicing, ADR 0033).
+ * connected: without one no document is issued (PLAN 3 invoicing, ADR 0033);
+ * the consents module's "Dodaj regulamin" once either document is set (ADR 0042).
  */
 export async function SetupList({ tenantId }: { tenantId: string }) {
   const { hidden, tasks } = await withTenant(await getOrm(), tenantId, async (em) => {
@@ -43,13 +46,18 @@ export async function SetupList({ tenantId }: { tenantId: string }) {
       id: 'invoicing',
       done: (await getInvoicingSettings(context)).connection !== null,
     };
+    const links = await getLegalLinks(context);
+    const legal: { id: TaskId; done: boolean } = {
+      id: 'legal',
+      done: links.terms !== null || links.privacy !== null,
+    };
     const course: { id: TaskId; done: boolean } = {
       id: 'firstCourse',
       done: await hasCourses(context),
     };
     return {
       hidden: organization.hidden,
-      tasks: [...organization.tasks, payments, invoicing, course],
+      tasks: [...organization.tasks, payments, invoicing, legal, course],
     };
   });
   const done = tasks.filter((task) => task.done).length;

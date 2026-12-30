@@ -60,6 +60,9 @@
     "bill": "The bill will come in a separate email from {service}.",
     "seller": "Seller: {name}.",
     "sellerTaxId": "Seller: {name}, tax ID {taxId}.",
+    "waiver": "Your consent with this order: “{text}”.",
+    "terms": "Terms: {url}",
+    "privacy": "Privacy policy: {url}",
     "button": "Go to your courses"
   },
   "refund": {

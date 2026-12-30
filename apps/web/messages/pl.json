@@ -123,6 +123,10 @@
       "invoicing": {
         "title": "Podłącz program do faktur",
         "description": "Fakturownia, inFakt albo wFirma wystawi dokument do każdego zamówienia."
+      },
+      "legal": {
+        "title": "Dodaj regulamin",
+        "description": "Regulamin i politykę prywatności kursanci akceptują przy zakupie."
       }
     }
   },
@@ -553,7 +557,8 @@
       "brand": "Marka i wygląd",
       "data": "Dane i RODO",
       "video": "Wideo",
-      "payments": "Płatności i faktury"
+      "payments": "Płatności i faktury",
+      "legal": "Regulamin i zgody"
     },
     "brand": {
       "title": "Marka i wygląd",
@@ -919,6 +924,30 @@
         "forbidden": "Pliki CSV pobierają tylko właściciel i administratorzy platformy.",
         "notAvailable": "Ewidencję sprzedaży prowadzi tylko działalność nierejestrowana. Sprawdź dane do faktur.",
         "unexpected": "Nie udało się pobrać pliku. Spróbuj ponownie."
+      }
+    },
+    "legal": {
+      "title": "Regulamin i zgody",
+      "none": "Nie masz tu jeszcze regulaminu ani polityki prywatności. Sprzedaż działa, ale kupujący niczego nie akceptują.",
+      "gone": {
+        "terms": "Strona z regulaminem nie jest już opublikowana, więc link nie działa. Opublikuj ją albo podaj inny adres.",
+        "privacy": "Strona z polityką prywatności nie jest już opublikowana, więc link nie działa. Opublikuj ją albo podaj inny adres."
+      },
+      "documents": "Dokumenty",
+      "description": "Kupujący akceptują je przed zakupem i przed odebraniem darmowego produktu. Linki są też w stopkach, na ekranie logowania i w potwierdzeniu zamówienia.",
+      "terms": "Regulamin",
+      "privacy": "Polityka prywatności",
+      "hint": "Adres https:// albo opublikowana strona platformy, np. /regulamin.",
+      "marketing": "Zgoda marketingowa",
+      "marketingText": "Przy zakupie kursant może zaznaczyć, że chce dostawać nowości i oferty. Zgodę wycofa w ustawieniach konta. Kto ją dał, sprawdzisz na liście kursantów w zakładce „Zgoda marketingowa”.",
+      "cancel": "Anuluj",
+      "save": "Zapisz zmiany",
+      "saved": "✓ Zapisano zmiany",
+      "errors": {
+        "tooLong": "Maksymalnie {max} znaków.",
+        "address": "Podaj adres zaczynający się od https:// albo stronę platformy, np. /regulamin.",
+        "unpublished": "Nie ma opublikowanej strony pod tym adresem.",
+        "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
       }
     }
   },
@@ -2497,7 +2526,7 @@
       "passwordHint": "Min. 10 znaków, litera i cyfra.",
       "passwordSet": "Hasło ustawione. Możesz się nim logować.",
       "data": "Twoje dane",
-      "download": "Pobierz kopię swoich danych: zakupy, kursy z postępem i komentarze (JSON).",
+      "download": "Pobierz kopię swoich danych: zakupy, kursy z postępem, komentarze i zgody (JSON).",
       "downloadAction": "Pobierz dane",
       "delete": {
         "description": "Usuń konto i dostęp do wszystkich kursów i produktów.",
@@ -2523,6 +2552,12 @@
           "not-student": "Tego konta nie można tu usunąć.",
           "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
         }
+      },
+      "marketing": {
+        "title": "Nowości i oferty",
+        "saved": "Zapisano zgodę.",
+        "withdrawn": "Zgoda wycofana.",
+        "failed": "Nie udało się zapisać. Spróbuj ponownie."
       }
     }
   },
@@ -2697,7 +2732,8 @@
       "email": "Podaj poprawny adres e-mail, np. marta@example.com.",
       "maxLength": "Maksymalnie {max} znaków.",
       "plan": "Ten kurs nie ma rat.",
-      "waiver": "Zaznacz, aby dostać dostęp od razu."
+      "waiver": "Zaznacz, aby dostać dostęp od razu.",
+      "terms": "Zaznacz, aby przejść dalej."
     },
     "notices": {
       "notForSale": "Ten kurs nie jest teraz w sprzedaży.",
@@ -2706,7 +2742,8 @@
       "paymentFailed": "Płatność się nie udała. Nic nie zostało pobrane. Spróbuj ponownie albo wybierz inną metodę.",
       "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
       "changed": "Koszyk zmienił się: któraś pozycja nie jest już w sprzedaży. Sprawdź go jeszcze raz.",
-      "tooMany": "Za dużo prób rozpoczęcia zamówienia. Spróbuj ponownie za godzinę."
+      "tooMany": "Za dużo prób rozpoczęcia zamówienia. Spróbuj ponownie za godzinę.",
+      "legalChanged": "Sprzedawca zmienił dokumenty. Sprawdź je i spróbuj jeszcze raz."
     },
     "repriced": "Cena zmieniła się od dodania do koszyka. Do zapłaty: {total}.",
     "cart": {
@@ -2817,7 +2854,8 @@
       "notForSale": "Tych produktów nie da się teraz odebrać.",
       "notReady": "Tych produktów nie da się teraz odebrać.",
       "stripeUnreachable": "Coś poszło nie tak. Spróbuj ponownie.",
-      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+      "legalChanged": "Sprzedawca zmienił dokumenty. Sprawdź je i spróbuj jeszcze raz."
     },
     "confirm": {
       "title": "Potwierdź odbiór",
@@ -3626,7 +3664,8 @@
       "all": "Wszyscy",
       "active": "Aktywni",
       "inactive": "Nieaktywni",
-      "overdue": "Zaległości"
+      "overdue": "Zaległości",
+      "marketing": "Zgoda marketingowa"
     },
     "columns": {
       "items": "Produkty",
@@ -3707,7 +3746,10 @@
       "noteCount": "{length}/{max}",
       "noteHint": "Widoczna tylko dla właściciela i administratorów. Nie zapisuj danych o zdrowiu.",
       "save": "Zapisz zmiany",
-      "saved": "Zapisano zmiany"
+      "saved": "Zapisano zmiany",
+      "marketing": "Zgoda marketingowa",
+      "marketingSince": "od {date}",
+      "noMarketing": "brak"
     },
     "grant": {
       "open": "Przyznaj dostęp",
@@ -3816,7 +3858,8 @@
       "tags": "Tagi",
       "joinedAt": "Od",
       "lastSeen": "Ostatnio",
-      "status": "Status"
+      "status": "Status",
+      "marketingSince": "Zgoda marketingowa od"
     }
   },
   "installments": {
@@ -3953,5 +3996,19 @@
     },
     "back": "Wróć do katalogu",
     "closed": "Sprzedaż zamknięta"
+  },
+  "legal": {
+    "nav": "Dokumenty",
+    "newTab": "(otwiera się w nowej karcie)",
+    "documents": {
+      "terms": "Regulamin",
+      "privacy": "Polityka prywatności"
+    },
+    "agree": {
+      "both": "Akceptuję <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>",
+      "terms": "Akceptuję <terms>regulamin</terms>",
+      "privacy": "Akceptuję <privacy>politykę prywatności</privacy>"
+    },
+    "marketing": "Chcę dostawać e-mailem nowości i oferty od {platform}. Zgodę mogę wycofać w każdej chwili w ustawieniach konta."
   }
 }

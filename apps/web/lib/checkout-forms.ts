@@ -16,10 +16,14 @@ export interface CheckoutValues {
    * (EU consumer law).
    */
   waiver: boolean;
+  /** "Akceptuję regulamin i politykę prywatności": required once the creator set either (ADR 0042). */
+  terms: boolean;
+  /** "Chcę dostawać nowości i oferty": optional. */
+  marketing: boolean;
 }
-export type CheckoutField = keyof CheckoutValues;
+export type CheckoutField = Exclude<keyof CheckoutValues, 'marketing'>;
 
-export type CheckoutErrorKey = 'required' | 'email' | 'maxLength' | 'plan' | 'waiver';
+export type CheckoutErrorKey = 'required' | 'email' | 'maxLength' | 'plan' | 'waiver' | 'terms';
 export type CheckoutErrors = Partial<
   Record<CheckoutField, { key: CheckoutErrorKey; values?: Record<string, number> }>
 >;
@@ -29,8 +33,8 @@ const NAME_MAX = 120;
 const EMAIL = z.email().max(EMAIL_MAX);
 
 export function checkoutErrors(
-  values: CheckoutValues,
-  course: { installments: number | null },
+  values: Omit<CheckoutValues, 'marketing'>,
+  course: { installments: number | null; legal: boolean },
 ): CheckoutErrors {
   const errors: CheckoutErrors = {};
   const email = values.email.trim();
@@ -40,6 +44,7 @@ export function checkoutErrors(
   if (name === '') errors.name = { key: 'required' };
   else if (name.length > NAME_MAX) errors.name = { key: 'maxLength', values: { max: NAME_MAX } };
   if (values.plan === 'installments' && course.installments === null) errors.plan = { key: 'plan' };
+  if (course.legal && !values.terms) errors.terms = { key: 'terms' };
   if (!values.waiver) errors.waiver = { key: 'waiver' };
   return errors;
 }
@@ -50,6 +55,8 @@ export type CheckoutNotice =
   | 'stripeUnreachable'
   /** The cart changed on the server (an item is no longer for sale): the page shows it again. */
   | 'changed'
+  /** The creator changed their terms or privacy policy since the page opened (ADR 0042): accept them again. */
+  | 'legalChanged'
   /** Too many checkouts started from this client or for this email (ADR 0034): later. */
   | 'tooMany'
   | 'unexpected';

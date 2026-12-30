@@ -97,7 +97,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
           <CardTitle id="student-details">{t('detail.details')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {detail(t('detail.email'), student.email)}
             {detail(t('detail.since'), day(student.joinedAt))}
             {detail(
@@ -107,6 +107,12 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
             {detail(
               t('detail.lastSeen'),
               student.lastSeen ? dayAndTime(student.lastSeen) : t('seen.never'),
+            )}
+            {detail(
+              t('detail.marketing'),
+              student.marketingSince
+                ? t('detail.marketingSince', { date: day(student.marketingSince) })
+                : t('detail.noMarketing'),
             )}
           </dl>
         </CardContent>
