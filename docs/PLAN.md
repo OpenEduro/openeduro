@@ -236,7 +236,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - In Cloud, only official or verified code themes are allowed.
   - Developer's decisions (ADR 0040): Default, Warm and Minimal; one theme for a platform, chosen in `SettingsBrand`; the brand colour replaces the theme's primary colour; only built pages, light only; a theme's blocks stay on a page when the theme changes; a self-hosted installation adds its own theme in code.
 - [ ] **Screens.** `PagesList`, `Builder`, `SalesPage`, `LeadMagnet`, `SettingsBrand` (domain, theme, contrast check). (`PagesList` and `Builder` shipped with the pages module.)
-  - `SettingsBrand` shipped: name, logo, colour with the contrast check, theme, default language. Developer's decisions: no "Font" field (the font belongs to the theme); the platform's address is shown only, an own domain is not part of it; more languages come with translations (Phase 7).
+  - `SettingsBrand` shipped: name, logo, colour with the contrast check, theme, default language. Developer's decisions: no "Font" field (the font belongs to the theme); the platform's address is shown only, an own domain is not part of it; more languages come with translations (Phase 7). The catalogue's photo, headline and tagline (ADR 0041) are set here too.
 
 ## Phase 4b — Funnels (weeks 39–50)
 

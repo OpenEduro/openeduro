@@ -159,7 +159,14 @@ const BUSINESS = {
 };
 
 describe('brandSettingsErrors (settings screen "Marka i wygląd")', () => {
-  const valid = { name: 'Akademia Anny', color: '#0F766E', theme: 'default', locale: 'pl' };
+  const valid = {
+    name: 'Akademia Anny',
+    color: '#0F766E',
+    theme: 'default',
+    locale: 'pl',
+    headline: '',
+    tagline: '',
+  };
 
   it('accepts a complete form', () => {
     expect(brandSettingsErrors(valid)).toEqual({});
@@ -187,6 +194,22 @@ describe('brandSettingsErrors (settings screen "Marka i wygląd")', () => {
     });
     expect(brandSettingsErrors({ ...valid, color: 'red' }, false)).toEqual({
       color: { key: 'colorFormat' },
+    });
+  });
+
+  it("limits the catalogue's optional texts", () => {
+    expect(
+      brandSettingsErrors({
+        ...valid,
+        headline: ` ${'a'.repeat(100)} `,
+        tagline: 'a'.repeat(160),
+      }),
+    ).toEqual({});
+    expect(
+      brandSettingsErrors({ ...valid, headline: 'a'.repeat(101), tagline: 'a'.repeat(161) }),
+    ).toEqual({
+      headline: { key: 'maxLength', values: { max: 100, count: 101 } },
+      tagline: { key: 'maxLength', values: { max: 160, count: 161 } },
     });
   });
 

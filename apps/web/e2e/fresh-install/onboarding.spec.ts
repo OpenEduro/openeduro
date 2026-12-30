@@ -458,6 +458,67 @@ test('the brand settings save the name, colour, theme, language and logo of the 
   await expect(saved).toBeVisible();
 });
 
+test('the catalogue opens with the photo, headline and signature from the brand settings', async ({
+  page,
+  baseURL,
+}) => {
+  const { host, protocol } = new URL(baseURL ?? '');
+  const catalogue = `${protocol}//${PLATFORM.address}.${host}/courses`;
+  await page.goto(catalogue);
+  await expect(heading(page)).toHaveText('Kursy i produkty');
+
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin/settings/brand');
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  const saved = page.getByRole('status').filter({ hasText: 'Zapisano zmiany' });
+  const headline = page.getByRole('textbox', { name: 'Nagłówek' });
+  const tagline = page.getByRole('textbox', { name: 'Podpis' });
+  await hydrated(save);
+  await headline.fill('a'.repeat(101));
+  await save.click();
+  await expect(headline).toBeFocused();
+  await expect(headline).toHaveAccessibleDescription('Maksymalnie 100 znaków (teraz 101).');
+  await headline.fill('Pewność siebie w pracy');
+  await tagline.fill('Ewa Testowa · trenerka komunikacji');
+  await save.click();
+  await expect(saved).toBeVisible();
+
+  // The photo is saved without "Zapisz zmiany".
+  await chooseFiles(page, page.getByRole('button', { name: 'Wybierz zdjęcie' }), {
+    name: 'ewa.png',
+    mimeType: 'image/png',
+    buffer: pngImage(600, 400),
+  });
+  await expect(page.getByText('Dodano zdjęcie.')).toBeVisible();
+  await expectAccessible(page, 'the brand settings with a photo');
+
+  await page.goto(catalogue);
+  await expect(heading(page)).toHaveText('Pewność siebie w pracy');
+  await expect(page.getByText('Ewa Testowa · trenerka komunikacji')).toBeVisible();
+  await expect(page).toHaveTitle(`Kursy i produkty · ${PLATFORM.name}`);
+  const photo = page.getByRole('main').locator('img[src^="/media/"]').first();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/media\//);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'Pewność siebie w pracy — Ewa Testowa · trenerka komunikacji',
+  );
+  await expectAccessible(page, 'the catalogue with its header');
+
+  // Emptied again, the catalogue has its usual title.
+  await page.goto(`${baseURL}/admin/settings/brand`);
+  await hydrated(save);
+  await page.getByRole('button', { name: 'Usuń zdjęcie' }).click();
+  await expect(page.getByText('Usunięto zdjęcie.')).toBeVisible();
+  await headline.fill('');
+  await tagline.fill('');
+  await save.click();
+  await expect(saved).toBeVisible();
+  await page.goto(catalogue);
+  await expect(heading(page)).toHaveText('Kursy i produkty');
+  await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+});
+
 test('a second creator cannot create another platform on this installation', async ({
   page,
   baseURL,

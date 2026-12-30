@@ -22,6 +22,10 @@ export type PlatformLocale = (typeof LOCALES)[number];
 export const CURRENCIES = ['PLN', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+/** The catalogue's own headline and the line under it (mockup Storefront). */
+export const CATALOGUE_HEADLINE_MAX_LENGTH = 100;
+export const CATALOGUE_TAGLINE_MAX_LENGTH = 160;
+
 export const DEFAULT_TIME_ZONE = 'Europe/Warsaw';
 
 /** IANA time zones this runtime knows, e.g. Europe/Warsaw. */

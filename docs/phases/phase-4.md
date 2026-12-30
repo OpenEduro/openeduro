@@ -124,3 +124,15 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); no security findings. Fixed: saving another field gave a default colour to a platform that never chose one; "Anuluj" or an edit during a save left the form out of step with what was saved.
 - **Not tested automatically:** a platform without a colour, a member who is neither owner nor admin (no such member can be added in the panel yet), and a failure of the name alone.
 - **Follow-ups:** an own domain; the list of languages with translations (Phase 7); the logo in emails.
+
+## 2026-12-30 — The catalogue's header
+
+- **Item:** the photo and headline of mockup `Storefront`, left for `SettingsBrand` by ADR 0041 (D3).
+- **Built:**
+  - `organization_profile`: photo, headline and tagline (migration `OrganizationCatalogue`), `setCataloguePhoto`, `saveCatalogueText`; they are in the data export with the profile.
+  - The card "Katalog" in the brand settings. The photo is uploaded like a cover and saved at once; the texts are saved with the form.
+  - `/courses`: the header, the description and the Open Graph image.
+- **Developer's decisions:** the tagline is typed, not taken from the account; up to 100 and 160 characters; no cropping tool; the browser tab's title stays; only the catalogue shows them.
+- **Tests:** `modules/organization/test/catalogue.test.ts`, `onboarding-forms.test.ts`; e2e in `fresh-install/onboarding.spec.ts`; manual TC-4-BRAND-06.
+- **Review** (`security-reviewer`); one low finding, fixed: two photo (or logo) changes at once could leave an unused public image; they now run one after another.
+- **After merging:** `pnpm db:migrate` (new columns), then restart `pnpm dev`.
