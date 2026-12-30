@@ -9,7 +9,7 @@ import {
   type CourseProgress,
 } from '@openeduro/enrolments';
 import type { TenantContext } from '@openeduro/platform';
-import { cn, EmptyState, Link, Progress } from '@openeduro/ui';
+import { Button, cn, EmptyState, Link, Progress } from '@openeduro/ui';
 import { BookOpen, FileText, Headphones, Play } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -24,6 +24,7 @@ import {
   lessonPlace,
 } from '../../../lib/learning-view';
 import { formatDuration } from '../../../lib/media-forms';
+import { STORE_PATH } from '../../../lib/store-seo';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
 import { MyProducts } from './my-products';
 import { PlatformClosed, PlatformNoAccess } from './platform-frame';
@@ -157,7 +158,7 @@ function firstName(name: string): string {
  * Mockups `StudentHome` and `StudentHomeMobile` (PLAN 2.3a, 2.3b): the greeting, "Kontynuuj" with the lesson the
  * student worked on last, and their courses with their progress. Without a session on this address it is the login
  * page (a link that failed keeps its error); someone signed in who is none of the platform's people may sign out.
- * The search, the notifications, the menu, "Do zrobienia" and the certificates come with later phases.
+ * The search, the notifications, "Do zrobienia" and the certificates come with later phases.
  */
 export default async function StudentHomePage({ searchParams }: { searchParams: SearchParams }) {
   const visit = await studentVisitor();
@@ -174,7 +175,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
   const { courses, resume } = await homeOf(area.platform.id, user.id, area.timeZone);
   const t = await getTranslations('web.learn.home');
   return (
-    <StudentShell area={area} user={{ name: user.name, email: user.email }} current>
+    <StudentShell area={area} user={{ name: user.name, email: user.email }} section="courses">
       <h1 className="text-2xl font-semibold">{t('greeting', { name: firstName(user.name) })}</h1>
       {resume ? <ResumeCard resume={resume} /> : null}
       <section aria-labelledby="my-courses" className="flex flex-col gap-4">
@@ -187,6 +188,11 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
             headingLevel={3}
             title={t('empty')}
             description={t('emptyDescription')}
+            action={
+              <Button asChild variant="outline">
+                <Link href={STORE_PATH}>{t('seeStore')}</Link>
+              </Button>
+            }
           />
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

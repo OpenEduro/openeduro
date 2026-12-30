@@ -14,11 +14,13 @@ import { sendDeletionNotice, type DeletionNotice } from './deletion-notice';
 import type { EmailMessage, EmailSender } from './email';
 import {
   FALLBACK_BRAND_COLOR,
+  emailChangeEmail,
   studentAccessEmail,
   studentLinkEmail,
   type StudentBrand,
   type StudentBrandParts,
 } from '@openeduro/email';
+import { createDeletionToken, isDeletionToken, removeStudent } from './student-deletion';
 import { authEmail, type Locale } from './emails';
 import {
   nameProblem,
@@ -450,6 +452,21 @@ export function createAuth(config: AuthConfig) {
         studentPage(pool, organizationId, filter),
       studentOf: (organizationId: string, userId: string) =>
         studentOf(pool, organizationId, userId),
+      /** Whether the person signs in with a password too (mockup StudentAccount); a student may only use links. */
+      hasPassword: async (userId: string): Promise<boolean> => {
+        const found = await pool.query(
+          'select 1 from account where "userId" = $1 and "providerId" = \'credential\' and password is not null limit 1',
+          [userId],
+        );
+        return (found.rowCount ?? 0) > 0;
+      },
+      /** The link that confirms a student's deletion of their account (ADR 0041). */
+      createDeletionToken: (organizationId: string, userId: string) =>
+        createDeletionToken(pool, organizationId, userId),
+      isDeletionToken: (organizationId: string, userId: string, token: string) =>
+        isDeletionToken(pool, organizationId, userId, token),
+      removeStudent: (organizationId: string, userId: string) =>
+        removeStudent(auth, pool, organizationId, userId),
       /**
        * Makes the person with this email a student of the platform: a new account (no password; they sign in with a
        * link) or an existing one, which keeps its name and any role it already has there. `joined`: they were not on
@@ -755,13 +772,12 @@ function buildAuth(
       sendVerificationEmail: async ({ user, url }, request) => {
         const changing = request?.url.includes('/change-email') ?? false;
         // On a platform's address, a student confirms their address in the platform's name (ADR 0028).
-        const platform =
-          !changing && request
-            ? await studentPlatform(pool, hosts, new URL(request.url).origin, user)
-            : null;
+        const platform = request
+          ? await studentPlatform(pool, hosts, new URL(request.url).origin, user)
+          : null;
         await config.email.send(
           platform
-            ? studentLinkEmail('verifyEmail', {
+            ? studentLinkEmail(changing ? 'confirmNewEmail' : 'verifyEmail', {
                 locale: localeOf(user, config.locale),
                 to: user.email,
                 brand: await brandOf(config, platform),
@@ -794,14 +810,25 @@ function buildAuth(
         const session = await getSessionFromCtx(ctx);
         const newEmail = (ctx.body as { newEmail?: unknown } | undefined)?.newEmail;
         if (!session || typeof newEmail !== 'string') return;
+        const { user } = session;
+        const platform = await studentPlatform(pool, hosts, ctx.context.baseURL, user);
         sendInBackground(
           config.email,
-          authEmail('emailChangeRequested', {
-            locale,
-            to: session.user.email,
-            name: session.user.name,
-            newEmail,
-          }),
+          platform
+            ? async () =>
+                emailChangeEmail({
+                  locale: localeOf(user, config.locale),
+                  to: user.email,
+                  brand: await brandOf(config, platform),
+                  name: user.name,
+                  newEmail,
+                })
+            : authEmail('emailChangeRequested', {
+                locale,
+                to: user.email,
+                name: user.name,
+                newEmail,
+              }),
         );
       }),
     },

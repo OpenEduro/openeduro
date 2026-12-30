@@ -2232,7 +2232,9 @@
       "sendLink": "Send sign-in link",
       "submit": "Sign in",
       "linkSent": "We sent a sign-in link to {email}. The link works for 15 minutes.",
-      "signedIn": "Signed in. Taking you to your courses…"
+      "signedIn": "Signed in. Taking you to your courses…",
+      "noAccess": "No access yet?",
+      "seeStore": "See courses"
     },
     "home": {
       "title": "My courses",
@@ -2259,7 +2261,8 @@
         "start": "Start",
         "continue": "Continue",
         "view": "View course"
-      }
+      },
+      "seeStore": "See the offer"
     },
     "noAccess": {
       "title": "You have no access to this platform",
@@ -2273,11 +2276,15 @@
       "menu": "My account: {name}",
       "signOut": "Sign out",
       "signOutFailed": "Signing out did not work. Please try again.",
-      "tab": "Account"
+      "tab": "Account",
+      "settings": "Account settings"
     },
     "nav": {
-      "label": "Menu",
-      "courses": "Courses"
+      "label": "Student menu",
+      "bottomLabel": "Menu",
+      "courses": "My courses",
+      "purchases": "Purchases",
+      "account": "Account settings"
     },
     "breadcrumbs": "Breadcrumbs",
     "preview": "Preview: this is how students see this course. Progress and watching are not saved here.",
@@ -2382,6 +2389,88 @@
     "products": {
       "title": "Your products",
       "download": "Download the file {file}"
+    },
+    "purchases": {
+      "title": "Purchases",
+      "seller": "Payments run on Stripe. Seller: {seller}",
+      "search": "Search purchases…",
+      "searchSubmit": "Search",
+      "order": "Order #{number} · {date}",
+      "status": {
+        "pending": "Waiting for payment",
+        "paid": "Paid",
+        "partially-refunded": "Partly refunded",
+        "refunded": "Refunded",
+        "failed": "Payment failed",
+        "canceled": "Installments stopped",
+        "expired": "Abandoned"
+      },
+      "refunded": "Refunded {amount}.",
+      "installments": "Installments: {paid} of {count}",
+      "nextInstallment": "next on {date}",
+      "overdue": "We could not charge an installment. Pay it by {date} to keep your access.",
+      "suspended": "An installment is unpaid, so your access is suspended. It opens again once you pay, with your progress kept.",
+      "pay": "Pay the installment",
+      "payFor": "Pay the installment for order #{number}",
+      "payFailure": {
+        "paid": "This installment is paid already. Refresh the page in a moment.",
+        "unexpected": "We could not open the payment. Try again in a moment."
+      },
+      "documents": {
+        "invoice": "Invoice {number}",
+        "bill": "Bill {number}",
+        "correction": "Correction {number}"
+      },
+      "documentByEmail": "sent by email",
+      "newTab": "(opens in a new tab)",
+      "empty": "No purchases yet",
+      "emptyDescription": "When you buy something, its order, installments and invoices appear here.",
+      "seeStore": "See the offer",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or type an order number.",
+      "clearSearch": "Clear search",
+      "pages": "Pagination",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {page} of {pages}"
+    },
+    "settings": {
+      "title": "Account settings",
+      "team": "You run this platform, so you change your account in the panel.",
+      "toPanel": "Go to your account in the panel",
+      "language": "Language",
+      "password": "Password",
+      "noPassword": "You sign in with a link from your email. You can set a password too.",
+      "passwordHint": "At least 10 characters, a letter and a digit.",
+      "passwordSet": "Password set. You can sign in with it.",
+      "data": "Your data",
+      "download": "Download a copy of your data: purchases, courses with progress and comments (JSON).",
+      "downloadAction": "Download data",
+      "delete": {
+        "description": "Delete your account and your access to all courses and products.",
+        "open": "Delete account",
+        "title": "Delete your account?",
+        "warning": "You will lose access to your courses and products, and your progress and comments will be gone. This cannot be undone. The seller keeps orders and invoices as the law requires.",
+        "word": "DELETE",
+        "type": "Type {word} to confirm",
+        "send": "Send the confirmation link",
+        "cancel": "Cancel",
+        "close": "Close",
+        "sent": "We sent a link to {email}. Open it to delete the account. The link works for 1 hour.",
+        "confirmTitle": "Delete account",
+        "confirmDescription": "You are deleting the account {email} on {platform}.",
+        "confirm": "Delete the account for good",
+        "keep": "Keep the account",
+        "deleted": "Account deleted",
+        "deletedDescription": "You no longer have an account on {platform}. You can close this page.",
+        "failures": {
+          "unpaid-plan": "You still have installments to pay. You can delete the account once they are paid or the seller cancels the plan.",
+          "too-many": "We have sent a few links already. Check your inbox or try again in an hour.",
+          "bad-link": "This link has expired, was used already, or belongs to another account. Ask for a new one in your account settings.",
+          "not-student": "This account cannot be deleted here.",
+          "unexpected": "Something went wrong. Try again."
+        }
+      }
     }
   },
   "pages": {
@@ -2511,11 +2600,6 @@
       }
     }
   },
-  "site": {
-    "notFound": "There is no such page",
-    "notFoundHint": "The address may have changed, or the page is no longer published.",
-    "home": "Home page"
-  },
   "checkout": {
     "secure": "Secure payment",
     "title": "Buy: {course}",
@@ -2569,7 +2653,8 @@
       "title": "Cart",
       "loading": "Loading the cart…",
       "empty": "Your cart is empty",
-      "emptyHint": "Add a course or a product with the “Buy” button on the creator's page.",
+      "emptyHint": "Add a course or a product with the “Buy” button.",
+      "browse": "See courses and products",
       "remove": "Remove",
       "removeItem": "Remove from the cart: {title}",
       "free": "The cart holds free products only.",
@@ -3743,5 +3828,68 @@
       "errorDescription": "Check your connection and try again.",
       "errorCode": "Error code: {code}"
     }
+  },
+  "store": {
+    "title": "Courses and products",
+    "description": "Online courses and digital products: {platform}.",
+    "breadcrumbs": "Breadcrumbs",
+    "nav": {
+      "label": "Site",
+      "store": "Courses",
+      "cart": "Cart",
+      "signIn": "Sign in",
+      "myCourses": "My courses"
+    },
+    "footer": {
+      "sellerTaxId": "{name}, tax ID {taxId}",
+      "madeWith": "Runs on OpenEduro"
+    },
+    "types": {
+      "label": "Type",
+      "all": "Everything ({count})",
+      "courses": "Courses ({count})",
+      "files": "E-books and files ({count})",
+      "bundles": "Bundles ({count})"
+    },
+    "kinds": {
+      "course": "Online course",
+      "file": "Digital product",
+      "bundle": "Bundle"
+    },
+    "lessonKinds": {
+      "video": "Video",
+      "text": "Text",
+      "audio": "Audio"
+    },
+    "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "free": "Free",
+    "compareAt": "Price before the reduction:",
+    "promoUntil": "Offer ends {date}",
+    "installments": "Or {count} card installments: {first} now, then {rest} a month.",
+    "buy": "Buy",
+    "claim": "Get it free",
+    "buySection": "Purchase",
+    "accessLifetime": "Lifetime access.",
+    "accessDays": "{days, plural, one {Access for # day after purchase.} other {Access for # days after purchase.}}",
+    "program": "Program",
+    "module": "Module {number} · {title}",
+    "contents": "What the bundle includes",
+    "empty": "Nothing here yet",
+    "emptyDescription": "The offer will appear soon. Already have a course? Sign in to get back to it.",
+    "emptyAction": "Sign in",
+    "noneOfType": "There is nothing in this category right now.",
+    "pages": {
+      "label": "Pagination",
+      "previous": "Previous page",
+      "next": "Next page",
+      "current": "Page {page} of {pages}"
+    },
+    "notFound": {
+      "title": "We could not find this page",
+      "description": "The link may have changed, or the page was removed.",
+      "store": "See courses",
+      "signIn": "Sign in"
+    },
+    "back": "Back to the catalogue"
   }
 }

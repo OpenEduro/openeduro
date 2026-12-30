@@ -671,3 +671,39 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
     expect(reset?.fromName).toBe('Akademia Anny');
   });
 });
+
+describe("the student's account on the platform's address (ADR 0041)", () => {
+  it('changes the address with emails in the name of the platform, and knows who has a password', async () => {
+    const anna = await platform();
+    const email = `ola-${randomUUID()}@example.com`;
+    const newEmail = `nowa-${randomUUID()}@example.com`;
+    const { userId } = await auth.ensureStudent(anna.id, email, { name: 'Ola Lis' });
+    await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
+    await settle();
+    const cookie = cookieOf(await call(anna.origin, authPath(linkIn(mailsTo(email).at(-1)))));
+
+    expect(await auth.hasPassword(userId)).toBe(false);
+    await auth.api.setPassword({
+      headers: new Headers({ cookie }),
+      body: { newPassword: PASSWORD },
+    });
+    expect(await auth.hasPassword(userId)).toBe(true);
+
+    const answer = await call(
+      anna.origin,
+      '/change-email',
+      { newEmail, callbackURL: '/learn/account' },
+      cookie,
+    );
+    await settle();
+
+    expect(answer.status).toBe(200);
+    for (const message of [mailsTo(newEmail).at(-1), mailsTo(email).at(-1)]) {
+      expect(message).toMatchObject({ fromName: 'Akademia Anny' });
+      expect(message?.text).not.toContain('OpenEduro');
+    }
+    expect(linkIn(mailsTo(newEmail).at(-1))).toContain(anna.origin);
+    await call(anna.origin, authPath(linkIn(mailsTo(newEmail).at(-1))), undefined, cookie);
+    expect(await auth.studentOf(anna.id, userId)).toMatchObject({ email: newEmail });
+  });
+});

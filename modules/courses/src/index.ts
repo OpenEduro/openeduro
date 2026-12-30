@@ -11,6 +11,7 @@ export {
   exportCourses,
   freeCourseSlug,
   getCourse,
+  getCourseBySlug,
   hasCourses,
   listCourses,
   publishCourse,

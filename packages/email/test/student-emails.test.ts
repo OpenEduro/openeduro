@@ -9,6 +9,8 @@ import {
   installmentsCanceledEmail,
   refundEmail,
   studentAccessEmail,
+  deleteAccountEmail,
+  emailChangeEmail,
   studentLinkEmail,
   type OrderConfirmationInput,
   type RefundEmailInput,
@@ -357,4 +359,19 @@ describe('the emails about installments (ADR 0039)', () => {
       'zostaje bez zmian',
     );
   });
+});
+
+describe("the emails of the student's account (ADR 0041)", () => {
+  it.each(['pl', 'en'] as const)(
+    'names the platform, the new address and the link (%s)',
+    (locale) => {
+      const input = { locale, to: 'm@example.com', brand: BRAND, name: 'Marta' };
+      const change = emailChangeEmail({ ...input, newEmail: 'nowa@example.com' });
+      const remove = deleteAccountEmail({ ...input, url: 'https://a.example.com/x' });
+      expect(change.html).toContain('<strong>nowa@example.com</strong>');
+      expect(change.text).toContain('nowa@example.com');
+      expect(remove.text).toContain('https://a.example.com/x');
+      for (const email of [change, remove]) expect(email.text).toContain(BRAND.platform);
+    },
+  );
 });

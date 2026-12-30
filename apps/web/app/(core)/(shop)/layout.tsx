@@ -8,6 +8,7 @@ import { studentPlatform } from '../../../lib/student-platform';
 import { BrandMark } from '../learn/brand-mark';
 import { PlatformClosed } from '../learn/platform-frame';
 import '../learn/student-area.css';
+import { ShopFooter } from './shop-footer';
 
 /** Titles carry the platform's name; the checkout is no page for search engines. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +30,10 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
   const t = await getTranslations('web.checkout');
   return (
     <div
-      className={cn('min-h-screen bg-surface-muted text-text-primary', brand && 'student-brand')}
+      className={cn(
+        'flex min-h-screen flex-col bg-surface-muted text-text-primary',
+        brand && 'student-brand',
+      )}
       style={brand ? (brand as CSSProperties) : undefined}
     >
       {area.closed ? (
@@ -47,6 +51,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
           <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-8">
             {children}
           </main>
+          <ShopFooter area={area} />
         </>
       )}
     </div>

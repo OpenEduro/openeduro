@@ -43,6 +43,20 @@ export function passwordChangeErrors(values: {
   });
 }
 
+/** The student's password section (ADR 0041): one who has no password yet gives no current one. */
+export function studentPasswordErrors(
+  values: { current: string; next: string; repeat: string },
+  hasPassword: boolean,
+): Errors<'current' | 'next' | 'repeat'> {
+  if (hasPassword) return passwordChangeErrors(values);
+  if (values.next === '' && values.repeat === '') return {};
+  return only({
+    next: newPasswordError(values.next),
+    repeat: repeatError(values.next, values.repeat),
+    current: undefined,
+  });
+}
+
 export type AccountNotice = 'sessionNotFresh' | 'tooManyAttempts' | 'unexpected';
 
 const FIELD_ANSWERS: Record<string, { field: string; error: AccountFieldError }> = {

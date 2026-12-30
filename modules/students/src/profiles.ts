@@ -1,7 +1,7 @@
 import { raw, type InferEntity } from '@mikro-orm/core';
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
-import { StudentProfile } from './entity';
+import { StudentImportRow, StudentProfile } from './entity';
 import { StudentError } from './errors';
 import { NOTE_MAX, TAG, TAGS_MAX, mergeTags } from './rules';
 
@@ -89,4 +89,15 @@ export async function exportStudentProfiles({
 }: TenantContext): Promise<({ userId: string } & StudentNotes)[]> {
   const rows = await em.find(StudentProfile, {}, { orderBy: { userId: 'asc' } });
   return rows.map((row) => ({ userId: row.userId, ...notesOf(row) }));
+}
+
+/** Deletes the tags, the note and the import rows of a student who deletes their account (ADR 0041). */
+export async function deleteStudentRecords(
+  { em }: TenantContext,
+  { userId, email }: { userId: string; email: string },
+): Promise<void> {
+  await em.nativeDelete(StudentProfile, { userId: z.uuid().parse(userId) });
+  await em.nativeDelete(StudentImportRow, {
+    [raw('lower(email)')]: email.trim().toLowerCase(),
+  });
 }

@@ -15,3 +15,51 @@ body {
     sans-serif;
   line-height: 1.5;
 }
+
+/* An address with no published page (mockup NotFound, ADR 0041). */
+.site-not-found {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.site-not-found header {
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.site-not-found main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.site-not-found main > * {
+  margin: 0;
+}
+
+.site-not-found main > p[aria-hidden] {
+  font-size: 48px;
+  font-weight: 700;
+}
+
+.site-not-found nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.site-not-found a {
+  color: var(--text-primary);
+}
+
+.site-not-found header a {
+  text-decoration: none;
+}

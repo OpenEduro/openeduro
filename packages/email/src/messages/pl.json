@@ -90,5 +90,24 @@
     "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian.",
     "suspended": "Dostęp jest wstrzymany. Po wpłacie otworzy się ponownie, z zachowanym postępem.",
     "suspendedPreheader": "Opłać {amount}, aby odzyskać dostęp."
+  },
+  "confirmNewEmail": {
+    "subject": "Potwierdź nowy adres e-mail",
+    "preheader": "Adres zmieni się po kliknięciu przycisku.",
+    "body": "potwierdź, że to Twój nowy adres e-mail do logowania na platformie {platform}. Adres zmieni się dopiero po kliknięciu przycisku. Jeśli to nie Ty zmieniasz adres, zignoruj tę wiadomość.",
+    "button": "Potwierdź nowy adres"
+  },
+  "emailChange": {
+    "subject": "Zmiana adresu e-mail konta",
+    "preheader": "Jeśli to nie Ty, zmień hasło.",
+    "body": "ktoś zalogowany na Twoje konto na platformie {platform} poprosił o zmianę adresu e-mail na {newEmail}. Adres zmieni się, gdy ktoś kliknie link wysłany na nowy adres.",
+    "warning": "Jeśli to nie Ty, od razu ustaw nowe hasło w ustawieniach konta."
+  },
+  "deleteAccount": {
+    "subject": "Potwierdź usunięcie konta",
+    "preheader": "Link działa 1 godzinę.",
+    "body": "otrzymaliśmy prośbę o usunięcie Twojego konta na platformie {platform}. Stracisz dostęp do kursów i produktów, a Twoje postępy i komentarze znikną. Tego nie da się cofnąć. Link działa 1 godzinę.",
+    "button": "Przejdź do usunięcia konta",
+    "note": "Jeśli to nie Ty, zignoruj tę wiadomość. Konto zostanie bez zmian."
   }
 }

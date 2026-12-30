@@ -150,8 +150,18 @@ export async function deleteComment(
   await em.flush();
 }
 
-/** Every comment of the platform, oldest first, for the data export (ADR 0015). */
-export async function exportComments({ em }: TenantContext): Promise<ExportedComment[]> {
-  const rows = await em.find(LessonComment, {}, { orderBy: { createdAt: 'asc', id: 'asc' } });
+/** Every comment of the platform (or of one person), oldest first, for the data exports (ADR 0015, 0041). */
+export async function exportComments(
+  { em }: TenantContext,
+  { userId }: { userId?: string } = {},
+): Promise<ExportedComment[]> {
+  const rows = await em.find(LessonComment, userId === undefined ? {} : { userId }, {
+    orderBy: { createdAt: 'asc', id: 'asc' },
+  });
   return rows.map((row) => ({ ...summaryOf(row), courseId: row.courseId, lessonId: row.lessonId }));
+}
+
+/** Deletes every comment of a student who deletes their account (ADR 0041). */
+export async function deleteStudentComments({ em }: TenantContext, userId: string): Promise<void> {
+  await em.nativeDelete(LessonComment, { userId: UUID.parse(userId) });
 }

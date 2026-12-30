@@ -5,6 +5,7 @@ import {
   accessChanged,
   cancelPlan,
   getOrder,
+  hasRunningPlan,
   installmentDue,
   installmentOverdue,
   itemPayments,
@@ -12,6 +13,7 @@ import {
   orderCanceled,
   overdueBuyerIds,
   overdueNotice,
+  overduePayUrl,
   paidAtFor,
   planSummary,
   purchasedItems,
@@ -162,6 +164,25 @@ describe('overdue installments (ADR 0039)', () => {
     h.stripe.payOpenInvoice(invoice.id);
     await h.deliver(tenant, 'invoice.paid', invoice.id);
     expect(await notice(daysFromNow(11.1))).toBeNull();
+  });
+
+  it('gives only the buyer the page to pay an unpaid installment (ADR 0041)', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    const urlFor = (buyerUserId: string) =>
+      h.inTenant(tenant, (ctx) => overduePayUrl(ctx, h.deps, { orderId, buyerUserId }));
+    const running = (userId: string) => h.inTenant(tenant, (ctx) => hasRunningPlan(ctx, userId));
+    expect(await urlFor(BUYER.userId)).toBeNull();
+    const invoice = await failInstallment(tenant, subscriptionId);
+
+    expect(await urlFor(BUYER.userId)).toBe(`https://invoice.stripe.test/${invoice.id}`);
+    expect(await urlFor(randomUUID())).toBeNull();
+    expect(await running(BUYER.userId)).toBe(true);
+    expect(await running(randomUUID())).toBe(false);
+    await h.inTenant(tenant, (ctx) =>
+      cancelPlan(ctx, h.deps, h.bus, orderId, { closeAccess: false, canceledBy: 'anna' }),
+    );
+    expect(await running(BUYER.userId)).toBe(false);
   });
 
   it('says nothing about an installment paid while its event is on the way', async () => {

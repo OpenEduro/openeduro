@@ -1,6 +1,7 @@
 export {
   addComment,
   deleteComment,
+  deleteStudentComments,
   exportComments,
   listComments,
   type CommentSummary,

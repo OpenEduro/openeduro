@@ -153,7 +153,7 @@ test('lessons completed with the button: done and undone, progress follows, also
   });
   await phone.goto(firstLesson);
   const menu = phone.getByRole('navigation', { name: 'Menu' });
-  await expect(menu.getByRole('link', { name: 'Kursy' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Moje kursy' })).toBeVisible();
   await expect(phone.getByRole('button', { name: `Moje konto: ${student.name}` })).toBeHidden();
   const phoneDone = phone.getByRole('button', { name: 'Oznacz jako ukończoną' });
   const button = await phoneDone.boundingBox();
@@ -169,9 +169,12 @@ test('lessons completed with the button: done and undone, progress follows, also
   await expect(account).toHaveAttribute('aria-expanded', 'true');
   await expect(phone.getByRole('button', { name: 'Wyloguj' })).toBeVisible();
   await phone.keyboard.press('Escape');
-  await menu.getByRole('link', { name: 'Kursy' }).click();
+  await menu.getByRole('link', { name: 'Moje kursy' }).click();
   await expect(phone).toHaveURL(`${area}/learn`);
-  await expect(menu.getByRole('link', { name: 'Kursy' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: 'Moje kursy' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(courseCard(phone, title)).toContainText('50% · następna: „Druga lekcja”');
   await expectAccessible(phone, 'student home on a phone');
   await phone.context().close();

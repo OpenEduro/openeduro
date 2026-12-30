@@ -194,6 +194,32 @@ export async function overdueNotice(
   };
 }
 
+/**
+ * Stripe's page where the buyer pays the unpaid installment of their own order (mockup StudentPurchases, ADR 0041), asked
+ * at the click: such a page is never stored. Null for another buyer's order, and when nothing is unpaid any more.
+ */
+export async function overduePayUrl(
+  context: TenantContext,
+  deps: PaymentDeps,
+  { orderId, buyerUserId }: { orderId: string; buyerUserId: string },
+): Promise<string | null> {
+  assertId(orderId);
+  const order = await context.em.findOne(PaymentOrder, { id: orderId, buyerUserId });
+  const subscriptionId = order?.subscriptionId;
+  if (!order?.overdueSince || !subscriptionId || !isRunning(order)) return null;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return null;
+  const [invoice] = await askStripe(() => deps.gateway.openInvoices(scope, subscriptionId));
+  return invoice?.hostedUrl ?? null;
+}
+
+/** Whether the buyer still has installments to pay: their account is not deleted meanwhile (ADR 0041). */
+export async function hasRunningPlan({ em }: TenantContext, buyerUserId: string): Promise<boolean> {
+  return (
+    (await em.count(PaymentOrder, { ...RUNNING, buyerUserId, subscriptionId: { $ne: null } })) > 0
+  );
+}
+
 const CANCEL_SCHEMA = z.object({
   closeAccess: z.boolean(),
   /** Who cancels (Better Auth's user id). */

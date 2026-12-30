@@ -1,7 +1,7 @@
 import type { InferEntity } from '@mikro-orm/core';
 import type { EventBus, TenantContext } from '@openeduro/platform';
-import { Product, ProductAccess, ProductBundleItem, ProductFile } from './entity';
-import { ProductError, isId } from './errors';
+import { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
+import { ProductError, assertId, isId } from './errors';
 import { productAccessGranted } from './events';
 import { ACCESS_SOURCES, type AccessSource } from './rules';
 import {
@@ -332,4 +332,14 @@ export async function lastingProductCounts(
     { fields: ['userId'] },
   );
   return new Map([...Map.groupBy(rows, (row) => row.userId)].map(([id, own]) => [id, own.length]));
+}
+
+/** Deletes a student's product accesses and free claims, when they delete their account (ADR 0041). */
+export async function deleteStudentProducts(
+  { em }: TenantContext,
+  { userId, email }: { userId: string; email: string },
+): Promise<void> {
+  assertId(userId);
+  await em.nativeDelete(ProductAccess, { userId });
+  await em.nativeDelete(ProductFreeClaim, { email: email.trim().toLowerCase() });
 }

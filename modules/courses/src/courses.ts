@@ -198,6 +198,17 @@ export async function getCourse(context: TenantContext, id: string): Promise<Cou
   return course ? detailOf(context, course) : null;
 }
 
+/** The course at this address with its program, or null. */
+export async function getCourseBySlug(
+  context: TenantContext,
+  slug: string,
+): Promise<CourseDetail | null> {
+  // A NUL cannot be in an address, and PostgreSQL refuses it in a text parameter.
+  if (matchesNothing(slug)) return null;
+  const course = await context.em.findOne(Course, { slug });
+  return course ? detailOf(context, course) : null;
+}
+
 async function assertSlugFree(
   { em }: TenantContext,
   slug: string,

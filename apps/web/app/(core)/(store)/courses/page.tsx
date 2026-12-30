@@ -1,0 +1,177 @@
+import {
+  CATALOG_LIST_TYPES,
+  STOREFRONT_PAGE_SIZE,
+  storefront,
+  type CatalogListType,
+  type StorefrontCard,
+} from '@openeduro/app';
+import { withTenant } from '@openeduro/db';
+import { Button, cn, EmptyState, Link } from '@openeduro/ui';
+import { ShoppingBag } from 'lucide-react';
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import { getOrm } from '../../../../lib/db';
+import { jsonLd } from '../../../../lib/page-seo';
+import { currentSite } from '../../../../lib/site';
+import { STORE_PATH, storeStructuredData } from '../../../../lib/store-seo';
+import { studentPlatform } from '../../../../lib/student-platform';
+import { firstParam, type SearchParams } from '../../(auth)/auth-page';
+import { Cover } from '../cover';
+import { Price } from '../price';
+
+interface StoreState {
+  type: CatalogListType;
+  page: number;
+}
+
+const href = ({ type, page }: StoreState) => {
+  const params = new URLSearchParams();
+  if (type !== 'all') params.set('type', type);
+  if (page > 1) params.set('page', String(page));
+  const search = params.toString();
+  return search ? `${STORE_PATH}?${search}` : STORE_PATH;
+};
+
+async function stateOf(searchParams: SearchParams): Promise<StoreState> {
+  const query = await searchParams;
+  const page = Number(firstParam(query.page));
+  return {
+    type: CATALOG_LIST_TYPES.find((type) => type === firstParam(query.type)) ?? 'all',
+    page: Number.isSafeInteger(page) && page > 1 ? page : 1,
+  };
+}
+
+/** Filters show the same items again: only the whole catalogue is indexed, each of its pages by itself. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const t = await getTranslations('web.store');
+  const site = await currentSite();
+  const state = await stateOf(searchParams);
+  const platform = site?.name ?? '';
+  const url = `${site?.origin ?? ''}${href({ ...state, type: 'all' })}`;
+  const description = t('description', { platform });
+  return {
+    title: t('title'),
+    description,
+    ...(site ? { alternates: { canonical: url } } : {}),
+    ...(state.type === 'all' ? {} : { robots: { index: false, follow: true } }),
+    openGraph: { type: 'website', url, title: t('title'), description, siteName: platform },
+  };
+}
+
+/** Mockup Storefront (PLAN 3, ADR 0041): what the platform sells now, by type, a page at a time. */
+export default async function StorePage({ searchParams }: { searchParams: SearchParams }) {
+  const area = await studentPlatform();
+  const site = await currentSite();
+  if (area.closed || !site) return null;
+  const tenantId = area.platform.id;
+  const { type, page } = await stateOf(searchParams);
+  const found = await withTenant(await getOrm(), tenantId, (em) =>
+    storefront({ em, tenantId }, { type, page }),
+  );
+  const t = await getTranslations('web.store');
+  const pages = Math.max(1, Math.ceil(found.total / STOREFRONT_PAGE_SIZE));
+  const types = CATALOG_LIST_TYPES.filter((each) => each === 'all' || found.counts[each] > 0);
+  return (
+    <>
+      <h1 className="text-3xl font-semibold text-balance">{t('title')}</h1>
+      {found.counts.all === 0 ? (
+        <EmptyState
+          icon={<ShoppingBag />}
+          title={t('empty')}
+          description={t('emptyDescription')}
+          action={
+            <Button asChild variant="outline">
+              <Link href="/learn">{t('emptyAction')}</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          {types.length > 2 || type !== 'all' ? (
+            <nav aria-label={t('types.label')} className="flex flex-wrap gap-2">
+              {types.map((each) => (
+                <Link
+                  key={each}
+                  href={href({ type: each, page: 1 })}
+                  aria-current={each === type ? 'page' : undefined}
+                  className={cn(
+                    'rounded-full border px-4 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    each === type
+                      ? 'border-primary bg-accent text-accent-foreground'
+                      : 'border-border text-text-secondary hover:bg-surface-muted',
+                  )}
+                >
+                  {t(`types.${each}`, { count: found.counts[each] })}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {found.cards.length === 0 ? (
+            <p className="text-text-secondary">{t('noneOfType')}</p>
+          ) : (
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {found.cards.map((card) => (
+                <li key={card.id}>
+                  <Card card={card} mediaBase={site.mediaBase} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {pages > 1 ? (
+            <nav aria-label={t('pages.label')} className="flex items-center justify-center gap-4">
+              {found.page > 1 ? (
+                <Button asChild variant="outline">
+                  <Link href={href({ type, page: found.page - 1 })}>{t('pages.previous')}</Link>
+                </Button>
+              ) : null}
+              <span className="text-sm text-text-secondary">
+                {t('pages.current', { page: found.page, pages })}
+              </span>
+              {found.page < pages ? (
+                <Button asChild variant="outline">
+                  <Link href={href({ type, page: found.page + 1 })}>{t('pages.next')}</Link>
+                </Button>
+              ) : null}
+            </nav>
+          ) : null}
+        </>
+      )}
+      <script
+        type="application/ld+json"
+        // Escaped so creator text cannot end the script (lib/page-seo.ts).
+        dangerouslySetInnerHTML={{ __html: jsonLd(storeStructuredData(site, found.cards)) }}
+      />
+    </>
+  );
+}
+
+/** The whole card is one link: the title's, stretched over it, so the link's name is the title alone. */
+async function Card({ card, mediaBase }: { card: StorefrontCard; mediaBase: string }) {
+  const t = await getTranslations('web.store');
+  return (
+    <article className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface hover:border-primary has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring">
+      <Cover src={card.coverFileId ? `${mediaBase}/${card.coverFileId}` : null} kind={card.kind} />
+      <div className="flex flex-1 flex-col gap-1.5 p-4">
+        <span className="text-sm text-text-secondary">
+          {t(`kinds.${card.kind}`)}
+          {card.lessonCount !== null ? ` · ${t('lessons', { count: card.lessonCount })}` : null}
+        </span>
+        <h2 className="text-lg font-medium text-pretty">
+          <Link
+            href={card.path}
+            className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
+          >
+            {card.title}
+          </Link>
+        </h2>
+        <div className="mt-auto pt-2">
+          <Price price={card.price} />
+        </div>
+      </div>
+    </article>
+  );
+}
