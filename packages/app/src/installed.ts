@@ -10,6 +10,7 @@ import {
   storageConfigFromEnv,
   type FileStorage,
 } from '@openeduro/files';
+import { funnelsModule, type FunnelServices } from '@openeduro/funnels';
 import { i18nModule } from '@openeduro/i18n';
 import { invoicingClientsFromEnv, invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
 import { organizationModule } from '@openeduro/organization';
@@ -27,6 +28,7 @@ import { productsModule } from '@openeduro/products';
 import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { couponUsesModule } from './coupon-uses';
+import { funnelEntryModule, funnelServices } from './funnels';
 import { invoiceIssuingModule } from './invoices';
 import { installmentNoticeModule } from './installment-notice';
 import { orderConfirmationModule } from './order-confirmation';
@@ -60,6 +62,7 @@ const eventBus = () => {
 let invoicing: InvoicingDeps | undefined;
 const invoicingDeps = () =>
   (invoicing ??= { box: secretBoxFromEnv(), clients: invoicingClientsFromEnv() });
+const funnelDeps = async (): Promise<FunnelServices> => funnelServices(await eventBus());
 const videoDeps = () =>
   (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
 
@@ -92,6 +95,8 @@ export const installedModules: ModuleDefinition[] = [
   orderConfirmationModule({ auth: authInstance }),
   refundNoticeModule({ auth: authInstance }),
   installmentNoticeModule({ auth: authInstance, payments: paymentDeps }),
+  funnelsModule({ services: funnelDeps }),
+  funnelEntryModule({ services: funnelDeps }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

@@ -8,6 +8,7 @@ import {
   exportEnrolments,
   type ExportedEnrolment,
 } from '@openeduro/enrolments';
+import { deleteStudentFunnels, exportStudentFunnels, type ExportedRun } from '@openeduro/funnels';
 import { orderDocuments, type DocumentSummary } from '@openeduro/invoicing';
 import { hasRunningPlan, listOrders, type OrderDetail } from '@openeduro/payments';
 import { accessSuspendedAt } from '@openeduro/payments/rules';
@@ -98,6 +99,8 @@ export interface StudentData {
   products: StudentProductAccess[];
   comments: Omit<ExportedComment, 'userId'>[];
   consents: ConsentView[];
+  /** The creator's funnels the student is or was in (ADR 0046). */
+  funnels: Omit<ExportedRun, 'userId'>[];
 }
 
 function withoutUserId<Row extends { userId: string }>(row: Row): Omit<Row, 'userId'> {
@@ -122,6 +125,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     products: await studentProductAccesses(context, userId),
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
+    funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
   };
 }
 
@@ -192,6 +196,7 @@ export async function deleteStudentAccount(
     await deleteStudentComments(context, userId);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
+    await deleteStudentFunnels(context, userId);
     await auth.removeStudent(tenantId, userId);
     return null;
   });

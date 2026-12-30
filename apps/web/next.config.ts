@@ -72,6 +72,7 @@ const nextConfig: NextConfig = {
     '@openeduro/db',
     '@openeduro/enrolments',
     '@openeduro/files',
+    '@openeduro/funnels',
     '@openeduro/i18n',
     '@openeduro/organization',
     '@openeduro/page-document',

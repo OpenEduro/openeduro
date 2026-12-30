@@ -243,7 +243,14 @@ export async function productFileForStudent(
 export async function productAccess(
   { em }: TenantContext,
   accessId: string,
-): Promise<{ productId: string; userId: string; title: string; accessUntil: Date | null } | null> {
+): Promise<{
+  productId: string;
+  userId: string;
+  title: string;
+  source: string;
+  grantedAt: Date;
+  accessUntil: Date | null;
+} | null> {
   if (!isId(accessId)) return null;
   const access = await em.findOne(ProductAccess, { id: accessId }, { populate: ['product'] });
   if (!access) return null;
@@ -251,6 +258,8 @@ export async function productAccess(
     productId: access.product.id,
     userId: access.userId,
     title: access.product.title,
+    source: access.source,
+    grantedAt: access.grantedAt,
     accessUntil: access.accessUntil ?? null,
   };
 }

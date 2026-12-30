@@ -49,6 +49,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0043](0043-sales-pages.md)                              | Sales pages                                                           | Accepted                                              |
 | [0044](0044-lead-magnet-pages.md)                        | Lead magnet pages                                                     | Accepted                                              |
 | [0045](0045-refunds-that-fail-and-stripe-test-mode.md)   | Refunds that fail, and tests on Stripe itself                         | Accepted                                              |
+| [0046](0046-funnels-module.md)                           | Funnels module                                                        | Accepted                                              |
 
 ## Writing a new ADR
 

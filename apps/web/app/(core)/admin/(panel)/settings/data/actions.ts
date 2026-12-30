@@ -10,6 +10,7 @@ import { exportProducts } from '@openeduro/products';
 import { withTenant } from '@openeduro/db';
 import { exportEnrolments, type ExportedEnrolment } from '@openeduro/enrolments';
 import { exportFiles } from '@openeduro/files';
+import { exportFunnels } from '@openeduro/funnels';
 import { exportInvoicing } from '@openeduro/invoicing';
 import { exportPages, getPageTheme } from '@openeduro/pages';
 import {
@@ -214,6 +215,8 @@ export async function exportData(): Promise<ExportResult> {
       // The creator's documents and what each person agreed to, with the text they saw (ADR 0042).
       legalLinks: await getLegalLinks(context),
       consents: await exportConsents(context),
+      // Funnels with their versions and who went through them (ADR 0046).
+      funnels: await exportFunnels(context),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);
