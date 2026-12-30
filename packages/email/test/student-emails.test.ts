@@ -5,6 +5,8 @@ import pl from '../src/messages/pl.json' with { type: 'json' };
 import {
   freeClaimEmail,
   orderConfirmationEmail,
+  installmentOverdueEmail,
+  installmentsCanceledEmail,
   refundEmail,
   studentAccessEmail,
   studentLinkEmail,
@@ -299,5 +301,60 @@ describe('the refund email (ADR 0037)', () => {
     expect(email.text).toContain(`we have refunded ${eur} for order #10482.`);
     expect(email.text).toContain('Your access to the items of this order has ended.');
     expect(email.text).toContain('inFakt will send the corrected invoice in a separate email.');
+  });
+});
+
+describe('the emails about installments (ADR 0039)', () => {
+  const PLAN = {
+    locale: 'pl' as const,
+    to: 'm@example.com',
+    brand: BRAND,
+    name: 'Marta',
+    number: 10482,
+    items: ['Pewność siebie', 'Nawyki'],
+  };
+  const OVERDUE = {
+    ...PLAN,
+    kind: 'overdue' as const,
+    currency: 'PLN',
+    amount: 16_566,
+    // Already the next day in Warsaw.
+    suspendedAt: new Date('2027-01-13T23:30:00Z'),
+    suspended: false,
+    timeZone: 'Europe/Warsaw',
+    url: 'https://invoice.stripe.com/i/1',
+  };
+
+  it('says what is unpaid, until when access lasts and where to pay', () => {
+    const email = installmentOverdueEmail(OVERDUE);
+    expect(email.subject).toBe('Nie udało się pobrać raty — zamówienie #10482');
+    expect(email.text).toContain(
+      `nie udało się pobrać raty ${pln(16_566)} za zamówienie #10482: Pewność siebie, Nawyki.`,
+    );
+    expect(email.text).toContain('Masz dostęp do 14 stycznia 2027.');
+    expect(email.text).toContain(OVERDUE.url);
+    expect(email.html).toContain(`href="${OVERDUE.url}"`);
+  });
+
+  it('names no past day once access is suspended', () => {
+    const email = installmentOverdueEmail({ ...OVERDUE, suspended: true });
+    expect(email.text).toContain('Dostęp jest wstrzymany. Po wpłacie otworzy się ponownie');
+    expect(email.text).not.toContain('Masz dostęp do');
+  });
+
+  it('reminds in the student’s language', () => {
+    const email = installmentOverdueEmail({ ...OVERDUE, kind: 'reminder', locale: 'en' });
+    expect(email.subject).toBe('The installment for order #10482 is still unpaid');
+    expect(email.text).toContain('You have access until 14 January 2027.');
+  });
+
+  it('says that the installments were cancelled, and whether access stays', () => {
+    const closed = installmentsCanceledEmail({ ...PLAN, accessClosed: true });
+    expect(closed.subject).toBe('Raty za zamówienie #10482 anulowane');
+    expect(closed.text).toContain('Kolejne raty nie będą pobierane.');
+    expect(closed.text).toContain('został zamknięty');
+    expect(installmentsCanceledEmail({ ...PLAN, accessClosed: false }).text).toContain(
+      'zostaje bez zmian',
+    );
   });
 });

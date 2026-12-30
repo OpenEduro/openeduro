@@ -42,25 +42,33 @@ function useCouponErrorText(): (error: CouponFieldError | undefined) => string |
   };
 }
 
-/** "Nowy kupon" (mockup Coupons): the coupon's rules; it closes with a snackbar. Errors stay in the dialog. */
+/**
+ * "Nowy kupon" (mockup Coupons): the coupon's rules; it closes with a snackbar. Errors stay in the dialog. The screen
+ * keeps it open or closed: its button in the empty state goes when the first coupon arrives, the dialog must not.
+ */
 export function NewCouponDialog({
   items,
   today,
   currency,
-  trigger,
+  open,
+  onOpenChange,
+  onCreated,
+  onCloseAutoFocus,
 }: {
   items: readonly CouponItemOption[];
   today: string;
   currency: string;
-  trigger: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreated: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const t = useTranslations('web.coupons');
-  const [open, setOpen] = useState(false);
   return (
     <Dialog
-      trigger={trigger}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={t('create.title')}
       description={t('create.description')}
       closeLabel={t('close')}
@@ -68,8 +76,11 @@ export function NewCouponDialog({
       <CouponForm
         items={items}
         initial={newCouponValues(today, currency)}
-        onCancel={() => setOpen(false)}
-        onSaved={() => setOpen(false)}
+        onCancel={() => onOpenChange(false)}
+        onSaved={() => {
+          onCreated();
+          onOpenChange(false);
+        }}
       />
     </Dialog>
   );

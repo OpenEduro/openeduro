@@ -250,3 +250,77 @@ export function refundEmail(input: RefundEmailInput): StudentEmail {
     ],
   });
 }
+
+export interface InstallmentEmailInput extends StudentEmailBase {
+  name: string;
+  number: number;
+  /** The titles of what the order bought. */
+  items: readonly string[];
+}
+
+/**
+ * An unpaid installment (ADR 0039): at the first failure (`overdue`) and shortly before access is suspended
+ * (`reminder`), with the amount, the day, and a button to Stripe's page to pay it.
+ */
+export function installmentOverdueEmail(
+  input: InstallmentEmailInput & {
+    kind: 'overdue' | 'reminder';
+    currency: string;
+    /** What is left to pay, in minor units. */
+    amount: number;
+    suspendedAt: Date;
+    /** The day has passed: access is suspended already. */
+    suspended: boolean;
+    timeZone: string;
+    url: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { kind } = input;
+  const amount = new Intl.NumberFormat(INTL_LOCALE[input.locale], {
+    style: 'currency',
+    currency: input.currency,
+  }).format(input.amount / 100);
+  const date = new Intl.DateTimeFormat(INTL_LOCALE[input.locale], {
+    dateStyle: 'long',
+    timeZone: input.timeZone,
+  }).format(input.suspendedAt);
+  const number = String(input.number);
+  const items = input.items.join(', ');
+  return message(t, input, {
+    subject: t(`installments.${kind}Subject`, { number }),
+    preheader: t(`installments.${input.suspended ? 'suspended' : kind}Preheader`, { amount, date }),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(
+        ...withStrong(
+          (value) => t(`installments.${kind}Body`, { amount: value, number, items }),
+          amount,
+        ),
+      ),
+      input.suspended
+        ? paragraph(t('installments.suspended'))
+        : paragraph(...withStrong((value) => t('installments.deadline', { date: value }), date)),
+      { kind: 'button', label: t('installments.button'), url: input.url },
+      paragraph(t('installments.card')),
+      paragraph(t('installments.paid')),
+    ],
+  });
+}
+
+/** The creator cancelled the installments (ADR 0039): nothing more is charged, and whether access closed. */
+export function installmentsCanceledEmail(
+  input: InstallmentEmailInput & { accessClosed: boolean },
+): StudentEmail {
+  const t = translator(input.locale);
+  const number = String(input.number);
+  return message(t, input, {
+    subject: t('installments.canceledSubject', { number }),
+    preheader: t('installments.canceledPreheader'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(t('installments.canceledBody', { number, items: input.items.join(', ') })),
+      paragraph(t(input.accessClosed ? 'installments.accessClosed' : 'installments.accessKept')),
+    ],
+  });
+}

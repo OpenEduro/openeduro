@@ -18,7 +18,12 @@ import { isStudentEmail } from './student-forms';
 
 export const PEOPLE_PATH = '/admin/students';
 export const PEOPLE_PAGE_SIZE = 20;
-export const PEOPLE_TABS = ['all', 'active', 'inactive'] as const satisfies readonly StudentTab[];
+export const PEOPLE_TABS = [
+  'all',
+  'active',
+  'inactive',
+  'overdue',
+] as const satisfies readonly StudentTab[];
 
 export interface PeopleListState {
   tab: StudentTab;

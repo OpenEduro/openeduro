@@ -94,7 +94,7 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 ## 2026-12-30 — Theme SDK
 
 - **Item:** Phase 4, "Theme SDK". Developer's decisions D1–D8 in ADR 0040.
-- **Change:** PR (this branch, `feat/4-theme-sdk`).
+- **Change:** PR #55 (`feat/4-theme-sdk`).
 - **Built:**
   - `@openeduro/theme-sdk` (`packages/theme-sdk`):
     - the builder moved from `apps/web/page-builder`, in a commit of its own without a change of behaviour; it depends on no module (the lessons' lists went to `@openeduro/page-document/lesson`, the image rules are passed in);

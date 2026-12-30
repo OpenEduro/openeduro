@@ -5,7 +5,7 @@ import { Badge, Button, cn, DataList, EmptyState, type BadgeProps } from '@opene
 import { TicketPercent } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition, type RefObject } from 'react';
 import { pageCount, searchTerm } from '../../../../../lib/course-forms';
 import {
   COUPON_LIST_PAGE_SIZE,
@@ -87,6 +87,11 @@ export function CouponList({
   const wanted = useRef(state);
   const listRef = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [creating, setCreating] = useState(false);
+  const newButton = useRef<HTMLButtonElement>(null);
+  /** The button that opened the dialog, and whether it saved a coupon. */
+  const opener = useRef<HTMLButtonElement>(null);
+  const created = useRef(false);
 
   // Once the address has answered (or back and forward changed it), the list asked for is the one shown.
   useEffect(() => {
@@ -130,13 +135,18 @@ export function CouponList({
     listRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
   }
 
-  const create = (label: string) => (
-    <NewCouponDialog
-      items={items}
-      today={today}
-      currency={currency}
-      trigger={<Button>{label}</Button>}
-    />
+  const create = (label: string, ref?: RefObject<HTMLButtonElement | null>) => (
+    <Button
+      ref={ref}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        created.current = false;
+        setCreating(true);
+      }}
+    >
+      {label}
+    </Button>
   );
   return (
     <div className="flex flex-col gap-6">
@@ -147,8 +157,24 @@ export function CouponList({
           </h1>
           <p className="text-text-secondary">{t('description')}</p>
         </div>
-        {couponTotal > 0 ? create(t('new')) : null}
+        {couponTotal > 0 ? create(t('new'), newButton) : null}
       </div>
+      <NewCouponDialog
+        items={items}
+        today={today}
+        currency={currency}
+        open={creating}
+        onOpenChange={setCreating}
+        onCreated={() => {
+          created.current = true;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // The empty state's button goes once the first coupon is in the list: the heading stays.
+          const back = !created.current && opener.current?.isConnected ? opener : newButton;
+          (back.current ?? heading.current)?.focus();
+        }}
+      />
       {couponTotal > 0 ? (
         <div
           role="group"

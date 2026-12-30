@@ -31,7 +31,7 @@ const NUMBER = /^#?(\d{1,9})$/;
 const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 /** Which orders a search finds; null when it can find none. */
-async function searchFilter({ em }: TenantContext, query: string) {
+export async function searchFilter({ em }: TenantContext, query: string) {
   const text = query.trim();
   if (!text) return {};
   // PostgreSQL refuses a NUL in a text parameter, and no order holds one.

@@ -19,7 +19,25 @@ export {
 } from './entity';
 export { PaymentError, type PaymentErrorCode } from './errors';
 export { paymentsModule } from './module';
-export { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
+export {
+  accessChanged,
+  installmentOverdue,
+  orderCanceled,
+  orderPaid,
+  orderRefunded,
+  stripeEventReceived,
+} from './events';
+export {
+  cancelPlan,
+  listPlans,
+  overdueBuyerIds,
+  overdueNotice,
+  planSummary,
+  type InstallmentPlan,
+  type OverdueNotice,
+  type PlanListQuery,
+  type PlanSummary,
+} from './installments';
 export {
   StripeRefused,
   StripeUnreachable,

@@ -5,10 +5,17 @@ import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { refreshPaymentAccount, stripeScope, type PaymentDeps } from './accounts';
 import { PaymentAccount, PaymentCharge, PaymentEvent, PaymentOrder } from './entity';
-import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
+import {
+  accessChanged,
+  orderCanceled,
+  orderPaid,
+  orderRefunded,
+  stripeEventReceived,
+} from './events';
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
-import { recordRefunded, stopPlan } from './refunds';
+import { clearOverdue, installmentFailed, installmentVoided, overduePaid } from './installments';
+import { recordRefunded, stopPlan, voidOpenInvoices } from './refunds';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
 
@@ -180,25 +187,40 @@ export async function confirmCheckout(
   await checkoutPaid(context, deps, events, scope, checkoutSessionId);
 }
 
-/** Stripe charged an installment. */
+/** Stripe charged an installment, or the student paid an overdue one. */
 async function invoicePaid(
   context: TenantContext,
   deps: PaymentDeps,
+  events: EventBus,
   scope: StripeScope,
   invoiceId: string,
 ): Promise<void> {
   const invoice = await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId));
   const { subscriptionId, paymentIntentId } = invoice;
-  if (!invoice.paid || !subscriptionId || !paymentIntentId) return;
+  if (!invoice.paid || !subscriptionId) return;
   // Locked: two invoices' jobs may count at once.
   const order = await lockedOrder(context, { subscriptionId });
   if (!order || order.status === 'pending') return;
   // The first installment is counted with the checkout; its invoice only brings its payment when the checkout had none.
   const first = (await context.em.count(PaymentCharge, { order: order.id })) === 0;
-  if (!(await recordCharge(context, order, paymentIntentId, invoice.amountPaid))) return;
+  // Settled outside Stripe (the creator marked it paid): counted under the invoice's id, with no money to refund.
+  if (!paymentIntentId && first) return;
+  const recorded = paymentIntentId
+    ? await recordCharge(context, order, paymentIntentId, invoice.amountPaid)
+    : await recordCharge(context, order, invoice.id, 0);
+  if (!recorded) return;
   if (!first) order.paidInstallments = Math.min(order.installments, order.paidInstallments + 1);
+  const complete = order.paidInstallments >= order.installments;
+  // Stripe had given the plan up, but its last installment was paid after all (ADR 0039): the order pays again.
+  const revived = complete && order.status === 'canceled' && !order.canceledBy;
+  if (revived) {
+    order.status = order.refunded > 0 ? 'partially-refunded' : 'paid';
+    order.endedAt = null;
+  }
   await context.em.flush();
-  if (order.paidInstallments >= order.installments) await endPaidPlan(deps, scope, subscriptionId);
+  if (revived) await events.emit(context, accessChanged, { orderId: order.id });
+  await overduePaid(context, deps, events, scope, order);
+  if (complete) await endPaidPlan(deps, scope, subscriptionId);
 }
 
 /** Whether every payment of the order is refunded and nothing more will be paid: the order is refunded whole. */
@@ -273,9 +295,14 @@ async function subscriptionEnded(
   if (order.status !== 'paid' && order.status !== 'partially-refunded') return;
   order.status = 'canceled';
   order.endedAt = new Date();
+  clearOverdue(order);
   // Stopped by a whole refund (`refundOrder`), whose refunds Stripe confirmed first: the order is refunded.
   if (await refundedWhole(context, order)) order.status = 'refunded';
   await context.em.flush();
+  // The last installment may still be paid through Stripe's link; with more to come, paying one would open nothing.
+  if (order.installments - order.paidInstallments > 1) {
+    await voidOpenInvoices(deps, scope, subscriptionId);
+  }
   await events.emit(context, order.status === 'refunded' ? orderRefunded : orderCanceled, {
     orderId: order.id,
   });
@@ -312,7 +339,13 @@ export async function handleStripeEvent(
         await checkoutEnded(context, deps, scope, id, 'failed');
         break;
       case 'invoice.paid':
-        await invoicePaid(context, deps, scope, id);
+        await invoicePaid(context, deps, events, scope, id);
+        break;
+      case 'invoice.voided':
+        await installmentVoided(context, deps, events, scope, id);
+        break;
+      case 'invoice.payment_failed':
+        await installmentFailed(context, deps, events, scope, id);
         break;
       case 'charge.refunded':
         await chargeRefunded(context, deps, events, scope, id);
