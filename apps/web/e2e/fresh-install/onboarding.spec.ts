@@ -409,6 +409,54 @@ test('a second creator cannot create another platform on this installation', asy
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('the first coupon: a dialog opened while the list still loads stays open, with what was typed', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin/coupons');
+  const create = page.getByRole('button', { name: '+ Nowy kupon' });
+  const dialog = page.getByRole('dialog', { name: 'Nowy kupon' });
+  const code = dialog.getByRole('textbox', { name: 'Kod' });
+  await expect(page.getByText('Aktywne', { exact: true })).toHaveCount(0);
+  await hydrated(create);
+  // Closed without saving, the focus is back on the button.
+  await create.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(create).toBeFocused();
+
+  // The list with the first coupon answers only once the second dialog is open.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/admin\/coupons\?.*_rsc=/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await create.click();
+  await code.fill('PIERWSZY');
+  await dialog.getByRole('textbox', { name: /^Wartość/ }).fill('10');
+  await dialog.getByRole('button', { name: 'Utwórz kupon' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Kupon PIERWSZY utworzony.' }),
+  ).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  // The button pressed is about to go with the empty state: the focus waits on the heading.
+  await expect(page.getByRole('heading', { level: 1, name: 'Kupony' })).toBeFocused();
+  await create.click();
+  await code.fill('DRUGI');
+  answer();
+  // Behind the open dialog the list has no roles: found by its text.
+  await expect(page.getByText('PIERWSZY', { exact: true })).toBeVisible();
+  await expect(code).toHaveValue('DRUGI');
+
+  // The button that opened it is gone with the empty state; the focus goes to the one above the list.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(create).toHaveCount(1);
+  await expect(create).toBeFocused();
+});
+
 test('an unregistered seller issues bills: no company at checkout, "Chcę rachunek", and the sales record', async ({
   page,
   browser,

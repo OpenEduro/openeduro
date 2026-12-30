@@ -92,3 +92,18 @@ Manual checks for PLAN item 3 "Coupons" and the "Dodaj do koszyka teraz" offers 
 
 - (1) A `coupons` part with the coupons, their uses and the offers.
 - (2) All checkout texts about coupons and offers are in English.
+
+## TC-3-COU-07 — The first coupon, and a second one right after
+
+**Preconditions:** a platform without coupons. In the browser's developer tools, slow the network down ("Slow 4G").
+
+**Steps:**
+
+1. Open Sprzedaż › Kupony, press "+ Nowy kupon", create `PIERWSZY` (10%).
+2. As soon as the dialog closes, press "+ Nowy kupon" again and type a code, before `PIERWSZY` appears in the list.
+3. Wait for the list, then press Escape.
+
+**Expected result:**
+
+- (2) The dialog opens.
+- (3) `PIERWSZY` appears in the list behind the dialog; the dialog stays open and keeps the code. After Escape the focus is on "+ Nowy kupon" above the list.

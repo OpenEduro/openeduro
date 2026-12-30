@@ -458,3 +458,13 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - The student area says nothing of an overdue installment; it belongs to `StudentPurchases`.
   - The order's history shows neither the failed installment nor who cancelled the plan.
   - After merging: run `pnpm db:migrate` (four columns and new job queues), restart the worker, and add `invoice.payment_failed` and `invoice.voided` to the Stripe webhooks: the installation's Connect webhook and that of every platform with its own keys.
+
+## 2026-12-30 — Fix: the second coupon's dialog vanished
+
+- **Item:** a fix in Phase 3, "Coupons" (ADR 0034), approved by the developer. On a platform without coupons, "+ Nowy kupon" pressed right after the first coupon was saved opened a dialog that closed by itself, with what was typed, once the list arrived. `e2e/coupons.spec.ts` failed in CI now and then because of it.
+- **Cause:** the dialog was part of its button in the empty state, which goes when the first coupon is in the list.
+- **Change:** PR #53 (`fix/3-coupon-dialog`).
+- **Built:** the Coupons screen keeps one dialog and both buttons open it, as on a course's students. Closed, the focus goes back to the button; after the first coupon, or when that button is gone, to the one above the list or to the heading.
+- **Tests:** `e2e/fresh-install/onboarding.spec.ts`, "the first coupon", written first and seen failing: it holds the list back until the second dialog is open. Manual: TC-3-COU-07.
+- **Deviations:** none.
+- **Follow-ups:** `e2e/orders.spec.ts` ("the owner finds an order by its buyer") also failed in CI on 2026-12-23, for another reason; not looked into.
