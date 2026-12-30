@@ -18,6 +18,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject
 import {
   newPageErrors,
   newPageName,
+  templateSells,
   type NewPageValues,
   type PageFieldError,
   type PageFieldErrors,
@@ -37,6 +38,8 @@ const NEW_PAGE: NewPageValues = { name: '', path: '', template: 'sales', item: '
 export interface ItemOption {
   value: string;
   label: string;
+  /** A product priced at 0: what the sign-up template offers (ADR 0044). */
+  free: boolean;
 }
 
 type EditedPage = { id: string; name: string; path: string; item: string };
@@ -111,6 +114,17 @@ function PageForm({
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const errors: PageFieldErrors = { ...(submitted ? newPageErrors(values) : {}), ...serverErrors };
+
+  const signUp = !page && values.template === 'signup';
+  const offered = signUp ? items.filter((item) => item.free) : items;
+
+  /** Another template; a choice that its list does not have is dropped. */
+  function changeTemplate(template: string) {
+    change('template', template);
+    if (template === 'signup' && !items.some((item) => item.free && item.value === values.item)) {
+      change('item', '');
+    }
+  }
 
   function change(field: keyof NewPageValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -222,7 +236,7 @@ function PageForm({
           <RadioCards
             aria-labelledby={`${ids}-template`}
             value={values.template}
-            onValueChange={(template) => change('template', template)}
+            onValueChange={changeTemplate}
             options={PAGE_TEMPLATES.map((template) => ({
               value: template,
               title: t(`templates.${template}.title`),
@@ -231,11 +245,17 @@ function PageForm({
           />
         </div>
       )}
-      {page || values.template === 'sales' ? (
+      {page || templateSells(values.template) ? (
         <FormField
           id={`${ids}-item`}
           label={t('fields.item')}
-          hint={t('fields.itemHint')}
+          hint={t(
+            !signUp
+              ? 'fields.itemHint'
+              : offered.length > 0
+                ? 'fields.freeItemHint'
+                : 'fields.freeItemNone',
+          )}
           error={errorText(errors.item)}
         >
           {(field) => (
@@ -249,7 +269,7 @@ function PageForm({
               {page?.item && !items.some((item) => item.value === page.item) ? (
                 <option value={page.item}>{t('fields.itemGone')}</option>
               ) : null}
-              {items.map((item) => (
+              {offered.map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
                 </option>

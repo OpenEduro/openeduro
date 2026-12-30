@@ -83,7 +83,11 @@ export default async function PagesPage({
         status: page.status,
         item: page.item ? itemValue(page.item) : '',
       }))}
-      items={list.items.map((item) => ({ value: itemValue(item), label: item.title }))}
+      items={list.items.map((item) => ({
+        value: itemValue(item),
+        label: item.title,
+        free: item.free,
+      }))}
       total={list.total}
       pageTotal={list.pageTotal}
       page={list.page}

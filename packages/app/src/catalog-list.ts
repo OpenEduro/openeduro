@@ -340,16 +340,23 @@ export async function catalogRows(
   return sorted(await withSales(context, matching), filter.sort, filter.dir);
 }
 
+/** What a page can sell; `free` is a product priced at 0, which a page may give for an email (ADR 0044). */
+export interface PageItem {
+  kind: 'course' | 'product';
+  id: string;
+  title: string;
+  free: boolean;
+}
+
 /** Every course and product that is not archived, by title: what a sales page can sell (ADR 0043). */
-export async function catalogItems(
-  context: TenantContext,
-): Promise<{ kind: 'course' | 'product'; id: string; title: string }[]> {
+export async function catalogItems(context: TenantContext): Promise<PageItem[]> {
   const filter = { type: 'all', sort: 'name', dir: 'asc' } as const;
   const { matching } = await filteredRows(context, filter);
-  return sorted(matching, filter.sort, filter.dir).map(({ kind, id, title }) => ({
+  return sorted(matching, filter.sort, filter.dir).map(({ kind, id, title, price }) => ({
     kind,
     id,
     title,
+    free: kind === 'product' && price?.amount === 0,
   }));
 }
 

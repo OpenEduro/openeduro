@@ -47,6 +47,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0041](0041-storefront-and-student-account.md)           | Storefront, product pages and the student's account                   | Accepted                                              |
 | [0042](0042-legal-links-and-consents.md)                 | The creator's legal links and the buyers' consents                    | Accepted                                              |
 | [0043](0043-sales-pages.md)                              | Sales pages                                                           | Accepted                                              |
+| [0044](0044-lead-magnet-pages.md)                        | Lead magnet pages                                                     | Accepted                                              |
 
 ## Writing a new ADR
 

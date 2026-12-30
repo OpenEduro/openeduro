@@ -1514,7 +1514,8 @@
       "ogImage": "Sharing image",
       "ogImageHint": "Shown when someone shares the page, e.g. on Facebook. Ideally 1200 × 630 px.",
       "noindex": "Hide from search engines",
-      "offerLabel": "Button text (“Buy” by default)"
+      "offerLabel": "Button text (“Buy” by default)",
+      "signUpLabel": "Button text (“Get it” by default)"
     },
     "levels": {
       "h1": "Heading 1 (H1)",
@@ -1537,7 +1538,8 @@
       "Button": "Button",
       "Image": "Image",
       "Offer": "Price and purchase",
-      "Program": "Program"
+      "Program": "Program",
+      "SignUp": "Sign-up form"
     },
     "puck": {
       "header-publish": "Publish",
@@ -2262,7 +2264,8 @@
       "item": "Course or product",
       "own": "This page’s course or product",
       "gone": "Unavailable course or product",
-      "missing": "The course or product appears here. Choose it in the page’s settings, in the list of pages."
+      "missing": "The course or product appears here. Choose it in the page’s settings, in the list of pages.",
+      "signUpMissing": "The sign-up form will show here. In the page’s settings, on the list of pages, choose a product priced at 0."
     }
   },
   "media": {
@@ -2575,7 +2578,9 @@
       "item": "Course or product",
       "itemHint": "The page shows its current price and program. Its address leads to this page once you publish it.",
       "itemNone": "None",
-      "itemGone": "Unavailable course or product"
+      "itemGone": "Unavailable course or product",
+      "freeItemHint": "The list shows products priced at 0. The product’s address leads to this page once you publish it.",
+      "freeItemNone": "You have no product priced at 0 yet. Add one in Products, then choose it in the page’s settings."
     },
     "templates": {
       "blank": {
@@ -2589,6 +2594,10 @@
       "about": {
         "title": "About me",
         "description": "Who you are and who you work with."
+      },
+      "signup": {
+        "title": "Free material sign-up",
+        "description": "A header and a form: people leave their email and get a product priced at 0."
       }
     },
     "create": {
@@ -2865,7 +2874,8 @@
       "grantedText": "We sent the access to the files to your email. You also find them in “Your products”.",
       "invalid": "This link has expired or was already used.",
       "toProducts": "Go to your products"
-    }
+    },
+    "closed": "Sign-up closed"
   },
   "products": {
     "list": {

@@ -150,5 +150,17 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Deviation from the plan:** the program and purchase are in the template only when a course or product is chosen, so a page without one has no empty sections.
 - **Review** (`security-reviewer`); no critical or high findings. Fixed: the page of a draft or private item gave away the item's description and cover, and a draft's page was open to search engines; a page whose course was deleted could not be renamed; items were read more than once in a visit; offers past the limit showed nothing without a word.
 - **Also fixed:** the builder's buttons were too tall on public pages, with their text at the top.
-- **Follow-ups:** `LeadMagnet`.
+- **Follow-ups:** `LeadMagnet` (done, below).
 - **After merging:** `pnpm db:migrate` (new columns), then restart `pnpm dev`.
+
+## 2026-12-30 — Lead magnet page
+
+- **Item:** Phase 4, "Screens": `LeadMagnet`, the last screen. Developer's decisions D1–D7 in ADR 0044.
+- **Built:**
+  - `@openeduro/theme-sdk`, `@openeduro/page-document`: the block "Formularz zapisu" (`SignUp`), for pages only; its form is the first client code of the builder's public pages and loads only with the block.
+  - `@openeduro/pages`: the template "Zapis na darmowy materiał".
+  - `apps/web`: `lib/free-claim.ts`, the cart's claim of a free product, now shared with the page's form; the form's texts and documents (`lib/sign-up-view.tsx`); the form in the public page, preview and builder; the dialog offers only products priced at 0 for this template.
+- **Tests:** `sign-up-render.test.ts`, `sign-up-view.test.ts`, `legal.test.ts`, the cases in `templates.test.ts`, `page-forms.test.ts` and `catalog-list.test.ts`; e2e `lead-magnet.spec.ts` and the documents in `fresh-install/onboarding.spec.ts`; manual `docs/test-cases/4-lead-magnet.md` TC-4-LEAD-01 … 04.
+- **Review** (`security-reviewer`); no critical or high findings. Fixed: the cart would have kept the shipped consent text where a platform has its own translation.
+- **Known, from before:** for a product without the emailed confirmation, anyone can type someone else's address (ADR 0032); the limit per client is kept per process.
+- **Follow-ups:** the email series after a sign-up (Phase 4b).

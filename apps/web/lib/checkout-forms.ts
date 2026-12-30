@@ -29,7 +29,7 @@ export type CheckoutErrors = Partial<
 >;
 
 const EMAIL_MAX = 254;
-const NAME_MAX = 120;
+export const NAME_MAX = 120;
 const EMAIL = z.email().max(EMAIL_MAX);
 
 export function checkoutErrors(

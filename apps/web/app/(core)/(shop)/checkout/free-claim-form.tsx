@@ -8,8 +8,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CartRef } from '../../../../lib/cart';
 import { writeCart } from '../../../../lib/cart';
 import { checkoutErrors, type CheckoutErrors } from '../../../../lib/checkout-forms';
+import type { FreeClaimResult } from '../../../../lib/free-claim';
 import { RequiredLabel } from '../../(auth)/form-kit';
-import { claimFreeAction, type FreeClaimResult } from './actions';
+import { claimFreeAction } from './actions';
 import { MarketingBox, TermsBox, useCheckoutLegal } from './consents';
 
 /**
