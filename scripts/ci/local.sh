@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 # Full check suite, the same steps CI runs. Locally, run it through the machine-wide lock:
 #   /Volumes/Lexar/locks/run-local.sh
+# Set in the environment (`.env` is not read here) to use another server or other e2e databases:
+#   POSTGRES_PORT        the port of the database container, for all tests (default 5432)
+#   E2E_DATABASE_SERVER  host:port of both e2e databases (default localhost:$POSTGRES_PORT)
+#   E2E_DATABASE_NAME    the main e2e database, ending in `_e2e` (default openeduro_e2e); the empty installation's
+#                        database is this name with `_fresh` added, and is dropped on every run
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 step() { printf '\n==> %s\n' "$*"; }
+
+E2E_DATABASE_SERVER="${E2E_DATABASE_SERVER:-localhost:${POSTGRES_PORT:-5432}}"
+E2E_DATABASE_NAME="${E2E_DATABASE_NAME:-openeduro_e2e}"
+# The run seeds one database and drops the other: a typo must never reach development data.
+if [[ ! "$E2E_DATABASE_NAME" =~ ^[a-z0-9_]+_e2e$ ]]; then
+  echo "E2E_DATABASE_NAME must be lowercase letters, digits and _, ending in _e2e; got: $E2E_DATABASE_NAME" >&2
+  exit 1
+fi
+export DATABASE_URL_TEST="${DATABASE_URL_TEST:-postgres://openeduro:openeduro@localhost:${POSTGRES_PORT:-5432}/openeduro_test}"
 
 step "Private material guard"
 bash scripts/ci/check-private.sh
@@ -48,8 +62,8 @@ fi
 step "E2E environment"
 # A dedicated database for e2e: its own migrations, never the development data.
 APP_PASSWORD="${DATABASE_APP_PASSWORD_TEST:-openeduro_app}"
-export DATABASE_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e"
-export DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@localhost:5432/openeduro_e2e"
+export DATABASE_ADMIN_URL="postgres://openeduro:openeduro@${E2E_DATABASE_SERVER}/${E2E_DATABASE_NAME}"
+export DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@${E2E_DATABASE_SERVER}/${E2E_DATABASE_NAME}"
 export BETTER_AUTH_URL="http://localhost:${E2E_PORT:-3100}"
 # Student areas at <address>.localhost:<port> (ADR 0028), e.g. akademia-anny.localhost:3100; Chromium resolves
 # *.localhost to this machine itself. The fresh installation gets its own port in apps/web/playwright.config.ts.
@@ -91,8 +105,8 @@ pnpm db:seed
 pnpm storage:setup
 # A second, empty installation for e2e/fresh-install: the database above already has a platform, and the
 # open-source app allows one per installation (ADR 0014). Dropped and migrated again on every run, never seeded.
-FRESH_ADMIN_URL="postgres://openeduro:openeduro@localhost:5432/openeduro_e2e_fresh"
-export E2E_FRESH_DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@localhost:5432/openeduro_e2e_fresh"
+FRESH_ADMIN_URL="postgres://openeduro:openeduro@${E2E_DATABASE_SERVER}/${E2E_DATABASE_NAME}_fresh"
+export E2E_FRESH_DATABASE_URL="postgres://openeduro_app:${APP_PASSWORD}@${E2E_DATABASE_SERVER}/${E2E_DATABASE_NAME}_fresh"
 pnpm --filter @openeduro/app e2e:reset-fresh "$FRESH_ADMIN_URL"
 DATABASE_ADMIN_URL="$FRESH_ADMIN_URL" DATABASE_URL="$E2E_FRESH_DATABASE_URL" pnpm db:migrate
 

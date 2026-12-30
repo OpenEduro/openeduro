@@ -114,3 +114,20 @@ Checked that the ECC rules load in Claude Code. ECC was removed on 2026-12-23.
 - Every ADR has Status, Date, Context, Decision, Alternatives considered and Consequences.
 - No ADR contains prices, margins, business plans or references to private decision IDs.
 - The decisions match `CLAUDE.md` (stack, invariants) and `docs/PLAN.md`.
+
+## TC-0-09 — The full suite on other e2e databases
+
+**Preconditions:** Docker running, dependencies installed. `POSTGRES_PORT` below is the port the database container already uses (5432 unless `.env` says otherwise).
+
+**Steps:**
+
+1. Run `E2E_DATABASE_NAME=openeduro bash scripts/ci/local.sh`.
+2. Run `POSTGRES_PORT=5432 E2E_DATABASE_NAME=openeduro_alt_e2e bash scripts/ci/local.sh`.
+3. List the databases: `docker compose exec postgres psql -U openeduro -l`.
+4. Drop `openeduro_alt_e2e` and `openeduro_alt_e2e_fresh`.
+
+**Expected result:**
+
+- Step 1 stops at once with "E2E_DATABASE_NAME must be …", before any check runs.
+- Step 2 passes. Step 3 lists `openeduro_alt_e2e` and `openeduro_alt_e2e_fresh`; `openeduro_e2e` is unchanged.
+- Without these variables the suite uses `openeduro_e2e` and `openeduro_e2e_fresh` on `localhost:5432`.
