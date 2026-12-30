@@ -137,7 +137,10 @@ beforeAll(async () => {
     orderConfirmationModule({ auth: () => confirmationAuth }),
     refundNoticeModule({ auth: () => confirmationAuth }),
     installmentNoticeModule({ auth: () => confirmationAuth, payments: () => payments }),
-    purchaseAccessModule({ events: () => Promise.resolve(bus) }),
+    purchaseAccessModule({
+      events: () => Promise.resolve(bus),
+      auth: () => ({ memberRole: () => Promise.resolve('student') }),
+    }),
   ]);
 });
 

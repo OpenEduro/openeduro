@@ -148,6 +148,11 @@ test('a student changes the account, downloads their data and deletes it with th
   await expect(learner.getByLabel('Obecne hasło')).toBeVisible();
   await expect(learner.getByRole('button', { name: 'Moje konto: Ola Kontowa' })).toBeVisible();
 
+  // A link to a new address that failed never says that the address changed.
+  await learner.goto(`${area}/learn/account?email=changed&error=TOKEN_EXPIRED`);
+  await expect(learner.getByText(/^Ten link do zmiany adresu e-mail nie działa/)).toBeVisible();
+  await expect(learner.getByText('Adres e-mail zmieniony.')).toHaveCount(0);
+
   const downloading = learner.waitForEvent('download');
   await learner.getByRole('link', { name: 'Pobierz dane' }).click();
   const chunks: Buffer[] = [];

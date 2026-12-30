@@ -196,7 +196,8 @@ export async function overdueNotice(
 
 /**
  * Stripe's page where the buyer pays the unpaid installment of their own order (mockup StudentPurchases, ADR 0041), asked
- * at the click: such a page is never stored. Null for another buyer's order, and when nothing is unpaid any more.
+ * at the click: such a page is never stored. Null for another buyer's order, and when nothing is unpaid any more;
+ * throws when Stripe cannot be asked or has no page for the invoice.
  */
 export async function overduePayUrl(
   context: TenantContext,
@@ -208,9 +209,11 @@ export async function overduePayUrl(
   const subscriptionId = order?.subscriptionId;
   if (!order?.overdueSince || !subscriptionId || !isRunning(order)) return null;
   const scope = await stripeScope(context, deps);
-  if (!scope) return null;
+  if (!scope) throw new PaymentError('not-ready');
   const [invoice] = await askStripe(() => deps.gateway.openInvoices(scope, subscriptionId));
-  return invoice?.hostedUrl ?? null;
+  if (!invoice) return null;
+  if (!invoice.hostedUrl) throw new PaymentError('not-ready');
+  return invoice.hostedUrl;
 }
 
 /** Whether the buyer still has installments to pay: their account is not deleted meanwhile (ADR 0041). */

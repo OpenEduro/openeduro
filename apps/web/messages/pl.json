@@ -2440,6 +2440,7 @@
       "toPanel": "Przejdź do konta w panelu",
       "language": "Język",
       "password": "Hasło",
+      "emailLinkFailed": "Ten link do zmiany adresu e-mail nie działa: wygasł, był już użyty albo jest dla innego konta. Zmień adres jeszcze raz.",
       "noPassword": "Logujesz się linkiem z e-maila. Możesz też ustawić hasło.",
       "passwordHint": "Min. 10 znaków, litera i cyfra.",
       "passwordSet": "Hasło ustawione. Możesz się nim logować.",
@@ -3851,6 +3852,7 @@
       "files": "Ebooki i pliki ({count})",
       "bundles": "Pakiety ({count})"
     },
+    "freePreview": "Darmowy podgląd",
     "kinds": {
       "course": "Kurs online",
       "file": "Produkt cyfrowy",

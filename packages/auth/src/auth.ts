@@ -20,7 +20,12 @@ import {
   type StudentBrand,
   type StudentBrandParts,
 } from '@openeduro/email';
-import { createDeletionToken, isDeletionToken, removeStudent } from './student-deletion';
+import {
+  createDeletionToken,
+  discardDeletionToken,
+  isDeletionToken,
+  removeStudent,
+} from './student-deletion';
 import { authEmail, type Locale } from './emails';
 import {
   nameProblem,
@@ -463,6 +468,8 @@ export function createAuth(config: AuthConfig) {
       /** The link that confirms a student's deletion of their account (ADR 0041). */
       createDeletionToken: (organizationId: string, userId: string) =>
         createDeletionToken(pool, organizationId, userId),
+      /** Takes back a link whose email could not be sent. */
+      discardDeletionToken: (token: string) => discardDeletionToken(pool, token),
       isDeletionToken: (organizationId: string, userId: string, token: string) =>
         isDeletionToken(pool, organizationId, userId, token),
       removeStudent: (organizationId: string, userId: string) =>

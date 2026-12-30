@@ -45,6 +45,10 @@ export default async function StudentAccountPage({ searchParams }: { searchParam
       </StudentShell>
     );
   }
+  const query = await searchParams;
+  // Better Auth sends a link that failed (too old, another person's) to the same address, with the reason.
+  const emailLink =
+    firstParam(query.email) !== 'changed' ? null : firstParam(query.error) ? 'failed' : 'changed';
   const auth = getAuth();
   const locale = await getLocale();
   const refusal = await accountDeletionRefusal(
@@ -62,7 +66,7 @@ export default async function StudentAccountPage({ searchParams }: { searchParam
           locale: PANEL_LOCALES.find((each) => each === locale) ?? 'pl',
         }}
         hasPassword={await auth.hasPassword(user.id)}
-        emailChanged={firstParam((await searchParams).email) === 'changed'}
+        emailLink={emailLink}
       />
       <Card>
         <CardHeader>

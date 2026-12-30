@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from './button';
+import { cn } from './cn';
 
 export interface FieldProps {
   id: string;
@@ -65,14 +66,22 @@ export function SaveBar({
   onSave,
   disabled,
   extra,
+  className,
 }: {
   saveLabel: string;
   onSave?: () => void;
   disabled?: boolean;
   extra?: ReactNode;
+  /** E.g. an offset above something else stuck to the bottom. */
+  className?: string;
 }) {
   return (
-    <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-surface px-6 py-3">
+    <div
+      className={cn(
+        'sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-surface px-6 py-3',
+        className,
+      )}
+    >
       {extra}
       <Button type={onSave ? 'button' : 'submit'} onClick={onSave} disabled={disabled}>
         {saveLabel}

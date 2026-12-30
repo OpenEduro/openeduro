@@ -178,6 +178,19 @@ describe('overdue installments (ADR 0039)', () => {
     expect(await urlFor(BUYER.userId)).toBe(`https://invoice.stripe.test/${invoice.id}`);
     expect(await urlFor(randomUUID())).toBeNull();
     expect(await running(BUYER.userId)).toBe(true);
+    // An invoice without Stripe's page is not a paid one.
+    const noPage = {
+      ...h.deps,
+      gateway: {
+        ...h.deps.gateway,
+        openInvoices: () => Promise.resolve([{ ...invoice, hostedUrl: null }]),
+      },
+    };
+    await expect(
+      h.inTenant(tenant, (ctx) =>
+        overduePayUrl(ctx, noPage, { orderId, buyerUserId: BUYER.userId }),
+      ),
+    ).rejects.toMatchObject({ code: 'not-ready' });
     expect(await running(randomUUID())).toBe(false);
     await h.inTenant(tenant, (ctx) =>
       cancelPlan(ctx, h.deps, h.bus, orderId, { closeAccess: false, canceledBy: 'anna' }),

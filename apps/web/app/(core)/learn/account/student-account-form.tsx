@@ -51,12 +51,13 @@ const isField = (field: string): field is Field => FIELDS.some((known) => known 
 export function StudentAccountForm({
   initial,
   hasPassword,
-  emailChanged,
+  emailLink,
 }: {
   initial: StudentProfile;
   /** Without one the student signs in with links, and sets a first password here. */
   hasPassword: boolean;
-  emailChanged: boolean;
+  /** How the link sent to a new address ended, when the page was opened with it. */
+  emailLink: 'changed' | 'failed' | null;
 }) {
   const t = useTranslations('web.account');
   const tOwn = useTranslations('web.learn.settings');
@@ -68,7 +69,10 @@ export function StudentAccountForm({
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<AccountNotice>();
-  const [done, setDone] = useState<readonly Done[]>(emailChanged ? ['emailChanged'] : []);
+  const [done, setDone] = useState<readonly Done[]>(
+    emailLink === 'changed' ? ['emailChanged'] : [],
+  );
+  const [linkFailed, setLinkFailed] = useState(emailLink === 'failed');
   const [pendingEmail, setPendingEmail] = useState('');
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
@@ -102,6 +106,7 @@ export function StudentAccountForm({
     setSubmitted(false);
     setServerErrors({});
     setNotice(undefined);
+    setLinkFailed(false);
     setDone([]);
   }
 
@@ -173,7 +178,8 @@ export function StudentAccountForm({
     setPending(true);
     setSubmitted(false);
     setNotice(undefined);
-    setServerErrors({});
+    setLinkFailed(false);
+    setDone([]);
     setDone([]);
     try {
       const result = await send();
@@ -220,6 +226,7 @@ export function StudentAccountForm({
       aria-busy={pending || undefined}
       className="flex flex-col gap-6"
     >
+      {linkFailed ? <Alert tone="error">{tOwn('emailLinkFailed')}</Alert> : null}
       {notice ? <Alert tone="error">{tError(notice)}</Alert> : null}
       {done.map((item) => (
         <Alert key={item} tone="success">
@@ -304,6 +311,8 @@ export function StudentAccountForm({
         </CardContent>
       </Card>
       <SaveBar
+        // Above the menu at the bottom of narrow screens (StudentShell).
+        className="bottom-14 sm:bottom-0"
         saveLabel={t('save')}
         extra={
           <Button variant="ghost" onClick={cancel}>

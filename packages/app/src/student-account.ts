@@ -153,12 +153,17 @@ export async function requestAccountDeletion(
   if (refusal) return refusal;
   const token = await services.auth.createDeletionToken(tenantId, userId);
   if (!token) return 'too-many';
-  await services.auth.sendToStudent({
-    organizationId: tenantId,
-    userId,
-    build: ({ origin, ...recipient }) =>
-      deleteAccountEmail({ ...recipient, url: `${origin}/learn/account/delete?token=${token}` }),
-  });
+  try {
+    await services.auth.sendToStudent({
+      organizationId: tenantId,
+      userId,
+      build: ({ origin, ...recipient }) =>
+        deleteAccountEmail({ ...recipient, url: `${origin}/learn/account/delete?token=${token}` }),
+    });
+  } catch (error) {
+    await services.auth.discardDeletionToken(token);
+    throw error;
+  }
   return null;
 }
 

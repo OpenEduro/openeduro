@@ -54,6 +54,7 @@ import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness
 
 let db: PlatformTestDatabase;
 let auth: Auth;
+let mailDown = false;
 const outbox: EmailMessage[] = [];
 const usage = usageGate(createRegistry([]));
 const deps: PaymentDeps = {
@@ -81,7 +82,12 @@ beforeAll(async () => {
     baseURL: 'http://localhost:3000',
     platformDomain: 'localhost:3000',
     secret: 'test-secret-that-is-at-least-32-characters-long',
-    email: { send: async (message) => void outbox.push(message) },
+    email: {
+      send: async (message) => {
+        if (mailDown) throw new Error('SMTP is down');
+        outbox.push(message);
+      },
+    },
     organizationPolicy: () => true,
   });
 });
@@ -360,6 +366,10 @@ describe('deleting the account', () => {
 
     const jan = await student(tenant, 'jan');
     for (let sent = 0; sent < 3; sent += 1) {
+      // An email that could not be sent does not count.
+      mailDown = true;
+      await expect(requestAccountDeletion(services(), tenant, jan.userId)).rejects.toThrow();
+      mailDown = false;
       expect(await requestAccountDeletion(services(), tenant, jan.userId)).toBeNull();
     }
     expect(await requestAccountDeletion(services(), tenant, jan.userId)).toBe('too-many');

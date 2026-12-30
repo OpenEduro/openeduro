@@ -123,6 +123,9 @@ export async function ItemPage({
                         <li key={place} className="flex flex-wrap items-center gap-2">
                           {lesson.title}
                           <Badge variant="neutral">{t(`lessonKinds.${lesson.kind}`)}</Badge>
+                          {lesson.freePreview ? (
+                            <Badge variant="info">{t('freePreview')}</Badge>
+                          ) : null}
                         </li>
                       ))}
                     </ul>

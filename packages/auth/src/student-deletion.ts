@@ -57,6 +57,11 @@ export async function createDeletionToken(
   }
 }
 
+/** Takes back a link that could not be sent, so that it does not count. */
+export async function discardDeletionToken(pool: Pool, token: string): Promise<void> {
+  await pool.query('delete from verification where identifier = $1', [identifierOf(token)]);
+}
+
 /** Whether the token still confirms the deletion of this person's account on this platform. */
 export async function isDeletionToken(
   pool: Pool,

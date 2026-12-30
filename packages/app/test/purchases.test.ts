@@ -56,6 +56,8 @@ let deps: PaymentDeps;
 let bus: EventBus & { emitted: { name: string; payload: unknown }[] };
 const box = createSecretBox(randomBytes(32));
 const usage = usageGate(createRegistry([]));
+/** Buyers who deleted their accounts. */
+const left = new Set<string>();
 const RETURN = 'https://anna.test/checkout/done';
 
 beforeAll(async () => {
@@ -68,7 +70,12 @@ beforeAll(async () => {
     enrolmentsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     productsModule,
-    purchaseAccessModule({ events: () => Promise.resolve(bus) }),
+    purchaseAccessModule({
+      events: () => Promise.resolve(bus),
+      auth: () => ({
+        memberRole: (_tenantId, userId) => Promise.resolve(left.has(userId) ? null : 'student'),
+      }),
+    }),
   ]);
 });
 
@@ -176,6 +183,27 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     await follow(tenantId, orderRefunded.name, started.orderId);
     const [closed] = await enrolmentsOf(tenantId, buyer.userId);
     expect(closed?.accessUntil?.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('gives nothing back to a buyer who deleted their account (ADR 0041)', async () => {
+    const { tenantId, courseId } = await sellingPlatform();
+    const buyer = { userId: randomUUID(), email: 'ola@example.com', name: 'Ola Nowak' };
+    const { orderId } = await inTenant(tenantId, async (ctx) =>
+      startCheckout(ctx, deps, {
+        items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
+        buyer,
+        installments: 1,
+        returnUrl: RETURN,
+      }),
+    );
+    const [checkoutId = ''] = [...stripe.checkouts.keys()];
+    stripe.pay(checkoutId);
+    await deliver(tenantId, 'checkout.session.completed', checkoutId);
+
+    // The order still pays, as after a partial refund.
+    left.add(buyer.userId);
+    await follow(tenantId, orderRefunded.name, orderId);
+    expect(await enrolmentsOf(tenantId, buyer.userId)).toEqual([]);
   });
 
   it('opens a bundle and its courses; a refund closes them, but not a course another order pays for', async () => {

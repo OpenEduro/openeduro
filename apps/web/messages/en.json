@@ -2440,6 +2440,7 @@
       "toPanel": "Go to your account in the panel",
       "language": "Language",
       "password": "Password",
+      "emailLinkFailed": "This link to change the email address does not work: it expired, was used already or belongs to another account. Change the address again.",
       "noPassword": "You sign in with a link from your email. You can set a password too.",
       "passwordHint": "At least 10 characters, a letter and a digit.",
       "passwordSet": "Password set. You can sign in with it.",
@@ -3851,6 +3852,7 @@
       "files": "E-books and files ({count})",
       "bundles": "Bundles ({count})"
     },
+    "freePreview": "Free preview",
     "kinds": {
       "course": "Online course",
       "file": "Digital product",
