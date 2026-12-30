@@ -7,11 +7,15 @@ import {
   type EventView,
   type InvoiceView,
   type RefundRequest,
+  type RefundView,
   type StripeGateway,
   type StripeScope,
   type SubscriptionView,
 } from './gateway';
 import type { StripeAccountView } from './rules';
+
+/** A charge with what was refunded of it, as Stripe keeps it. */
+export type FakeCharge = ChargeView & { id: string; amount: number; amountRefunded: number };
 
 /**
  * An in-memory Stripe for tests (ADR 0030): accounts, checkout sessions, charges, subscriptions, invoices and events,
@@ -23,12 +27,14 @@ export interface FakeStripe extends StripeGateway {
   /** Secret keys of `keys` mode → their account. */
   keys: Map<string, string>;
   checkouts: Map<string, { scope: StripeScope; request: CheckoutRequest; view: CheckoutView }>;
-  charges: Map<string, ChargeView & { id: string }>;
+  charges: Map<string, FakeCharge>;
   subscriptions: Map<string, SubscriptionView & { limit: number | null; keepsPayingCard: boolean }>;
   invoices: Map<string, InvoiceView>;
   events: Map<string, EventView>;
   /** The payments refunded through the module, in order. */
   refunds: string[];
+  /** Stripe's refunds, from the module and the dashboard, by their ids. */
+  refundsMade: Map<string, RefundView>;
   /** Every refund the module asked for, in order. */
   refundRequests: RefundRequest[];
   /** An account as Stripe would describe it, ready to take payments unless changed. */
@@ -49,7 +55,12 @@ export interface FakeStripe extends StripeGateway {
    * The creator refunded a charge (from the dashboard or the module): whole, or up to `refunded` (what the charge has
    * refunded in all, as Stripe's `amount_refunded`).
    */
-  refundCharge(paymentIntentId: string, refunded?: number): ChargeView & { id: string };
+  refundCharge(paymentIntentId: string, refunded?: number): FakeCharge;
+  /**
+   * A refund (by its place among the refunds Stripe made) is on its way, got through or failed; a failed one is no
+   * longer in the charge's refunded amount. Gives its id, as `refund.updated` and `refund.failed` name it.
+   */
+  setRefund(index: number, status: RefundView['status']): string;
   /** Stripe ended a subscription (its plan, or unpaid installments). */
   endSubscription(subscriptionId: string): void;
   /** An event Stripe would send about an object. */
@@ -81,6 +92,8 @@ export function fakeStripe(): FakeStripe {
   const invoices: FakeStripe['invoices'] = new Map();
   const events: FakeStripe['events'] = new Map();
   const refunds: string[] = [];
+  const refundsMade: FakeStripe['refundsMade'] = new Map();
+  const refundsByKey = new Map<string, RefundView>();
   const refundRequests: RefundRequest[] = [];
 
   const accountOf = (scope: StripeScope): StripeAccountView => {
@@ -108,10 +121,13 @@ export function fakeStripe(): FakeStripe {
   const refundCharge = (paymentIntentId: string, amount?: number) => {
     const refunded = [...charges.values()].find((item) => item.paymentIntentId === paymentIntentId);
     if (!refunded) throw new StripeRefused('No such payment');
-    const updated = {
-      ...refunded,
-      amountRefunded: Math.min(refunded.amount, amount ?? refunded.amount),
-    };
+    const total = Math.min(refunded.amount, amount ?? refunded.amount);
+    if (total > refunded.amountRefunded) {
+      const id = newId('re');
+      const made = total - refunded.amountRefunded;
+      refundsMade.set(id, { id, paymentIntentId, amount: made, status: 'succeeded' });
+    }
+    const updated = { ...refunded, amountRefunded: total };
     charges.set(refunded.id, updated);
     return updated;
   };
@@ -129,9 +145,25 @@ export function fakeStripe(): FakeStripe {
     invoices,
     events,
     refunds,
+    refundsMade,
     refundRequests,
     setAccount,
     refundCharge,
+    setRefund(index, status) {
+      const refund = [...refundsMade.values()][index];
+      if (!refund) throw new StripeRefused('No such refund');
+      refundsMade.set(refund.id, { ...refund, status });
+      const charge = [...charges.values()].find(
+        (item) => item.paymentIntentId === refund.paymentIntentId,
+      );
+      if (charge && status === 'failed') {
+        charges.set(charge.id, {
+          ...charge,
+          amountRefunded: charge.amountRefunded - refund.amount,
+        });
+      }
+      return refund.id;
+    },
     endSubscription,
     expire(checkoutId) {
       const checkout = found(checkouts, checkoutId);
@@ -264,9 +296,10 @@ export function fakeStripe(): FakeStripe {
     async refund(_scope, request) {
       const { paymentIntentId, amount, idempotencyKey } = request;
       // Stripe answers a repeated key with the first refund, and refunds nothing more.
-      if (refundRequests.some((each) => each.idempotencyKey === idempotencyKey)) {
+      const repeated = refundsByKey.get(idempotencyKey);
+      if (repeated) {
         refundRequests.push(request);
-        return;
+        return repeated;
       }
       const refunded = [...charges.values()].find(
         (item) => item.paymentIntentId === paymentIntentId,
@@ -277,6 +310,16 @@ export function fakeStripe(): FakeStripe {
       refundCharge(paymentIntentId, refunded.amountRefunded + amount);
       refunds.push(paymentIntentId);
       refundRequests.push(request);
+      const made = [...refundsMade.values()].at(-1);
+      if (!made) throw new StripeRefused('No refund was made');
+      refundsByKey.set(idempotencyKey, made);
+      return made;
+    },
+    async retrieveRefund(_scope, id) {
+      return found(refundsMade, id);
+    },
+    async listRefunds(_scope, paymentIntentId) {
+      return [...refundsMade.values()].filter((item) => item.paymentIntentId === paymentIntentId);
     },
     async cancelSubscription(_scope, subscriptionId) {
       endSubscription(subscriptionId);

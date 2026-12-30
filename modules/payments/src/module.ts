@@ -24,6 +24,7 @@ import { Migration20261214132917OrderDiscount } from './migrations/Migration2026
 import { Migration20261222101425OrdersRefunds } from './migrations/Migration20261222101425OrdersRefunds';
 import { Migration20261225152849OrderBuyerIndex } from './migrations/Migration20261225152849OrderBuyerIndex';
 import { Migration20261230130853OverdueInstallments } from './migrations/Migration20261230130853OverdueInstallments';
+import { Migration20261230221826RefundParts } from './migrations/Migration20261230221826RefundParts';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -68,6 +69,7 @@ export function paymentsModule({
         name: 'Migration20261230130853OverdueInstallments',
         class: Migration20261230130853OverdueInstallments,
       },
+      { name: 'Migration20261230221826RefundParts', class: Migration20261230221826RefundParts },
     ],
     emits: [
       orderPaid,

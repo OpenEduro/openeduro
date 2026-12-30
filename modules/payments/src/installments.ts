@@ -2,7 +2,7 @@ import { LockMode, raw, type InferEntity } from '@mikro-orm/core';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
-import { PaymentOrder } from './entity';
+import { PaymentOrder, PaymentRefund } from './entity';
 import { PaymentError, assertId } from './errors';
 import { accessChanged, installmentOverdue, orderCanceled } from './events';
 import type { StripeScope } from './gateway';
@@ -255,7 +255,11 @@ export async function cancelPlan(
   order.status = 'canceled';
   order.endedAt = new Date();
   order.canceledBy = canceledBy;
-  if (closeAccess) order.accessClosed = true;
+  if (closeAccess) {
+    order.accessClosed = true;
+    // Closed by the creator's cancelling now, so a refund that fails later does not open it again.
+    await context.em.nativeUpdate(PaymentRefund, { order: order.id }, { closedAccess: false });
+  }
   clearOverdue(order);
   await context.em.flush();
   await events.emit(context, orderCanceled, { orderId: order.id });

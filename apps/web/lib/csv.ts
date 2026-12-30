@@ -5,8 +5,8 @@
  * makes it text.
  */
 const FORMULA_START = /^[=+\-@\t\r]/;
-/** Spreadsheets of some languages (Polish too) split on semicolons, so a formula can also start after one. */
-const FORMULA_INSIDE = /([;\t]\s*)(?=[=+\-@])/g;
+/** Spreadsheets of some languages (Polish too) split on semicolons, so a formula can also start after one, or after a line break. */
+const FORMULA_INSIDE = /([;\t\r\n][\s"]*)(?=[=+\-@])/g;
 const NEEDS_QUOTES = /[",;\r\n]/;
 
 export function csvCell(value: string): string {

@@ -2,6 +2,7 @@ import { orderView, type OrderHistoryEntry, type OrderView } from '@openeduro/ap
 import { withTenant } from '@openeduro/db';
 import { getSeller } from '@openeduro/organization';
 import {
+  Alert,
   Badge,
   Breadcrumbs,
   Button,
@@ -116,6 +117,15 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
   const invoiceLink = invoice ? documentLink(invoice.link) : null;
   const vatIncluded = seller?.vatStatus === 'active';
   const [firstCharge] = payments.charges;
+  // What did not reach the buyer, until the creator refunds again after learning of it (ADR 0045).
+  const failedRefund = Math.min(
+    payments.refundable,
+    payments.refunds
+      .filter(
+        ({ failedAt }) => failedAt && !payments.refunds.some((later) => later.createdAt > failedAt),
+      )
+      .reduce((total, { failed }) => total + failed, 0),
+  );
 
   const historyText = (entry: OrderHistoryEntry): string => {
     switch (entry.kind) {
@@ -150,8 +160,12 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
         return [
           main,
           refund.note ? t('detail.entries.refundNote', { note: refund.note }) : null,
-          refund.closeAccess ? t('detail.accessClosed') : null,
-          refund.confirmedAt ? null : t('detail.entries.refundWaiting'),
+          refund.closeAccess && refund.failed === 0 ? t('detail.accessClosed') : null,
+          refund.failed > 0
+            ? t('detail.entries.refundFailed', { amount: money(refund.failed) })
+            : refund.confirmedAt
+              ? null
+              : t('detail.entries.refundWaiting'),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -227,6 +241,9 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
           </div>
         </div>
       </div>
+      {failedRefund > 0 ? (
+        <Alert tone="error">{t('detail.refundFailed', { amount: money(failedRefund) })}</Alert>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-6">
           <Card aria-labelledby="order-details">
