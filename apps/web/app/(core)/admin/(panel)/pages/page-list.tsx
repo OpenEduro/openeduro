@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { pageCount, searchTerm } from '../../../../../lib/course-forms';
 import { PAGE_LIST_PAGE_SIZE } from '../../../../../lib/page-forms';
 import { DeletePageDialog, PageFormDialog } from './page-dialogs';
+import { ThemeDialog, type ThemeChoice } from './theme-dialog';
 
 /** The pause after typing before the list is searched on the server. */
 const SEARCH_DELAY_MS = 300;
@@ -38,6 +39,8 @@ export function PageList({
   pageTotal,
   page,
   query,
+  theme,
+  themes,
   limit,
 }: {
   pages: readonly PageRow[];
@@ -47,6 +50,9 @@ export function PageList({
   pageTotal: number;
   page: number;
   query: string;
+  /** The id of the platform's theme, and the themes to choose from. */
+  theme: string;
+  themes: readonly ThemeChoice[];
   limit: { used: number; limit: number } | null;
 }) {
   const t = useTranslations('web.pages');
@@ -105,7 +111,14 @@ export function PageList({
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold outline-none">
           {t('title')}
         </h1>
-        {create(t('newPage'))}
+        <div className="flex flex-wrap gap-2">
+          <ThemeDialog
+            theme={theme}
+            themes={themes}
+            trigger={<Button variant="outline">{t('theme.open')}</Button>}
+          />
+          {create(t('newPage'))}
+        </div>
       </div>
       <div ref={listRef}>
         <DataList

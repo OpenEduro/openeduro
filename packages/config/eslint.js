@@ -66,7 +66,12 @@ export default defineConfig(
   },
   {
     // User interface code: every user-facing text goes through i18n (CLAUDE.md, invariant 7).
-    files: ['apps/web/**/*.tsx', 'modules/**/*.tsx', 'packages/ui/**/*.tsx'],
+    files: [
+      'apps/web/**/*.tsx',
+      'modules/**/*.tsx',
+      'packages/theme-sdk/**/*.tsx',
+      'packages/ui/**/*.tsx',
+    ],
     ignores: ['**/e2e/**', '**/*.test.tsx', '**/*.spec.tsx'],
     plugins: { openeduro: { rules: { 'no-literal-ui-text': noLiteralUiText } } },
     rules: { 'openeduro/no-literal-ui-text': 'error' },

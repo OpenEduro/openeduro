@@ -2,7 +2,7 @@ import {
   LESSON_BLOCK_TYPES,
   LESSON_HEADING_LEVELS,
   LESSON_ROOT_FIELDS,
-} from '@openeduro/courses/rules';
+} from '@openeduro/page-document/lesson';
 import type { CustomField, Fields, RichtextField } from '@puckeditor/core';
 import { ICON_NAMES, type IconName } from './icons';
 import {
@@ -33,6 +33,9 @@ import {
   type BuilderVariant,
   type RootProps,
 } from './blocks';
+import { installedThemeBlocks, themeBlockOf, themeOf } from '../installed';
+import { THEME_LOOKS } from '../renders';
+import type { ThemeBlockType } from '../theme';
 import { AreaLabelField } from './editor-fields';
 import { ClassPicker, ClassesManager } from './classes-fields';
 import { BlockCssField, PageCssField } from './custom-css-field';
@@ -128,12 +131,31 @@ export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
 export const slotOf = (type: string): string | undefined =>
   type === 'Container' || type === 'Details' ? 'items' : undefined;
 
+/** The style properties of a block of any kind; a theme's block has a text block's. Undefined for an unknown one. */
+export const stylePropertiesOf = (type: unknown): readonly PropertyName[] | undefined => {
+  if (typeof type !== 'string') return undefined;
+  if (Object.hasOwn(STYLE_PROPERTIES, type)) return STYLE_PROPERTIES[type as BlockType];
+  return themeBlockOf(type) ? TEXT_STYLES : undefined;
+};
+
 const stylesField = (block: BlockType): CustomField<Styles> => ({
   type: 'custom',
   render: ({ value, onChange }) => (
     <StylesField
       properties={STYLE_PROPERTIES[block]}
       base={BASE_LOOK[block]}
+      value={value}
+      onChange={onChange}
+    />
+  ),
+});
+
+const themeStylesField = (type: ThemeBlockType): CustomField<Styles> => ({
+  type: 'custom',
+  render: ({ value, onChange }) => (
+    <StylesField
+      properties={TEXT_STYLES}
+      base={THEME_LOOKS[type] ?? {}}
       value={value}
       onChange={onChange}
     />
@@ -186,7 +208,11 @@ const padding = (all: number): Sides => ({
  * (`contentEditable`); styles are edited in the panel. Only the editor imports it, so the fields and Puck's editor
  * stay out of the public page. `variant` `lesson` gives a lesson's editor (`lessonConfig`).
  */
-export function editorConfig(t: Translate, variant: BuilderVariant = 'page'): BuilderConfig {
+export function editorConfig(
+  t: Translate,
+  variant: BuilderVariant = 'page',
+  { themeId, language = 'pl' }: { themeId?: string; language?: 'pl' | 'en' } = {},
+): BuilderConfig {
   const { root, components } = renderConfig(variant);
   const headingLevels = variant === 'lesson' ? LESSON_HEADING_LEVELS : HEADING_LEVELS;
   const yesNo = (label: string) => ({
@@ -464,7 +490,71 @@ export function editorConfig(t: Translate, variant: BuilderVariant = 'page'): Bu
       },
     },
   };
-  return variant === 'lesson' ? lessonConfig(config) : config;
+  return variant === 'lesson' ? lessonConfig(config) : withThemeBlocks(config, themeId, language);
+}
+
+/**
+ * The themes' blocks in a page's editor (ADR 0040): every installed one can be edited where a page has it, and the
+ * list of blocks offers only those of the platform's theme.
+ */
+function withThemeBlocks(
+  config: BuilderConfig,
+  themeId: string | undefined,
+  language: 'pl' | 'en',
+): BuilderConfig {
+  const rendered = config.components as unknown as Record<string, object>;
+  const { components } = renderConfig('page');
+  const themed = installedThemeBlocks.map(({ type, label, fields }) => [
+    type,
+    {
+      ...(components as unknown as Record<string, object>)[type],
+      label: label[language],
+      fields: {
+        ...Object.fromEntries(
+          Object.entries(fields).map(([name, field]) => [
+            name,
+            { type: field.kind, label: field.label[language] },
+          ]),
+        ),
+        styles: themeStylesField(type),
+        classes: classesField,
+        css: cssField,
+      },
+      defaultProps: {
+        ...Object.fromEntries(Object.keys(fields).map((name) => [name, ''])),
+        styles: {},
+      },
+    },
+  ]);
+  const offered = installedThemeBlocks.filter((block) => block.themeId === themeId);
+  const hidden = installedThemeBlocks.filter((block) => block.themeId !== themeId);
+  return {
+    ...config,
+    categories: {
+      ...config.categories,
+      ...(offered.length > 0
+        ? {
+            theme: {
+              title: themeOf(themeId).name,
+              components: offered.map(({ type }) => type as unknown as BlockType),
+            },
+          }
+        : {}),
+      // Puck lists blocks without a category under "other": these are kept out of the list.
+      ...(hidden.length > 0
+        ? {
+            otherThemes: {
+              visible: false,
+              components: hidden.map(({ type }) => type as unknown as BlockType),
+            },
+          }
+        : {}),
+    },
+    components: {
+      ...rendered,
+      ...Object.fromEntries(themed),
+    } as unknown as BuilderConfig['components'],
+  };
 }
 
 /**

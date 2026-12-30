@@ -43,6 +43,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0037](0037-orders-and-refunds.md)                       | Orders, order detail and refunds                                      | Accepted                                              |
 | [0038](0038-students-and-csv-import.md)                  | Students, student detail and the CSV import                           | Accepted                                              |
 | [0039](0039-installment-plans-and-overdue-payments.md)   | Installment plans in the panel and overdue installments               | Accepted                                              |
+| [0040](0040-theme-sdk.md)                                | Theme SDK and public themes                                           | Accepted                                              |
 | [0041](0041-storefront-and-student-account.md)           | Storefront, product pages and the student's account                   | Accepted                                              |
 
 ## Writing a new ADR

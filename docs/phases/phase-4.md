@@ -90,3 +90,23 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - Images: `srcset`; a clean-up of uploads never saved; a Content Security Policy for public pages.
   - `SalesPage`: JSON-LD `Course`.
   - After merging: run `pnpm db:migrate` (new tables), then restart `pnpm dev`.
+
+## 2026-12-30 — Theme SDK
+
+- **Item:** Phase 4, "Theme SDK". Developer's decisions D1–D8 in ADR 0040.
+- **Change:** PR #55 (`feat/4-theme-sdk`).
+- **Built:**
+  - `@openeduro/theme-sdk` (`packages/theme-sdk`):
+    - the builder moved from `apps/web/page-builder`, in a commit of its own without a change of behaviour; it depends on no module (the lessons' lists went to `@openeduro/page-document/lesson`, the image rules are passed in);
+    - `defineTheme` with version and contrast checks, the themes Default, Warm and Minimal, `themeCss` with the brand colour;
+    - blocks a theme brings, registered for every installed theme; the first is Warm's callout.
+  - `@openeduro/pages`: the table `page_theme` with RLS (migration `PageTheme`), `getPageTheme`, `savePageTheme`; drafts are checked with the themes' blocks.
+  - `apps/web`: the theme on public pages, in the preview and in the builder (its swatches and contrast warning too); the dialog "Motyw" in `PagesList`; the theme in the data export. Public pages are light only.
+  - `@openeduro/design-tokens`: the shades of a brand colour, moved from `apps/web/lib/brand.ts` and shared with the student area.
+- **Tests:** `theme.test.ts`, `theme-blocks.test.ts`, the theme cases in `modules/pages/test/pages.test.ts`; e2e `page-themes.spec.ts`; manual `docs/test-cases/4-theme-sdk.md` TC-4-THEME-01 … 03.
+- **Review** (`security-reviewer`); no critical or high findings. Fixed: the i18n lint rule covers `packages/theme-sdk`; a theme block has a base look in the editor, so changing one side of its padding keeps the others; a first block's margin stays inside the page's background; `defineTheme` refuses dark themes and plain text unreadable on the accent colour; a theme block's text counts in FAQ structured data; a missing effect dependency.
+- **Deviations from the plan:** the lessons' block list is shared through `@openeduro/page-document` rather than passed as a parameter, because the courses module checks documents with it too. Theme fonts are ones every visitor has; none is loaded.
+- **Follow-ups:**
+  - `SettingsBrand` takes over the choice of theme; a page header and footer; the column "Motyw" of the `PagesList` mockup is not needed with one theme for a platform.
+  - A theme's block has text fields only: no nested blocks or images yet.
+  - After merging: `pnpm db:migrate` (a new table), then restart `pnpm dev`.

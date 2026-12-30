@@ -5,13 +5,10 @@ import { ArrowDown, ArrowUp, CornerDownRight, CornerLeftUp, Plus } from 'lucide-
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { insertPlace, locateBlock, movesFor, type Move, type Moves } from './block-moves';
-import type { BlockType } from './blocks';
-import { STYLE_PROPERTIES, slotOf } from './editor-config';
+import { useBlockLabel } from './block-label';
+import { slotOf } from './editor-config';
 import { usePanelState, usePuck } from './styles/panel-state';
 import { useBuilderText } from './editor-fields';
-
-const isBlockType = (type: unknown): type is BlockType =>
-  typeof type === 'string' && Object.hasOwn(STYLE_PROPERTIES, type);
 
 type MoveKind = keyof Moves;
 const MOVES: readonly { kind: MoveKind; icon: ReactNode }[] = [
@@ -38,6 +35,7 @@ function refocus(kind: MoveKind) {
 /** Moving the selected block without dragging (ADR 0019 and 0024; WCAG 2.1.1, 2.5.7). */
 function MoveActions() {
   const t = useTranslations('web.builder');
+  const blockLabel = useBlockLabel();
   const getPuck = useGetPuck();
   const { announce } = usePanelState();
   const id = usePuck((puck) => puck.selectedItem?.props.id);
@@ -53,11 +51,11 @@ function MoveActions() {
       ui: { itemSelector: { index: target.destinationIndex, zone: target.destinationZone } },
     });
     const place = locateBlock(getPuck().appState.data, id, slotOf);
-    const type = selectedItem?.type;
-    if (place && isBlockType(type)) {
+    const block = blockLabel(selectedItem?.type);
+    if (place && block) {
       announce(
         t('move.moved', {
-          block: t(`blocks.${type}`),
+          block,
           position: place.index + 1,
           count: place.count,
         }),
@@ -125,8 +123,10 @@ export function InsertableDrawerItem({ children, name }: { children: ReactNode; 
   const { announce } = usePanelState();
   const wrapper = useRef<HTMLDivElement>(null);
   const hintId = useId();
-  const known = isBlockType(name);
-  const block = known ? t(`blocks.${name}`) : name;
+  const blockLabel = useBlockLabel();
+  const label = blockLabel(name);
+  const known = label !== undefined;
+  const block = label ?? name;
   const insert = useRef<() => void>(() => undefined);
   // The latest insert for the item's own key listener, set after each render.
   useEffect(() => {
@@ -146,7 +146,7 @@ export function InsertableDrawerItem({ children, name }: { children: ReactNode; 
       });
       dispatch({ type: 'setUi', ui: { itemSelector: { index: place.index, zone: place.zone } } });
       const anchorType = anchorId ? getItemById(anchorId)?.type : undefined;
-      const anchor = isBlockType(anchorType) ? t(`blocks.${anchorType}`) : '';
+      const anchor = blockLabel(anchorType) ?? '';
       announce(
         relation === 'end'
           ? t('insert.end', { block })

@@ -1,3 +1,4 @@
+export { BLACK, WHITE, hexOf, mix, readableShade, rgbOf, type Rgb } from './shades';
 export {
   contrastRatio,
   NON_TEXT_PAIRS,

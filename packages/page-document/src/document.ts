@@ -149,8 +149,11 @@ const rootSchema = z.object({
 });
 export type RootSettings = z.infer<typeof rootSchema>;
 
+/** A block a theme brings (ADR 0040): its props' schema; it holds no blocks and no images. */
+export type ExtraBlocks = Readonly<Record<`${string}_${string}`, z.ZodRawShape>>;
+
 export interface DocumentBlock {
-  type: BlockType;
+  type: BlockType | keyof ExtraBlocks;
   props: { id: string } & Record<string, unknown>;
 }
 
@@ -184,8 +187,14 @@ const refuse = (reason: DocumentProblemReason, path = ''): DocumentCheck => ({
   problems: [{ path, reason }],
 });
 
-const blockOf = (type: string) =>
-  Object.hasOwn(BLOCKS, type) ? BLOCKS[type as BlockType] : undefined;
+const blockOf = (type: string, extra: ExtraBlocks = {}) => {
+  if (Object.hasOwn(BLOCKS, type)) return BLOCKS[type as BlockType];
+  const shape = Object.hasOwn(extra, type) ? extra[type as keyof ExtraBlocks] : undefined;
+  return shape ? block(shape) : undefined;
+};
+
+/** The props of a checked block that hold blocks. */
+const slotsOf = (type: string): readonly string[] => blockOf(type)?.slots ?? [];
 
 /** The page's size in blocks and depth, read before anything else; stops at the first limit passed. */
 function measure(content: readonly unknown[]): 'too-many-blocks' | 'too-deep' | undefined {
@@ -221,8 +230,8 @@ const sizeOf = (raw: unknown): number | undefined => {
   }
 };
 
-/** Checks a page from the editor or the database; never changes it. */
-export function validateDocument(raw: unknown): DocumentCheck {
+/** Checks a page from the editor or the database; never changes it. `extra` adds the themes' blocks (pages only). */
+export function validateDocument(raw: unknown, extra: ExtraBlocks = {}): DocumentCheck {
   if (!isRecord(raw) || !Array.isArray(raw.content)) return refuse('not-a-page');
   if (raw.root !== undefined && !isRecord(raw.root)) return refuse('not-a-page');
   if (raw.zones !== undefined && !(isRecord(raw.zones) && Object.keys(raw.zones).length === 0)) {
@@ -248,7 +257,7 @@ export function validateDocument(raw: unknown): DocumentCheck {
 
   const checkBlock = (item: unknown, path: string): DocumentBlock | undefined => {
     const definition =
-      isRecord(item) && typeof item.type === 'string' ? blockOf(item.type) : undefined;
+      isRecord(item) && typeof item.type === 'string' ? blockOf(item.type, extra) : undefined;
     if (!isRecord(item) || !definition) {
       report(path, 'unknown-block');
       return undefined;
@@ -277,7 +286,7 @@ export function validateDocument(raw: unknown): DocumentCheck {
       }),
     );
     return {
-      type: item.type as BlockType,
+      type: item.type as DocumentBlock['type'],
       props: { ...(parsed.data ?? {}), ...slots, id: typeof id === 'string' ? id : '' },
     };
   };
@@ -301,7 +310,7 @@ export function documentImages(document: PageDocument): string[] {
     for (const { type, props } of list) {
       const image = type === 'Image' ? imageSchema.safeParse(props.image) : undefined;
       if (image?.success) found.add(image.data.fileId);
-      for (const slot of BLOCKS[type].slots) {
+      for (const slot of slotsOf(type)) {
         const nested = props[slot];
         if (Array.isArray(nested)) visit(nested as DocumentBlock[]);
       }
@@ -327,7 +336,7 @@ export function withImageSizes(document: PageDocument, sizes: Sizes): PageDocume
   const mapList = (list: readonly DocumentBlock[]): DocumentBlock[] =>
     list.map(({ type, props }) => {
       const image = type === 'Image' ? imageSchema.safeParse(props.image) : undefined;
-      const slots = BLOCKS[type].slots.flatMap((slot) => {
+      const slots = slotsOf(type).flatMap((slot) => {
         const nested = props[slot];
         return Array.isArray(nested) ? [[slot, mapList(nested as DocumentBlock[])]] : [];
       });

@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, type ComponentType } from 'react';
+import { useContext, useEffect, useId, useRef, type ComponentType } from 'react';
 import type { Device, State } from '@openeduro/page-document/styles/devices';
 import type { SidesOf } from '@openeduro/page-document/styles/grammars';
 import { KEYWORD_PROPERTIES, type KeywordProperty } from '../keywords';
@@ -69,6 +69,7 @@ import {
 import { blockPatch, setLivePatch, type LivePatch } from './live-styles';
 import { useEditedDevice, useEditedState, usePanelState, usePuck } from './panel-state';
 import { useBuilderText } from '../editor-fields';
+import { EditorThemeContext } from '../theme-context';
 
 /** The box model's properties: one drawing edits the three (`box-model.tsx`). */
 const BOX_MODEL: ReadonlySet<PropertyName> = new Set(['margin', 'borderWidth', 'padding']);
@@ -308,7 +309,8 @@ export function StylesField({
   const offered = new Set(
     properties.filter((property) => state === 'normal' || !NORMAL_ONLY_PROPERTIES.has(property)),
   );
-  const contrast = contrastOf(styles, device, state, base);
+  const theme = useContext(EditorThemeContext);
+  const contrast = contrastOf(styles, device, state, base, theme ? [theme.colors] : undefined);
   const id = usePuck((puck) => {
     const selected = puck.selectedItem?.props.id;
     return typeof selected === 'string' ? selected : undefined;

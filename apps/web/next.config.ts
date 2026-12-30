@@ -78,6 +78,7 @@ const nextConfig: NextConfig = {
     '@openeduro/pages',
     '@openeduro/platform',
     '@openeduro/students',
+    '@openeduro/theme-sdk',
     '@openeduro/ui',
     '@openeduro/video',
   ],

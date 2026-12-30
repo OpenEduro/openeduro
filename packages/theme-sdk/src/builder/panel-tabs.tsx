@@ -8,7 +8,8 @@ import { blockClassIds, sanitizeClasses } from '@openeduro/page-document/styles/
 import { pasteStyles, sanitizeStyles } from '@openeduro/page-document/styles/model';
 import { ClassStylesField } from './classes-fields';
 import type { BlockType } from './blocks';
-import { STYLE_PROPERTIES } from './editor-config';
+import { useBlockLabel } from './block-label';
+import { stylePropertiesOf } from './editor-config';
 import { HeadingOutlinePanel } from './editor-fields';
 import { StateSwitcher, usePanelState, usePuck, type PanelTab } from './styles/panel-state';
 
@@ -17,9 +18,6 @@ const ADVANCED_FIELDS: Partial<Record<BlockType, readonly string[]>> = {
   Container: ['tag', 'label'],
   Button: ['newTab', 'rel'],
 };
-
-const isBlockType = (type: unknown): type is BlockType =>
-  typeof type === 'string' && Object.hasOwn(STYLE_PROPERTIES, type);
 
 const TABS: readonly PanelTab[] = ['content', 'style', 'advanced'];
 
@@ -70,9 +68,10 @@ function StyleTarget({
 }
 
 /** Copying a block's styles and pasting them onto another block (B3). */
-function StyleClipboard({ type }: { type: BlockType }) {
+function StyleClipboard({ type }: { type: string }) {
   const t = useTranslations('web.builder');
   const getPuck = useGetPuck();
+  const blockLabel = useBlockLabel();
   const { clipboard, setClipboard, announce } = usePanelState();
   const paste = () => {
     const { selectedItem, dispatch, getSelectorForId } = getPuck();
@@ -82,7 +81,7 @@ function StyleClipboard({ type }: { type: BlockType }) {
       announce(t('clipboard.empty'));
       return;
     }
-    const { styles, skipped } = pasteStyles(clipboard.styles, STYLE_PROPERTIES[type]);
+    const { styles, skipped } = pasteStyles(clipboard.styles, stylePropertiesOf(type) ?? []);
     dispatch({
       type: 'replace',
       destinationIndex: selector.index,
@@ -107,7 +106,7 @@ function StyleClipboard({ type }: { type: BlockType }) {
           variant="secondary"
           size="sm"
           onClick={() => {
-            const block = t(`blocks.${type}`);
+            const block = blockLabel(type) ?? type;
             setClipboard({ styles: sanitizeStyles(getPuck().selectedItem?.props.styles), block });
             announce(t('clipboard.copied', { block }));
           }}
@@ -163,7 +162,7 @@ export function PanelFields({
   );
   // Another block's styles start with the element's own.
   useEffect(() => setStyleTarget(null), [selectedId, setStyleTarget]);
-  if (!itemSelector || !isBlockType(type)) {
+  if (!itemSelector || typeof type !== 'string' || !stylePropertiesOf(type)) {
     return (
       <>
         <div className="px-4 pt-4">
@@ -174,7 +173,7 @@ export function PanelFields({
     );
   }
   // Classes and custom CSS are every block's HTML and CSS settings (B4).
-  const advanced = [...(ADVANCED_FIELDS[type] ?? []), 'classes', 'css'];
+  const advanced = [...(ADVANCED_FIELDS[type as BlockType] ?? []), 'classes', 'css'];
   // Only classes the page still has: an id left from an undo or a stored page is not offered.
   const classIds = blockClassIds(blockClasses, new Set(pageClasses.map(({ id }) => id)));
   const target = styleTarget !== null && classIds.includes(styleTarget) ? styleTarget : null;

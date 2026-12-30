@@ -20,6 +20,7 @@
     "@openeduro/files": "workspace:*",
     "@openeduro/page-document": "workspace:*",
     "@openeduro/platform": "workspace:*",
+    "@openeduro/theme-sdk": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

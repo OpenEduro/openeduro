@@ -2599,6 +2599,18 @@
         "invalidDocument": "This change cannot be saved: the page's structure is invalid (e.g. a text too long). Undo or correct it.",
         "invalidImage": "This change cannot be saved: the image does not belong to this page. Choose it again."
       }
+    },
+    "theme": {
+      "open": "Theme",
+      "title": "Page theme",
+      "hint": "The theme changes the look of all your pages, published ones too, as soon as you save it. The main colour is your brand colour. The panel, courses and shop stay as they are.",
+      "save": "Save theme",
+      "saved": "Page theme saved.",
+      "themes": {
+        "default": "Light and neutral.",
+        "warm": "A cream background, serif headings, rounded corners.",
+        "minimal": "Teal, straight corners, more space."
+      }
     }
   },
   "checkout": {

@@ -76,13 +76,16 @@ export const formatColor = (color: Color): string =>
   typeof color === 'string' ? color.toLowerCase() : `var(--${toKebab(color.token)})`;
 
 export type Theme = keyof typeof palettes;
+/** The colours tokens stand for: the design system's light or dark ones, or a public theme's own (ADR 0040). */
+export type ThemePalette = Theme | Readonly<Record<ColorToken, string>>;
 
 /**
  * The `#RRGGBB` of an opaque colour in a theme, for the contrast check; a theme colour differs between the light
  * and the dark theme, and a see-through colour cannot be judged alone.
  */
-export function colorHex(color: Color, theme: Theme = 'light'): string | undefined {
-  if (typeof color !== 'string') return palettes[theme][color.token];
+export function colorHex(color: Color, theme: ThemePalette = 'light'): string | undefined {
+  if (typeof color !== 'string')
+    return (typeof theme === 'string' ? palettes[theme] : theme)[color.token];
   const hex = color.toLowerCase();
   if (hex.length === 4) return `#${[...hex.slice(1)].map((digit) => digit + digit).join('')}`;
   return hex.length === 7 ? hex : undefined;
@@ -92,7 +95,7 @@ export function colorHex(color: Color, theme: Theme = 'light'): string | undefin
  * A colour as the browser's colour picker takes it (`#rrggbb`): a theme colour as its HEX, a colour with
  * transparency without it, and black for no colour.
  */
-export function colorPickerValue(color: Color | undefined, theme: Theme = 'light'): string {
+export function colorPickerValue(color: Color | undefined, theme: ThemePalette = 'light'): string {
   if (color === undefined) return '#000000';
   if (typeof color === 'string' && color.length === 9)
     return colorHex(color.slice(0, 7)) ?? '#000000';

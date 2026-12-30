@@ -35,6 +35,17 @@ const faq = {
 };
 
 describe('page SEO (PLAN 4, search engines)', () => {
+  it('counts a theme block’s text in an answer (ADR 0040)', () => {
+    const callout = {
+      type: 'warm_Callout',
+      props: { id: 'warm_Callout-1', title: 'Rok.', text: 'Od zakupu.' },
+    };
+    const question = { ...faq, props: { ...faq.props, items: [callout] } };
+    expect(JSON.stringify(pageStructuredData(page(document({}, [question]))))).toContain(
+      'Rok. Od zakupu.',
+    );
+  });
+
   it('gives the page its title, description, canonical address and sharing card', () => {
     const metadata = publicPageMetadata(
       page(

@@ -2,7 +2,7 @@
 
 import { Button, Select } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { tableData } from '@openeduro/page-document/content';
 import {
   CORNERS,
@@ -10,6 +10,7 @@ import {
   type Corners,
   type Gap,
 } from '@openeduro/page-document/styles/grammars';
+import { EditorThemeContext } from '../theme-context';
 import { KEYWORD_OPTIONS, optionKey, type KeywordProperty } from '../keywords';
 import {
   COLUMN_WIDTH_BOUNDS,
@@ -602,6 +603,8 @@ export function ColorControl({
       input.removeEventListener('change', choose);
     };
   }, []);
+  // A theme colour shows, and becomes the creator's own, as the page's theme has it (ADR 0040).
+  const palette = useContext(EditorThemeContext)?.colors;
   const token = typeof value === 'object' ? value.token : '';
   return (
     <div className="flex items-center gap-2">
@@ -613,7 +616,7 @@ export function ColorControl({
         onChange={(event) => {
           const next = COLOR_TOKENS.find((option) => option === event.target.value);
           if (next) onChange({ token: next });
-          else if (value !== undefined) onChange(colorPickerValue(value));
+          else if (value !== undefined) onChange(colorPickerValue(value, palette));
         }}
       >
         {value === undefined ? (
@@ -632,7 +635,7 @@ export function ColorControl({
         <input
           ref={picker}
           type="color"
-          value={draft ?? colorPickerValue(value)}
+          value={draft ?? colorPickerValue(value, palette)}
           aria-label={`${label}: ${t('colorPicker')}`}
           aria-describedby={describedBy}
           className="h-8 w-full cursor-pointer rounded-md border border-control-border bg-surface p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

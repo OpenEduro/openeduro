@@ -1,27 +1,45 @@
 'use client';
 
-import { FILE_RULES } from '@openeduro/files/rules';
 import { Button, Checkbox } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useId, useRef, useState } from 'react';
-import { fileProblem, typeList, type MediaResult } from '../lib/media-forms';
 import { imageRef, imageSrc, type ImageRef } from './blocks';
 import { usePanelState } from './styles/panel-state';
+
+/** The refusals of an image, as message keys of `web.media.notices`. */
+export type ImageNotice =
+  | 'invalidType'
+  | 'tooLarge'
+  | 'empty'
+  | 'invalidFile'
+  | 'notUploaded'
+  | 'notFound'
+  | 'tooManyFiles'
+  | 'noAccount'
+  | 'bunnyUnreachable'
+  | 'limitReached'
+  | 'uploadFailed'
+  | 'cancelled'
+  | 'unexpected';
+
+export type ImageUpload = { ok: true; value: ImageRef } | { ok: false; notice: ImageNotice };
 
 /**
  * How the builder of a stored page uploads images (PLAN 4, ADR 0027): to the files module, then as one of the page's
  * images. The sandbox (`/dev/builder`) has none, so its image fields say so.
  */
 export interface PageImages {
+  /** File extensions the platform takes, and their names as people know them. */
+  extensions: readonly string[];
+  typeNames: string;
+  /** Why a file would be refused, checked before it is sent; null when it would not. */
+  problem: (file: File) => ImageNotice | null;
   /** Where the platform's page images are served (`/media/<tenant>`). */
   mediaBase: string;
-  upload: (file: File, onProgress: (percent: number) => void) => Promise<MediaResult<ImageRef>>;
+  upload: (file: File, onProgress: (percent: number) => void) => Promise<ImageUpload>;
 }
 
 export const PageImagesContext = createContext<PageImages | null>(null);
-
-const TYPES = Object.keys(FILE_RULES.image.types);
-const ACCEPT = TYPES.map((type) => `.${type}`).join(',');
 
 /** An image of a block or the page's sharing image: picked from the computer, shown small, removed. */
 export function ImageField({
@@ -48,7 +66,7 @@ export function ImageField({
 
   async function pick(file: File) {
     if (!images) return;
-    const local = fileProblem('image', file);
+    const local = images.problem(file);
     if (local) {
       setProblem(tMedia(`notices.${local}`));
       return;
@@ -98,7 +116,7 @@ export function ImageField({
       <input
         ref={input}
         type="file"
-        accept={ACCEPT}
+        accept={images.extensions.map((extension) => `.${extension}`).join(',')}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -138,7 +156,7 @@ export function ImageField({
           ? t('uploading', { percent: progress })
           : problem
             ? null
-            : t('types', { types: typeList(TYPES), max: '10 MB' })}
+            : t('types', { types: images.typeNames, max: '10 MB' })}
       </p>
       {problem ? (
         <p role="alert" className="text-xs text-danger-foreground">

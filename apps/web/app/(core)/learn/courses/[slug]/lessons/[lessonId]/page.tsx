@@ -44,8 +44,8 @@ import {
 import { lessonMediaView } from '../../../../../../../lib/lesson-media';
 import { formatBytes, type StoredFileView } from '../../../../../../../lib/media-forms';
 import type { StudentPlatform } from '../../../../../../../lib/student-platform';
-import '../../../../../../../page-builder/builder.css';
-import { PageView } from '../../../../../../../page-builder/page-view';
+import '@openeduro/theme-sdk/builder/builder.css';
+import { PageView } from '@openeduro/theme-sdk/builder/page-view';
 import {
   focusRing,
   LessonMarkIcon,

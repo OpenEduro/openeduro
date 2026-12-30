@@ -13,17 +13,25 @@ export function PageView({
   document,
   css,
   mediaBase,
+  themeCss,
   variant = 'page',
 }: {
   document: PageDocument;
   css: string;
   /** Where the images are served: a page's under `/media/<tenant>`, a lesson's under `/learn/media/<lesson>`. */
   mediaBase: string;
+  /** The platform's theme (`themeCss`, ADR 0040); a lesson has none. */
+  themeCss?: string;
   /** A page (the default) or a lesson's content inside the student area. */
   variant?: BuilderVariant;
 }) {
   return (
     <>
+      {themeCss ? (
+        <style href={styleSheetKey(themeCss)} precedence="default">
+          {themeCss}
+        </style>
+      ) : null}
       {css ? (
         // Named by its content: React keeps one stylesheet per name and replaces it only under a new name.
         <style href={styleSheetKey(css)} precedence="default">

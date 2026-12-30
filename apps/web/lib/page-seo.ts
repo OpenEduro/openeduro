@@ -1,4 +1,5 @@
 import { pageMetadata, plainText } from '@openeduro/page-document/content';
+import { themeBlockOf } from '@openeduro/theme-sdk/installed';
 import type { DocumentBlock, PageDocument } from '@openeduro/page-document/document';
 import { richTextPlain } from '@openeduro/page-document/rich-text';
 import type { Metadata } from 'next';
@@ -73,6 +74,8 @@ function textOf(blocks: readonly DocumentBlock[]): string {
       if (type === 'Heading') return [plainText(props.text)];
       if (type === 'Text') return [richTextPlain(props.text)];
       if (type === 'Quote') return [richTextPlain(props.quote)];
+      const themed = themeBlockOf(type);
+      if (themed) return Object.keys(themed.fields).map((name) => plainText(props[name]));
       return SLOT_TYPES.has(type) && Array.isArray(props.items)
         ? [textOf(props.items as DocumentBlock[])]
         : [];

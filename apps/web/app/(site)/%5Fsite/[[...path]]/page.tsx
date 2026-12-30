@@ -1,6 +1,6 @@
 import { storefrontPaths } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
-import { getPublishedPage, type PublishedPage } from '@openeduro/pages';
+import { getPageTheme, getPublishedPage, type PublishedPage } from '@openeduro/pages';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -12,21 +12,25 @@ import {
   publicPageMetadata,
   type PublicPage,
 } from '../../../../lib/page-seo';
+import { pageTheme } from '../../../../lib/page-theme';
 import { currentSite, type Site } from '../../../../lib/site';
 import { STORE_PATH } from '../../../../lib/store-seo';
-import { PageView } from '../../../../page-builder/page-view';
+import { PageView } from '@openeduro/theme-sdk/builder/page-view';
 
 type Params = Promise<{ path?: string[] }>;
 
 /** The address's published page with its platform, read once per request; null when there is none. */
 const load = cache(
-  async (segments: readonly string[]): Promise<{ site: Site; page: PublishedPage } | null> => {
+  async (
+    segments: readonly string[],
+  ): Promise<{ site: Site; page: PublishedPage; theme: string } | null> => {
     const site = await currentSite();
     if (!site) return null;
-    const page = await withTenant(await getOrm(), site.tenantId, (em) =>
-      getPublishedPage({ em, tenantId: site.tenantId }, `/${segments.join('/')}`),
-    );
-    return page ? { site, page } : null;
+    return withTenant(await getOrm(), site.tenantId, async (em) => {
+      const context = { em, tenantId: site.tenantId };
+      const page = await getPublishedPage(context, `/${segments.join('/')}`);
+      return page ? { site, page, theme: await getPageTheme(context) } : null;
+    });
   },
 );
 
@@ -66,7 +70,12 @@ export default async function SitePage({ params }: { params: Params }) {
   const page = publicPage(found);
   return (
     <>
-      <PageView document={page.document} css={found.page.css} mediaBase={page.mediaBase} />
+      <PageView
+        document={page.document}
+        css={found.page.css}
+        mediaBase={page.mediaBase}
+        themeCss={pageTheme(found.theme, found.site.brandColor).css}
+      />
       <script
         type="application/ld+json"
         // Escaped so creator text cannot end the script (lib/page-seo.ts).

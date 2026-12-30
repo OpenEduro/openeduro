@@ -6,13 +6,15 @@ import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { validateDocument } from '@openeduro/page-document/document';
+import { validatePageDocument } from '@openeduro/theme-sdk/installed';
 import { sameJson, savedAgo } from '../../../../../../lib/page-forms';
+import { BUILDER_IMAGE_RULES } from '../../../../../../lib/builder-images';
 import { sendFile } from '../../../../../../lib/upload';
-import type { BuilderData } from '../../../../../../page-builder/blocks';
-import { BuilderEditor } from '../../../../../../page-builder/editor';
-import type { PageImages } from '../../../../../../page-builder/image-field';
-import { usePanelState } from '../../../../../../page-builder/styles/panel-state';
+import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
+import { BuilderEditor } from '@openeduro/theme-sdk/builder/editor';
+import type { EditorTheme } from '@openeduro/theme-sdk/builder/theme-context';
+import type { PageImages } from '@openeduro/theme-sdk/builder/image-field';
+import { usePanelState } from '@openeduro/theme-sdk/builder/styles/panel-state';
 import {
   abortPageImageAction,
   completePageImageAction,
@@ -81,7 +83,7 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
     async (sent: BuilderData): Promise<boolean> => {
       const server = await pageDraftAction(pageId).catch(() => null);
       if (!server?.ok) return false;
-      const check = validateDocument(sent);
+      const check = validatePageDocument(sent);
       if (!check.ok || !sameJson(check.document, server.value.draft)) return false;
       revision.current = server.value.revision;
       return true;
@@ -446,6 +448,7 @@ export function PageBuilder({
   page,
   data,
   mediaBase,
+  theme,
 }: {
   page: {
     id: string;
@@ -457,6 +460,8 @@ export function PageBuilder({
   };
   data: BuilderData;
   mediaBase: string;
+  /** The platform's theme (ADR 0040). */
+  theme: EditorTheme;
 }) {
   const initialSavedAt = useMemo(() => new Date(page.savedAt), [page.savedAt]);
   const autosave = useAutosave(page.id, page.revision, initialSavedAt);
@@ -472,6 +477,7 @@ export function PageBuilder({
   );
   const images = useMemo<PageImages>(
     () => ({
+      ...BUILDER_IMAGE_RULES,
       mediaBase,
       upload: (file, onProgress) =>
         sendFile(file, {
@@ -492,6 +498,7 @@ export function PageBuilder({
       path={page.path}
       metadata={metadata}
       images={images}
+      theme={theme}
       onChange={onChange}
       actions={<TopBar pageId={page.id} autosave={autosave} status={status} onStatus={setStatus} />}
     />
