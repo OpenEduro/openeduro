@@ -48,6 +48,14 @@ interface Charge {
   appOrigin: string | null;
 }
 
+interface Refund {
+  id: string;
+  account: string | null;
+  paymentIntent: string;
+  amount: number;
+  status: 'succeeded' | 'failed';
+}
+
 interface Subscription {
   id: string;
   account: string | null;
@@ -85,8 +93,9 @@ const charges = new Map<string, Charge>();
 const subscriptions = new Map<string, Subscription>();
 const invoices = new Map<string, Invoice>();
 const events = new Map<string, StoredEvent>();
+const refunds = new Map<string, Refund>();
 /** Refunds by their idempotency key: Stripe answers a repeated request with the first refund. */
-const refundsByKey = new Map<string, unknown>();
+const refundsByKey = new Map<string, Refund>();
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -161,6 +170,28 @@ function sessionJson(session: Session, expand: string[] = []) {
     payment_intent: paymentIntent,
     subscription: session.subscription,
   };
+}
+
+const refundJson = (refund: Refund) => ({
+  id: refund.id,
+  object: 'refund',
+  amount: refund.amount,
+  payment_intent: refund.paymentIntent,
+  status: refund.status,
+});
+
+/** Gives part of a charge back, as Stripe does for a card: at once. */
+function makeRefund(charge: Charge, amount: number): Refund {
+  charge.amountRefunded += amount;
+  const refund: Refund = {
+    id: newId('re'),
+    account: charge.account,
+    paymentIntent: charge.paymentIntent,
+    amount,
+    status: 'succeeded',
+  };
+  refunds.set(refund.id, refund);
+  return refund;
 }
 
 const chargeJson = (charge: Charge) => ({
@@ -426,9 +457,25 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     if (!charge) throw new Refusal(404, 'No such paid checkout session.');
     const amount = Number(params.get('amount') ?? charge.amount - charge.amountRefunded);
     if (!Number.isInteger(amount) || amount <= 0) throw new Refusal(400, 'Invalid amount.');
-    charge.amountRefunded = Math.min(charge.amount, charge.amountRefunded + amount);
+    const left = charge.amount - charge.amountRefunded;
+    if (left > 0) makeRefund(charge, Math.min(left, amount));
     await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
     return ok({ amountRefunded: charge.amountRefunded });
+  }
+  // e2e only: the payment's last refund did not reach the buyer after all, and Stripe announces it (ADR 0045).
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'payment_intents' &&
+    path[3] === 'fail-refund'
+  ) {
+    const charge = [...charges.values()].find((item) => item.paymentIntent === third);
+    const refund = [...refunds.values()].findLast((item) => item.paymentIntent === third);
+    if (!charge || refund?.status !== 'succeeded') throw new Refusal(404, 'No such refund.');
+    refund.status = 'failed';
+    charge.amountRefunded -= refund.amount;
+    await deliver('refund.failed', refund.id, charge.account, charge.appOrigin);
+    return ok({ status: refund.status });
   }
 
   // e2e only: Stripe cannot charge the plan's next installment (`amount` in minor units); the answer names its invoice.
@@ -587,7 +634,7 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     if (!charge) throw new Refusal(404, `No such payment_intent: '${paymentIntent}'`);
     const key = request.headers['idempotency-key'];
     const repeated = typeof key === 'string' ? refundsByKey.get(key) : undefined;
-    if (repeated) return ok(repeated);
+    if (repeated) return ok(refundJson(repeated));
     const left = charge.amount - charge.amountRefunded;
     if (left <= 0) throw new Refusal(400, `Charge ${charge.id} has already been refunded.`);
     // A partial refund names its amount; without one Stripe refunds what is left.
@@ -596,17 +643,19 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     if (amount > left) {
       throw new Refusal(400, `Refund amount is greater than unrefunded amount on charge.`);
     }
-    charge.amountRefunded += amount;
-    const refund = {
-      id: newId('re'),
-      object: 'refund',
-      amount,
-      payment_intent: paymentIntent,
-      status: 'succeeded',
-    };
+    const refund = makeRefund(charge, amount);
     if (typeof key === 'string') refundsByKey.set(key, refund);
     await deliver('charge.refunded', charge.id, charge.account, charge.appOrigin);
-    return ok(refund);
+    return ok(refundJson(refund));
+  }
+  if (method === 'GET' && resource === 'refunds') {
+    const data = [...refunds.values()].filter(
+      (refund) => refund.account === scope && refund.paymentIntent === params.get('payment_intent'),
+    );
+    return ok({ object: 'list', has_more: false, data: data.reverse().map(refundJson) });
+  }
+  if (method === 'GET' && second === 'refunds' && path.length === 3) {
+    return ok(refundJson(found(refunds, id, scope)));
   }
   if (method === 'GET' && second === 'events' && path.length === 3) {
     return ok(eventJson(found(events, id, scope)));

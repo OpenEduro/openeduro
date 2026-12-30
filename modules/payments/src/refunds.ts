@@ -2,9 +2,9 @@ import { LockMode, type InferEntity } from '@mikro-orm/core';
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
-import { PaymentCharge, PaymentOrder, PaymentRefund } from './entity';
+import { PaymentCharge, PaymentOrder, PaymentRefund, type RefundPart } from './entity';
 import { PaymentError, assertId } from './errors';
-import type { RefundRequest, StripeScope } from './gateway';
+import type { RefundRequest, RefundView, StripeScope } from './gateway';
 import { askStripe, requireOrder } from './orders';
 import {
   AMOUNT_MAX,
@@ -55,8 +55,13 @@ export interface RefundRecord {
   source: RefundSource;
   requestedBy: string | null;
   createdAt: Date;
-  /** When Stripe reported all of it; null while it waits. */
+  /** How much of `amount` reached the buyer. */
+  confirmed: number;
+  /** How much of `amount` Stripe could not give back: it can be refunded again (ADR 0045). */
+  failed: number;
+  /** When Stripe reported all of it that did not fail; null while it waits, or when all of it failed. */
   confirmedAt: Date | null;
+  failedAt: Date | null;
   notifiedAt: Date | null;
 }
 
@@ -90,11 +95,20 @@ const recordOf = (row: RefundRow): RefundRecord => ({
   source: row.source === 'stripe' ? 'stripe' : 'panel',
   requestedBy: row.requestedBy ?? null,
   createdAt: row.createdAt,
+  confirmed: row.confirmed,
+  failed: row.failed,
   confirmedAt: row.confirmedAt ?? null,
+  failedAt: row.failedAt ?? null,
   notifiedAt: row.notifiedAt ?? null,
 });
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+
+/** How much of a refund has no Stripe refund yet: only of one kept before Stripe's ids were (ADR 0045). */
+const unassigned = (row: RefundRow) =>
+  row.amount -
+  sum(row.parts.map((part) => part.amount)) -
+  (row.parts.length > 0 ? 0 : row.confirmed);
 
 /** The order's payments, the newest first, and what its refunds not confirmed yet hold of them. */
 async function refundState({ em }: TenantContext, order: OrderRow) {
@@ -103,31 +117,42 @@ async function refundState({ em }: TenantContext, order: OrderRow) {
     { order: order.id },
     { orderBy: { createdAt: 'desc', id: 'asc' } },
   );
-  const waiting = await em.find(PaymentRefund, { order: order.id, confirmedAt: null });
-  const held = sum(waiting.map((row) => row.amount - row.confirmed));
+  const refunds = await em.find(PaymentRefund, { order: order.id });
+  const held = sum(refunds.map((row) => row.amount - row.confirmed - row.failed));
   const left = sum(charges.map((charge) => charge.amount - charge.refunded)) - held;
   return {
     charges,
-    held,
+    parts: refunds.flatMap((row) => row.parts),
+    // Refunds kept before they had Stripe's ids hold money of a payment nobody knows.
+    unassigned: sum(refunds.filter((row) => !row.confirmedAt).map((row) => unassigned(row))),
     left: REFUNDABLE.includes(order.status) ? Math.max(0, left) : 0,
   };
 }
 
 /**
- * The parts of each payment a refund takes, the newest payment first. Refunds not confirmed yet took the newest
- * payments too, so what they hold is passed over first.
+ * The parts of each payment a refund takes, the newest payment first, past what refunds on their way hold of it.
  *
  * Each part's idempotency key comes from the order's state, not from the refund's row: a refund over several payments
  * that fails halfway rolls its row back, though Stripe already refunded the first parts. Tried again in the same state
  * (Stripe's events not in yet), it sends the same keys and Stripe answers with what it refunded, refunding nothing
- * twice. Any refund that went through changes the state (what is held or refunded), so the next one gets new keys.
+ * twice. Any refund that went through changes the state (what is held or refunded), so the next one gets new keys. A
+ * refund that failed gives its money back to the state, so the failures are counted too: with the old key Stripe would
+ * only repeat the refund that failed.
  */
-function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
+function partsOf(
+  charges: readonly ChargeRow[],
+  earlier: readonly RefundPart[],
+  heldAnywhere: number,
+  amount: number,
+) {
   const parts: { paymentIntentId: string; amount: number; idempotencyKey: string }[] = [];
-  let skip = held;
+  let skip = heldAnywhere;
   let rest = amount;
   for (const charge of charges) {
-    const free = charge.amount - charge.refunded;
+    const own = earlier.filter((part) => part.paymentIntentId === charge.paymentIntentId);
+    const held = sum(own.filter((part) => part.status === 'pending').map((part) => part.amount));
+    const failures = own.filter((part) => part.status === 'failed').length;
+    const free = Math.max(0, charge.amount - charge.refunded - held);
     const skipped = Math.min(skip, free);
     skip -= skipped;
     const taken = Math.min(rest, free - skipped);
@@ -135,7 +160,7 @@ function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
       parts.push({
         paymentIntentId: charge.paymentIntentId,
         amount: taken,
-        idempotencyKey: `refund:${charge.paymentIntentId}:${charge.refunded}:${skipped}:${taken}`,
+        idempotencyKey: `refund:${charge.paymentIntentId}:${charge.refunded}:${held + skipped}:${failures}:${taken}`,
       });
     }
     rest -= taken;
@@ -183,12 +208,32 @@ export async function stopPlan(
   });
 }
 
+/** Who cancelled a plan that a refund of everything stopped, instead of a user's id. */
+export const STOPPED_BY_REFUND = 'refund';
+
+/**
+ * Stops a running plan because everything paid is refunded. Marked, unlike a plan Stripe gave up: if the refund
+ * fails, the buyer keeps what they paid for (`givesAccess`, ADR 0045).
+ */
+export async function stopRefundedPlan(
+  context: TenantContext,
+  deps: PaymentDeps,
+  order: OrderRow,
+  scope: StripeScope,
+): Promise<void> {
+  await stopPlan(context, deps, order, scope);
+  const running = order.status === 'paid' || order.status === 'partially-refunded';
+  if (!running || order.paidInstallments >= order.installments) return;
+  order.canceledBy ??= STOPPED_BY_REFUND;
+  await context.em.flush();
+}
+
 /**
  * Refunds an order through Stripe, in part or whole (the dialog of mockup OrderDetail, ADR 0037). The refund is kept
  * and holds its amount before Stripe is asked, under the order's lock: two refunds at once never take the same
  * money, and Stripe's confirmation waits for it. When Stripe fails, the caller's transaction rolls it back, so the
  * refund can be asked again. The amount comes from the newest payments first; a refund of everything left also stops
- * an unfinished installment plan. The order changes when Stripe confirms (`charge.refunded`).
+ * an unfinished installment plan. The order changes when Stripe confirms (`reconcileRefunds`).
  */
 export async function refundOrder(
   context: TenantContext,
@@ -207,7 +252,7 @@ export async function refundOrder(
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
   if (!order) throw new PaymentError('not-found');
-  const { charges, held, left } = await refundState(context, order);
+  const { charges, parts, unassigned: heldAnywhere, left } = await refundState(context, order);
   if (left <= 0) throw new PaymentError('not-refundable');
   const amount = parsed.data.amount ?? left;
   if (amount > left) throw new PaymentError('refund-too-large');
@@ -220,66 +265,118 @@ export async function refundOrder(
     order,
     amount,
     confirmed: 0,
+    failed: 0,
+    parts: [],
     reason,
     note,
     closeAccess: whole || closeAccess,
+    closedAccess: closeAccess && !order.accessClosed,
     source: 'panel',
     requestedBy: requestedBy ?? null,
     confirmedAt: null,
+    failedAt: null,
     notifiedAt: null,
   });
   if (closeAccess) order.accessClosed = true;
   await em.flush();
-  for (const part of partsOf(charges, held, amount)) {
-    await askStripe(() =>
+  const made: RefundPart[] = [];
+  for (const part of partsOf(charges, parts, heldAnywhere, amount)) {
+    const { id } = await askStripe(() =>
       deps.gateway.refund(scope, {
         ...part,
         reason: stripeReason(reason),
       }),
     );
+    // On its way whatever Stripe answers: its event moves the order, in one place (`reconcileRefunds`).
+    const { paymentIntentId, amount: taken } = part;
+    made.push({ id, paymentIntentId, amount: taken, status: 'pending' });
   }
-  if (whole) await stopPlan(context, deps, order, scope);
+  refund.parts = made;
+  await em.flush();
+  if (whole) await stopRefundedPlan(context, deps, order, scope);
   return { refundId: refund.id };
 }
 
+/** What a refund's parts say of it now. */
+function settle(refund: RefundRow, now: Date): void {
+  const of = (status: RefundPart['status']) =>
+    sum(refund.parts.filter((part) => part.status === status).map((part) => part.amount));
+  refund.confirmed = of('succeeded');
+  refund.failed = of('failed');
+  const settled = refund.confirmed + refund.failed >= refund.amount;
+  refund.confirmedAt = settled && refund.confirmed > 0 ? (refund.confirmedAt ?? now) : null;
+  refund.failedAt = refund.failed > 0 ? (refund.failedAt ?? now) : null;
+}
+
 /**
- * Stripe reported `amount` more refunded on the order (`charge.refunded`, the order locked): it confirms the panel's
- * refunds that wait, the earliest first; what none accounts for was refunded in Stripe's dashboard and is kept as such.
+ * Brings the order's refunds in line with Stripe's refunds of one payment (ADR 0045; the order locked): each of
+ * Stripe's refunds belongs to the panel's refund that keeps its id, and one that belongs to none was made in Stripe's
+ * dashboard and is kept as such. A refund that failed no longer closes the access it was asked to close. Gives how
+ * many refunds became confirmed: each is announced, as each is told to the buyer.
  */
-export async function recordRefunded(
+export async function reconcileRefunds(
   { em, tenantId }: TenantContext,
   order: OrderRow,
-  amount: number,
-): Promise<void> {
-  const waiting = await em.find(
+  paymentIntentId: string,
+  views: readonly RefundView[],
+): Promise<number> {
+  const rows = await em.find(
     PaymentRefund,
-    { order: order.id, confirmedAt: null },
+    { order: order.id },
     { orderBy: { createdAt: 'asc', id: 'asc' } },
   );
   const now = new Date();
-  let rest = amount;
-  for (const refund of waiting) {
-    const taken = Math.min(rest, refund.amount - refund.confirmed);
-    refund.confirmed += taken;
-    if (refund.confirmed >= refund.amount) refund.confirmedAt = now;
-    rest -= taken;
+  let confirmed = 0;
+  for (const { id, amount, status } of views) {
+    const part: RefundPart = { id, paymentIntentId, amount, status };
+    const row =
+      rows.find((each) => each.parts.some((known) => known.id === id)) ??
+      // Kept before refunds had Stripe's ids: the earliest that waits for that much, or was confirmed as just that.
+      rows.find((each) =>
+        each.confirmedAt
+          ? each.parts.length === 0 && each.amount === amount
+          : unassigned(each) >= amount,
+      );
+    if (!row) {
+      const found = em.create(PaymentRefund, {
+        tenantId,
+        order,
+        amount,
+        confirmed: 0,
+        failed: 0,
+        parts: [part],
+        reason: null,
+        note: null,
+        closeAccess: false,
+        closedAccess: false,
+        source: 'stripe',
+        requestedBy: null,
+        confirmedAt: null,
+        failedAt: null,
+        notifiedAt: null,
+      });
+      settle(found, now);
+      if (found.confirmedAt) confirmed += 1;
+      rows.push(found);
+      continue;
+    }
+    row.parts = [...row.parts.filter((known) => known.id !== id), part];
+    // Its other parts are not known yet: what is recorded of it stands.
+    if (unassigned(row) > 0) continue;
+    const wasConfirmed = row.confirmedAt;
+    settle(row, now);
+    if (row.confirmedAt && !wasConfirmed) confirmed += 1;
   }
-  if (rest > 0) {
-    em.create(PaymentRefund, {
-      tenantId,
-      order,
-      amount: rest,
-      confirmed: rest,
-      reason: null,
-      note: null,
-      closeAccess: false,
-      source: 'stripe',
-      requestedBy: null,
-      confirmedAt: now,
-      notifiedAt: null,
-    });
+  // Closed by a refund, and every refund that was to close it failed: nothing came back to the buyer.
+  if (
+    rows.some((row) => row.closedAccess) &&
+    !rows.some((row) => row.closeAccess && row.failed < row.amount)
+  ) {
+    order.accessClosed = false;
+    for (const row of rows) row.closedAccess = false;
   }
   await em.flush();
+  return confirmed;
 }
 
 /** The order's payments and refunds, or null when the platform has no such order. */

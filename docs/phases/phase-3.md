@@ -518,6 +518,26 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Deviations:** none.
 - **Follow-ups:** a free product without the emailed confirmation, and an order for 0, still leave the account unnamed, as nothing proves the address; the student sets the name in their account. Accounts already made keep their name until the next purchase.
 
+## 2026-12-30 — 3 Before the private beta
+
+- **Item:** Phase 3, "Done when" (ADR 0045). The developer approved D1–D4: the Stripe test is run by hand; it uses the platform's own keys; the refund follow-ups belong to this change; serious findings of the review are fixed here.
+- **Change:** `feat/3-beta-readiness`.
+- **Built:**
+  - **`payments`:** refunds matched by Stripe's ids; a refund counts once it succeeded; one that failed gives its amount back, also after it succeeded, and the access opens again; shorter waits for Stripe while an order is locked. Migration `RefundParts`.
+  - **Web:** a message on an order whose refund failed, and its entry in the history; the webhook hint names the new events.
+  - **`pnpm test:stripe`:** `scripts/stripe/test.sh`, `apps/web/playwright.stripe.config.ts`, `apps/web/e2e-stripe/purchase.spec.ts`.
+- **Security review of the sales area** (payments, webhooks, refunds, coupons and offers, products, invoicing, consents, orders, account deletion). Fixed: two items that offer each other could both be bought at the lower price; a buyer's data could start a formula in the CSV of paid orders in spreadsheets that split on semicolons. No way was found to get paid content for free, reach another platform's data, forge a webhook or refund without the role.
+- **Tests:**
+  - `modules/payments/test/refunds.test.ts`, `stripe-client.test.ts`; `packages/app/test/checkout.test.ts`, `invoices.test.ts`.
+  - E2E: `orders.spec.ts` (a refund that did not reach the buyer).
+  - Manual: `docs/test-cases/3-beta-readiness.md` TC-3-BETA-01 … 04 and the checklist.
+- **Deviations:** none.
+- **Follow-ups:**
+  - `pnpm test:stripe` has not run with real keys yet: they are the developer's. Its steps in Stripe's own form may need changes after the first run.
+  - After merging: run `pnpm db:migrate`, restart the app and the worker, and add `refund.updated` and `refund.failed` to the Stripe webhooks.
+  - A lost dispute (chargeback) does not close the access.
+  - The student's copy of their data has no billing data, coupon uses or free claims.
+
 ## 2026-12-31 — Sign-up closes once the installation has its platform
 
 - **Item:** a change in Phase 3 before the private beta, approved by the developer (ADR 0047).

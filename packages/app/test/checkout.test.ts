@@ -465,6 +465,39 @@ describe('offers "Dodaj do koszyka teraz" (D5, ADR 0034)', () => {
     ]);
   });
 
+  it('takes only one of two items that offer each other, so one is always bought at its full price', async () => {
+    const { tenantId, main, ebook, pack } = await shop();
+    const course = { kind: 'course' as const, id: main };
+    const product = { kind: 'product' as const, id: ebook };
+    await inTenant(tenantId, async (ctx) => {
+      await saveOffers(ctx, course, [{ ...product, amount: 100 }]);
+      await saveOffers(ctx, product, [{ ...course, amount: 100 }]);
+    });
+    const sale = (offers: (typeof course | typeof product)[]) =>
+      inTenant(tenantId, (ctx) => cartSale(ctx, { refs: [course, product], offers }));
+
+    // Both are offered until one is taken.
+    expect((await sale([])).offers).toHaveLength(2);
+    expect((await sale([product])).offers.map(({ id }) => id)).toEqual([ebook]);
+    expect((await sale([course])).offers.map(({ id }) => id)).toEqual([main]);
+    // Both asked for (a forged request): the second is lost.
+    const both = await sale([course, product]);
+    expect(both.items.filter(({ amount }) => amount === 100)).toHaveLength(1);
+    expect(both.unavailable).toHaveLength(1);
+
+    // A third item, bought at its full price, offers one of them too: then both offers stand.
+    const third = { kind: 'product' as const, id: pack };
+    await inTenant(tenantId, (ctx) => saveOffers(ctx, third, [{ ...course, amount: 100 }]));
+    const all = await inTenant(tenantId, (ctx) =>
+      cartSale(ctx, {
+        refs: [product, course, third],
+        offers: [course, product],
+      }),
+    );
+    expect(all.unavailable).toEqual([]);
+    expect(all.items.filter(({ amount }) => amount === 100)).toHaveLength(2);
+  });
+
   it('offers nothing with an item that costs nothing in the cart', async () => {
     const { tenantId, main, ebook } = await shop();
     const free = await inTenant(tenantId, async (ctx) => {

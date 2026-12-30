@@ -1,0 +1,310 @@
+import { randomUUID } from 'node:crypto';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import {
+  courseForSale,
+  demoStudentArea,
+  emailWithSubject,
+  hydrated,
+  newBrowser,
+  newStudent,
+  signInAsAnna,
+} from '../e2e/support';
+
+// PLAN 3 "Done when" against Stripe itself, in test mode (ADR 0045): the demo platform with its own keys, Stripe's
+// payment form in the browser, and Stripe's events forwarded by the Stripe CLI. Run with `pnpm test:stripe`.
+test.describe.configure({ mode: 'serial' });
+test.use({ locale: 'pl-PL' });
+
+const run = randomUUID().slice(0, 8);
+const main = { title: `Kurs Stripe ${run}`, slug: `stripe-${run}` };
+const extra = { title: `Dodatek Stripe ${run}`, slug: `stripe-dodatek-${run}` };
+const coupon = `STRIPE${run}`.toUpperCase();
+const CARDS = {
+  paid: '4242424242424242',
+  // The refund starts as pending and succeeds later (https://docs.stripe.com/testing#refunds).
+  refundPending: '4000000000007726',
+  // The refund succeeds and fails a few minutes later.
+  refundFails: '4000000000005126',
+} as const;
+const EVENTS = [
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'checkout.session.expired',
+  'invoice.paid',
+  'invoice.payment_failed',
+  'invoice.voided',
+  'charge.refunded',
+  'refund.updated',
+  'refund.failed',
+  'customer.subscription.deleted',
+  'account.updated',
+];
+
+const secretKey = process.env.STRIPE_TEST_SECRET_KEY ?? '';
+const publishableKey = process.env.STRIPE_TEST_PUBLISHABLE_KEY ?? '';
+let listener: ChildProcess | undefined;
+
+/** The CLI's environment: the key goes here, never into the arguments that every process can read. */
+const cliEnv = { ...process.env, STRIPE_API_KEY: secretKey };
+
+test.beforeAll(() => {
+  // The script checks it too; this holds when the spec is run in another way.
+  expect(secretKey.startsWith('sk_test_'), 'only a test secret key').toBe(true);
+  expect(publishableKey.startsWith('pk_test_'), 'only a test publishable key').toBe(true);
+});
+
+test.afterAll(() => {
+  listener?.kill();
+});
+
+/** Forwards the account's events to the platform's webhook; resolves once the CLI listens. */
+async function forwardEvents(webhook: string): Promise<void> {
+  const child = spawn('stripe', ['listen', '--events', EVENTS.join(','), '--forward-to', webhook], {
+    env: cliEnv,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  listener = child;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('The Stripe CLI did not start')), 60_000);
+    const seen = (chunk: Buffer) => {
+      if (!chunk.toString().includes('Ready!')) return;
+      clearTimeout(timer);
+      resolve();
+    };
+    child.stdout.on('data', seen);
+    child.stderr.on('data', seen);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The Stripe CLI ended (${code})`));
+    });
+  });
+}
+
+/** A buyer of their own with the main course in the cart. */
+async function buyerWith(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const page = await newBrowser(browser, baseURL);
+  await page.goto(`${demoStudentArea(baseURL)}/checkout?add=course:${main.slug}`);
+  await expect(page).toHaveURL(/\/checkout$/);
+  await hydrated(page.getByRole('button', { name: 'Dalej' }));
+  return page;
+}
+
+async function toPayment(page: Page, person: { email: string; name: string }): Promise<void> {
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(person.email);
+  await page.getByRole('textbox', { name: 'Imię i nazwisko', exact: true }).fill(person.name);
+  await page.getByRole('checkbox', { name: /tracę prawo odstąpienia/ }).click();
+  await page.getByRole('button', { name: 'Dalej' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Płatność' })).toBeFocused();
+}
+
+/** Pays in Stripe's own form; the order's number from the ThankYou page. */
+async function payByCard(page: Page, card: string, amount: RegExp): Promise<number> {
+  const form = page.frameLocator('iframe[src*="elements-inner-payment"]').first();
+  const number = form.locator('input[name="number"]');
+  const cardMethod = form.getByRole('button', { name: /^(Karta|Card)/ });
+  await expect(number.or(cardMethod).first()).toBeVisible({ timeout: 60_000 });
+  // With several methods the card's fields open once it is chosen.
+  if (!(await number.isVisible())) await cardMethod.first().click();
+  await number.fill(card);
+  await form.locator('input[name="expiry"]').fill('12 / 40');
+  await form.locator('input[name="cvc"]').fill('123');
+  await page.getByRole('button', { name: amount }).click();
+  await expect(page).toHaveURL(/\/thank-you\?session_id=cs_test_/, { timeout: 90_000 });
+  const status = page.getByRole('status').first();
+  await expect(status).toHaveText(/^Zamówienie #\d+ opłacone\./, { timeout: 60_000 });
+  return Number(/#(\d+)/.exec((await status.textContent()) ?? '')?.[1]);
+}
+
+const details = (page: Page) => page.getByRole('region', { name: 'Szczegóły', exact: true });
+
+async function openOrder(page: Page, order: number, email: string): Promise<void> {
+  await page.goto(`/admin/orders?q=${encodeURIComponent(email)}`);
+  await page.getByRole('link', { name: `Otwórz zamówienie #${order}` }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`#${order}`);
+}
+
+/** "Zwróć środki" for everything that is left. */
+async function refundWhole(page: Page): Promise<void> {
+  const open = page.getByRole('button', { name: 'Zwróć środki' });
+  await hydrated(open);
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Zwrócić środki?' });
+  await dialog
+    .getByRole('combobox', { name: 'Powód' })
+    .selectOption({ label: 'Prośba kupującego' });
+  await dialog.getByRole('checkbox', { name: /Rozumiem, że zwrotu nie można cofnąć/ }).click();
+  await dialog.getByRole('button', { name: 'Zwróć środki' }).click();
+  await expect(dialog).toBeHidden({ timeout: 60_000 });
+}
+
+/** The order's page, read again until Stripe's event has been handled. */
+async function expectDetails(page: Page, text: string | RegExp, timeout = 120_000): Promise<void> {
+  await expect(async () => {
+    await page.reload();
+    await expect(details(page).getByText(text, { exact: true })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout, intervals: [2_000, 5_000] });
+}
+
+test('the creator connects Stripe with test keys and sets up a course, a coupon and an offer', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  await signInAsAnna(page, baseURL);
+  await page.goto('/admin/settings/payments');
+  const save = page.getByRole('button', { name: 'Zapisz klucze' });
+  await hydrated(save);
+  const webhook = await page.getByRole('textbox', { name: 'Adres webhooka' }).inputValue();
+  expect(webhook).toMatch(/\/api\/webhooks\/stripe\//);
+  await forwardEvents(webhook);
+  const printed = spawnSync('stripe', ['listen', '--print-secret'], {
+    env: cliEnv,
+    encoding: 'utf8',
+  });
+  const webhookSecret = /whsec_\w+/.exec(printed.stdout)?.[0] ?? '';
+  // A failure is said without the values, and off this page: Playwright's report of a failed test holds what the open
+  // page's fields contain.
+  const saved = await (async () => {
+    await page.getByLabel('Klucz tajny').fill(secretKey);
+    await page.getByLabel('Klucz publiczny').fill(publishableKey);
+    await page.getByLabel('Sekret webhooka').fill(webhookSecret);
+    await save.click();
+    await page.getByText('Zapisano klucze').waitFor({ timeout: 60_000 });
+    return true;
+  })().catch(() => false);
+  if (!saved) await page.goto('about:blank');
+  expect(webhookSecret !== '', 'the Stripe CLI gave the webhook secret').toBe(true);
+  expect(saved, 'the panel took the keys').toBe(true);
+  await expect(page.getByText('Połączono · wypłaty aktywne')).toBeVisible();
+
+  await courseForSale(page, extra.title, extra.slug, '200');
+  const mainId = await courseForSale(page, main.title, main.slug, '497');
+  await page.goto(`/admin/courses/${mainId}/settings`);
+  const saveCourse = page.getByRole('button', { name: 'Zapisz zmiany' });
+  await hydrated(saveCourse);
+  await page.getByRole('textbox', { name: 'Raty' }).fill('3');
+  await saveCourse.click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+  const offers = page.getByRole('region', { name: 'Oferty w koszyku' });
+  await hydrated(offers.getByRole('button', { name: 'Zapisz oferty' }));
+  await offers.getByRole('button', { name: 'Dodaj ofertę' }).click();
+  await offers
+    .getByRole('combobox', { name: 'Kurs lub produkt' })
+    .selectOption({ label: `${extra.title} (200,00 zł)` });
+  await offers.getByRole('textbox', { name: 'Cena w ofercie' }).fill('99');
+  await offers.getByRole('button', { name: 'Zapisz oferty' }).click();
+  await expect(offers.getByRole('status')).toHaveText('✓ Zapisano oferty');
+
+  await page.goto('/admin/coupons');
+  const add = page.getByRole('button', { name: '+ Nowy kupon' }).first();
+  await hydrated(add);
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Nowy kupon' });
+  await dialog.getByRole('textbox', { name: 'Kod' }).fill(coupon);
+  await dialog.getByRole('textbox', { name: /^Wartość/ }).fill('20');
+  await dialog.getByRole('button', { name: 'Utwórz kupon' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('a buyer pays with a coupon and an offer and gets access; a whole refund takes it away', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(420_000);
+  const buyer = await buyerWith(browser, baseURL);
+  await buyer
+    .getByRole('region', { name: 'Dodaj do koszyka teraz' })
+    .getByRole('button', { name: `Dodaj: ${extra.title}` })
+    .click();
+  await hydrated(buyer.getByRole('button', { name: 'Zastosuj' }));
+  await buyer.getByRole('textbox', { name: 'Kod rabatowy' }).fill(coupon);
+  await buyer.getByRole('button', { name: 'Zastosuj' }).click();
+  // (497 + 99) less 20%.
+  await expect(buyer.getByRole('region', { name: 'Podsumowanie' })).toContainText(
+    /Do zapłaty\s*476,80\szł/,
+  );
+  const student = newStudent(run, 'stripe');
+  await toPayment(buyer, { email: student.email, name: 'Ala Testowa' });
+  const order = await payByCard(buyer, CARDS.paid, /^Zapłać 476,80\szł$/);
+
+  await emailWithSubject(
+    request,
+    student.email,
+    new RegExp(`^Masz dostęp: ${extra.title}$`),
+    60_000,
+  );
+  const welcome = await emailWithSubject(
+    request,
+    student.email,
+    new RegExp(`^Masz dostęp: ${main.title}$`),
+    60_000,
+  );
+  await buyer.goto(welcome.link);
+  const course = buyer.getByRole('listitem').filter({ hasText: main.title });
+  await expect(course).toBeVisible();
+
+  await signInAsAnna(page, baseURL);
+  await openOrder(page, order, student.email);
+  await refundWhole(page);
+  await expectDetails(page, 'Zwrócone');
+  await expect(async () => {
+    await buyer.reload();
+    await expect(course).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+});
+
+test('a purchase in installments starts a plan', async ({ page, browser, baseURL }) => {
+  test.setTimeout(300_000);
+  const buyer = await buyerWith(browser, baseURL);
+  await buyer.getByRole('radio', { name: /^3 raty kartą/ }).click();
+  const student = newStudent(run, 'raty');
+  await toPayment(buyer, { email: student.email, name: 'Iga Ratalna' });
+  const order = await payByCard(buyer, CARDS.paid, /^Zapłać 165,68\szł$/);
+
+  await signInAsAnna(page, baseURL);
+  await openOrder(page, order, student.email);
+  await expect(details(page)).toContainText('Raty: 1 z 3');
+  // Refunding everything also stops the plan, so nothing is left running on the test account.
+  await refundWhole(page);
+  await expectDetails(page, 'Zwrócone');
+});
+
+test('a refund on its way waits, then counts', async ({ page, browser, baseURL }) => {
+  test.setTimeout(420_000);
+  const buyer = await buyerWith(browser, baseURL);
+  const student = newStudent(run, 'czeka');
+  await toPayment(buyer, { email: student.email, name: 'Ewa Czekająca' });
+  const order = await payByCard(buyer, CARDS.refundPending, /^Zapłać 497,00\szł$/);
+  await signInAsAnna(page, baseURL);
+  await openOrder(page, order, student.email);
+  await refundWhole(page);
+  await expectDetails(page, 'Zwrócone', 300_000);
+});
+
+test('a refund that fails after it succeeded gives the order back its money', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // Stripe fails it "a few minutes" later.
+  test.setTimeout(1_200_000);
+  const buyer = await buyerWith(browser, baseURL);
+  const student = newStudent(run, 'nieudany');
+  await toPayment(buyer, { email: student.email, name: 'Jan Nieudany' });
+  const order = await payByCard(buyer, CARDS.refundFails, /^Zapłać 497,00\szł$/);
+  await signInAsAnna(page, baseURL);
+  await openOrder(page, order, student.email);
+  await refundWhole(page);
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText(/^Stripe nie zdołał zwrócić 497,00\szł/)).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 900_000, intervals: [10_000] });
+  await expect(details(page).getByText('Opłacone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toBeVisible();
+});

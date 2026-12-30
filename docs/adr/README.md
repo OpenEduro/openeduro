@@ -48,6 +48,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0042](0042-legal-links-and-consents.md)                 | The creator's legal links and the buyers' consents                    | Accepted                                              |
 | [0043](0043-sales-pages.md)                              | Sales pages                                                           | Accepted                                              |
 | [0044](0044-lead-magnet-pages.md)                        | Lead magnet pages                                                     | Accepted                                              |
+| [0045](0045-refunds-that-fail-and-stripe-test-mode.md)   | Refunds that fail, and tests on Stripe itself                         | Accepted                                              |
 | [0047](0047-sign-up-closes-with-the-platform.md)         | Sign-up closes once the installation has its platform                 | Accepted                                              |
 
 ## Writing a new ADR

@@ -145,10 +145,13 @@ export async function sellerSalesRecord(
 
 /** A spreadsheet starts a formula with these: such a cell is kept as text (CSV injection). */
 const FORMULA = /^[=+\-@\t\r]/;
+/** Spreadsheets of some languages (Polish too) split on semicolons, so a formula can also start after one, or after a line break. */
+const FORMULA_INSIDE = /([;\t\r\n][\s"]*)(?=[=+\-@])/g;
 
 function cell(value: string | number): string {
   const text = String(value);
-  const safe = FORMULA.test(text) ? `'${text}` : text;
+  const inside = text.replace(FORMULA_INSIDE, "$1'");
+  const safe = FORMULA.test(text) ? `'${inside}` : inside;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 

@@ -51,7 +51,7 @@ Manual checks for PLAN item 3 "Payments module" (ADR 0030) with Stripe itself in
 
 1. Open "Płatności"; press "Zapisz klucze" with empty fields.
 2. Type `pk_test_x` as the secret key, a live publishable key with a test secret key, and `secret` as the webhook secret; save.
-3. Copy the webhook address; in Stripe's dashboard (test mode) add a webhook with it for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `charge.refunded`, `customer.subscription.deleted` and `account.updated`.
+3. Copy the webhook address; in Stripe's dashboard (test mode) add a webhook with it for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `charge.refunded`, `refund.updated`, `refund.failed`, `customer.subscription.deleted` and `account.updated`.
 4. Paste the account's test keys and the webhook's signing secret; save. Reload.
 5. Sell a course as in TC-3-PAY-05.
 

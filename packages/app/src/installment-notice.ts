@@ -6,6 +6,7 @@ import {
   orderCanceled,
   overdueNotice,
   type PaymentDeps,
+  STOPPED_BY_REFUND,
 } from '@openeduro/payments';
 import { defineModule, on, type ModuleDefinition } from '@openeduro/platform';
 import type { ConfirmationAuth } from './order-confirmation';
@@ -58,7 +59,8 @@ export function installmentNoticeModule({
       on(orderCanceled, 'job', async ({ orderId }, context) => {
         const order = await getOrder(context, orderId);
         // A plan Stripe gave up on ends without an email of ours: the student was told of the unpaid installment.
-        if (!order?.canceledBy) return;
+        // A plan stopped with a refund: the refund email tells of it.
+        if (!order?.canceledBy || order.canceledBy === STOPPED_BY_REFUND) return;
         await auth().sendToStudent({
           organizationId: context.tenantId,
           userId: order.buyer.userId,

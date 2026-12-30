@@ -22,9 +22,12 @@ async function correctedDocument(context: TenantContext, orderId: string) {
   return { document: original.kind, service: INVOICING_PROVIDER_NAMES[original.provider] };
 }
 
-/** Whether the buyer's access closed with the refund: asked for, closed by an earlier refund, or refunded whole. */
+/**
+ * Whether the buyer's access closed with the refund: asked for, closed by an earlier refund, or refunded whole. A refund
+ * of everything that failed in part was not whole, so the order says it.
+ */
 const accessClosed = (order: OrderDetail, refund: RefundRecord) =>
-  refund.closeAccess || order.accessClosed || order.status === 'refunded';
+  (refund.closeAccess && refund.failed === 0) || order.accessClosed || order.status === 'refunded';
 
 /**
  * The refund email (ADR 0037): once per refund Stripe confirmed, asked in the panel or made in Stripe's dashboard,
@@ -58,7 +61,7 @@ export function refundNoticeModule({ auth }: { auth: () => ConfirmationAuth }): 
               name: recipient.name,
               number: order.number,
               currency: order.currency,
-              amount: refund.amount,
+              amount: refund.confirmed,
               accessClosed: accessClosed(order, refund),
               invoice,
             }),

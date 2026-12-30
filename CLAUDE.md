@@ -144,6 +144,7 @@ pnpm lint
 pnpm typecheck
 pnpm test           # Vitest (unit + integration on Postgres via DATABASE_URL_TEST, incl. tenant isolation)
 pnpm test:e2e       # Playwright
+pnpm test:stripe    # the sale and refunds on Stripe itself in test mode; by hand, needs .env.stripe-test and the Stripe CLI (ADR 0045)
 pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migrations, Better Auth tables, job queues; then app role login
 pnpm db:migration <module> <Name>   # a module's next migration, generated from its entities on a throwaway test database (ADR 0023)
 pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!) + demo data of installed modules, local only

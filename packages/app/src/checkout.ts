@@ -97,6 +97,7 @@ const catalogKind = (kind: string): CatalogKind => (kind === 'product' ? 'produc
 async function cartOffers(
   context: TenantContext,
   items: readonly SaleItem[],
+  isWanted: (offer: CatalogRef) => boolean,
 ): Promise<Omit<CartOfferLine, 'taken'>[]> {
   const currency = items[0]?.currency;
   // Only an item paid for brings offers: a free one riding along at 0 does not unlock lower prices.
@@ -107,10 +108,26 @@ async function cartOffers(
       .map((item) => ({ kind: catalogKind(item.kind), refId: item.refId })),
   );
   const lines: Omit<CartOfferLine, 'taken'>[] = [];
+  type Pair = { main: { kind: string; refId: string }; kind: string; refId: string };
+  const areMutual = (a: Pair, b: Pair) =>
+    refKey(a.main.kind, a.main.refId) === refKey(b.kind, b.refId) &&
+    refKey(b.main.kind, b.main.refId) === refKey(a.kind, a.refId);
+  const rank = (offer: Pair) =>
+    (isWanted({ kind: catalogKind(offer.kind), id: offer.refId }) ? 0 : 2) +
+    (offers.some((other) => areMutual(offer, other)) ? 1 : 0);
+  // The offers taken first; then one whose item does not offer its main item back, as it never conflicts.
+  offers.sort((a, b) => rank(a) - rank(b));
   // One read after another: they share the transaction's connection.
   for (const offer of offers) {
     if (lines.length >= CART_OFFERS_MAX) break;
     if (lines.some((line) => line.kind === offer.kind && line.id === offer.refId)) continue;
+    // Two items that offer each other: taking one offer ends the other, or neither would be bought at its full price.
+    const ended = lines.some(
+      (line) =>
+        isWanted(line) &&
+        areMutual({ ...line, refId: line.id, main: { ...line.main, refId: line.main.id } }, offer),
+    );
+    if (ended) continue;
     const [sold] = (await saleItems(context, [{ kind: offer.kind, id: offer.refId }])).items;
     if (!sold || sold.currency !== currency || offer.currency !== currency) continue;
     if (offer.amount >= sold.amount) continue;
@@ -142,11 +159,11 @@ const linesOf = (items: readonly SaleItem[]) =>
 /** The cart's items and offers at today's prices, before any coupon. */
 async function pricedCart(context: TenantContext, request: CartRequest) {
   const cart = await saleItems(context, request.refs);
-  const available = await cartOffers(context, cart.items);
   const wanted = request.offers ?? [];
-  const taken = available.filter((offer) =>
-    wanted.some((ref) => ref.kind === offer.kind && ref.id === offer.id),
-  );
+  const isWanted = (offer: CatalogRef) =>
+    wanted.some((ref) => ref.kind === offer.kind && ref.id === offer.id);
+  const available = await cartOffers(context, cart.items, isWanted);
+  const taken = available.filter(isWanted);
   // An offer the cart cannot take now (its item left the cart, it ended): the buyer sees the cart again.
   const lost = wanted.filter(
     (ref) => !taken.some((offer) => offer.kind === ref.kind && offer.id === ref.id),
