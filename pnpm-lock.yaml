@@ -1269,6 +1269,9 @@ importers:
 
   packages/theme-sdk:
     dependencies:
+      '@openeduro/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
       '@openeduro/page-document':
         specifier: workspace:*
         version: link:../page-document
@@ -1284,6 +1287,9 @@ importers:
       next-intl:
         specifier: ^4.16.2
         version: 4.16.2(@swc/helpers@0.5.24)(@types/react@19.3.3)(next@16.5.1(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@openeduro/config':
         specifier: workspace:*

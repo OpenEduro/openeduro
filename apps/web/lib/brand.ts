@@ -1,4 +1,13 @@
-import { contrastRatio, palettes, type Palette } from '@openeduro/design-tokens';
+import {
+  BLACK,
+  WHITE,
+  hexOf,
+  mix,
+  palettes,
+  readableShade,
+  rgbOf,
+  type Palette,
+} from '@openeduro/design-tokens';
 
 // The creator's brand colour in the student area (CLAUDE.md, UI rules; ADR 0028). The colour is saved with at least
 // 4.5:1 contrast to white text (onboarding, step "Marka"), which is enough for buttons in light mode; text in the
@@ -6,15 +15,7 @@ import { contrastRatio, palettes, type Palette } from '@openeduro/design-tokens'
 // student area's wrapper sets these as `--brand-*` variables and `app/learn/student-area.css` maps them onto the
 // `primary`, `accent` and `ring` tokens in each colour scheme.
 
-type Rgb = readonly [number, number, number];
-
 const HEX = /^#[0-9a-f]{6}$/i;
-const WHITE: Rgb = [255, 255, 255];
-const BLACK: Rgb = [0, 0, 0];
-/** WCAG 2.2 AA for normal text. */
-const TEXT_CONTRAST = 4.5;
-/** How far each step moves a colour towards black or white while looking for enough contrast. */
-const STEP = 0.04;
 const HOVER_SHADE = 0.15;
 const LIGHT_TINT = 0.9;
 const DARK_TINT = 0.7;
@@ -23,31 +24,6 @@ function token(palette: Palette, name: string): string {
   const value = palette[name];
   if (!value) throw new Error(`Missing colour token ${name}`);
   return value;
-}
-
-function rgbOf(hex: string): Rgb {
-  const channel = (offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16);
-  return [channel(1), channel(3), channel(5)];
-}
-
-function hexOf([red, green, blue]: Rgb): string {
-  const part = (value: number) => Math.round(value).toString(16).padStart(2, '0');
-  return `#${part(red)}${part(green)}${part(blue)}`.toUpperCase();
-}
-
-/** `from` moved `amount` (0–1) of the way towards `to`. */
-function mix(from: Rgb, to: Rgb, amount: number): Rgb {
-  const step = (a: number, b: number) => a + (b - a) * amount;
-  return [step(from[0], to[0]), step(from[1], to[1]), step(from[2], to[2])];
-}
-
-/** The first shade of `color` towards `target` with at least 4.5:1 against every one of `others`. */
-function readableShade(color: Rgb, target: Rgb, others: readonly string[]): Rgb {
-  for (let amount = 0; amount < 1; amount += STEP) {
-    const shade = mix(color, target, amount);
-    if (others.every((other) => contrastRatio(hexOf(shade), other) >= TEXT_CONTRAST)) return shade;
-  }
-  return target;
 }
 
 const light = palettes.light;

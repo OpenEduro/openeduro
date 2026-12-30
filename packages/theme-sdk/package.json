@@ -5,6 +5,9 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
+    "./theme": "./src/theme.ts",
+    "./installed": "./src/installed.ts",
+    "./theme-css": "./src/theme-css.ts",
     "./builder/builder.css": "./src/builder/builder.css",
     "./builder/keywords": "./src/builder/keywords.ts",
     "./builder/blocks": "./src/builder/blocks.tsx",
@@ -20,11 +23,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@openeduro/design-tokens": "workspace:*",
     "@openeduro/page-document": "workspace:*",
     "@openeduro/ui": "workspace:*",
     "@puckeditor/core": "0.24.2",
     "lucide-react": "^1.86.0",
-    "next-intl": "^4.16.2"
+    "next-intl": "^4.16.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@openeduro/config": "workspace:*",

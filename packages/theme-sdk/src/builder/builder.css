@@ -6,7 +6,8 @@
  *
  * `BASE_LOOK` in blocks.tsx repeats these values for the editor: keep the two in step.
  *
- * Colours are the panel's tokens as a stand-in; public pages get the creator's theme (Theme SDK, Phase 4).
+ * Colours are the design system's tokens; a page gets its platform's theme over them (theme-css.ts, ADR 0040). The
+ * `--oe-*` variables are a theme's too, with the look without one as their default.
  */
 /*
  * The page is a stacking context of its own (ADR 0026): a creator's z-index, fixed block or custom CSS stays inside it,
@@ -25,16 +26,17 @@
 }
 
 :where(.oe-heading) {
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
   /* A lesson's content sets a smaller scale under the lesson's title (ADR 0031: student-area.css and the lesson
      editor's preview); a page's headings stay 32px. */
   font-size: var(--oe-heading-size, 32px);
+  font-family: var(--oe-heading-font, inherit);
   font-weight: 700;
   line-height: 1.2;
 }
 
 :where(.oe-text) {
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
   font-size: 16px;
   line-height: 1.5;
 }
@@ -78,7 +80,7 @@
 }
 
 :where(.oe-quote) {
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
   padding: 0 0 0 20px;
   border-left: 4px solid var(--primary);
   font-size: 20px;
@@ -96,7 +98,7 @@
 }
 
 :where(.oe-definitions) {
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
 }
 
 :where(.oe-definitions dt) {
@@ -119,7 +121,7 @@
 /* A wide table scrolls sideways in its own box rather than widening the page. */
 :where(.oe-table-scroll) {
   overflow-x: auto;
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
 }
 
 :where(.oe-table-scroll:focus-visible) {
@@ -179,7 +181,7 @@
   display: block;
   max-width: 100%;
   height: auto;
-  margin: 0 0 16px;
+  margin: 0 0 var(--oe-space, 16px);
 }
 
 /* An image block without its image yet, shown only in the editor. */
@@ -207,6 +209,7 @@
   font-size: 16px;
   border-radius: var(--radius-md);
   background-color: var(--primary);
+  box-shadow: var(--oe-button-shadow, none);
   color: var(--primary-foreground);
   font-weight: 600;
   text-decoration: none;
