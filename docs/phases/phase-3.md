@@ -420,7 +420,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 
 - **Item:** a fix in Phase 3, "Payments module" (ADR 0030), approved by the developer. Every paid checkout, at once or in installments, ended with "Ten kurs nie przyjmuje teraz płatności" against Stripe itself.
 - **Cause:** Stripe removed `payment_method_types` from new Checkout Sessions in API version 2026-09-30.endive; the `stripe` package uses a newer one. The type check missed it, because the parameters were spread into the call, and the e2e stub still took the old parameter.
-- **Change:** this branch, `fix/3-stripe-allowed-methods`.
+- **Change:** PR #52 (`fix/3-stripe-allowed-methods`).
 - **Built:**
   - checkouts limit the methods with `allowed_payment_method_types`; the parameters are now checked against Stripe's types;
   - a refused request logs Stripe's error type, code, parameter and request id, never its message, which may quote personal data.
