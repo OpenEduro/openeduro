@@ -23,7 +23,9 @@ describe('defineTheme', () => {
   });
 
   it('refuses a missing colour, an unknown one and a value that is not a colour', () => {
-    const { primary: _primary, ...missing } = base().colors;
+    const missing = Object.fromEntries(
+      Object.entries(base().colors).filter(([name]) => name !== 'primary'),
+    );
     expect(() => defineTheme({ ...base(), colors: missing as ThemeInput['colors'] })).toThrow();
     const extra = { ...base().colors, other: '#000000' };
     expect(() => defineTheme({ ...base(), colors: extra })).toThrow();
