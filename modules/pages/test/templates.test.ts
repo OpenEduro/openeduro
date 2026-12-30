@@ -16,9 +16,18 @@ describe('page templates (mockup PagesList, ADR 0027)', () => {
     }
   }
 
-  it.each(['sales', 'about'] as const)('%s has one h1 and no skipped heading level', (template) => {
-    const { warnings } = headingOutline(templateDocument(template, 'pl', 'x'));
-    expect(warnings).toEqual([]);
+  it.each(['sales', 'signup', 'about'] as const)(
+    '%s has one h1 and no skipped heading level',
+    (template) => {
+      const { warnings } = headingOutline(templateDocument(template, 'pl', 'x'));
+      expect(warnings).toEqual([]);
+    },
+  );
+
+  it('gives the sign-up page its product’s title and a form', () => {
+    const draft = JSON.stringify(templateDocument('signup', 'pl', 'x', 'Checklista'));
+    expect(draft).toContain('"text":"Checklista"');
+    expect(draft).toContain('"type":"SignUp"');
   });
 
   it('starts a blank page empty', () => {

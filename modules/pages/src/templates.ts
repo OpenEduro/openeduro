@@ -221,6 +221,47 @@ function aboutPage(language: PageLanguage): DocumentBlock[] {
   ];
 }
 
+interface SignUpText {
+  title: string;
+  lead: string;
+  form: string;
+}
+
+const SIGN_UP: Record<PageLanguage, SignUpText> = {
+  pl: {
+    title: 'Tytuł darmowego materiału',
+    lead: 'Jedno zdanie o tym, co odbiorca zyska dzięki materiałowi.',
+    form: 'Odbierz za darmo',
+  },
+  en: {
+    title: 'Your free material’s title',
+    lead: 'One sentence about what people get from it.',
+    form: 'Get it for free',
+  },
+};
+
+/** The page of a free product (ADR 0044): what it is and the form that gives it. */
+function signUpPage(language: PageLanguage, itemTitle?: string): DocumentBlock[] {
+  const text = SIGN_UP[language];
+  return [
+    section('Container-hero', 'header', '', [
+      heading('Heading-hero', itemTitle || text.title, 'h1'),
+      paragraphs('Text-hero', [text.lead]),
+    ]),
+    section('Container-form', 'section', text.form, [
+      heading('Heading-form', text.form, 'h2'),
+      {
+        type: 'SignUp',
+        props: {
+          id: 'SignUp-main',
+          label: '',
+          styles: { desktop: { normal: { maxWidth: px(480) } } },
+        },
+      },
+    ]),
+  ];
+}
+
 /** A new page's document: the template's blocks, titled with the page's name. */
 export function templateDocument(
   template: PageTemplate,
@@ -231,8 +272,10 @@ export function templateDocument(
   const content =
     template === 'sales'
       ? salesPage(language, itemTitle)
-      : template === 'about'
-        ? aboutPage(language)
-        : [];
+      : template === 'signup'
+        ? signUpPage(language, itemTitle)
+        : template === 'about'
+          ? aboutPage(language)
+          : [];
   return { root: { props: { title: name, description: '' } }, content };
 }

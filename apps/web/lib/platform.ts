@@ -15,6 +15,11 @@ export const platformProfile = cache(async (tenantId: string): Promise<Profile> 
   withTenant(await getOrm(), tenantId, (em) => getProfile({ em, tenantId })),
 );
 
+/** The platform's name, as its public pages say it. */
+export async function platformName(tenantId: string): Promise<string> {
+  return (await getAuth().platformById(tenantId))?.name ?? '';
+}
+
 /** Whether the platform waits for its scheduled deletion (ADR 0015): its settings no longer change. */
 export async function isClosing(tenantId: string): Promise<boolean> {
   return (await platformProfile(tenantId)).deletionDueAt !== null;

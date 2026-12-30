@@ -103,6 +103,10 @@ export function newPageName(values: NewPageValues, name: string): NewPageValues 
 const templateOf = (value: string): PageTemplate =>
   PAGE_TEMPLATES.find((template) => template === value) ?? 'blank';
 
+/** Only the sales page shows what it sells, and the sign-up page gives a free product (ADR 0044). */
+export const templateSells = (template: string): boolean =>
+  template === 'sales' || template === 'signup';
+
 /** What `createPage` gets: the page's text starts in the platform's language. */
 export function newPagePayload(values: NewPageValues, language: PageLanguage): NewPageInput {
   return {
@@ -110,8 +114,7 @@ export function newPagePayload(values: NewPageValues, language: PageLanguage): N
     path: normalizePagePath(values.path),
     template: templateOf(values.template),
     language,
-    // Only the sales template shows a price and a program.
-    item: templateOf(values.template) === 'sales' ? pageItemOf(values.item) : null,
+    item: templateSells(values.template) ? pageItemOf(values.item) : null,
   };
 }
 

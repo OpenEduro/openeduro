@@ -12,6 +12,7 @@ import {
   emailWithSubject,
   emailedSubject,
   expectAccessible,
+  fileProduct,
   hydrated,
   newBrowser,
   pngImage,
@@ -794,6 +795,53 @@ test('buyers accept the creator’s documents, and a student withdraws the conse
   await expect(news).not.toBeChecked();
   await page.goto(agreed);
   await expect(page.locator('strong', { hasText: `Brak wyników dla „${email}”` })).toBeVisible();
+
+  // The form of a built page (ADR 0044) accepts the same documents, and asks again when they change meanwhile.
+  const freebie = `Materiał ze zgodami ${run}`;
+  await fileProduct(page, freebie, '0');
+  await page.goto('/admin/pages');
+  const create = page.getByRole('button', { name: '+ Nowa strona' }).first();
+  await hydrated(create);
+  await create.click();
+  const dialog = page.getByRole('dialog', { name: 'Nowa strona' });
+  await dialog.getByRole('textbox', { name: 'Nazwa strony' }).fill(`Zapis ${run}`);
+  await dialog.getByRole('radio', { name: /^Zapis na darmowy materiał/ }).click();
+  await dialog.getByRole('combobox', { name: 'Kurs lub produkt' }).selectOption({ label: freebie });
+  await dialog.getByRole('button', { name: 'Utwórz stronę' }).click();
+  await page.getByRole('button', { name: 'Opublikuj', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Opublikowana' })).toBeVisible();
+
+  const visitor = await newBrowser(browser, baseURL);
+  await visitor.goto(`${area}/zapis-${run}`);
+  const send = visitor.getByRole('button', { name: 'Odbierz' });
+  await hydrated(send);
+  await visitor.getByRole('textbox', { name: 'Imię i nazwisko' }).fill('Zenon Zapisany');
+  await visitor.getByRole('textbox', { name: 'E-mail' }).fill(`zapis-${run}@example.com`);
+  await send.click();
+  const agree = visitor.getByRole('checkbox', { name: /^Akceptuję regulamin/ });
+  await expect(agree).toHaveAccessibleDescription('Zaznacz, aby przejść dalej.');
+  await expect(agree).toBeFocused();
+  await agree.click();
+  await expectAccessible(visitor, 'sign-up page with documents');
+
+  await page.goto('/admin/settings/legal');
+  await hydrated(save);
+  await terms.fill('https://example.com/nowy-regulamin');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+  await send.click();
+  await expect(
+    visitor.getByRole('alert').filter({ hasText: 'Sprzedawca zmienił dokumenty.' }),
+  ).toBeVisible();
+  await expect(agree).not.toBeChecked();
+  await expect(visitor.getByRole('link', { name: /^regulamin/ })).toHaveAttribute(
+    'href',
+    'https://example.com/nowy-regulamin',
+  );
+  await agree.click();
+  await send.click();
+  await expect(visitor.getByText('Sprawdź skrzynkę', { exact: true })).toBeVisible();
+  await visitor.context().close();
   await buyer.context().close();
 });
 

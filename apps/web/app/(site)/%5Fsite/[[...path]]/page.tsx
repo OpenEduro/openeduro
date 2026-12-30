@@ -12,12 +12,16 @@ import {
   publicPageMetadata,
   type PublicPage,
 } from '../../../../lib/page-seo';
-import { pageOffers } from '../../../../lib/page-offers';
+import { hasSignUp } from '@openeduro/page-document/document';
+import { pageOffers, pageSignUp } from '../../../../lib/page-offers';
+import { isFreeProduct } from '../../../../lib/sign-up-view';
 import { pageTheme } from '../../../../lib/page-theme';
 import { currentSite, type Site } from '../../../../lib/site';
 import { STORE_PATH } from '../../../../lib/store-seo';
 import type { OfferViews } from '@openeduro/theme-sdk/builder/offer';
+import type { SignUpView } from '@openeduro/theme-sdk/builder/sign-up';
 import { PageView } from '@openeduro/theme-sdk/builder/page-view';
+import { signUpAction } from './actions';
 
 type Params = Promise<{ path?: string[] }>;
 
@@ -28,6 +32,8 @@ interface Found {
   /** What the page sells, read on every visit (ADR 0043). */
   own: PageOffer | null;
   offers: OfferViews;
+  /** The form of its free product (ADR 0044). */
+  signUp: SignUpView | null;
 }
 
 /** A text, so that `cache` finds the same address again. */
@@ -42,7 +48,14 @@ const load = cache(async (path: string): Promise<Found | null> => {
     const page = await getPublishedPage(context, path);
     if (!page) return null;
     const sold = await pageOffers(context, page, { language: site.language, preview: false });
-    return { site, page, theme: await getPageTheme(context), ...sold };
+    const signUp = hasSignUp(page.document)
+      ? await pageSignUp(context, sold.own, {
+          language: site.language,
+          platform: site.name,
+          origin: site.origin,
+        })
+      : null;
+    return { site, page, theme: await getPageTheme(context), ...sold, signUp };
   });
 });
 
@@ -81,6 +94,11 @@ export default async function SitePage({ params }: { params: Params }) {
     notFound();
   }
   const page = publicPage(found);
+  const { own, signUp } = found;
+  const form =
+    signUp && own && isFreeProduct(own)
+      ? { ...signUp, submit: signUpAction.bind(null, own.id) }
+      : signUp;
   return (
     <>
       <PageView
@@ -88,6 +106,7 @@ export default async function SitePage({ params }: { params: Params }) {
         css={found.page.css}
         mediaBase={page.mediaBase}
         offers={found.offers}
+        signUp={form}
         themeCss={pageTheme(found.theme, found.site.brandColor).css}
       />
       <script

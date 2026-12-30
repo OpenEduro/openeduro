@@ -9,19 +9,11 @@ import {
   startCartCheckout,
   type CartSale,
   type CatalogRef,
-  studentBrand,
 } from '@openeduro/app';
-import { confirmHeldConsents, holdConsents, legalKey, recordConsents } from '@openeduro/consents';
+import { confirmHeldConsents, legalKey } from '@openeduro/consents';
 import { withTenant } from '@openeduro/db';
-import { FALLBACK_BRAND_COLOR, freeClaimEmail } from '@openeduro/email';
 import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
-import {
-  ProductError,
-  confirmFreeClaim,
-  grantFreeProduct,
-  productSaleBySlug,
-  requestFreeClaim,
-} from '@openeduro/products';
+import { confirmFreeClaim, grantFreeProduct, productSaleBySlug } from '@openeduro/products';
 import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getBus } from '../../../../lib/bus';
@@ -32,7 +24,7 @@ import {
   clientOf,
   takeClaim,
 } from '../../../../lib/claim-limit';
-import { getMailer } from '../../../../lib/mailer';
+import { claimFree, type FreeClaimResult } from '../../../../lib/free-claim';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
 import {
@@ -55,7 +47,7 @@ import {
 } from '../../../../lib/checkout-forms';
 import { getOrm } from '../../../../lib/db';
 import { courseBySlug } from '../../../../lib/learning';
-import { freeClaimConsents, legalLinks, tickedTexts } from '../../../../lib/legal';
+import { legalLinks, tickedTexts } from '../../../../lib/legal';
 import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
 
@@ -373,118 +365,25 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
   }
 }
 
-export type FreeClaimResult =
-  | { ok: true; status: 'confirm' | 'granted' }
-  | { ok: false; fields: CheckoutErrors }
-  | { ok: false; notice: CheckoutNotice | 'tooMany' };
-
 const FREE_VALUES = z.object({
   email: z.string().max(400),
   name: z.string().max(400),
   ...CONSENTS,
 });
 
-/**
- * "Odbierz" for a cart of free products (D7, ADR 0032): no payment. A product asking for a confirmation (double
- * opt-in, the default) is emailed as a link; the others open at once to the person with this email (a new student
- * account, or theirs), whose access email brings the sign-in link. Limited per email (products module) and per client.
- */
+/** "Odbierz" for a cart of free products (D7, ADR 0032). */
 export async function claimFreeAction(refs: unknown, values: unknown): Promise<FreeClaimResult> {
   const cartRefs = REFS.safeParse(refs);
   const input = FREE_VALUES.safeParse(values);
   if (!cartRefs.success || !input.success) return { ok: false, notice: 'unexpected' };
   const area = await openPlatform();
   if (!area) return { ok: false, notice: 'notForSale' };
-  const documents = await legalLinks(area);
-  if (input.data.legalKey !== legalKey(documents)) return { ok: false, notice: 'legalChanged' };
-  const fields = checkoutErrors(
-    { ...input.data, plan: 'once', waiver: true },
-    { installments: null, legal: documents.length > 0 },
-  );
-  if (Object.keys(fields).length > 0) return { ok: false, fields };
-  if (!takeClaim(await client())) {
-    return { ok: false, notice: 'tooMany' };
-  }
-  const tenantId = area.platform.id;
-  const orm = await getOrm();
-  const email = input.data.email.trim().toLowerCase();
-  const name = input.data.name.trim();
-  try {
-    const cart = await withTenant(orm, tenantId, (em) =>
-      saleItems({ em, tenantId }, cartRefs.data as CatalogRef[]),
-    );
-    if (cart.unavailable.length > 0) return { ok: false, notice: 'changed' };
-    if (
-      cart.items.length === 0 ||
-      cart.items.some((item) => item.kind !== 'product' || item.amount > 0)
-    ) {
-      return { ok: false, notice: 'notForSale' };
-    }
-    const auth = getAuth();
-    const origin = auth.studentAreaOrigin(area.platform);
-    const links: { title: string; url: string }[] = [];
-    // Each product once, however often the cart names it.
-    const items = cart.items.filter(
-      (item, index) => cart.items.findIndex((other) => other.refId === item.refId) === index,
-    );
-    const given = {
-      locale: await getLocale(),
-      source: 'free-claim' as const,
-      consents: await freeClaimConsents(input.data, documents, area.platform.name),
-    };
-    let recorded = false;
-    for (const item of items) {
-      const claim = await withTenant(orm, tenantId, async (em) => {
-        const requested = await requestFreeClaim(
-          { em, tenantId },
-          { productId: item.refId, email, name, now: new Date() },
-        );
-        // Nobody proved this email is theirs yet: the consents count once the link is confirmed (ADR 0042, D7).
-        if (requested.status === 'confirm') {
-          await holdConsents({ em, tenantId }, { ...given, token: requested.token });
-        }
-        return requested;
-      });
-      if (claim.status === 'confirm') {
-        links.push({
-          title: item.title,
-          url: `${origin}/checkout/confirm?token=${encodeURIComponent(claim.token)}`,
-        });
-        continue;
-      }
-      const { userId } = await auth.ensureStudent(tenantId, email);
-      const bus = await getBus();
-      await withTenant(orm, tenantId, async (em) => {
-        await grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId });
-        // Once for the cart, however many products open at once.
-        if (!recorded) await recordConsents({ em, tenantId }, { ...given, userId });
-      });
-      recorded = true;
-    }
-    // One email for the whole cart, whatever it holds.
-    if (links.length > 0) {
-      // The claims exist already: a failed brand lookup sends the email with the default accent rather than failing.
-      const brand = await withTenant(orm, tenantId, (em) => studentBrand({ em, tenantId })).catch(
-        () => ({ color: FALLBACK_BRAND_COLOR, seller: null }),
-      );
-      await getMailer().send(
-        freeClaimEmail({
-          locale: (await getLocale()) === 'en' ? 'en' : 'pl',
-          to: email,
-          brand: { platform: area.platform.name, ...brand },
-          name,
-          items: links,
-        }),
-      );
-    }
-    return { ok: true, status: links.length > 0 ? 'confirm' : 'granted' };
-  } catch (error) {
-    if (error instanceof ProductError && error.code === 'too-many-claims') {
-      return { ok: false, notice: 'tooMany' };
-    }
-    console.error('A free claim failed:', error instanceof Error ? error.name : 'unknown');
-    return { ok: false, notice: 'unexpected' };
-  }
+  return claimFree(area, {
+    refs: cartRefs.data as CatalogRef[],
+    values: input.data,
+    locale: await getLocale(),
+    client: await client(),
+  });
 }
 
 /**

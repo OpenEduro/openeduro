@@ -13,6 +13,7 @@ import { sendFile } from '../../../../../../lib/upload';
 import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
 import { BuilderEditor } from '@openeduro/theme-sdk/builder/editor';
 import type { EditorTheme } from '@openeduro/theme-sdk/builder/theme-context';
+import type { SignUpView } from '@openeduro/theme-sdk/builder/sign-up';
 import type { OfferViews } from '@openeduro/theme-sdk/builder/offer';
 import type { PageOffers } from '@openeduro/theme-sdk/builder/offer-field';
 import type { PageImages } from '@openeduro/theme-sdk/builder/image-field';
@@ -453,6 +454,7 @@ export function PageBuilder({
   mediaBase,
   theme,
   offers: initialOffers,
+  signUp,
   items,
 }: {
   page: {
@@ -469,6 +471,8 @@ export function PageBuilder({
   theme: EditorTheme;
   /** What the page's blocks sell now, and what else they may (ADR 0043). */
   offers: OfferViews;
+  /** The form of the page's free product (ADR 0044); null while it has none. */
+  signUp: SignUpView | null;
   items: PageOffers['items'];
 }) {
   const t = useTranslations('web.builder.offer');
@@ -517,8 +521,14 @@ export function PageBuilder({
     [items],
   );
   const metadata = useMemo(
-    () => ({ mediaBase, offers: views, offerMissing: t('missing') }),
-    [mediaBase, views, t],
+    () => ({
+      mediaBase,
+      offers: views,
+      offerMissing: t('missing'),
+      signUpMissing: t('signUpMissing'),
+      ...(signUp ? { signUp } : {}),
+    }),
+    [mediaBase, views, signUp, t],
   );
   return (
     <BuilderEditor

@@ -431,3 +431,32 @@ export async function courseForSale(
 export function todayIn(timeZone = 'Europe/Warsaw'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
 }
+
+/** A file product with one PDF, at a price, on sale; returns its address. */
+export async function fileProduct(page: Page, title: string, price: string): Promise<string> {
+  const slug = `plik-${randomUUID().slice(0, 8)}`;
+  const save = page.getByRole('button', { name: 'Zapisz produkt' });
+  await page.goto('/admin/products/new?kind=file');
+  const create = page.getByRole('button', { name: 'Utwórz produkt' });
+  await hydrated(create);
+  await page.getByRole('textbox', { name: 'Nazwa', exact: true }).fill(title);
+  await page.getByRole('textbox', { name: 'Adres', exact: true }).fill(slug);
+  await create.click();
+  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}$/);
+  await hydrated(save);
+  await chooseFiles(page, page.getByRole('button', { name: 'wybierz z dysku' }), {
+    name: `${slug}.pdf`,
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(`%PDF-1.4\n% ${slug}\ntrailer << >>\n%%EOF\n`),
+  });
+  await expect(
+    page
+      .getByRole('list', { name: 'Pliki produktu' })
+      .getByRole('link', { name: new RegExp(`^${slug}\\.pdf · `) }),
+  ).toBeVisible();
+  await page.getByRole('textbox', { name: 'Cena', exact: true }).fill(price);
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('active');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+  return slug;
+}

@@ -135,6 +135,8 @@ const BLOCKS = {
     label: text(SHORT_TEXT).optional(),
   }),
   Program: block({}),
+  // The form that gives the page's free product (ADR 0044).
+  SignUp: block({ label: text(SHORT_TEXT).optional() }),
 } as const;
 
 export type BlockType = keyof typeof BLOCKS;
@@ -346,6 +348,15 @@ export function offeredItems(document: PageDocument): string[] {
     }
   });
   return [...found];
+}
+
+/** Whether the page has the form of a free product (ADR 0044). */
+export function hasSignUp(document: PageDocument): boolean {
+  let found = false;
+  walkBlocks(document, ({ type }) => {
+    found ||= type === 'SignUp';
+  });
+  return found;
 }
 
 type Sizes = ReadonlyMap<string, { width: number; height: number }>;

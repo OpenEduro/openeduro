@@ -1514,7 +1514,8 @@
       "ogImage": "Obraz do udostępniania",
       "ogImageHint": "Widać go, gdy ktoś udostępni stronę, np. na Facebooku. Najlepiej 1200 × 630 px.",
       "noindex": "Ukryj przed wyszukiwarkami",
-      "offerLabel": "Tekst przycisku (domyślnie „Kup”)"
+      "offerLabel": "Tekst przycisku (domyślnie „Kup”)",
+      "signUpLabel": "Tekst przycisku (domyślnie „Odbierz”)"
     },
     "levels": {
       "h1": "Nagłówek 1 (H1)",
@@ -1537,7 +1538,8 @@
       "Button": "Przycisk",
       "Image": "Obraz",
       "Offer": "Cena i zakup",
-      "Program": "Program"
+      "Program": "Program",
+      "SignUp": "Formularz zapisu"
     },
     "puck": {
       "header-publish": "Opublikuj",
@@ -2262,7 +2264,8 @@
       "item": "Kurs lub produkt",
       "own": "Kurs lub produkt tej strony",
       "gone": "Niedostępny kurs lub produkt",
-      "missing": "Tu pojawią się dane kursu lub produktu. Wybierz go w ustawieniach strony, na liście stron."
+      "missing": "Tu pojawią się dane kursu lub produktu. Wybierz go w ustawieniach strony, na liście stron.",
+      "signUpMissing": "Tu pojawi się formularz zapisu. W ustawieniach strony, na liście stron, wybierz produkt z ceną 0 zł."
     }
   },
   "media": {
@@ -2575,7 +2578,9 @@
       "item": "Kurs lub produkt",
       "itemHint": "Strona pokaże jego aktualną cenę i program. Jego adres poprowadzi na tę stronę, gdy ją opublikujesz.",
       "itemNone": "Żaden",
-      "itemGone": "Niedostępny kurs lub produkt"
+      "itemGone": "Niedostępny kurs lub produkt",
+      "freeItemHint": "Lista pokazuje produkty z ceną 0 zł. Adres produktu poprowadzi na tę stronę, gdy ją opublikujesz.",
+      "freeItemNone": "Nie masz jeszcze produktu z ceną 0 zł. Dodaj go w „Produkty”, a potem wybierz w ustawieniach strony."
     },
     "templates": {
       "blank": {
@@ -2589,6 +2594,10 @@
       "about": {
         "title": "O mnie",
         "description": "Kim jesteś i z kim pracujesz."
+      },
+      "signup": {
+        "title": "Zapis na darmowy materiał",
+        "description": "Nagłówek i formularz: odbiorca zostawia e-mail i dostaje produkt za 0 zł."
       }
     },
     "create": {
@@ -2865,7 +2874,8 @@
       "grantedText": "Dostęp do plików wysłaliśmy na Twój e-mail. Pliki znajdziesz też w „Twoich produktach”.",
       "invalid": "Ten link wygasł albo został już użyty.",
       "toProducts": "Przejdź do swoich produktów"
-    }
+    },
+    "closed": "Zapisy zamknięte"
   },
   "products": {
     "list": {

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
-  chooseFiles,
   demoStudentArea,
   emailWithSubject,
   expectAccessible,
+  fileProduct,
   hydrated,
   newBrowser,
   newCourse,
@@ -22,45 +22,12 @@ const run = randomUUID().slice(0, 8);
 const PRODUCT_URL = /\/admin\/products\/[0-9a-f-]{36}$/;
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Zapisz produkt' });
 
-function pdf(name: string) {
-  const body = `%PDF-1.4\n% ${name} ${run}\ntrailer << >>\n%%EOF\n`;
-  return { name, mimeType: 'application/pdf', buffer: Buffer.from(body) };
-}
-
 /** "Połącz Stripe" through the stub's onboarding, unless the demo platform is linked already. */
 async function linkStripe(page: Page): Promise<void> {
   await page.goto('/admin/settings/payments');
   const connect = page.getByRole('button', { name: /Połącz Stripe|weryfikację w Stripe/ });
   if ((await connect.count()) > 0) await connect.click();
   await expect(page.getByText('Połączono · wypłaty aktywne')).toBeVisible();
-}
-
-/** A file product with one PDF, at a price, on sale; returns its address. */
-async function fileProduct(page: Page, title: string, price: string): Promise<string> {
-  const slug = `plik-${randomUUID().slice(0, 8)}`;
-  await page.goto('/admin/products/new?kind=file');
-  const create = page.getByRole('button', { name: 'Utwórz produkt' });
-  await hydrated(create);
-  await page.getByRole('textbox', { name: 'Nazwa', exact: true }).fill(title);
-  await page.getByRole('textbox', { name: 'Adres', exact: true }).fill(slug);
-  await create.click();
-  await expect(page).toHaveURL(PRODUCT_URL);
-  await hydrated(saveButton(page));
-  await chooseFiles(
-    page,
-    page.getByRole('button', { name: 'wybierz z dysku' }),
-    pdf(`${slug}.pdf`),
-  );
-  await expect(
-    page
-      .getByRole('list', { name: 'Pliki produktu' })
-      .getByRole('link', { name: new RegExp(`^${slug}\\.pdf · `) }),
-  ).toBeVisible();
-  await page.getByRole('textbox', { name: 'Cena', exact: true }).fill(price);
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('active');
-  await saveButton(page).click();
-  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
-  return slug;
 }
 
 /** A published course at a price; returns its id. */
