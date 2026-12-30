@@ -4,7 +4,7 @@ import { Button, Dialog } from '@openeduro/ui';
 import { Puck, createUsePuck, useGetPuck, type Overrides } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
 import { Laptop, Monitor, MonitorUp, Smartphone, Tablet } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   createContext,
   useContext,
@@ -183,7 +183,12 @@ export function BuilderEditor({
   theme?: EditorTheme | null;
 }) {
   const t = useTranslations('web.builder');
-  const config = useMemo(() => editorConfig((key) => t(key), variant), [t, variant]);
+  const language = useLocale() === 'en' ? 'en' : 'pl';
+  const themeId = theme?.id;
+  const config = useMemo(
+    () => editorConfig((key) => t(key), variant, { ...(themeId ? { themeId } : {}), language }),
+    [t, variant, themeId, language],
+  );
   const viewports = useMemo(
     () =>
       DEVICES.map((device) => ({

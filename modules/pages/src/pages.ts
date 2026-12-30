@@ -3,7 +3,6 @@ import { LockMode, UniqueConstraintViolationException, type InferEntity } from '
 import { FileError, discardFile, readyImages } from '@openeduro/files';
 import {
   documentImages,
-  validateDocument,
   withImageSizes,
   type PageDocument,
 } from '@openeduro/page-document/document';
@@ -15,6 +14,7 @@ import type {
   TenantContext,
   UsageGate,
 } from '@openeduro/platform';
+import { validatePageDocument } from '@openeduro/theme-sdk/installed';
 import { z } from 'zod';
 import { Page, PageImage, PageVersion } from './entity';
 import { PageError, assertId } from './errors';
@@ -262,7 +262,7 @@ export async function savePageDraft(
   const data = SAVE_DRAFT_SCHEMA.parse(input);
   const page = await requirePage(context, id, { lock: true });
   if (page.revision !== data.revision) throw new PageError('conflict');
-  const check = validateDocument(data.document);
+  const check = validatePageDocument(data.document);
   if (!check.ok) throw new PageError('invalid-document', check.problems);
   page.draft = await withCheckedImages(context, page.id, check.document);
   page.revision += 1;
@@ -314,7 +314,7 @@ export async function publishPage(
       };
     }
   }
-  const check = validateDocument(page.draft);
+  const check = validatePageDocument(page.draft);
   if (!check.ok) throw new PageError('invalid-document', check.problems);
   const last = await em.findOne(PageVersion, { page: page.id }, { orderBy: { number: 'desc' } });
   const number = (last?.number ?? 0) + 1;

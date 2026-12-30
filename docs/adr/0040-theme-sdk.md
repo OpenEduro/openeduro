@@ -27,7 +27,7 @@ The developer decided D1–D8.
 
 **How it applies.** A theme is a set of CSS variables on `.oe-page`, written when the page is served and never stored in a page's compiled stylesheet. Changing the theme changes published pages at once, without publishing them again. The creator's own colours stay.
 
-**Blocks (D6).** A theme's block has the type `<theme>/<Name>`, a schema and a render. Blocks of every installed theme are registered, so a block stays and renders after the platform changes its theme, in the new theme's colours. The editor offers the blocks of the current theme only. Lessons take none (ADR 0031).
+**Blocks (D6).** A theme's block has the type `<theme>_<Name>` (block ids start with it and allow no `/`), text fields with labels in Polish and English, and a render. The first is Warm's `warm_Callout`. Blocks of every installed theme are registered, so a block stays and renders after the platform changes its theme, in the new theme's colours. The editor offers the blocks of the current theme only. Lessons take none (ADR 0031).
 
 **Choosing it (D7).** A dialog "Motyw" on the list of pages, for owners and admins; `SettingsBrand` takes it over later.
 

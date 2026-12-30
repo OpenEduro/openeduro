@@ -2,12 +2,8 @@
 
 import { useGetPuck } from '@puckeditor/core';
 import { useEffect } from 'react';
-import type { BlockType } from './blocks';
-import { STYLE_PROPERTIES } from './editor-config';
+import { useBlockLabel } from './block-label';
 import { useBuilderText } from './editor-fields';
-
-const isBlockType = (type: unknown): type is BlockType =>
-  typeof type === 'string' && Object.hasOwn(STYLE_PROPERTIES, type);
 
 const setIfDifferent = (element: Element, name: string, value: string) => {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
@@ -21,12 +17,13 @@ const setIfDifferent = (element: Element, name: string, value: string) => {
  */
 export function EditorAccessibility({ preview }: { preview: Document | undefined }) {
   const t = useBuilderText();
+  const blockLabel = useBlockLabel();
   const getPuck = useGetPuck();
   useEffect(() => {
     const blockName = (element: Element) => {
       const id = element.closest('[data-puck-component]')?.getAttribute('data-puck-component');
       const type = id ? getPuck().getItemById(id)?.type : undefined;
-      return isBlockType(type) ? t(`blocks.${type}`) : null;
+      return blockLabel(type) ?? null;
     };
     const fixEditor = () => {
       const frame = document.getElementById('preview-frame');

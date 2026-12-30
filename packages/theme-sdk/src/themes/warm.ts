@@ -28,4 +28,14 @@ export const warmTheme = defineTheme({
   radius: { sm: 10, md: 14, lg: 20 },
   space: 20,
   buttonShadow: 'sm',
+  blocks: [
+    {
+      name: 'Callout',
+      label: { pl: 'Wyróżnienie', en: 'Callout' },
+      fields: {
+        title: { kind: 'text', label: { pl: 'Tytuł', en: 'Title' } },
+        text: { kind: 'textarea', label: { pl: 'Tekst', en: 'Text' } },
+      },
+    },
+  ],
 });

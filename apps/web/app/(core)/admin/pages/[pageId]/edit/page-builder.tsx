@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { validateDocument } from '@openeduro/page-document/document';
+import { validatePageDocument } from '@openeduro/theme-sdk/installed';
 import { sameJson, savedAgo } from '../../../../../../lib/page-forms';
 import { BUILDER_IMAGE_RULES } from '../../../../../../lib/builder-images';
 import { sendFile } from '../../../../../../lib/upload';
@@ -83,7 +83,7 @@ function useAutosave(pageId: string, initialRevision: number, initialSavedAt: Da
     async (sent: BuilderData): Promise<boolean> => {
       const server = await pageDraftAction(pageId).catch(() => null);
       if (!server?.ok) return false;
-      const check = validateDocument(sent);
+      const check = validatePageDocument(sent);
       if (!check.ok || !sameJson(check.document, server.value.draft)) return false;
       revision.current = server.value.revision;
       return true;

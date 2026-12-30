@@ -76,7 +76,7 @@ function ThemeForm({
 
   return (
     <form className="flex flex-col gap-4" onSubmit={(event) => void save(event)}>
-      {failed ? <Alert tone="danger">{t('notices.unexpected')}</Alert> : null}
+      {failed ? <Alert tone="error">{t('notices.unexpected')}</Alert> : null}
       <p className="text-sm text-text-secondary">{t('theme.hint')}</p>
       <RadioCards
         aria-label={t('theme.title')}

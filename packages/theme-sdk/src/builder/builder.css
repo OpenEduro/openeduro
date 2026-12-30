@@ -226,6 +226,30 @@
   outline-offset: 2px;
 }
 
+/* Warm's callout (ADR 0040), in the colours of whichever theme the page has. */
+:where(.oe-theme-block) {
+  margin: 0 0 var(--oe-space, 16px);
+}
+
+:where(.oe-warm_Callout) {
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--accent);
+  color: var(--text-primary);
+}
+
+:where(.oe-warm_Callout p) {
+  margin: 0;
+  white-space: pre-line;
+}
+
+:where(.oe-warm_Callout .oe-callout-title) {
+  color: var(--accent-foreground);
+  font-family: var(--oe-heading-font, inherit);
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
 /*
  * The table's own controls in the editor only (table-editor.tsx): buttons to add and remove columns and rows, and
  * handles over the columns' and rows' edges, all laid over the table and placed by script, so selecting the table
