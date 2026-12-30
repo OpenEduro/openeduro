@@ -1,7 +1,7 @@
 'use client';
 
 import { installmentAmounts } from '@openeduro/payments/rules';
-import { Alert, Button } from '@openeduro/ui';
+import { Alert, Button, Link } from '@openeduro/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../../../lib/cart';
 import type { CouponRefusal } from '../../../../lib/checkout-forms';
 import { formatMoney } from '../../../../lib/price-forms';
+import { STORE_PATH } from '../../../../lib/store-seo';
 import {
   quoteCartAction,
   resolveCartAddAction,
@@ -191,6 +192,9 @@ export function CartCheckout({
         <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-6">
           <h2 className="text-lg font-semibold">{t('cart.empty')}</h2>
           <p className="text-text-secondary">{t('cart.emptyHint')}</p>
+          <Button asChild variant="outline" className="self-start">
+            <Link href={STORE_PATH}>{t('cart.browse')}</Link>
+          </Button>
         </section>
       </div>
     );

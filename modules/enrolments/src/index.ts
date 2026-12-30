@@ -1,6 +1,7 @@
 export { activeStudentIds, activeStudents, lastSeen, recordActivity } from './activity';
 export {
   courseStudents,
+  deleteStudentLearning,
   endCourseAccess,
   enrolStudent,
   exportEnrolments,

@@ -2,6 +2,7 @@ import { defineModule } from '@openeduro/platform';
 import { Page, PageImage, PageTheme, PageVersion } from './entity';
 import { Migration20261204110514PageInit } from './migrations/Migration20261204110514PageInit';
 import { Migration20261230131631PageTheme } from './migrations/Migration20261230131631PageTheme';
+import { Migration20261230170000ProductsAddress } from './migrations/Migration20261230170000ProductsAddress';
 import { searchPages } from './pages';
 
 /**
@@ -16,6 +17,10 @@ export const pagesModule = defineModule({
   migrations: [
     { name: 'Migration20261204110514PageInit', class: Migration20261204110514PageInit },
     { name: 'Migration20261230131631PageTheme', class: Migration20261230131631PageTheme },
+    {
+      name: 'Migration20261230170000ProductsAddress',
+      class: Migration20261230170000ProductsAddress,
+    },
   ],
   search: searchPages,
 });

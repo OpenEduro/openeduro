@@ -1,0 +1,40 @@
+/* The long description (rich text, ADR 0035) on a product page: Tailwind's reset leaves its tags bare. */
+.store-text {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.store-text > * + * {
+  margin-top: 0.75em;
+}
+
+.store-text :is(h2, h3) {
+  margin-top: 1.25em;
+  font-weight: 600;
+}
+
+.store-text h2 {
+  font-size: 1.25rem;
+}
+
+.store-text h3 {
+  font-size: 1.1rem;
+}
+
+.store-text :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+.store-text ul {
+  list-style: disc;
+}
+
+.store-text ol {
+  list-style: decimal;
+}
+
+.store-text a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

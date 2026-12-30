@@ -82,7 +82,7 @@ export const installedModules: ModuleDefinition[] = [
   productWelcomeModule({ auth: authInstance }),
   couponsModule,
   paymentsModule({ deps: paymentDeps, events: eventBus }),
-  purchaseAccessModule({ events: eventBus }),
+  purchaseAccessModule({ events: eventBus, auth: authInstance }),
   studentImportModule({ auth: authInstance, events: eventBus }),
   couponUsesModule(),
   invoicingModule({ deps: invoicingDeps, events: eventBus }),

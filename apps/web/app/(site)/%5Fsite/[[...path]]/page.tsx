@@ -1,9 +1,11 @@
+import { storefrontPaths } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { getPageTheme, getPublishedPage, type PublishedPage } from '@openeduro/pages';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { getOrm } from '../../../../lib/db';
+import { notFoundMetadata } from '../../../../lib/not-found-metadata';
 import {
   jsonLd,
   pageStructuredData,
@@ -12,6 +14,7 @@ import {
 } from '../../../../lib/page-seo';
 import { pageTheme } from '../../../../lib/page-theme';
 import { currentSite, type Site } from '../../../../lib/site';
+import { STORE_PATH } from '../../../../lib/store-seo';
 import { PageView } from '@openeduro/theme-sdk/builder/page-view';
 
 type Params = Promise<{ path?: string[] }>;
@@ -43,18 +46,25 @@ const publicPage = ({ site, page }: { site: Site; page: PublishedPage }): Public
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const found = await load((await params).path ?? []);
-  return found ? publicPageMetadata(publicPage(found)) : {};
+  return found ? publicPageMetadata(publicPage(found)) : notFoundMetadata();
 }
 
 /**
  * A published page on its platform's address (PLAN 4, ADR 0027): the version visitors see, its stylesheet compiled
- * when it was published, its structured data. Without a page at `/`, the address opens the student area.
+ * when it was published, its structured data. Without a page at `/`, the address opens the
+ * catalogue when the platform sells anything, else the student area (ADR 0041).
  */
 export default async function SitePage({ params }: { params: Params }) {
   const segments = (await params).path ?? [];
   const found = await load(segments);
   if (!found) {
-    if (segments.length === 0 && (await currentSite())) redirect('/learn');
+    const site = segments.length === 0 ? await currentSite() : null;
+    if (site) {
+      const selling = await withTenant(await getOrm(), site.tenantId, (em) =>
+        storefrontPaths({ em, tenantId: site.tenantId }),
+      );
+      redirect(selling.length > 0 ? STORE_PATH : '/learn');
+    }
     notFound();
   }
   const page = publicPage(found);

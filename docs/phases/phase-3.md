@@ -468,3 +468,24 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `e2e/fresh-install/onboarding.spec.ts`, "the first coupon", written first and seen failing: it holds the list back until the second dialog is open. Manual: TC-3-COU-07.
 - **Deviations:** none.
 - **Follow-ups:** `e2e/orders.spec.ts` ("the owner finds an order by its buyer") also failed in CI on 2026-12-23, for another reason; not looked into.
+
+## 2026-12-30 — 3 Student and public screens
+
+- **Item:** Phase 3, "Student and public screens" (ADR 0041). The developer approved D1–D7: simple product pages now, the catalogue at an address without a home page, installments paid but not cancelled by the student, and an account deletion confirmed by email that keeps orders and invoices and waits for unpaid installments. Legal links and marketing consent come as the next item.
+- **Change:** PR #56 (`feat/3-student-public-screens`).
+- **Built:**
+  - **Modules:** export and deletion of one student's rows in `comments`, `enrolments`, `products` and `students`; `overduePayUrl` and `hasRunningPlan` in `payments`; `getCourseBySlug` in `courses`; `products` reserved in `pages`, with the migration `ProductsAddress`.
+  - **`@openeduro/auth`, `@openeduro/email`:** links that confirm a deletion (hashed, one hour, single use), removing a student, emails for a changed address and a deletion in the platform's brand.
+  - **`@openeduro/app`:** the catalogue and its items (`storefront.ts`); purchases, the copy of the data and the deletion (`student-account.ts`).
+  - **Web:** `/courses`, `/courses/<address>`, `/products/<address>` with metadata, JSON-LD and the sitemap; 404 pages in the platform's look; `/learn/purchases`, `/learn/account` and the student area's side and bottom menu; a footer with the seller and a way to the catalogue from an empty cart.
+- **Tests:**
+  - `packages/app/test/student-account.test.ts`, `modules/pages/test/products-address.test.ts`, `apps/web/lib/store-seo.test.ts`; cases in `payments`, `auth`, `email` and `account-forms`.
+  - E2E: `storefront.spec.ts` (new); `installments.spec.ts` pays the overdue installment from the purchases.
+  - Manual: `docs/test-cases/3-student-screens.md` TC-3-STU-01 … 06.
+- **Review:** `/code-review` found six defects, all fixed: access given back by a refund after the account was deleted, a failed email link shown as a changed address, "paid already" for an installment Stripe had no page for, a failed email counted against the limit of links, the save bar under the phone's menu, and the missing "free preview" label. The security review found nothing.
+- **Deviations:** from the mockups, as decided: no photo, headline or number of students; no "Zmień kartę"; no notification switches.
+- **Follow-ups:**
+  - A lawyer should check that refusing a deletion while installments are unpaid is in line with GDPR.
+  - The headline and photo of the catalogue come with `SettingsBrand`, and `SalesPage` with its own item (Phase 4).
+  - After merging: run `pnpm db:migrate`. A page of the builder at `/products…` moves to `/products-<id part>`; links to it must be changed.
+  - The panel's account page still shows a failed email link as a changed address.

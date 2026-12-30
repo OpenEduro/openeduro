@@ -12,7 +12,7 @@ import {
   programCompletion,
   programLessonIds,
 } from './completion';
-import { Enrolment, LessonProgress } from './entity';
+import { Enrolment, LessonProgress, StudentActivity } from './entity';
 import { EnrolmentError } from './errors';
 import { studentEnrolled } from './events';
 import {
@@ -354,10 +354,20 @@ export async function getEnrolment(
  * Every enrolment of the platform with its dates, current status and progress in each lesson, for the data export
  * (ADR 0015).
  */
-export async function exportEnrolments({ em }: TenantContext): Promise<ExportedEnrolment[]> {
+export async function exportEnrolments(
+  { em }: TenantContext,
+  /** Only this student's, for the copy of their data (ADR 0041). */
+  { userId }: { userId?: string } = {},
+): Promise<ExportedEnrolment[]> {
   const now = new Date();
-  const rows = await em.find(Enrolment, {}, { orderBy: { enrolledAt: 'asc', id: 'asc' } });
-  const progress = await em.find(LessonProgress, {}, { orderBy: { updatedAt: 'asc', id: 'asc' } });
+  const rows = await em.find(Enrolment, userId === undefined ? {} : { userId }, {
+    orderBy: { enrolledAt: 'asc', id: 'asc' },
+  });
+  const progress = await em.find(
+    LessonProgress,
+    userId === undefined ? {} : { enrolment: { $in: rows.map((row) => row.id) } },
+    { orderBy: { updatedAt: 'asc', id: 'asc' } },
+  );
   const lessonsOf = Map.groupBy(progress, (row) => row.enrolment.id);
   return rows.map((row) => ({
     ...summaryOf(row),
@@ -370,4 +380,12 @@ export async function exportEnrolments({ em }: TenantContext): Promise<ExportedE
       updatedAt: lesson.updatedAt,
     })),
   }));
+}
+
+/** Deletes what a student who deletes their account learned (ADR 0041): enrolments, their progress and the visits. */
+export async function deleteStudentLearning({ em }: TenantContext, userId: string): Promise<void> {
+  const id = z.uuid().parse(userId);
+  // The lessons' progress goes with its enrolment (on delete cascade).
+  await em.nativeDelete(Enrolment, { userId: id });
+  await em.nativeDelete(StudentActivity, { userId: id });
 }

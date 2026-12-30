@@ -107,3 +107,28 @@ export {
   type StudentTab,
   type StudentView,
 } from './student-panel';
+export {
+  STOREFRONT_PAGE_SIZE,
+  storefront,
+  storefrontCourse,
+  storefrontPaths,
+  storefrontProduct,
+  type Storefront,
+  type StorefrontCard,
+  type StorefrontItem,
+  type StorefrontKind,
+  type StorefrontPrice,
+} from './storefront';
+export {
+  PURCHASES_PAGE_SIZE,
+  accountDeletionRefusal,
+  deleteStudentAccount,
+  requestAccountDeletion,
+  studentData,
+  studentPurchases,
+  type AccountDeletionRefusal,
+  type Purchase,
+  type PurchaseDocument,
+  type Purchases,
+  type StudentData,
+} from './student-account';

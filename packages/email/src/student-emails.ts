@@ -51,9 +51,9 @@ function message(
 
 const paragraph = (...parts: EmailInline[]): EmailBlock => ({ kind: 'paragraph', parts });
 
-/** The login link (EmailLoginLink), the password reset and the address verification: one button each. */
+/** The login link (EmailLoginLink), the password reset and the address verifications: one button each. */
 export function studentLinkEmail(
-  kind: 'loginLink' | 'resetPassword' | 'verifyEmail',
+  kind: 'loginLink' | 'resetPassword' | 'verifyEmail' | 'confirmNewEmail',
   input: StudentEmailBase & { name: string; url: string },
 ): StudentEmail {
   const t = translator(input.locale);
@@ -67,6 +67,42 @@ export function studentLinkEmail(
     subject: t(`${kind}.subject`),
     preheader: t(`${kind}.preheader`),
     blocks,
+  });
+}
+
+/** Tells the current address that the account is to move to another one (ADR 0041), so a takeover is noticed. */
+export function emailChangeEmail(
+  input: StudentEmailBase & { name: string; newEmail: string },
+): StudentEmail {
+  const t = translator(input.locale);
+  const platform = input.brand.platform;
+  return message(t, input, {
+    subject: t('emailChange.subject'),
+    preheader: t('emailChange.preheader'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(
+        ...withStrong((newEmail) => t('emailChange.body', { platform, newEmail }), input.newEmail),
+      ),
+      paragraph(t('emailChange.warning')),
+    ],
+  });
+}
+
+/** The link that confirms deleting the account (mockup StudentAccount, ADR 0041). */
+export function deleteAccountEmail(
+  input: StudentEmailBase & { name: string; url: string },
+): StudentEmail {
+  const t = translator(input.locale);
+  return message(t, input, {
+    subject: t('deleteAccount.subject'),
+    preheader: t('deleteAccount.preheader'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(t('deleteAccount.body', { platform: input.brand.platform })),
+      { kind: 'button', label: t('deleteAccount.button'), url: input.url },
+      paragraph(t('deleteAccount.note')),
+    ],
   });
 }
 

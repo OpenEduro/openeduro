@@ -1,5 +1,5 @@
 import { cn, Link } from '@openeduro/ui';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Receipt, Settings } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { StudentPlatform } from '../../../lib/student-platform';
@@ -9,22 +9,30 @@ import { BrandMark } from './brand-mark';
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
+export type StudentSection = 'courses' | 'purchases' | 'account';
+
+const SECTIONS = [
+  { id: 'courses', href: '/learn', Icon: BookOpen },
+  { id: 'purchases', href: '/learn/purchases', Icon: Receipt },
+  { id: 'account', href: '/learn/account', Icon: Settings },
+] as const;
+
 /**
  * The student area's frame (mockups StudentHome, StudentHomeMobile, LessonMobile): the platform's mark and name, and
- * the account; on narrow screens a menu at the bottom with "Kursy" and "Konto". The search, the notifications and the
- * menu of community, bookings and purchases come with their phases. `current` marks "Kursy" as the page itself (the
- * home) rather than the section the page belongs to; `wide` makes room for the lesson's program beside it.
+ * the account; beside the page a menu of courses, purchases and the account (ADR 0041), at the bottom on narrow screens.
+ * The search, the notifications, the community and bookings come with their phases. `section` marks the menu's page
+ * shown; `wide` leaves the menu out and makes room for the lesson's program.
  */
 export async function StudentShell({
   area,
   user,
-  current = false,
+  section,
   wide = false,
   children,
 }: {
   area: StudentPlatform;
   user: { name: string; email: string };
-  current?: boolean;
+  section?: StudentSection;
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -44,26 +52,54 @@ export async function StudentShell({
           <AccountMenu name={user.name} email={user.email} />
         </div>
       </header>
-      <main
-        className={cn(
-          'mx-auto flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8',
-          wide ? 'max-w-6xl' : 'max-w-5xl',
+      <div className={cn('mx-auto flex w-full flex-1', wide ? 'max-w-6xl' : 'max-w-7xl')}>
+        {wide ? null : (
+          <nav
+            aria-label={t('label')}
+            className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border px-3 py-6 sm:flex"
+          >
+            {SECTIONS.map(({ id, href, Icon }) => (
+              <Link
+                key={id}
+                href={href}
+                aria-current={section === id ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium',
+                  focusRing,
+                  section === id
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-text-secondary hover:bg-surface-muted',
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {t(id)}
+              </Link>
+            ))}
+          </nav>
         )}
-      >
-        {children}
-      </main>
+        <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+          {children}
+        </main>
+      </div>
       <nav
-        aria-label={t('label')}
-        className="sticky bottom-0 z-10 grid grid-cols-2 border-t border-border bg-surface sm:hidden"
+        aria-label={t('bottomLabel')}
+        className="sticky bottom-0 z-10 grid grid-cols-3 border-t border-border bg-surface sm:hidden"
       >
-        <Link
-          href="/learn"
-          aria-current={current ? 'page' : undefined}
-          className={`flex h-14 items-center justify-center gap-2 text-sm font-semibold text-primary ${focusRing}`}
-        >
-          <BookOpen className="size-5" aria-hidden="true" />
-          {t('courses')}
-        </Link>
+        {SECTIONS.filter(({ id }) => id !== 'account').map(({ id, href, Icon }) => (
+          <Link
+            key={id}
+            href={href}
+            aria-current={section === id ? 'page' : undefined}
+            className={cn(
+              'flex h-14 items-center justify-center gap-2 text-sm font-semibold',
+              focusRing,
+              (section ?? 'courses') === id ? 'text-primary' : 'text-text-secondary',
+            )}
+          >
+            <Icon className="size-5" aria-hidden="true" />
+            {t(id)}
+          </Link>
+        ))}
         <AccountMenu name={user.name} email={user.email} variant="bottom" />
       </nav>
     </div>

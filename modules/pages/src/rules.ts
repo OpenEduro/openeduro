@@ -15,7 +15,7 @@ export const PAGE_PATH_MAX_LENGTH = 1 + PAGE_PATH_MAX_SEGMENTS * (PAGE_PATH_SEGM
 /**
  * First segments the app itself serves on the platform's address: the panel, the API, the student area (2.3), page
  * images, previews, sign-in, the checkout and its ThankYou page (PLAN 3) and the like. Agreed with the student area's
- * routes.
+ * routes. `products` came with the product pages (ADR 0041).
  */
 export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'admin',
@@ -30,6 +30,7 @@ export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'media',
   'new-password',
   'preview',
+  'products',
   'register',
   'thank-you',
 ]);

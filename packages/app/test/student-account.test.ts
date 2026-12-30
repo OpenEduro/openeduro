@@ -1,0 +1,378 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
+import { addComment, commentsModule, exportComments } from '@openeduro/comments';
+import {
+  addLesson,
+  addModule,
+  coursesModule,
+  createCourse,
+  publishCourse,
+  setCoursePrice,
+  updateCourseSettings,
+} from '@openeduro/courses';
+import { withTenant } from '@openeduro/db';
+import { enrolStudent, enrolmentsModule, exportEnrolments } from '@openeduro/enrolments';
+import { filesModule } from '@openeduro/files';
+import { testStorage } from '@openeduro/files/testing';
+import { invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
+import { organizationModule } from '@openeduro/organization';
+import {
+  PaymentOrder,
+  PaymentOrderItem,
+  listOrders,
+  paymentsModule,
+  type PaymentDeps,
+} from '@openeduro/payments';
+import { fakeStripe } from '@openeduro/payments/testing';
+import {
+  createRegistry,
+  createSecretBox,
+  usageGate,
+  type EventBus,
+  type TenantContext,
+} from '@openeduro/platform';
+import { createProduct, grantProductAccess, productsModule } from '@openeduro/products';
+import { saveStudentProfile, studentProfiles, studentsModule } from '@openeduro/students';
+import { testAppUrl, withDatabase } from '@openeduro/testing';
+import { videoModule, type VideoDeps } from '@openeduro/video';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  deleteStudentAccount,
+  requestAccountDeletion,
+  studentData,
+  studentPurchases,
+} from '../src/student-account';
+import {
+  storefront,
+  storefrontCourse,
+  storefrontPaths,
+  storefrontProduct,
+} from '../src/storefront';
+import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
+
+// ADR 0041: the public catalogue, and the student's own purchases, data and deletion of the account.
+
+let db: PlatformTestDatabase;
+let auth: Auth;
+let mailDown = false;
+const outbox: EmailMessage[] = [];
+const usage = usageGate(createRegistry([]));
+const deps: PaymentDeps = {
+  gateway: fakeStripe(),
+  box: createSecretBox(randomBytes(32)),
+  connect: true,
+};
+const bus: EventBus = { emit: () => Promise.resolve(), close: () => Promise.resolve() };
+
+beforeAll(async () => {
+  db = await createPlatformTestDatabase([
+    filesModule({ storage: testStorage }),
+    videoModule({ deps: () => ({}) as VideoDeps }),
+    organizationModule,
+    coursesModule,
+    enrolmentsModule,
+    productsModule,
+    paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
+    invoicingModule({ deps: () => ({}) as InvoicingDeps, events: () => Promise.resolve(bus) }),
+    studentsModule,
+    commentsModule,
+  ]);
+  auth = createAuth({
+    databaseUrl: withDatabase(testAppUrl(), db.dbName),
+    baseURL: 'http://localhost:3000',
+    platformDomain: 'localhost:3000',
+    secret: 'test-secret-that-is-at-least-32-characters-long',
+    email: {
+      send: async (message) => {
+        if (mailDown) throw new Error('SMTP is down');
+        outbox.push(message);
+      },
+    },
+    organizationPolicy: () => true,
+  });
+});
+afterAll(async () => {
+  await auth?.close();
+  await db?.drop();
+});
+
+const services = () => ({ auth, orm: db.orm });
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+const mail = (name: string) => `${name}-${randomUUID()}@example.com`;
+
+async function platform(): Promise<string> {
+  const { user } = await auth.api.signUpEmail({
+    body: { name: 'Anna Kowalska', email: mail('owner'), password: 'Correct horse 42' },
+  });
+  const organization = await auth.api.createOrganization({
+    body: { name: 'Akademia Anny', slug: `s${randomUUID().slice(0, 8)}`, userId: user.id },
+  });
+  return organization?.id ?? '';
+}
+
+async function course(
+  tenantId: string,
+  slug: string,
+  { visibility = 'public' as 'public' | 'hidden' | 'private', publish = true, price = true } = {},
+) {
+  return inTenant(tenantId, async (ctx) => {
+    const id = await createCourse(ctx, usage, {
+      title: `Kurs ${slug}`,
+      slug,
+      language: 'pl',
+      start: 'empty',
+    });
+    const moduleId = await addModule(ctx, id, { title: 'Start', release: 'immediately' });
+    const lessonId = await addLesson(ctx, moduleId, { title: 'Witaj', kind: 'video' });
+    await updateCourseSettings(ctx, id, {
+      slug,
+      visibility,
+      access: 'lifetime',
+      prerequisiteCourseId: null,
+      capacity: null,
+    });
+    if (price) {
+      await setCoursePrice(ctx, id, {
+        sale: 'on',
+        amount: 49_700,
+        currency: 'PLN',
+        compareAt: null,
+        installments: null,
+      });
+    }
+    if (publish) await publishCourse(ctx, id);
+    return { id, lessonId };
+  });
+}
+
+let number = 0;
+const order = (
+  tenantId: string,
+  userId: string,
+  { installments = 1, paidInstallments = 1, status = 'paid', overdueSince = null as Date | null },
+) =>
+  inTenant(tenantId, async ({ em }) => {
+    const row = em.create(PaymentOrder, {
+      tenantId,
+      number: ++number,
+      status,
+      currency: 'PLN',
+      total: 30_000,
+      refunded: 0,
+      installments,
+      paidInstallments,
+      buyerUserId: userId,
+      buyerEmail: 'k@example.com',
+      buyerName: 'Kursant',
+      checkoutSessionId: null,
+      subscriptionId: installments > 1 ? `sub_${randomUUID()}` : null,
+      couponCode: null,
+      method: 'card',
+      paidAt: new Date('2026-12-01T12:00:00Z'),
+      endedAt: null,
+      overdueSince,
+    });
+    em.create(PaymentOrderItem, {
+      tenantId,
+      order: row,
+      kind: 'course',
+      refId: randomUUID(),
+      title: 'Kurs',
+      amount: 30_000,
+    });
+    await em.flush();
+    return row.id;
+  });
+
+const student = async (tenantId: string, name = 'ola') => {
+  const email = mail(name);
+  return { email, userId: (await auth.ensureStudent(tenantId, email, { name: 'Ola Lis' })).userId };
+};
+const tokenFor = (email: string) =>
+  outbox
+    .filter((message) => message.to === email)
+    .at(-1)
+    ?.text.match(/token=([\w-]+)/)?.[1] ?? '';
+
+describe('the public catalogue', () => {
+  it('lists only public items on sale; a hidden course only has its page', async () => {
+    const tenant = await platform();
+    const other = await platform();
+    await course(tenant, 'publiczny');
+    await course(tenant, 'ukryty', { visibility: 'hidden' });
+    await course(tenant, 'prywatny', { visibility: 'private' });
+    await course(tenant, 'szkic', { publish: false });
+    await course(tenant, 'bez-ceny', { price: false });
+    await inTenant(tenant, (ctx) =>
+      createProduct(ctx, usage, { kind: 'file', title: 'Ebook', slug: 'ebook' }),
+    );
+
+    await inTenant(tenant, async (ctx) => {
+      const found = await storefront(ctx);
+      expect(found).toMatchObject({
+        cards: [
+          { path: '/courses/publiczny', kind: 'course', lessonCount: 1, price: { amount: 49_700 } },
+        ],
+        counts: { all: 1, courses: 1, files: 0, bundles: 0 },
+        total: 1,
+      });
+      expect((await storefront(ctx, { type: 'files', page: 9 })).cards).toEqual([]);
+      expect(await storefrontPaths(ctx)).toEqual(['/courses/publiczny']);
+      expect(await storefrontCourse(ctx, 'publiczny')).toMatchObject({
+        hidden: false,
+        modules: [{ title: 'Start', lessons: [{ title: 'Witaj', kind: 'video' }] }],
+      });
+      expect((await storefrontCourse(ctx, 'ukryty'))?.hidden).toBe(true);
+      for (const slug of ['prywatny', 'szkic', 'bez-ceny', 'nie-ma', 'a\u0000b']) {
+        expect(await storefrontCourse(ctx, slug), slug).toBeNull();
+      }
+      // A draft product is not sold.
+      expect(await storefrontProduct(ctx, 'ebook')).toBeNull();
+    });
+    expect(await inTenant(other, (ctx) => storefrontCourse(ctx, 'publiczny'))).toBeNull();
+  });
+});
+
+describe("the student's purchases and data", () => {
+  it('shows only their own orders, without abandoned ones, and when access is suspended', async () => {
+    const tenant = await platform();
+    const ola = await student(tenant);
+    const jan = await student(tenant, 'jan');
+    const own = await order(tenant, ola.userId, {
+      installments: 3,
+      overdueSince: new Date('2026-12-20T12:00:00Z'),
+    });
+    await order(tenant, ola.userId, { status: 'expired' });
+    await order(tenant, jan.userId, {});
+
+    const found = await inTenant(tenant, (ctx) => studentPurchases(ctx, ola.userId, { page: 7 }));
+
+    expect(found).toMatchObject({
+      total: 1,
+      page: 1,
+      purchases: [
+        { order: { id: own }, documents: [], suspendedAt: new Date('2027-01-03T12:00:00Z') },
+      ],
+    });
+  });
+
+  it('copies their own data only', async () => {
+    const tenant = await platform();
+    const ola = await student(tenant);
+    const jan = await student(tenant, 'jan');
+    const { id, lessonId } = await course(tenant, 'nawyki');
+    await inTenant(tenant, async (ctx) => {
+      for (const { userId } of [ola, jan]) {
+        await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
+        await addComment(ctx, { courseId: id, lessonId, userId, body: `Od ${userId}` });
+      }
+      await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
+    });
+
+    const data = await inTenant(tenant, (ctx) => studentData(ctx, ola.userId));
+
+    expect(data).toMatchObject({
+      orders: [],
+      courses: [{ title: 'Kurs nawyki' }],
+      comments: [{ body: `Od ${ola.userId}` }],
+    });
+    expect(JSON.stringify(data)).not.toMatch(new RegExp(`Prywatne|vip|${jan.userId}`));
+  });
+});
+
+describe('deleting the account', () => {
+  it('needs the emailed link, then removes the learning and the account but keeps the orders', async () => {
+    const tenant = await platform();
+    const ola = await student(tenant);
+    const jan = await student(tenant, 'jan');
+    const { id, lessonId } = await course(tenant, 'nawyki');
+    const productId = await inTenant(tenant, async (ctx) => {
+      const product = await createProduct(ctx, usage, {
+        kind: 'file',
+        title: 'Ebook',
+        slug: 'ebook',
+      });
+      for (const { userId } of [ola, jan]) {
+        await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
+        await addComment(ctx, { courseId: id, lessonId, userId, body: 'Hej' });
+        await saveStudentProfile(ctx, { userId, tags: ['vip'], note: '' });
+      }
+      return product;
+    });
+    await inTenant(tenant, (ctx) =>
+      grantProductAccess(ctx, bus, { productId, userId: ola.userId }),
+    );
+    await order(tenant, ola.userId, {});
+
+    expect(await requestAccountDeletion(services(), tenant, ola.userId)).toBeNull();
+    const token = tokenFor(ola.email);
+    expect(token).not.toBe('');
+    expect(await deleteStudentAccount(services(), tenant, ola.userId, 'x')).toBe('bad-link');
+    expect(await deleteStudentAccount(services(), tenant, jan.userId, token)).toBe('bad-link');
+    expect(await auth.studentOf(tenant, ola.userId)).not.toBeNull();
+
+    expect(await deleteStudentAccount(services(), tenant, ola.userId, token)).toBeNull();
+
+    expect(await auth.studentOf(tenant, ola.userId)).toBeNull();
+    const ctx = await auth.$context;
+    expect(await ctx.internalAdapter.findUserById(ola.userId)).toBeNull();
+    await inTenant(tenant, async (context) => {
+      expect((await exportEnrolments(context)).map((row) => row.userId)).toEqual([jan.userId]);
+      expect((await exportComments(context)).map((row) => row.userId)).toEqual([jan.userId]);
+      expect([...(await studentProfiles(context, [ola.userId, jan.userId])).keys()]).toEqual([
+        jan.userId,
+      ]);
+      expect((await studentData(context, ola.userId)).products).toEqual([]);
+      expect((await listOrders(context, { buyerUserId: ola.userId })).total).toBe(1);
+    });
+  });
+
+  it('keeps an account that belongs to another platform, and what it has there', async () => {
+    const first = await platform();
+    const second = await platform();
+    const ola = await student(first);
+    await auth.ensureStudent(second, ola.email);
+    const { id } = await course(second, 'drugi');
+    await inTenant(second, (ctx) =>
+      enrolStudent(ctx, bus, {
+        courseId: id,
+        userId: ola.userId,
+        accessUntil: null,
+        welcome: false,
+      }),
+    );
+    await requestAccountDeletion(services(), first, ola.userId);
+    const token = tokenFor(ola.email);
+
+    // A link of one platform deletes nothing on another.
+    expect(await deleteStudentAccount(services(), second, ola.userId, token)).toBe('bad-link');
+    expect(await deleteStudentAccount(services(), first, ola.userId, token)).toBeNull();
+
+    expect(await auth.studentOf(first, ola.userId)).toBeNull();
+    expect(await auth.studentOf(second, ola.userId)).not.toBeNull();
+    expect(await inTenant(second, (ctx) => exportEnrolments(ctx))).toHaveLength(1);
+  });
+
+  it('is refused with installments to pay, for the team, and past the limit of links', async () => {
+    const tenant = await platform();
+    const ola = await student(tenant);
+    await requestAccountDeletion(services(), tenant, ola.userId);
+    const token = tokenFor(ola.email);
+    await order(tenant, ola.userId, { installments: 3 });
+    expect(await requestAccountDeletion(services(), tenant, ola.userId)).toBe('unpaid-plan');
+    expect(await deleteStudentAccount(services(), tenant, ola.userId, token)).toBe('unpaid-plan');
+    expect(await auth.studentOf(tenant, ola.userId)).not.toBeNull();
+
+    const jan = await student(tenant, 'jan');
+    for (let sent = 0; sent < 3; sent += 1) {
+      // An email that could not be sent does not count.
+      mailDown = true;
+      await expect(requestAccountDeletion(services(), tenant, jan.userId)).rejects.toThrow();
+      mailDown = false;
+      expect(await requestAccountDeletion(services(), tenant, jan.userId)).toBeNull();
+    }
+    expect(await requestAccountDeletion(services(), tenant, jan.userId)).toBe('too-many');
+    expect(await requestAccountDeletion(services(), tenant, randomUUID())).toBe('not-student');
+  });
+});

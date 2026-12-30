@@ -167,16 +167,16 @@ const escapeXml = (text: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-/** The platform's sitemap: its published pages, except those kept out of search engines. */
+/** The platform's sitemap: its pages, except those kept out of search engines; `publishedAt` when it is known. */
 export function sitemapXml(
   origin: string,
-  pages: readonly { path: string; publishedAt: Date; noindex: boolean }[],
+  pages: readonly { path: string; publishedAt: Date | null; noindex: boolean }[],
 ): string {
   const urls = pages
     .filter((page) => !page.noindex)
     .map(
       (page) =>
-        `<url><loc>${escapeXml(`${origin}${page.path}`)}</loc><lastmod>${page.publishedAt.toISOString()}</lastmod></url>\n`,
+        `<url><loc>${escapeXml(`${origin}${page.path}`)}</loc>${page.publishedAt ? `<lastmod>${page.publishedAt.toISOString()}</lastmod>` : ''}</url>\n`,
     )
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}</urlset>\n`;

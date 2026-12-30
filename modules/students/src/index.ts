@@ -20,6 +20,7 @@ export {
 export { studentsModule } from './module';
 export {
   addStudentTags,
+  deleteStudentRecords,
   exportStudentProfiles,
   saveStudentProfile,
   studentIdsByTag,

@@ -9,6 +9,7 @@ import {
   newBrowser,
   newStudent,
   signInAsAnna,
+  signInWithLink,
 } from './support';
 
 // PLAN 3 installments (ADR 0039) on the demo platform: "Raty" (mockup Subscriptions) with its tabs and search, an
@@ -119,9 +120,26 @@ test('an unpaid installment is shown and paid through the email, then the owner 
   expect(email.text).toMatch(/raty 165,66\szł za zamówienie #\d+/);
   expect(email.text).toContain('Masz dostęp do ');
 
-  // Paid through the email's link: the plan runs on.
+  // The student sees it with their purchases (ADR 0041); the account cannot be deleted meanwhile.
+  const area = demoStudentArea(baseURL);
+  const student = await newBrowser(browser, baseURL);
+  await signInWithLink(student, request, area, buyer.email);
+  await student.goto(`${area}/learn/account`);
+  await expect(student.getByText(/^Masz jeszcze raty do spłacenia/)).toBeVisible();
+  await expect(student.getByRole('button', { name: 'Usuń konto' })).toHaveCount(0);
+  await student.getByRole('link', { name: 'Zakupy' }).first().click();
+  const purchase = student.getByRole('article', { name: course.title });
+  await expect(purchase).toContainText('Raty: 1 z 3');
+  await expect(purchase).toContainText(/Nie udało się pobrać raty\. Opłać ją do /);
+  await expectAccessible(student, 'purchases with an overdue installment');
+  const pay = purchase.getByRole('button', { name: /^Zapłać ratę/ });
+  await hydrated(pay);
+
+  // Paid on the page both the student area and the email lead to: the plan runs on.
   expect(email.link).toContain(`${STRIPE}/test/invoices/`);
-  expect((await request.get(email.link)).ok()).toBe(true);
+  await pay.click();
+  await expect(student).toHaveURL(email.link);
+  await student.context().close();
   await expectPlan(page, 'active', '2/3');
 
   // "Anuluj raty": the confirmation is required, access closes unless it is left.

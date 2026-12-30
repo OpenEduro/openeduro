@@ -2258,7 +2258,9 @@
       "sendLink": "Wyślij link do logowania",
       "submit": "Zaloguj się",
       "linkSent": "Wysłaliśmy link do logowania na {email}. Link działa 15 minut.",
-      "signedIn": "Zalogowano. Przekierowanie do Twoich kursów…"
+      "signedIn": "Zalogowano. Przekierowanie do Twoich kursów…",
+      "noAccess": "Nie masz dostępu?",
+      "seeStore": "Zobacz kursy"
     },
     "home": {
       "title": "Moje kursy",
@@ -2285,7 +2287,8 @@
         "start": "Zacznij",
         "continue": "Kontynuuj",
         "view": "Zobacz kurs"
-      }
+      },
+      "seeStore": "Zobacz ofertę"
     },
     "noAccess": {
       "title": "Nie masz dostępu do tej platformy",
@@ -2299,11 +2302,15 @@
       "menu": "Moje konto: {name}",
       "signOut": "Wyloguj",
       "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie.",
-      "tab": "Konto"
+      "tab": "Konto",
+      "settings": "Ustawienia konta"
     },
     "nav": {
-      "label": "Menu",
-      "courses": "Kursy"
+      "label": "Menu kursanta",
+      "bottomLabel": "Menu",
+      "courses": "Moje kursy",
+      "purchases": "Zakupy",
+      "account": "Ustawienia konta"
     },
     "breadcrumbs": "Okruszki",
     "preview": "Podgląd: tak kursanci widzą ten kurs. Postęp i oglądanie nie są tu zapisywane.",
@@ -2408,6 +2415,89 @@
     "products": {
       "title": "Twoje produkty",
       "download": "Pobierz plik {file}"
+    },
+    "purchases": {
+      "title": "Zakupy",
+      "seller": "Płatności obsługuje Stripe. Sprzedawca: {seller}",
+      "search": "Szukaj zakupu…",
+      "searchSubmit": "Szukaj",
+      "order": "Zamówienie #{number} · {date}",
+      "status": {
+        "pending": "Oczekuje na płatność",
+        "paid": "Opłacone",
+        "partially-refunded": "Zwrócone częściowo",
+        "refunded": "Zwrócone",
+        "failed": "Płatność nieudana",
+        "canceled": "Raty przerwane",
+        "expired": "Porzucone"
+      },
+      "refunded": "Zwrócono {amount}.",
+      "installments": "Raty: {paid} z {count}",
+      "nextInstallment": "następna {date}",
+      "overdue": "Nie udało się pobrać raty. Opłać ją do {date}, aby zachować dostęp.",
+      "suspended": "Rata jest nieopłacona, więc dostęp jest wstrzymany. Po wpłacie otworzy się ponownie, z zachowanym postępem.",
+      "pay": "Zapłać ratę",
+      "payFor": "Zapłać ratę za zamówienie #{number}",
+      "payFailure": {
+        "paid": "Ta rata jest już opłacona. Odśwież stronę za chwilę.",
+        "unexpected": "Nie udało się otworzyć płatności. Spróbuj ponownie za chwilę."
+      },
+      "documents": {
+        "invoice": "Faktura {number}",
+        "bill": "Rachunek {number}",
+        "correction": "Korekta {number}"
+      },
+      "documentByEmail": "wysłano e-mailem",
+      "newTab": "(otwiera się w nowej karcie)",
+      "empty": "Nie masz jeszcze zakupów",
+      "emptyDescription": "Gdy coś kupisz, znajdziesz tu zamówienie, raty i faktury.",
+      "seeStore": "Zobacz ofertę",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wpisz numer zamówienia.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "pages": "Paginacja",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {page} z {pages}"
+    },
+    "settings": {
+      "title": "Ustawienia konta",
+      "team": "Prowadzisz tę platformę, więc swoje konto zmienisz w panelu.",
+      "toPanel": "Przejdź do konta w panelu",
+      "language": "Język",
+      "password": "Hasło",
+      "emailLinkFailed": "Ten link do zmiany adresu e-mail nie działa: wygasł, był już użyty albo jest dla innego konta. Zmień adres jeszcze raz.",
+      "noPassword": "Logujesz się linkiem z e-maila. Możesz też ustawić hasło.",
+      "passwordHint": "Min. 10 znaków, litera i cyfra.",
+      "passwordSet": "Hasło ustawione. Możesz się nim logować.",
+      "data": "Twoje dane",
+      "download": "Pobierz kopię swoich danych: zakupy, kursy z postępem i komentarze (JSON).",
+      "downloadAction": "Pobierz dane",
+      "delete": {
+        "description": "Usuń konto i dostęp do wszystkich kursów i produktów.",
+        "open": "Usuń konto",
+        "title": "Usunąć konto?",
+        "warning": "Stracisz dostęp do kursów i produktów, a postępy i komentarze znikną. Tego nie można cofnąć. Zamówienia i faktury sprzedawca przechowuje zgodnie z prawem.",
+        "word": "USUŃ",
+        "type": "Wpisz {word}, aby potwierdzić",
+        "send": "Wyślij link potwierdzający",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "sent": "Wysłaliśmy link na {email}. Konto usuniesz po jego otwarciu. Link działa 1 godzinę.",
+        "confirmTitle": "Usuń konto",
+        "confirmDescription": "Usuwasz konto {email} na platformie {platform}.",
+        "confirm": "Usuń konto na zawsze",
+        "keep": "Zostaw konto",
+        "deleted": "Konto usunięte",
+        "deletedDescription": "Nie masz już konta na platformie {platform}. Możesz zamknąć tę stronę.",
+        "failures": {
+          "unpaid-plan": "Masz jeszcze raty do spłacenia. Konto usuniesz, gdy je spłacisz albo gdy sprzedawca anuluje plan.",
+          "too-many": "Wysłaliśmy już kilka linków. Sprawdź skrzynkę albo spróbuj za godzinę.",
+          "bad-link": "Ten link wygasł, był już użyty albo dotyczy innego konta. Poproś o nowy w ustawieniach konta.",
+          "not-student": "Tego konta nie można tu usunąć.",
+          "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+        }
+      }
     }
   },
   "pages": {
@@ -2538,11 +2628,6 @@
     },
     "theme": "Motyw"
   },
-  "site": {
-    "notFound": "Nie ma takiej strony",
-    "notFoundHint": "Adres mógł się zmienić albo strona nie jest już publikowana.",
-    "home": "Strona główna"
-  },
   "checkout": {
     "secure": "Bezpieczna płatność",
     "title": "Zakup: {course}",
@@ -2596,7 +2681,8 @@
       "title": "Koszyk",
       "loading": "Wczytuję koszyk…",
       "empty": "Koszyk jest pusty",
-      "emptyHint": "Dodaj kurs albo produkt przyciskiem „Kup” na stronie twórcy.",
+      "emptyHint": "Dodaj kurs albo produkt przyciskiem „Kup”.",
+      "browse": "Zobacz kursy i produkty",
       "remove": "Usuń",
       "removeItem": "Usuń z koszyka: {title}",
       "free": "W koszyku są tylko darmowe produkty.",
@@ -3770,5 +3856,69 @@
       "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
       "errorCode": "Kod błędu: {code}"
     }
+  },
+  "store": {
+    "title": "Kursy i produkty",
+    "description": "Kursy online i produkty cyfrowe: {platform}.",
+    "breadcrumbs": "Ścieżka",
+    "nav": {
+      "label": "Strona",
+      "store": "Kursy",
+      "cart": "Koszyk",
+      "signIn": "Zaloguj się",
+      "myCourses": "Moje kursy"
+    },
+    "footer": {
+      "sellerTaxId": "{name}, NIP {taxId}",
+      "madeWith": "Działa na OpenEduro"
+    },
+    "types": {
+      "label": "Rodzaj",
+      "all": "Wszystko ({count})",
+      "courses": "Kursy ({count})",
+      "files": "Ebooki i pliki ({count})",
+      "bundles": "Pakiety ({count})"
+    },
+    "freePreview": "Darmowy podgląd",
+    "kinds": {
+      "course": "Kurs online",
+      "file": "Produkt cyfrowy",
+      "bundle": "Pakiet"
+    },
+    "lessonKinds": {
+      "video": "Wideo",
+      "text": "Tekst",
+      "audio": "Audio"
+    },
+    "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
+    "free": "Bezpłatnie",
+    "compareAt": "Cena przed obniżką:",
+    "promoUntil": "Promocja do {date}",
+    "installments": "Albo {count, plural, few {# raty} other {# rat}} kartą: {first} teraz, potem {rest} co miesiąc.",
+    "buy": "Kup",
+    "claim": "Odbierz bezpłatnie",
+    "buySection": "Zakup",
+    "accessLifetime": "Dostęp bez limitu czasu.",
+    "accessDays": "{days, plural, one {Dostęp przez # dzień od zakupu.} other {Dostęp przez # dni od zakupu.}}",
+    "program": "Program",
+    "module": "Moduł {number} · {title}",
+    "contents": "Co zawiera pakiet",
+    "empty": "Jeszcze nic tu nie ma",
+    "emptyDescription": "Oferta pojawi się wkrótce. Masz już kurs? Zaloguj się, aby do niego wrócić.",
+    "emptyAction": "Zaloguj się",
+    "noneOfType": "Teraz nie ma tu nic w tej kategorii.",
+    "pages": {
+      "label": "Paginacja",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "current": "Strona {page} z {pages}"
+    },
+    "notFound": {
+      "title": "Nie znaleźliśmy tej strony",
+      "description": "Link mógł się zmienić albo strona została usunięta.",
+      "store": "Zobacz kursy",
+      "signIn": "Zaloguj się"
+    },
+    "back": "Wróć do katalogu"
   }
 }

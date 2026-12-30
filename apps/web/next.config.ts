@@ -54,6 +54,11 @@ const nextConfig: NextConfig = {
         source: '/learn/:page(login|forgot-password|new-password)',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
+      // The link that confirms deleting an account (ADR 0041).
+      {
+        source: '/learn/account/delete',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ];
   },
   // A page's draft travels in a server action: up to 1,000,000 bytes of JSON in UTF-8 (ADR 0027), more than the 1 MB

@@ -349,7 +349,9 @@ test.describe('public pages on the platform’s address', () => {
     await expect(announcer(page)).toHaveText('Wycofano publikację strony.');
     const gone = await visitor.goto(`${area}${path}`);
     expect(gone?.status()).toBe(404);
-    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Nie ma takiej strony');
+    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(
+      'Nie znaleźliśmy tej strony',
+    );
     expect(await (await visitor.request.get(`${area}/sitemap.xml`)).text()).not.toContain(path);
     await visitorContext.close();
   });

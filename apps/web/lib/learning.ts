@@ -2,7 +2,7 @@ import type { CommentSummary } from '@openeduro/comments';
 import {
   COURSE_SLUG,
   getCourse,
-  listCourses,
+  getCourseBySlug,
   type CourseDetail,
   type LessonSummary,
 } from '@openeduro/courses';
@@ -74,21 +74,12 @@ export async function currentLearner(): Promise<Learner | null> {
   };
 }
 
-/** Courses read per page while looking for an address. */
-const COURSES_PER_READ = 100;
-
 /** The platform's course with this address (`/learn/courses/<slug>`), or null. */
 export async function courseBySlug(
   context: TenantContext,
   slug: string,
 ): Promise<CourseDetail | null> {
-  if (!COURSE_SLUG.test(slug)) return null;
-  for (let page = 1; ; page += 1) {
-    const { courses, total } = await listCourses(context, { page, pageSize: COURSES_PER_READ });
-    const found = courses.find((course) => course.slug === slug);
-    if (found) return getCourse(context, found.id);
-    if (page * COURSES_PER_READ >= total) return null;
-  }
+  return COURSE_SLUG.test(slug) ? getCourseBySlug(context, slug) : null;
 }
 
 /**

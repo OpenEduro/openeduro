@@ -90,5 +90,24 @@
     "accessKept": "Your access to the items of this order stays as it is.",
     "suspended": "Your access is suspended. It opens again, with your progress kept, once you pay.",
     "suspendedPreheader": "Pay {amount} to get your access back."
+  },
+  "confirmNewEmail": {
+    "subject": "Confirm your new email address",
+    "preheader": "The address changes once you press the button.",
+    "body": "confirm that this is your new email address for signing in to {platform}. The address changes only after you press the button. If you are not changing your address, ignore this message.",
+    "button": "Confirm new address"
+  },
+  "emailChange": {
+    "subject": "Email address change",
+    "preheader": "If this was not you, change your password.",
+    "body": "someone signed in to your account on {platform} asked to change its email address to {newEmail}. The address changes when someone opens the link sent to the new address.",
+    "warning": "If this was not you, set a new password in your account settings right away."
+  },
+  "deleteAccount": {
+    "subject": "Confirm deleting your account",
+    "preheader": "The link works for 1 hour.",
+    "body": "you asked to delete your account on {platform}. You will lose access to your courses and products, and your progress and comments will be gone. This cannot be undone. The link works for 1 hour.",
+    "button": "Continue to delete my account",
+    "note": "If this was not you, ignore this message. Your account stays as it is."
   }
 }

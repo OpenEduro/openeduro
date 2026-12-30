@@ -4,6 +4,7 @@ import {
   normalizeCode,
   passwordChangeErrors,
   profileErrors,
+  studentPasswordErrors,
   twoFactorLoginFailure,
 } from './account-forms';
 
@@ -85,5 +86,22 @@ describe('normalizeCode', () => {
     expect(normalizeCode(' 123 456 ')).toBe('123456');
     expect(normalizeCode('a1b2c-d3e4f')).toBe('a1b2c-d3e4f');
     expect(normalizeCode('12\u00a034')).toBe('1234');
+  });
+});
+
+describe('studentPasswordErrors (ADR 0041)', () => {
+  it('asks a student without a password only for the new one, twice', () => {
+    const first = { current: '', next: 'haslo12345', repeat: 'haslo12345' };
+    expect(studentPasswordErrors(first, false)).toEqual({});
+    expect(studentPasswordErrors({ ...first, repeat: 'inne' }, false)).toEqual({
+      repeat: { key: 'mismatch' },
+    });
+    expect(studentPasswordErrors({ current: '', next: '', repeat: '' }, false)).toEqual({});
+  });
+
+  it('asks a student with a password for the current one too', () => {
+    expect(
+      studentPasswordErrors({ current: '', next: 'haslo12345', repeat: 'haslo12345' }, true),
+    ).toEqual({ current: { key: 'required' } });
   });
 });

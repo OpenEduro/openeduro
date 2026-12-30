@@ -1,3 +1,4 @@
+import type { Auth } from '@openeduro/auth';
 import { followPurchase } from '@openeduro/enrolments';
 import {
   PaymentError,
@@ -37,12 +38,15 @@ export async function coursePaidAt(
  * Courses follow their orders (ADR 0030): a paid order opens its courses to the buyer, and a refunded one or an
  * installment plan given up or unpaid for too long closes them, unless another of the buyer's orders still pays. Composed here, so neither
  * enrolments nor payments depends on the other. The jobs read the order again each time, so a repeated or late job
- * leaves the access as the orders are.
+ * leaves the access as the orders are. A buyer who deleted their account keeps the order but gets nothing back
+ * (ADR 0041), whatever happens to the order later.
  */
 export function purchaseAccessModule({
   events,
+  auth,
 }: {
   events: () => Promise<EventBus>;
+  auth: () => Pick<Auth, 'memberRole'>;
 }): ModuleDefinition {
   const follow = async ({ orderId }: { orderId: string }, context: TenantContext) => {
     const items = await purchasedItems(context, orderId).catch((error: unknown) => {
@@ -50,7 +54,9 @@ export function purchaseAccessModule({
       if (error instanceof PaymentError && error.code === 'not-found') return [];
       throw error;
     });
-    if (items.length === 0) return;
+    const [first] = items;
+    // One order, one buyer.
+    if (!first || !(await auth().memberRole(context.tenantId, first.userId))) return;
     const bus = await events();
     for (const { kind, refId, userId, paidAt } of items) {
       if (kind === 'course') {

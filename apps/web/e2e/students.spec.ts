@@ -219,7 +219,7 @@ test('a student signs in with a link from the login page, a used link is refused
   await expect(learner).toHaveTitle('Zaloguj się · Akademia Anny');
   await expect(heading(learner)).toHaveText('Zaloguj się');
   await expect(learner.getByText('Do swoich kursów w Akademia Anny')).toBeVisible();
-  await expect(learner.getByRole('link', { name: 'Zobacz kursy' })).toHaveCount(0);
+  await expect(learner.getByRole('link', { name: 'Zobacz kursy' })).toBeVisible();
   const send = learner.getByRole('button', { name: 'Wyślij link do logowania' });
   await hydrated(send);
   await expect(learner.getByRole('radio', { name: /^Link na e-mail/ })).toBeChecked();

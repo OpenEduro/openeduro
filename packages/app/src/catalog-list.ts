@@ -339,3 +339,9 @@ export async function catalogRows(
   const { matching } = await filteredRows(context, filter);
   return sorted(await withSales(context, matching), filter.sort, filter.dir);
 }
+
+/** What the cart sells now, the newest first, without sales: the public catalogue (ADR 0041). */
+export async function sellingRows(context: TenantContext): Promise<CatalogListRow[]> {
+  const filter = { type: 'all', onSale: true, sort: 'created', dir: 'desc' } as const;
+  return sorted((await filteredRows(context, filter)).matching, filter.sort, filter.dir);
+}

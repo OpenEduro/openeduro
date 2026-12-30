@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, cn } from '@openeduro/ui';
+import { Alert, Button, cn, Link } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { postAuth } from '../../../lib/auth-client';
@@ -46,7 +46,7 @@ export function SignOutButton({ className }: { className?: string }) {
 
 /**
  * The student's account (mockups StudentHome and their mobile versions): their initials in the header, or "Konto" in
- * the bottom menu of narrow screens, open a small panel with who is signed in and "Wyloguj". A disclosure: Escape
+ * the bottom menu of narrow screens, open a small panel with who is signed in, the settings and "Wyloguj". A disclosure: Escape
  * closes it and returns the focus to the button; a click or the focus elsewhere closes it too.
  */
 export function AccountMenu({
@@ -135,6 +135,11 @@ export function AccountMenu({
             <p className="truncate font-medium">{name}</p>
             <p className="truncate text-sm text-text-secondary">{email}</p>
           </div>
+          <Button asChild variant="outline">
+            <Link href="/learn/account" onClick={() => setOpen(false)}>
+              {t('settings')}
+            </Link>
+          </Button>
           <SignOutButton />
         </div>
       ) : null}
