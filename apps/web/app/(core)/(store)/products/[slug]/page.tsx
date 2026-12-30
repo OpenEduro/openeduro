@@ -9,8 +9,10 @@ import { currentSite } from '../../../../../lib/site';
 import { itemMetadata } from '../../../../../lib/store-seo';
 import { studentPlatform } from '../../../../../lib/student-platform';
 import { ItemPage } from '../../item-page';
+import { toSalesPage } from '../../sales-page';
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** The product the platform sells at this address, read once per request. */
 const load = cache(async (slug: string) => {
@@ -27,10 +29,18 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return found ? itemMetadata(found.site, found.item) : notFoundMetadata();
 }
 
-export default async function ProductPage({ params }: { params: Params }) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const area = await studentPlatform();
   if (area.closed) return null;
-  const found = await load((await params).slug);
+  const { slug } = await params;
+  await toSalesPage('product', slug, await searchParams);
+  const found = await load(slug);
   if (!found) notFound();
   return <ItemPage item={found.item} site={found.site} timeZone={area.timeZone} />;
 }

@@ -1513,7 +1513,8 @@
       "altHint": "Describe what the image shows.",
       "ogImage": "Sharing image",
       "ogImageHint": "Shown when someone shares the page, e.g. on Facebook. Ideally 1200 × 630 px.",
-      "noindex": "Hide from search engines"
+      "noindex": "Hide from search engines",
+      "offerLabel": "Button text (“Buy” by default)"
     },
     "levels": {
       "h1": "Heading 1 (H1)",
@@ -1534,7 +1535,9 @@
       "Details": "Expandable section",
       "Icon": "Icon",
       "Button": "Button",
-      "Image": "Image"
+      "Image": "Image",
+      "Offer": "Price and purchase",
+      "Program": "Program"
     },
     "puck": {
       "header-publish": "Publish",
@@ -1714,7 +1717,8 @@
       "structure": "Structure",
       "text": "Text",
       "actions": "Actions",
-      "media": "Media"
+      "media": "Media",
+      "sales": "Sales"
     },
     "tags": {
       "section": "Section (section)",
@@ -2253,6 +2257,12 @@
           "selector": "Line {line}: the selector \"{subject}\" reaches outside the {scope, select, page {lesson} other {element}}."
         }
       }
+    },
+    "offer": {
+      "item": "Course or product",
+      "own": "This page’s course or product",
+      "gone": "Unavailable course or product",
+      "missing": "The course or product appears here. Choose it in the page’s settings, in the list of pages."
     }
   },
   "media": {
@@ -2561,7 +2571,11 @@
       "name": "Page name",
       "path": "Address",
       "pathHint": "E.g. /about or /courses-offer/confidence. A slash / is the home page.",
-      "template": "Template"
+      "template": "Template",
+      "item": "Course or product",
+      "itemHint": "The page shows its current price and program. Its address leads to this page once you publish it.",
+      "itemNone": "None",
+      "itemGone": "Unavailable course or product"
     },
     "templates": {
       "blank": {
@@ -2570,7 +2584,7 @@
       },
       "sales": {
         "title": "Sales page",
-        "description": "A header with a button, benefits and frequently asked questions."
+        "description": "A header, the program, the price with a buy button and frequently asked questions."
       },
       "about": {
         "title": "About me",
@@ -2616,7 +2630,9 @@
       "pathFormat": "Up to 3 parts separated by slashes, each only lowercase letters, digits and single hyphens.",
       "pathReserved": "The platform itself uses this address. Choose another.",
       "pathTaken": "Another page already has this address.",
-      "invalid": "Invalid value."
+      "invalid": "Invalid value.",
+      "itemTaken": "This course or product already has its sales page.",
+      "itemGone": "This course or product no longer exists. Choose another."
     },
     "list": {
       "search": "Search pages…",
@@ -3978,7 +3994,8 @@
       "store": "See courses",
       "signIn": "Sign in"
     },
-    "back": "Back to the catalogue"
+    "back": "Back to the catalogue",
+    "closed": "Sale closed"
   },
   "legal": {
     "nav": "Documents",

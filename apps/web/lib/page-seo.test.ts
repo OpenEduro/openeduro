@@ -1,3 +1,4 @@
+import type { PageOffer } from '@openeduro/app';
 import type { PageDocument } from '@openeduro/page-document/document';
 import { describe, expect, it } from 'vitest';
 import {
@@ -151,5 +152,75 @@ describe('page SEO (PLAN 4, search engines)', () => {
     expect(robotsTxt('https://anna.example.com')).toBe(
       'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: https://anna.example.com/sitemap.xml\n',
     );
+  });
+});
+
+describe('a sales page in search engines (ADR 0043)', () => {
+  const offer: PageOffer = {
+    kind: 'course',
+    id: 'c1',
+    title: 'Nawyki',
+    slug: 'nawyki',
+    path: '/courses/nawyki',
+    coverFileId: FILE,
+    price: { amount: 49_700, currency: 'PLN', compareAt: null, installments: null, until: null },
+    open: true,
+    description: null,
+    longDescription: '<p>Praktyczny kurs.</p>',
+    language: 'pl',
+    hidden: false,
+    accessDays: null,
+    modules: [],
+    contents: [],
+  };
+  const sales = (over: Partial<PageOffer> = {}, root: Record<string, unknown> = {}) => ({
+    ...page(document(root)),
+    offer: { ...offer, ...over },
+  });
+  const graph = (of: PublicPage) => pageStructuredData(of)['@graph'] as Record<string, unknown>[];
+
+  it('describes the course at the page’s own address with the price now', () => {
+    const course = graph(sales()).find((node) => node['@type'] === 'Course');
+    expect(course).toMatchObject({
+      '@id': 'https://anna.example.com/kursy/pewnosc-siebie#item',
+      url: 'https://anna.example.com/kursy/pewnosc-siebie',
+      name: 'Nawyki',
+      offers: { price: '497.00', url: 'https://anna.example.com/kursy/pewnosc-siebie' },
+    });
+    expect(course).not.toHaveProperty('@context');
+    expect(graph(sales({ kind: 'bundle' })).map((node) => node['@type'])).toContain('Product');
+  });
+
+  it('offers nothing while the sale is closed', () => {
+    expect(JSON.stringify(graph(sales({ price: null })))).not.toContain('Offer');
+  });
+
+  it('shares the cover and the description of the course unless the page has its own', () => {
+    const cover = `https://anna.example.com/media/${TENANT}/${FILE}`;
+    expect(publicPageMetadata(sales())).toMatchObject({
+      description: 'Praktyczny kurs.',
+      openGraph: { images: [{ url: cover }] },
+      twitter: { card: 'summary_large_image' },
+    });
+    const own = { fileId: TENANT, width: 1200, height: 630 };
+    expect(publicPageMetadata(sales({}, { ogImage: own, description: 'Moja' }))).toMatchObject({
+      description: 'Moja',
+      openGraph: { images: [{ url: `https://anna.example.com/media/${TENANT}/${TENANT}` }] },
+    });
+  });
+
+  it('never shows the description or cover of a draft or private course', () => {
+    const draft = sales({ price: null, open: false, hidden: true });
+    const shown = JSON.stringify([publicPageMetadata(draft), pageStructuredData(draft)]);
+    expect(shown).not.toContain('Praktyczny');
+    expect(shown).not.toContain(FILE);
+  });
+
+  it('keeps the page of a hidden course out of search results', () => {
+    expect(publicPageMetadata(sales({ hidden: true })).robots).toEqual({
+      index: false,
+      follow: true,
+    });
+    expect(publicPageMetadata(sales()).robots).toBeUndefined();
   });
 });

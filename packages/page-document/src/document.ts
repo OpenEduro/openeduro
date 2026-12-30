@@ -9,7 +9,7 @@ import {
 import { CLASS_ID, CLASS_LIMITS } from './styles/classes';
 import { CUSTOM_CSS_LIMITS } from './styles/custom-css';
 import { DEVICES, STATES } from './styles/devices';
-import { BLOCK_ID } from './walk';
+import { BLOCK_ID, walkBlocks } from './walk';
 
 /**
  * A page's document checked when it is saved (PLAN 4, ADR 0019 and 0027): known block types only (own properties of
@@ -27,6 +27,8 @@ export const DOCUMENT_LIMITS = {
   blocks: 2000,
   /** Blocks nested in blocks: a top-level block is at depth 1. */
   depth: 12,
+  /** Other courses and products its offers show: every visit reads each of them (ADR 0043). */
+  offers: 12,
   problems: 20,
 } as const;
 
@@ -83,6 +85,10 @@ const block = (props: z.ZodRawShape, slots: readonly string[] = []) => ({
   slots,
 });
 
+/** Another course or product an offer shows, as `course:<id>` or `product:<id>`; empty for the page's own (ADR 0043). */
+const OFFERED_ITEM =
+  /^(?:course|product):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 const BLOCKS = {
   Container: block({ tag: z.enum(CONTAINER_TAGS).optional(), label: text(SHORT_TEXT).optional() }, [
     'items',
@@ -123,6 +129,12 @@ const BLOCKS = {
     alt: text(SHORT_TEXT).optional(),
     decorative: z.boolean().optional(),
   }),
+  // The price and purchase, and the program, of what the page sells: read when the page is shown (ADR 0043).
+  Offer: block({
+    item: z.union([z.literal(''), z.string().regex(OFFERED_ITEM)]).optional(),
+    label: text(SHORT_TEXT).optional(),
+  }),
+  Program: block({}),
 } as const;
 
 export type BlockType = keyof typeof BLOCKS;
@@ -300,7 +312,11 @@ export function validateDocument(raw: unknown, extra: ExtraBlocks = {}): Documen
   }
   const content = checkList(raw.content, 'content');
   if (problems.length > 0 || !root.success) return { ok: false, problems };
-  return { ok: true, document: { root: { props: root.data }, content } };
+  const document = { root: { props: root.data }, content };
+  if (offeredItems(document).length > DOCUMENT_LIMITS.offers) {
+    return refuse('invalid-props', 'content');
+  }
+  return { ok: true, document };
 }
 
 /** The files a page shows: its images and its sharing image, each once, in page order. */
@@ -318,6 +334,17 @@ export function documentImages(document: PageDocument): string[] {
   };
   visit(document.content);
   if (document.root.props.ogImage) found.add(document.root.props.ogImage.fileId);
+  return [...found];
+}
+
+/** The other courses and products the page's offers show (`course:<id>`), each once, in page order (ADR 0043). */
+export function offeredItems(document: PageDocument): string[] {
+  const found = new Set<string>();
+  walkBlocks(document, ({ type, props }) => {
+    if (type === 'Offer' && typeof props.item === 'string' && OFFERED_ITEM.test(props.item)) {
+      found.add(props.item);
+    }
+  });
   return [...found];
 }
 

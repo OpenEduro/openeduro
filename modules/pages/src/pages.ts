@@ -23,6 +23,7 @@ import {
   normalizePagePath,
   pagePathProblem,
   searchKey,
+  type PageItem,
   type PageStatus,
 } from './rules';
 import {
@@ -44,6 +45,8 @@ export interface PageSummary {
   status: PageStatus;
   publishedAt: Date | null;
   draftSavedAt: Date;
+  /** The course or product the page sells (ADR 0043). */
+  item: PageItem | null;
 }
 
 export interface PageDetail extends PageSummary {
@@ -67,6 +70,8 @@ export interface PublishedPage {
   versionId: string;
   name: string;
   path: string;
+  /** The course or product the page sells (ADR 0043). */
+  item: PageItem | null;
   document: PageDocument;
   css: string;
   publishedAt: Date;
@@ -86,6 +91,9 @@ function statusOf(page: PageRow): PageStatus {
   return page.revision > (page.publishedRevision ?? 0) ? 'changed' : 'published';
 }
 
+const itemOf = (page: PageRow): PageItem | null =>
+  page.itemKind && page.itemId ? { kind: page.itemKind, id: page.itemId } : null;
+
 function summaryOf(page: PageRow): PageSummary {
   return {
     id: page.id,
@@ -94,6 +102,7 @@ function summaryOf(page: PageRow): PageSummary {
     status: statusOf(page),
     publishedAt: page.publishedAt ?? null,
     draftSavedAt: page.draftSavedAt,
+    item: itemOf(page),
   };
 }
 
@@ -120,12 +129,23 @@ async function assertPathFree({ em }: TenantContext, path: string, exceptId?: st
   if (taken > 0) throw new PageError('path-taken');
 }
 
-/** Flushes, turning a lost race for the same address into `path-taken`. */
+async function assertItemFree({ em }: TenantContext, item: PageItem | null, exceptId?: string) {
+  if (!item) return;
+  const taken = await em.count(Page, {
+    itemId: item.id,
+    ...(exceptId ? { id: { $ne: exceptId } } : {}),
+  });
+  if (taken > 0) throw new PageError('item-taken');
+}
+
+/** Flushes, turning a lost race for the same address or item into its refusal. */
 async function flushPage({ em }: TenantContext): Promise<void> {
   try {
     await em.flush();
   } catch (error) {
-    if (error instanceof UniqueConstraintViolationException) throw new PageError('path-taken');
+    if (error instanceof UniqueConstraintViolationException) {
+      throw new PageError(error.message.includes('item_id') ? 'item-taken' : 'path-taken');
+    }
     throw error;
   }
 }
@@ -149,12 +169,20 @@ export async function createPage(
   const data = NEW_PAGE_SCHEMA.parse(input);
   await usage.assertCanCreate(context, 'page');
   await assertPathFree(context, data.path);
+  await assertItemFree(context, data.item);
   const page = context.em.create(Page, {
     tenantId: context.tenantId,
     name: data.name,
     searchKey: searchKey(data.name),
     path: data.path,
-    draft: templateDocument(data.template, data.language, data.name),
+    itemKind: data.item?.kind ?? null,
+    itemId: data.item?.id ?? null,
+    draft: templateDocument(
+      data.template,
+      data.language,
+      data.name,
+      data.item ? data.itemTitle : undefined,
+    ),
     revision: 0,
     draftSavedAt: new Date(),
     publishedVersionId: null,
@@ -217,7 +245,9 @@ export async function searchPages(
   return pages.map((page) => ({ kind: 'page', id: page.id, title: page.name }));
 }
 
-/** Renames the page or moves it to another free address; a published page moves with it. */
+/**
+ * Renames the page, moves it to another free address or changes what it sells; a published page changes with it.
+ */
 export async function updatePageSettings(
   context: TenantContext,
   id: string,
@@ -229,6 +259,11 @@ export async function updatePageSettings(
   page.name = data.name;
   page.searchKey = searchKey(data.name);
   page.path = data.path;
+  if (data.item !== undefined) {
+    await assertItemFree(context, data.item, page.id);
+    page.itemKind = data.item?.kind ?? null;
+    page.itemId = data.item?.id ?? null;
+  }
   await flushPage(context);
 }
 
@@ -433,6 +468,7 @@ export async function getPublishedPage(
     versionId: version.id,
     name: page.name,
     path: page.path,
+    item: itemOf(page),
     document: version.document,
     css: version.css,
     publishedAt: page.publishedAt,
@@ -467,6 +503,20 @@ export async function listPublishedPages(
           },
         ]
       : [],
+  );
+}
+
+/** The published page of each course and product that has one (ADR 0043). */
+export async function listItemPages({
+  em,
+}: TenantContext): Promise<(PageItem & { path: string })[]> {
+  const pages = await em.find(
+    Page,
+    { publishedVersionId: { $ne: null }, itemId: { $ne: null } },
+    { orderBy: { path: 'asc' }, fields: ['itemKind', 'itemId', 'path'] },
+  );
+  return pages.flatMap(({ itemKind, itemId, path }) =>
+    itemKind && itemId ? [{ kind: itemKind, id: itemId, path }] : [],
   );
 }
 

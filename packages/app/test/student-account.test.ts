@@ -17,6 +17,7 @@ import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
 import { invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
 import { organizationModule } from '@openeduro/organization';
+import { pagesModule } from '@openeduro/pages';
 import {
   PaymentOrder,
   PaymentOrderItem,
@@ -78,6 +79,7 @@ beforeAll(async () => {
     studentsModule,
     commentsModule,
     consentsModule,
+    pagesModule,
   ]);
   auth = createAuth({
     databaseUrl: withDatabase(testAppUrl(), db.dbName),

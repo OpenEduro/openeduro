@@ -1513,7 +1513,8 @@
       "altHint": "Opisz, co widać na obrazie.",
       "ogImage": "Obraz do udostępniania",
       "ogImageHint": "Widać go, gdy ktoś udostępni stronę, np. na Facebooku. Najlepiej 1200 × 630 px.",
-      "noindex": "Ukryj przed wyszukiwarkami"
+      "noindex": "Ukryj przed wyszukiwarkami",
+      "offerLabel": "Tekst przycisku (domyślnie „Kup”)"
     },
     "levels": {
       "h1": "Nagłówek 1 (H1)",
@@ -1534,7 +1535,9 @@
       "Details": "Rozwijana sekcja",
       "Icon": "Ikona",
       "Button": "Przycisk",
-      "Image": "Obraz"
+      "Image": "Obraz",
+      "Offer": "Cena i zakup",
+      "Program": "Program"
     },
     "puck": {
       "header-publish": "Opublikuj",
@@ -1714,7 +1717,8 @@
       "structure": "Struktura",
       "text": "Tekst",
       "actions": "Akcje",
-      "media": "Media"
+      "media": "Media",
+      "sales": "Sprzedaż"
     },
     "tags": {
       "section": "Sekcja (section)",
@@ -2253,6 +2257,12 @@
           "selector": "Linia {line}: selektor „{subject}” wychodzi poza {scope, select, page {lekcję} other {element}}."
         }
       }
+    },
+    "offer": {
+      "item": "Kurs lub produkt",
+      "own": "Kurs lub produkt tej strony",
+      "gone": "Niedostępny kurs lub produkt",
+      "missing": "Tu pojawią się dane kursu lub produktu. Wybierz go w ustawieniach strony, na liście stron."
     }
   },
   "media": {
@@ -2561,7 +2571,11 @@
       "name": "Nazwa strony",
       "path": "Adres",
       "pathHint": "Np. /o-mnie albo /kursy/pewnosc-siebie. Ukośnik / to strona główna.",
-      "template": "Szablon"
+      "template": "Szablon",
+      "item": "Kurs lub produkt",
+      "itemHint": "Strona pokaże jego aktualną cenę i program. Jego adres poprowadzi na tę stronę, gdy ją opublikujesz.",
+      "itemNone": "Żaden",
+      "itemGone": "Niedostępny kurs lub produkt"
     },
     "templates": {
       "blank": {
@@ -2570,7 +2584,7 @@
       },
       "sales": {
         "title": "Strona sprzedażowa",
-        "description": "Nagłówek z przyciskiem, korzyści i najczęstsze pytania."
+        "description": "Nagłówek, program, cena z przyciskiem zakupu i najczęstsze pytania."
       },
       "about": {
         "title": "O mnie",
@@ -2616,7 +2630,9 @@
       "pathFormat": "Do 3 części oddzielonych ukośnikiem; w każdej tylko małe litery, cyfry i pojedyncze myślniki.",
       "pathReserved": "Tego adresu używa sama platforma. Wybierz inny.",
       "pathTaken": "Ten adres ma już inna strona.",
-      "invalid": "Nieprawidłowa wartość."
+      "invalid": "Nieprawidłowa wartość.",
+      "itemTaken": "Ten kurs lub produkt ma już swoją stronę sprzedażową.",
+      "itemGone": "Nie ma już tego kursu lub produktu. Wybierz inny."
     },
     "list": {
       "search": "Szukaj strony…",
@@ -3978,7 +3994,8 @@
       "store": "Zobacz kursy",
       "signIn": "Zaloguj się"
     },
-    "back": "Wróć do katalogu"
+    "back": "Wróć do katalogu",
+    "closed": "Sprzedaż zamknięta"
   },
   "legal": {
     "nav": "Dokumenty",

@@ -3,6 +3,7 @@ import { Page, PageImage, PageTheme, PageVersion } from './entity';
 import { Migration20261204110514PageInit } from './migrations/Migration20261204110514PageInit';
 import { Migration20261230131631PageTheme } from './migrations/Migration20261230131631PageTheme';
 import { Migration20261230170000ProductsAddress } from './migrations/Migration20261230170000ProductsAddress';
+import { Migration20261230190000PageItem } from './migrations/Migration20261230190000PageItem';
 import { searchPages } from './pages';
 
 /**
@@ -21,6 +22,7 @@ export const pagesModule = defineModule({
       name: 'Migration20261230170000ProductsAddress',
       class: Migration20261230170000ProductsAddress,
     },
+    { name: 'Migration20261230190000PageItem', class: Migration20261230190000PageItem },
   ],
   search: searchPages,
 });

@@ -1,12 +1,14 @@
 // Browser-safe: client forms import this file, so it takes only types from the pages module and its rules.
-import type { NewPageInput } from '@openeduro/pages';
+import type { NewPageInput, PageSettingsInput } from '@openeduro/pages';
 import {
+  PAGE_ITEM_KINDS,
   PAGE_NAME_MAX_LENGTH,
   PAGE_NAME_MIN_LENGTH,
   PAGE_TEMPLATES,
   normalizePagePath,
   pagePathFromName,
   pagePathProblem,
+  type PageItem,
   type PageLanguage,
   type PageTemplate,
 } from '@openeduro/pages/rules';
@@ -16,7 +18,15 @@ import {
 // checks everything again.
 
 export type PageErrorKey =
-  'required' | 'minLength' | 'maxLength' | 'pathFormat' | 'pathReserved' | 'pathTaken' | 'invalid';
+  | 'required'
+  | 'minLength'
+  | 'maxLength'
+  | 'pathFormat'
+  | 'pathReserved'
+  | 'pathTaken'
+  | 'itemTaken'
+  | 'itemGone'
+  | 'invalid';
 
 export interface PageFieldError {
   key: PageErrorKey;
@@ -54,13 +64,27 @@ function pathError(value: string): PageFieldError | undefined {
 export interface PageSettingsValues {
   name: string;
   path: string;
+  /** The course or product the page sells, as `itemValue` writes it (ADR 0043); empty for none. */
+  item: string;
+}
+
+/** A course or product as a form and a page's blocks name it: `course:<id>`. */
+export const itemValue = ({ kind, id }: PageItem) => `${kind}:${id}`;
+
+/** The item a form names; null for an empty or an unknown name (the module checks the id). */
+export function pageItemOf(value: string): PageItem | null {
+  const [kind, id] = value.split(':');
+  const known = PAGE_ITEM_KINDS.find((each) => each === kind);
+  return known && id ? { kind: known, id } : null;
 }
 
 export interface NewPageValues extends PageSettingsValues {
   template: string;
 }
 
-export function pageSettingsErrors(values: PageSettingsValues): PageFieldErrors<'name' | 'path'> {
+export function pageSettingsErrors(
+  values: Pick<PageSettingsValues, 'name' | 'path'>,
+): PageFieldErrors<'name' | 'path'> {
   return only({ name: nameError(values.name), path: pathError(values.path) });
 }
 
@@ -86,11 +110,17 @@ export function newPagePayload(values: NewPageValues, language: PageLanguage): N
     path: normalizePagePath(values.path),
     template: templateOf(values.template),
     language,
+    // Only the sales template shows a price and a program.
+    item: templateOf(values.template) === 'sales' ? pageItemOf(values.item) : null,
   };
 }
 
-export function pageSettingsPayload(values: PageSettingsValues): PageSettingsValues {
-  return { name: values.name.trim(), path: normalizePagePath(values.path) };
+export function pageSettingsPayload(values: PageSettingsValues): PageSettingsInput {
+  return {
+    name: values.name.trim(),
+    path: normalizePagePath(values.path),
+    item: pageItemOf(values.item),
+  };
 }
 
 // ---- Refusals --------------------------------------------------------------------------------------------------
@@ -126,6 +156,12 @@ export function pageFailure(error: unknown): PageFailure {
   if (refusal) {
     if (refusal.code === 'path-taken') {
       return { kind: 'fields', fields: { path: { key: 'pathTaken' } } };
+    }
+    if (refusal.code === 'item-taken') {
+      return { kind: 'fields', fields: { item: { key: 'itemTaken' } } };
+    }
+    if (refusal.code === 'invalid-item') {
+      return { kind: 'fields', fields: { item: { key: 'itemGone' } } };
     }
     const notice =
       typeof refusal.code === 'string' && Object.hasOwn(NOTICES, refusal.code)

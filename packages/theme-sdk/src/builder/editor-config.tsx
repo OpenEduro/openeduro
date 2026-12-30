@@ -41,6 +41,7 @@ import { ClassPicker, ClassesManager } from './classes-fields';
 import { BlockCssField, PageCssField } from './custom-css-field';
 import { StylesField } from './styles/style-panel';
 import { DecorativeField, ImageField } from './image-field';
+import { OfferItemField } from './offer-field';
 import { EditableTable } from './table-editor';
 
 type FieldLabel =
@@ -73,12 +74,13 @@ type FieldLabel =
   | 'altHint'
   | 'ogImage'
   | 'ogImageHint'
-  | 'noindex';
+  | 'noindex'
+  | 'offerLabel';
 
 /** Labels of the editor, from `web.builder`. */
 export type BuilderLabel =
   | `blocks.${BlockType}`
-  | `categories.${'structure' | 'text' | 'media' | 'actions'}`
+  | `categories.${'structure' | 'text' | 'media' | 'actions' | 'sales'}`
   | `fields.${FieldLabel}`
   | `levels.${HeadingLevel}`
   | `tags.${ContainerTag}`
@@ -125,6 +127,8 @@ export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
   Icon: [...COMMON_STYLES, 'fontSize', 'color'],
   Button: TEXT_STYLES,
   Image: COMMON_STYLES,
+  Offer: TEXT_STYLES,
+  Program: TEXT_STYLES,
 };
 
 /** The slot a container keeps its children in (`block-moves.ts`). */
@@ -264,6 +268,7 @@ export function editorConfig(
       },
       media: { title: t('categories.media'), components: ['Image'] },
       actions: { title: t('categories.actions'), components: ['Button', 'Icon'] },
+      sales: { title: t('categories.sales'), components: ['Offer', 'Program'] },
     },
     components: {
       Container: {
@@ -488,6 +493,27 @@ export function editorConfig(
         },
         defaultProps: { image: null, alt: '', decorative: false, styles: {} },
       },
+      Offer: {
+        ...components.Offer,
+        label: t('blocks.Offer'),
+        fields: {
+          item: {
+            type: 'custom',
+            render: ({ value, onChange }) => <OfferItemField value={value} onChange={onChange} />,
+          },
+          label: { type: 'text', label: t('fields.offerLabel') },
+          styles: stylesField('Offer'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { item: '', label: '', styles: {} },
+      },
+      Program: {
+        ...components.Program,
+        label: t('blocks.Program'),
+        fields: { styles: stylesField('Program'), classes: classesField, css: cssField },
+        defaultProps: { styles: {} },
+      },
     },
   };
   return variant === 'lesson' ? lessonConfig(config) : withThemeBlocks(config, themeId, language);
@@ -569,13 +595,10 @@ function lessonConfig(config: BuilderConfig): BuilderConfig {
     Object.entries(config.root?.fields ?? {}).filter(([name]) => kept.includes(name)),
   ) as Fields<RootProps>;
   const categories = Object.fromEntries(
-    Object.entries(config.categories ?? {}).map(([id, category]) => [
-      id,
-      {
-        ...category,
-        components: (category.components ?? []).filter((type) => allowed.includes(type)),
-      },
-    ]),
+    Object.entries(config.categories ?? {}).flatMap(([id, category]) => {
+      const components = (category.components ?? []).filter((type) => allowed.includes(type));
+      return components.length > 0 ? [[id, { ...category, components }]] : [];
+    }),
   );
   return {
     ...config,

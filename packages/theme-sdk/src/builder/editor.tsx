@@ -18,6 +18,7 @@ import { compilePageCss } from '@openeduro/page-document/styles/compile';
 import { DEVICES, EDITOR_WIDTHS, type Device } from '@openeduro/page-document/styles/devices';
 import type { BuilderData, BuilderVariant, PageMetadata } from './blocks';
 import { editorConfig } from './editor-config';
+import { PageOffersContext, type PageOffers } from './offer-field';
 import { BlockActionBar, InsertableDrawerItem } from './block-actions';
 import { EditorAccessibility } from './editor-a11y';
 import { BuilderVariantContext } from './editor-fields';
@@ -161,6 +162,7 @@ export function BuilderEditor({
   onChange,
   metadata,
   images = null,
+  offers = null,
   variant = 'page',
   theme = null,
 }: {
@@ -177,6 +179,8 @@ export function BuilderEditor({
   metadata?: PageMetadata;
   /** How images are uploaded; without it image fields say they are not available. */
   images?: PageImages | null;
+  /** What a page's offers may show (ADR 0043). */
+  offers?: PageOffers | null;
   /** A page (the default) or a lesson's content (ADR 0031): its settings, heading levels and blocks. */
   variant?: BuilderVariant;
   /** The platform's theme, for a page (ADR 0040). */
@@ -240,7 +244,9 @@ export function BuilderEditor({
   );
   return (
     <EditorThemeContext.Provider value={theme}>
-      <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>
+      <PageOffersContext.Provider value={offers}>
+        <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>
+      </PageOffersContext.Provider>
     </EditorThemeContext.Provider>
   );
 }

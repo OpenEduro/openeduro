@@ -1,8 +1,10 @@
+import type { PageOffer } from '@openeduro/app';
 import { pageMetadata, plainText } from '@openeduro/page-document/content';
 import { themeBlockOf } from '@openeduro/theme-sdk/installed';
 import type { DocumentBlock, PageDocument } from '@openeduro/page-document/document';
 import { richTextPlain } from '@openeduro/page-document/rich-text';
 import type { Metadata } from 'next';
+import { itemDescription, itemStructuredData } from './store-seo';
 
 // What search engines and sharing get from a published page (PLAN 4, the developer's search engine requirements in
 // 1.9): its title and description, the canonical address, the sharing card, structured data and the platform's
@@ -20,6 +22,8 @@ export interface PublicPage {
   language: 'pl' | 'en';
   /** Where the platform's page images are served (`/media/<tenant>`). */
   mediaBase: string;
+  /** The course or product the page sells, as it is now (ADR 0043). */
+  offer?: PageOffer | null;
 }
 
 const LOCALES = { pl: 'pl_PL', en: 'en_US' } as const;
@@ -28,7 +32,9 @@ const urlOf = (page: PublicPage) => `${page.origin}${page.path}`;
 
 function titleOf(page: PublicPage) {
   const { title, description } = pageMetadata(page.document.root.props);
-  return { title: title ?? page.name, description };
+  // A sales page without a description of its own takes its item's.
+  const own = description ?? (page.offer?.open ? itemDescription(page.offer) : null);
+  return { title: title ?? page.name, description: own ?? undefined };
 }
 
 /** The page's `<head>`: title, description, canonical address, robots and the sharing card (Open Graph). */
@@ -36,12 +42,23 @@ export function publicPageMetadata(page: PublicPage): Metadata {
   const { title, description } = titleOf(page);
   const url = urlOf(page);
   const { ogImage, noindex } = page.document.root.props;
+  // What a draft or a private course says about itself stays with the creator.
+  const cover = page.offer?.open ? page.offer.coverFileId : null;
+  const image = ogImage
+    ? {
+        url: `${page.origin}${page.mediaBase}/${ogImage.fileId}`,
+        width: ogImage.width,
+        height: ogImage.height,
+      }
+    : cover
+      ? { url: `${page.origin}${page.mediaBase}/${cover}` }
+      : null;
   return {
     title: { absolute: title },
     ...(description ? { description } : {}),
     alternates: { canonical: url },
-    // Kept out of search results; its links are still followed.
-    ...(noindex === true ? { robots: { index: false, follow: true } } : {}),
+    // Kept out of search results, like a course that is not public; its links are still followed.
+    ...(noindex === true || page.offer?.hidden ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: 'website',
       url,
@@ -49,19 +66,9 @@ export function publicPageMetadata(page: PublicPage): Metadata {
       ...(description ? { description } : {}),
       siteName: page.siteName,
       locale: LOCALES[page.language],
-      ...(ogImage
-        ? {
-            images: [
-              {
-                url: `${page.origin}${page.mediaBase}/${ogImage.fileId}`,
-                width: ogImage.width,
-                height: ogImage.height,
-              },
-            ],
-          }
-        : {}),
+      ...(image ? { images: [image] } : {}),
     },
-    twitter: { card: ogImage ? 'summary_large_image' : 'summary' },
+    twitter: { card: image ? 'summary_large_image' : 'summary' },
   };
 }
 
@@ -96,7 +103,20 @@ function questionsOf(blocks: readonly DocumentBlock[]): { name: string; text: st
   });
 }
 
-/** Structured data (JSON-LD): the page, the site, the creator and the page's questions. */
+/** The course or product the page sells, at today's price and the page's address; nothing while it is not sold. */
+function itemData(page: PublicPage): Record<string, unknown>[] {
+  const { offer } = page;
+  if (!offer?.price) return [];
+  const data = itemStructuredData(
+    { origin: page.origin, name: page.siteName, mediaBase: page.mediaBase },
+    { ...offer, price: offer.price, path: page.path },
+  );
+  // One node of the page's graph, which has the context already.
+  delete data['@context'];
+  return [{ ...data, '@id': `${urlOf(page)}#item` }];
+}
+
+/** Structured data (JSON-LD): the page, the site, the creator, what the page sells and the page's questions. */
 export function pageStructuredData(page: PublicPage): Record<string, unknown> {
   const { title, description } = titleOf(page);
   const url = urlOf(page);
@@ -129,6 +149,7 @@ export function pageStructuredData(page: PublicPage): Record<string, unknown> {
         name: page.siteName,
         url: `${page.origin}/`,
       },
+      ...itemData(page),
       ...(questions.length > 0
         ? [
             {

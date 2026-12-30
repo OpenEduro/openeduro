@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   newPageErrors,
   newPageName,
+  itemValue,
   newPagePayload,
   pageFailure,
+  pageItemOf,
   pageSettingsErrors,
+  pageSettingsPayload,
   pageUrl,
   sameJson,
   savedAgo,
@@ -15,27 +18,32 @@ const named = (name: string, fields: Record<string, unknown>) =>
 
 describe('page forms (mockups PagesList, Builder; PLAN 4)', () => {
   it('checks a new page’s name and address as the module will', () => {
-    expect(newPageErrors({ name: '', path: '', template: 'blank' })).toEqual({
+    expect(newPageErrors({ name: '', path: '', template: 'blank', item: '' })).toEqual({
       name: { key: 'required' },
       path: { key: 'required' },
     });
-    expect(newPageErrors({ name: 'x', path: '/O mnie', template: 'blank' })).toEqual({
+    expect(newPageErrors({ name: 'x', path: '/O mnie', template: 'blank', item: '' })).toEqual({
       name: { key: 'minLength', values: { min: 2 } },
       path: { key: 'pathFormat' },
     });
-    expect(newPageErrors({ name: 'O mnie', path: 'admin/x', template: 'blank' })).toEqual({
-      path: { key: 'pathReserved', values: {} },
-    });
-    expect(newPageErrors({ name: 'O mnie', path: '/', template: 'about' })).toEqual({});
+    expect(newPageErrors({ name: 'O mnie', path: 'admin/x', template: 'blank', item: '' })).toEqual(
+      {
+        path: { key: 'pathReserved', values: {} },
+      },
+    );
+    expect(newPageErrors({ name: 'O mnie', path: '/', template: 'about', item: '' })).toEqual({});
     expect(pageSettingsErrors({ name: 'a'.repeat(121), path: 'o-mnie' })).toEqual({
       name: { key: 'maxLength', values: { max: 120, count: 121 } },
     });
   });
 
   it('sends the trimmed name, the address with its slash and the platform’s language', () => {
-    expect(newPagePayload({ name: ' Ebook ', path: 'ebook/', template: 'sales' }, 'en')).toEqual({
+    expect(
+      newPagePayload({ name: ' Ebook ', path: 'ebook/', template: 'sales', item: '' }, 'en'),
+    ).toEqual({
       name: 'Ebook',
       path: '/ebook',
+      item: null,
       template: 'sales',
       language: 'en',
     });
@@ -79,7 +87,7 @@ describe('page forms (mockups PagesList, Builder; PLAN 4)', () => {
 });
 
 describe('newPageName (the address follows the name)', () => {
-  const NEW_PAGE = { name: '', path: '', template: 'sales' };
+  const NEW_PAGE = { name: '', path: '', template: 'sales', item: '' };
 
   it('fills an empty address from the name', () => {
     expect(newPageName(NEW_PAGE, 'Pewność siebie')).toEqual({
@@ -110,5 +118,41 @@ describe('sameJson', () => {
     expect(sameJson({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
     expect(sameJson({ a: 1 }, { a: 1, b: 2 })).toBe(false);
     expect(sameJson({ a: '1' }, { a: 1 })).toBe(false);
+  });
+});
+
+describe('what a page sells (ADR 0043)', () => {
+  const id = '0b8f6f1e-5c1a-4c39-9a52-3f1d2c7a9e10';
+  const values = { name: 'Nawyki', path: '/nawyki', item: `course:${id}` };
+
+  it('reads the chosen course or product, and nothing from any other text', () => {
+    expect(pageItemOf(`product:${id}`)).toEqual({ kind: 'product', id });
+    expect(itemValue({ kind: 'product', id })).toBe(`product:${id}`);
+    for (const text of ['', 'course', 'course:', `file:${id}`, 'constructor:x']) {
+      expect(pageItemOf(text), text).toBeNull();
+    }
+  });
+
+  it('sends it with the settings, and with a new page only for the sales template', () => {
+    expect(pageSettingsPayload(values).item).toEqual({ kind: 'course', id });
+    expect(pageSettingsPayload({ ...values, item: '' }).item).toBeNull();
+    expect(newPagePayload({ ...values, template: 'sales' }, 'pl').item).toEqual({
+      kind: 'course',
+      id,
+    });
+    expect(newPagePayload({ ...values, template: 'about' }, 'pl').item).toBeNull();
+  });
+
+  it('shows a refused item under its field', () => {
+    const refusal = (code: string) =>
+      pageFailure(Object.assign(new Error('x'), { name: 'PageError', code }));
+    expect(refusal('item-taken')).toEqual({
+      kind: 'fields',
+      fields: { item: { key: 'itemTaken' } },
+    });
+    expect(refusal('invalid-item')).toEqual({
+      kind: 'fields',
+      fields: { item: { key: 'itemGone' } },
+    });
   });
 });

@@ -204,6 +204,8 @@
 
 :where(.oe-button) {
   display: inline-block;
+  /* Public pages have no reset: the padding counts in the height, as in the editor. */
+  box-sizing: border-box;
   min-height: 44px;
   padding: 12px 20px;
   font-size: 16px;
@@ -218,6 +220,117 @@
 :where(.oe-button:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* What a sales page sells, and its program (ADR 0043). */
+:where(.oe-offer) {
+  display: block;
+  box-sizing: border-box;
+  margin: 0 0 var(--oe-space, 16px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+:where(.oe-offer) :where(p) {
+  margin: 0 0 8px;
+}
+
+:where(.oe-offer .oe-offer-title) {
+  font-family: var(--oe-heading-font, inherit);
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+:where(.oe-offer-price) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.oe-offer-price strong) {
+  font-size: 1.75em;
+  font-weight: 700;
+}
+
+:where(.oe-offer-before, .oe-offer-note) {
+  color: var(--text-secondary);
+  font-size: 0.875em;
+}
+
+:where(.oe-offer .oe-offer-closed) {
+  font-weight: 600;
+}
+
+:where(.oe-offer .oe-button-row) {
+  margin: 12px 0;
+}
+
+:where(.oe-program) {
+  display: block;
+  margin: 0 0 var(--oe-space, 16px);
+  padding: 0;
+  font-size: 16px;
+  list-style: none;
+}
+
+:where(.oe-program-module) {
+  margin: 0 0 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
+
+:where(.oe-program-module) :where(p) {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+:where(.oe-program-title) {
+  margin: 0 0 4px;
+  font-size: 1.125em;
+  font-weight: 600;
+}
+
+:where(.oe-program-lessons) {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.oe-program-lessons li) {
+  padding: 4px 0;
+}
+
+:where(.oe-program-note) {
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: 0.875em;
+}
+
+:where(.oe-visually-hidden) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A block of an item while the page has none, shown only in the editor. */
+:where(.oe-offer-missing) {
+  margin: 0 0 var(--oe-space, 16px);
+  padding: 20px;
+  outline: 2px dashed var(--border-strong);
+  outline-offset: -2px;
+  color: var(--text-secondary);
 }
 
 /* A button without a valid address, shown only in the editor. */
