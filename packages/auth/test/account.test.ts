@@ -80,6 +80,7 @@ beforeAll(async () => {
     secret: 'test-secret-that-is-at-least-32-characters-long',
     email: { send: async (message) => void outbox.push(message) },
     organizationPolicy: () => true,
+    signUpPolicy: () => true,
   });
 });
 

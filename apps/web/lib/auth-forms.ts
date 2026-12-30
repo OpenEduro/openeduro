@@ -32,7 +32,9 @@ export type NoticeKey =
   | 'googleAccountExists'
   | 'signInFailed'
   | 'linkExpired'
-  | 'useSignInLink';
+  | 'useSignInLink'
+  | 'signUpClosed'
+  | 'googleSignUpClosed';
 
 export interface Notice {
   tone: 'error' | 'success';
@@ -96,6 +98,8 @@ export function failureNotice(failure: AuthFailure): Notice {
   if (failure.code === 'INVALID_EMAIL_OR_PASSWORD')
     return { tone: 'error', key: 'invalidCredentials' };
   if (failure.code === 'EMAIL_NOT_VERIFIED') return { tone: 'error', key: 'emailNotVerified' };
+  // The platform was created after the form opened (ADR 0047).
+  if (failure.code === 'SIGN_UP_CLOSED') return { tone: 'error', key: 'signUpClosed' };
   return { tone: 'error', key: 'unexpected' };
 }
 
@@ -118,8 +122,15 @@ const VERIFICATION_ERRORS = new Set([
 ]);
 
 /** The notice for `/login` after the verification link or Google sends the user back to it. */
-export function loginNotice(query: { verified?: string; error?: string }): Notice | undefined {
+export function loginNotice(query: {
+  verified?: string;
+  error?: string;
+  signUpOpen?: boolean;
+}): Notice | undefined {
   if (query.error === 'account_not_linked') return { tone: 'error', key: 'googleAccountExists' };
+  if (query.error === 'unable_to_create_user' && query.signUpOpen === false) {
+    return { tone: 'error', key: 'googleSignUpClosed' };
+  }
   if (query.error) {
     return VERIFICATION_ERRORS.has(query.error)
       ? { tone: 'error', key: 'verifyLinkInvalid' }

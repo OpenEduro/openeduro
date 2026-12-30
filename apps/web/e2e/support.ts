@@ -460,3 +460,22 @@ export async function fileProduct(page: Page, title: string, price: string): Pro
   await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
   return slug;
 }
+
+/** Submits the login form and waits for the server's answer, so repeated attempts never overlap. */
+export async function submitLogin(page: Page, email: string, password: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await page.getByLabel(/^Hasło/).fill(password);
+  await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith('/api/auth/sign-in/email')),
+    page.getByRole('button', { name: 'Zaloguj się' }).click(),
+  ]);
+}
+
+/** The auth API as a browser on `ip` would call it. */
+export function authClient(request: APIRequestContext, baseURL: string, ip: string) {
+  const headers = { origin: baseURL, 'x-forwarded-for': ip };
+  return {
+    post: (path: string, data: unknown) => request.post(`/api/auth${path}`, { data, headers }),
+    get: (url: string) => request.get(url, { headers, maxRedirects: 0 }),
+  };
+}

@@ -22,6 +22,8 @@ const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 let db: TestDatabase;
 let auth: Auth;
 let ipCounter = 0;
+/** The installation's sign-up rule (ADR 0047), which a test may close. */
+let signUpOpen = true;
 
 function call(path: string, body?: unknown, cookie?: string): Promise<Response> {
   ipCounter += 1;
@@ -173,10 +175,12 @@ beforeAll(async () => {
     email: { send: async () => undefined },
     google: GOOGLE,
     organizationPolicy: () => true,
+    signUpPolicy: () => signUpOpen,
   });
 });
 
 afterEach(() => {
+  signUpOpen = true;
   vi.unstubAllGlobals();
 });
 
@@ -271,5 +275,72 @@ describe('Google sign-in with two-step verification (ADR 0016)', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: 'ID_TOKEN_SIGN_IN_DISABLED' });
+  });
+});
+
+describe('"Continue with Google" while sign-up is closed (ADR 0047)', () => {
+  const start = { path: '/sign-in/social', callbackURL: '/admin' } as const;
+
+  it('makes no account for a new person and sends them back with an error', async () => {
+    signUpOpen = false;
+    const person = { sub: `google-${randomUUID()}`, email: `new-${randomUUID()}@example.com` };
+
+    const { response, cookies } = await throughGoogle(start, person);
+
+    expect(response.status).toBe(302);
+    expect(location(response).searchParams.get('error')).toBe('unable_to_create_user');
+    expect(await sessionEmail(cookies)).toBeNull();
+    const { internalAdapter } = await auth.$context;
+    expect(await internalAdapter.findUserByEmail(person.email)).toBeNull();
+  });
+
+  it('answers more people coming back at once than the pool has connections', async () => {
+    signUpOpen = false;
+    const starts = [];
+    for (let person = 0; person < 40; person += 1) {
+      const started = await call(start.path, {
+        provider: 'google',
+        callbackURL: start.callbackURL,
+      });
+      const { url } = (await started.json()) as { url: string };
+      starts.push({
+        state: new URL(url).searchParams.get('state') ?? '',
+        cookies: nextCookies(started),
+      });
+    }
+    googleAnswersFor({ sub: `google-${randomUUID()}`, email: `new-${randomUUID()}@example.com` });
+
+    // The rule must not ask for a second connection inside the transaction that would save the account.
+    const answers = await Promise.all(
+      starts.map(({ state, cookies }) =>
+        call(
+          `/callback/google?code=google-code&state=${encodeURIComponent(state)}`,
+          undefined,
+          cookies,
+        ),
+      ),
+    );
+
+    for (const answer of answers) {
+      expect(location(answer).searchParams.get('error')).toBe('unable_to_create_user');
+    }
+  });
+
+  it('still signs in an account that has Google linked', async () => {
+    const sub = `google-${randomUUID()}`;
+    const { email } = await creator({ twoFactor: false, googleSub: sub });
+    signUpOpen = false;
+
+    const { cookies } = await throughGoogle(start, { sub, email });
+
+    expect(await sessionEmail(cookies)).toBe(email);
+  });
+
+  it('makes an account for a new person while sign-up is open', async () => {
+    const person = { sub: `google-${randomUUID()}`, email: `new-${randomUUID()}@example.com` };
+
+    const { cookies } = await throughGoogle(start, person);
+
+    expect(await sessionEmail(cookies)).toBe(person.email);
   });
 });

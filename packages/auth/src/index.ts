@@ -9,9 +9,11 @@ export {
   isSafeRedirect,
   onePlatformPerInstallation,
   schemaOptions,
+  signUpUntilPlatformExists,
   type Auth,
   type AuthConfig,
   type OrganizationPolicy,
+  type SignUpPolicy,
   type StudentRecipient,
 } from './auth';
 export { type DeletionNotice } from './deletion-notice';

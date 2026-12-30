@@ -12,7 +12,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0006](0006-i18n-two-layers.md)                          | i18n in two layers                                                    | Accepted                                              |
 | [0007](0007-video-provider-adapter.md)                   | Video provider adapter, Bunny Stream first                            | Accepted                                              |
 | [0008](0008-tenant-context-and-database-roles.md)        | Tenant context and database roles                                     | Accepted                                              |
-| [0009](0009-authentication-with-better-auth.md)          | Authentication with Better Auth                                       | Accepted; terms and Google linking superseded by 0013 |
+| [0009](0009-authentication-with-better-auth.md)          | Authentication with Better Auth                                       | Accepted; superseded in part by ADR 0013 and ADR 0047 |
 | [0010](0010-module-registry-and-events.md)               | Module registry and events                                            | Accepted; maintenance superseded by 0021              |
 | [0011](0011-interface-messages-and-overrides.md)         | Interface messages and tenant overrides                               | Accepted                                              |
 | [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted; usage slot decided by 0018                  |
@@ -48,6 +48,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0042](0042-legal-links-and-consents.md)                 | The creator's legal links and the buyers' consents                    | Accepted                                              |
 | [0043](0043-sales-pages.md)                              | Sales pages                                                           | Accepted                                              |
 | [0044](0044-lead-magnet-pages.md)                        | Lead magnet pages                                                     | Accepted                                              |
+| [0047](0047-sign-up-closes-with-the-platform.md)         | Sign-up closes once the installation has its platform                 | Accepted                                              |
 
 ## Writing a new ADR
 

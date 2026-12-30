@@ -170,7 +170,11 @@
       "submit": "Create account",
       "created": "Account created. We sent a confirmation link to your email.",
       "hasAccount": "Already have an account?",
-      "login": "Sign in"
+      "login": "Sign in",
+      "closed": {
+        "title": "Sign-up is closed",
+        "text": "This installation already has its platform, so no new creator accounts are made here. If you have an account, sign in."
+      }
     },
     "forgot": {
       "title": "Forgot your password?",
@@ -209,7 +213,9 @@
       "googleAccountExists": "An account with this address already exists. Sign in with your email and password.",
       "signInFailed": "Signing in did not work. Please try again.",
       "linkExpired": "The link has expired or was already used. Send a new one.",
-      "useSignInLink": "This email address is not confirmed yet. Sign in with a link by email, which confirms it."
+      "useSignInLink": "This email address is not confirmed yet. Sign in with a link by email, which confirms it.",
+      "signUpClosed": "Sign-up is closed. If you have an account, sign in.",
+      "googleSignUpClosed": "No account is linked to this Google account, and sign-up is closed."
     }
   },
   "onboarding": {
