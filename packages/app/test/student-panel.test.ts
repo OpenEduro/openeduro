@@ -55,7 +55,13 @@ import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { endStudentAccess, grantStudentAccess } from '../src/student-access';
 import { studentImportModule } from '../src/student-import';
-import { addStudent, findStudents, studentList, studentView } from '../src/student-panel';
+import {
+  addStudent,
+  findStudents,
+  studentList,
+  studentView,
+  type StudentTab,
+} from '../src/student-panel';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // ADR 0038: the students screens and the import, composed over the accounts and the modules.
@@ -252,7 +258,7 @@ describe('the students list', () => {
       await saveStudentProfile(ctx, { userId: jan, tags: ['wiosna'], note: '' });
     });
     await paid(tenant, jan, { kind: 'course', refId: randomUUID() }, 12_300);
-    const list = async (options: { tab?: 'all' | 'active' | 'inactive'; query?: string }) => {
+    const list = async (options: { tab?: StudentTab; query?: string }) => {
       const found = await studentList(
         services(),
         tenant,
@@ -265,6 +271,13 @@ describe('the students list', () => {
     expect(await list({})).toEqual([jan, ola]);
     expect(await list({ tab: 'active' })).toEqual([ola]);
     expect(await list({ tab: 'inactive' })).toEqual([jan]);
+    expect(await list({ tab: 'overdue' })).toEqual([]);
+    await inTenant(tenant, async ({ em }) => {
+      const order = await em.findOneOrFail(PaymentOrder, { buyerUserId: jan });
+      Object.assign(order, { installments: 3, paidInstallments: 1, overdueSince: NOW });
+      await em.flush();
+    });
+    expect(await list({ tab: 'overdue' })).toEqual([jan]);
     expect(await list({ query: 'lis' })).toEqual([ola]);
     expect(await list({ query: 'wiosna' })).toEqual([jan]);
     expect(await list({ query: 'wiosna', tab: 'active' })).toEqual([]);

@@ -12,8 +12,20 @@ export const orderPaid = defineEvent('payments.order-paid', order);
  */
 export const orderRefunded = defineEvent('payments.order-refunded', order);
 
-/** An installment plan ended unpaid (Stripe gave up): its courses close. */
+/** An installment plan ended unpaid: Stripe gave up, or the creator cancelled it (and may have left the access). */
 export const orderCanceled = defineEvent('payments.order-canceled', order);
+
+/**
+ * An installment is unpaid (ADR 0039): the student is told. Queued at the first failure, and again for the reminder
+ * before access is suspended; the listener asks `overdueNotice` what there is to say, if anything still is.
+ */
+export const installmentOverdue = defineEvent('payments.installment-overdue', order);
+
+/**
+ * What the order gives access to may have changed without a payment or a refund: an overdue installment was paid, or
+ * its 14 days are over (queued for then). Listeners read the order again.
+ */
+export const accessChanged = defineEvent('payments.access-changed', order);
 
 /** A Stripe event arrived for the platform; the module reads it from Stripe and handles it in the background. */
 export const stripeEventReceived = defineEvent(

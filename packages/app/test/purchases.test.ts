@@ -20,6 +20,8 @@ import {
   setProductStatus,
 } from '@openeduro/products';
 import {
+  PaymentOrder,
+  accessChanged,
   connectStripe,
   handleStripeEvent,
   orderCanceled,
@@ -242,9 +244,54 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     expect(await open()).toEqual([courseId]);
   });
 
+  it('suspends the course of an installment unpaid for too long, and opens it when paid (ADR 0039)', async () => {
+    const { tenantId, courseId } = await sellingPlatform();
+    await inTenant(tenantId, (ctx) =>
+      setCoursePrice(ctx, courseId, {
+        sale: 'on',
+        amount: 49_700,
+        currency: 'PLN',
+        installments: 3,
+      }),
+    );
+    const buyer = { userId: randomUUID(), email: 'jan@example.com', name: 'Jan Nowak' };
+    const { orderId, checkoutSessionId } = await inTenant(tenantId, async (ctx) =>
+      startCheckout(ctx, deps, {
+        items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items,
+        buyer,
+        installments: 3,
+        returnUrl: RETURN,
+      }),
+    );
+    const subscriptionId = stripe.pay(checkoutSessionId).subscriptionId ?? '';
+    await deliver(tenantId, 'checkout.session.completed', checkoutSessionId);
+    await follow(tenantId, orderPaid.name, orderId);
+    const open = async () => {
+      const [enrolment] = await enrolmentsOf(tenantId, buyer.userId);
+      return enrolment !== undefined && !enrolment.accessUntil;
+    };
+
+    const invoice = stripe.failInvoice(subscriptionId, 16_566);
+    await deliver(tenantId, 'invoice.payment_failed', invoice.id);
+    await follow(tenantId, accessChanged.name, orderId);
+    expect(await open()).toBe(true);
+    await inTenant(tenantId, async ({ em }) => {
+      const order = await em.findOneOrFail(PaymentOrder, { id: orderId });
+      order.overdueSince = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+      await em.flush();
+    });
+    await follow(tenantId, accessChanged.name, orderId);
+    expect(await open()).toBe(false);
+
+    stripe.payOpenInvoice(invoice.id);
+    await deliver(tenantId, 'invoice.paid', invoice.id);
+    await follow(tenantId, accessChanged.name, orderId);
+    expect(await open()).toBe(true);
+  });
+
   it('follows every order event, and an order the platform does not have opens nothing', async () => {
     const { tenantId } = await sellingPlatform();
-    for (const event of [orderPaid, orderRefunded, orderCanceled]) {
+    for (const event of [orderPaid, orderRefunded, orderCanceled, accessChanged]) {
       await follow(tenantId, event.name, randomUUID());
     }
     expect(bus.emitted).toEqual([]);

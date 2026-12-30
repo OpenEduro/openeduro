@@ -71,5 +71,24 @@
     "accessKept": "Your access to the items of this order stays as it is.",
     "invoice": "{service} will send the corrected invoice in a separate email.",
     "bill": "{service} will send the corrected bill in a separate email."
+  },
+  "installments": {
+    "overdueSubject": "Your installment did not go through — order #{number}",
+    "overduePreheader": "Pay {amount} to keep your access.",
+    "reminderSubject": "The installment for order #{number} is still unpaid",
+    "reminderPreheader": "Your access will be suspended on {date}.",
+    "overdueBody": "we could not take the {amount} installment for order #{number}: {items}.",
+    "reminderBody": "the {amount} installment for order #{number} ({items}) is still unpaid.",
+    "deadline": "You have access until {date}. After that it will be suspended, and it opens again, with your progress kept, once you pay.",
+    "card": "You can pay with the same card or another one. The card you pay with will be charged for the next installments too.",
+    "button": "Pay the installment",
+    "paid": "If you have already paid, ignore this message.",
+    "canceledSubject": "Installments for order #{number} cancelled",
+    "canceledPreheader": "No more installments will be taken.",
+    "canceledBody": "the installments for order #{number} ({items}) have been cancelled. No more installments will be taken.",
+    "accessClosed": "Your access to the items of this order has ended.",
+    "accessKept": "Your access to the items of this order stays as it is.",
+    "suspended": "Your access is suspended. It opens again, with your progress kept, once you pay.",
+    "suspendedPreheader": "Pay {amount} to get your access back."
   }
 }

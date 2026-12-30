@@ -436,3 +436,25 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `modules/payments/test/stripe-client.test.ts` (new), written first and seen failing. The e2e Stripe stub refuses the old parameter like Stripe does, so the existing purchase specs cover the change. Manual: TC-3-PAY-05.
 - **Deviations:** none.
 - **Follow-ups:** the stub takes only what we wrote into it: run TC-3-PAY-05 … 08 against Stripe's test mode after each update of the `stripe` package.
+
+## 2026-12-30 — 3 Creator screens: installments ("Raty") and overdue payments
+
+- **Item:** Phase 3, "Creator screens", the `Subscriptions` screen, which closes the item, and the "Zaległości" tab of `Students` (ADR 0039). Developer's decisions:
+  - installment plans only, named "Raty" until subscription products come with Phase 6;
+  - an unpaid installment leaves access open for 14 days, then suspends it; paying opens it again;
+  - cancelling stops the charges, with "Odbierz dostęp" ticked; a refund stays in the order;
+  - our own emails, at the first failure and before access is suspended.
+- **Change:** PR #54 (`feat/3-subscriptions`).
+- **Built:**
+  - **`@openeduro/payments`:** `invoice.payment_failed`; `installments.ts` (overdue orders, what to tell the student, cancelling, the list and its summary); the events `payments.installment-overdue` and `payments.access-changed`; unpaid invoices are voided when a plan is stopped; four columns on `payment_order`.
+  - **`@openeduro/email`, `@openeduro/app`:** three emails and `installment-notice`; purchase access follows `payments.access-changed`; the students' tab.
+  - **Web:** `/admin/subscriptions` with the tabs, the search and the dialog "Anuluj raty".
+- **Tests:**
+  - `modules/payments/test/installments.test.ts`; cases in `packages/app` (purchases, emails, students), `packages/email` and `apps/web/lib/plan-forms.test.ts`.
+  - E2E: `installments.spec.ts` (list, unpaid installment, paying from the email, cancelling, access closed).
+  - Manual: `docs/test-cases/3-installments.md` TC-3-INS-01 … 04.
+- **Deviations:** a third email, when the creator cancels a plan: the mockup's dialog promises it.
+- **Follow-ups:**
+  - The student area says nothing of an overdue installment; it belongs to `StudentPurchases`.
+  - The order's history shows neither the failed installment nor who cancelled the plan.
+  - After merging: run `pnpm db:migrate` (four columns and new job queues), restart the worker, and add `invoice.payment_failed` and `invoice.voided` to the Stripe webhooks: the installation's Connect webhook and that of every platform with its own keys.

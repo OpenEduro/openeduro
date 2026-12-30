@@ -17,7 +17,7 @@ Manual checks for the Students and StudentDetail screens of PLAN item 3 "Creator
 
 1. On a platform with no students, open Ludzie › Kursanci.
 2. On Akademia Anny, open the list; then sign in as Ewa in a private window and reload the list.
-3. Switch between Wszyscy, Aktywni and Nieaktywni.
+3. Switch between Wszyscy, Aktywni, Nieaktywni and Zaległości.
 4. Search for part of a name, part of an email, a tag, and "zzz".
 5. Press "Eksport CSV" with a search active; open the file in a spreadsheet.
 6. Narrow the window to a phone's width; use only the keyboard.
@@ -26,7 +26,7 @@ Manual checks for the Students and StudentDetail screens of PLAN item 3 "Creator
 
 - (1) "Brak kursantów" with "Dodaj kursanta".
 - (2) Tomasz, Ewa, Jan and Ola, the newest first, and nobody of Studio Bartka; Anna is not listed. After Ewa signs in she is "Aktywny" with "dziś", and the header's count of active students grows by one.
-- (3) Each tab shows only its students. There is no "Zaległości" tab yet.
+- (3) Each tab shows only its students. "Zaległości" shows only students with an unpaid installment (TC-3-INS-02).
 - (4) Each search finds its students; "zzz" shows "Brak wyników dla „zzz”" with "Wyczyść wyszukiwanie".
 - (5) Exactly the students found, with Polish letters intact.
 - (6) Each student is a card, with no sideways scrolling; every student opens with Enter and the focus is visible.

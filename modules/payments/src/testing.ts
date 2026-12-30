@@ -24,7 +24,7 @@ export interface FakeStripe extends StripeGateway {
   keys: Map<string, string>;
   checkouts: Map<string, { scope: StripeScope; request: CheckoutRequest; view: CheckoutView }>;
   charges: Map<string, ChargeView & { id: string }>;
-  subscriptions: Map<string, SubscriptionView & { limit: number | null }>;
+  subscriptions: Map<string, SubscriptionView & { limit: number | null; keepsPayingCard: boolean }>;
   invoices: Map<string, InvoiceView>;
   events: Map<string, EventView>;
   /** The payments refunded through the module, in order. */
@@ -41,6 +41,10 @@ export interface FakeStripe extends StripeGateway {
   fail(checkoutId: string): CheckoutView;
   /** Stripe charged the next installment. */
   payInvoice(subscriptionId: string, amount: number): InvoiceView;
+  /** Stripe could not charge the next installment: its invoice waits to be paid. */
+  failInvoice(subscriptionId: string, amount: number): InvoiceView;
+  /** The student paid a waiting invoice (through Stripe's link, or a later attempt). */
+  payOpenInvoice(invoiceId: string): InvoiceView;
   /**
    * The creator refunded a charge (from the dashboard or the module): whole, or up to `refunded` (what the charge has
    * refunded in all, as Stripe's `amount_refunded`).
@@ -65,6 +69,8 @@ const ready = (id: string): StripeAccountView => ({
 });
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+
+const PAID = { paid: true, open: false, amountDue: 0, hostedUrl: null } as const;
 
 export function fakeStripe(): FakeStripe {
   const accounts = new Map<string, StripeAccountView>();
@@ -146,14 +152,19 @@ export function fakeStripe(): FakeStripe {
       const paymentIntentId = newId('pi');
       const subscriptionId = installments ? newId('sub') : null;
       if (subscriptionId) {
-        subscriptions.set(subscriptionId, { id: subscriptionId, status: 'active', limit: null });
+        subscriptions.set(subscriptionId, {
+          id: subscriptionId,
+          status: 'active',
+          limit: null,
+          keepsPayingCard: false,
+        });
         const invoiceId = newId('in');
         invoices.set(invoiceId, {
           id: invoiceId,
           subscriptionId,
           paymentIntentId,
           amountPaid: paid,
-          paid: true,
+          ...PAID,
         });
       }
       charge(paymentIntentId, paid);
@@ -178,10 +189,34 @@ export function fakeStripe(): FakeStripe {
         subscriptionId,
         paymentIntentId,
         amountPaid: amount,
-        paid: true,
+        ...PAID,
       };
       invoices.set(invoice.id, invoice);
       return invoice;
+    },
+    failInvoice(subscriptionId, amount) {
+      const id = newId('in');
+      const invoice: InvoiceView = {
+        id,
+        subscriptionId,
+        paymentIntentId: null,
+        amountPaid: 0,
+        paid: false,
+        open: true,
+        amountDue: amount,
+        hostedUrl: `https://invoice.stripe.test/${id}`,
+      };
+      invoices.set(id, invoice);
+      return invoice;
+    },
+    payOpenInvoice(invoiceId) {
+      const invoice = found(invoices, invoiceId);
+      if (!invoice.open) throw new StripeRefused('The invoice is not open');
+      const paymentIntentId = newId('pi');
+      charge(paymentIntentId, invoice.amountDue);
+      const paid = { ...invoice, ...PAID, paymentIntentId, amountPaid: invoice.amountDue };
+      invoices.set(invoiceId, paid);
+      return paid;
     },
     event(type, objectId) {
       const view = { id: newId('evt'), type, objectId };
@@ -257,6 +292,18 @@ export function fakeStripe(): FakeStripe {
     },
     async retrieveInvoice(_scope, id) {
       return found(invoices, id);
+    },
+    async openInvoices(_scope, subscriptionId) {
+      return [...invoices.values()].filter(
+        (invoice) => invoice.open && invoice.subscriptionId === subscriptionId,
+      );
+    },
+    async voidInvoice(_scope, id) {
+      invoices.set(id, { ...found(invoices, id), open: false });
+    },
+    async keepPayingCard(_scope, subscriptionId) {
+      const subscription = found(subscriptions, subscriptionId);
+      subscriptions.set(subscriptionId, { ...subscription, keepsPayingCard: true });
     },
   };
 }

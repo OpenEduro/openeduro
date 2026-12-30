@@ -78,6 +78,13 @@ export const PaymentOrder = defineEntity({
      * of everything closes it through the status.
      */
     accessClosed: p.boolean().default(false),
+    /** Since when an installment is unpaid (ADR 0039): access is suspended 14 days later. Null when none is. */
+    overdueSince: p.datetime().nullable(),
+    /** When the student was told of the unpaid installment, and reminded before access is suspended. */
+    overdueNotifiedAt: p.datetime().nullable(),
+    overdueRemindedAt: p.datetime().nullable(),
+    /** Who cancelled the installment plan in the panel (Better Auth's user id); null when Stripe ended it. */
+    canceledBy: p.string().length(64).nullable(),
     paidAt: p.datetime().nullable(),
     /** When it expired, failed or its installment plan was given up. */
     endedAt: p.datetime().nullable(),

@@ -66,6 +66,12 @@ export interface InvoiceView {
   paymentIntentId: string | null;
   amountPaid: number;
   paid: boolean;
+  /** Waits to be paid: neither paid nor voided. */
+  open: boolean;
+  /** What is left to pay. */
+  amountDue: number;
+  /** Stripe's page where it can be paid with any card. */
+  hostedUrl: string | null;
 }
 
 /** An event as Stripe keeps it: the module reads the object again, never trusting the delivered body. */
@@ -95,6 +101,12 @@ export interface StripeGateway {
   retrieveCharge(scope: StripeScope, id: string): Promise<ChargeView>;
   retrieveSubscription(scope: StripeScope, id: string): Promise<SubscriptionView>;
   retrieveInvoice(scope: StripeScope, id: string): Promise<InvoiceView>;
+  /** The subscription's invoices that wait to be paid, the oldest first. */
+  openInvoices(scope: StripeScope, subscriptionId: string): Promise<InvoiceView[]>;
+  /** Nobody can pay the invoice any more. */
+  voidInvoice(scope: StripeScope, id: string): Promise<void>;
+  /** The card that pays an invoice of the subscription is charged for the next ones too (off by default). */
+  keepPayingCard(scope: StripeScope, subscriptionId: string): Promise<void>;
 }
 
 /** Stripe refused the call: wrong keys, a missing permission, an invalid request. */

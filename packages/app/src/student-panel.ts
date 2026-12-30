@@ -8,7 +8,13 @@ import {
   monthOf,
   studentCourses,
 } from '@openeduro/enrolments';
-import { listOrders, spentByBuyers, type OrderDetail, type Revenue } from '@openeduro/payments';
+import {
+  listOrders,
+  overdueBuyerIds,
+  spentByBuyers,
+  type OrderDetail,
+  type Revenue,
+} from '@openeduro/payments';
 import type { TenantContext } from '@openeduro/platform';
 import { getProduct, lastingProductCounts, studentProductAccesses } from '@openeduro/products';
 import { addStudentTags, studentIdsByTag, studentProfiles } from '@openeduro/students';
@@ -23,7 +29,7 @@ import {
 // The students screens (mockups Students, StudentDetail; ADR 0038): names and emails come from the accounts, the rest
 // from the modules by user id. The modules say who matches, the accounts page them, the modules fill in the rows.
 
-export const STUDENT_TABS = ['all', 'active', 'inactive'] as const;
+export const STUDENT_TABS = ['all', 'active', 'inactive', 'overdue'] as const;
 export type StudentTab = (typeof STUDENT_TABS)[number];
 /** Most students in one read: a page, or a part of the CSV. */
 export const STUDENT_ROWS_MAX = 500;
@@ -88,15 +94,18 @@ export async function studentList(
   now: Date = new Date(),
 ): Promise<StudentList> {
   const size = Math.min(Math.max(pageSize, 1), STUDENT_ROWS_MAX);
-  const { activeIds, tagged } = await withTenant(orm, tenantId, async (em) => ({
+  const { activeIds, tagged, overdueIds } = await withTenant(orm, tenantId, async (em) => ({
     activeIds: await activeStudentIds({ em, tenantId }, monthOf(now)),
     tagged: query.trim() ? await studentIdsByTag({ em, tenantId }, query) : [],
+    // With an unpaid installment (ADR 0039).
+    overdueIds: tab === 'overdue' ? await overdueBuyerIds({ em, tenantId }) : [],
   }));
   const filter = {
     query,
     orUserIds: tagged,
     ...(tab === 'active' ? { onlyUserIds: activeIds } : {}),
     ...(tab === 'inactive' ? { exceptUserIds: activeIds } : {}),
+    ...(tab === 'overdue' ? { onlyUserIds: overdueIds } : {}),
     pageSize: size,
   };
   let shown = Math.max(page, 1);

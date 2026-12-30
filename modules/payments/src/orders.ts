@@ -13,6 +13,7 @@ import {
   INSTALLMENTS_MAX,
   INSTALLMENTS_MIN,
   ORDER_STATUSES,
+  accessSuspendedAt,
   installmentAmounts,
   methodsFor,
   type Currency,
@@ -110,6 +111,10 @@ export interface OrderDetail {
   method: string | null;
   /** A refund in part closed the buyer's access (ADR 0037). */
   accessClosed: boolean;
+  /** Since when an installment is unpaid (ADR 0039); null when none is. */
+  overdueSince: Date | null;
+  /** Who cancelled the installment plan in the panel; null when nobody did. */
+  canceledBy: string | null;
   paidAt: Date | null;
   createdAt: Date;
 }
@@ -397,6 +402,8 @@ function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
     couponCode: order.couponCode ?? null,
     method: order.method ?? null,
     accessClosed: order.accessClosed,
+    overdueSince: order.overdueSince ?? null,
+    canceledBy: order.canceledBy ?? null,
     paidAt: order.paidAt ?? null,
     createdAt: order.createdAt,
   };
@@ -415,9 +422,20 @@ export interface PurchasedItem {
 }
 
 /** Orders that pay for what they bought. */
-const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
-/** Orders that give access to what they bought: paying, and no refund in part closed it (ADR 0037). */
-const GIVES_ACCESS = { status: { $in: PAYING }, accessClosed: false };
+export const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
+/**
+ * Whether an order gives access to what it bought: no refund in part or cancelled plan closed it (ADR 0037, 0039), and
+ * it pays, with no installment unpaid for longer than the grace period, or it is a plan the creator cancelled but left
+ * the access of.
+ */
+function givesAccess(order: OrderRow, now: Date): boolean {
+  if (order.accessClosed) return false;
+  if (order.status === 'canceled') return order.canceledBy != null;
+  if (!PAYING.some((status) => status === order.status)) return false;
+  return !order.overdueSince || accessSuspendedAt(order.overdueSince) > now;
+}
+/** Orders that may give access; `givesAccess` decides. */
+const MAY_GIVE_ACCESS = { status: { $in: [...PAYING, 'canceled'] }, accessClosed: false };
 
 /**
  * The items of an order with what pays for them now, read again on each of the order's events: whatever order the
@@ -426,6 +444,7 @@ const GIVES_ACCESS = { status: { $in: PAYING }, accessClosed: false };
 export async function purchasedItems(
   context: TenantContext,
   orderId: string,
+  now: Date = new Date(),
 ): Promise<PurchasedItem[]> {
   const order = await requireOrder(context, orderId);
   const { em } = context;
@@ -440,11 +459,11 @@ export async function purchasedItems(
   for (const { kind, refId } of items) {
     const paying = await em.find(
       PaymentOrderItem,
-      { kind, refId, order: { buyerUserId: userId, ...GIVES_ACCESS } },
+      { kind, refId, order: { buyerUserId: userId, ...MAY_GIVE_ACCESS } },
       { populate: ['order'] },
     );
     const times = paying.flatMap((item) =>
-      item.order.paidAt ? [item.order.paidAt.getTime()] : [],
+      item.order.paidAt && givesAccess(item.order, now) ? [item.order.paidAt.getTime()] : [],
     );
     purchased.push({
       kind,
@@ -464,17 +483,20 @@ export async function paidAtFor(
   { em }: TenantContext,
   userId: string,
   refs: readonly { kind: string; refId: string }[],
+  now: Date = new Date(),
 ): Promise<Date | null> {
   if (refs.length === 0) return null;
   const paying = await em.find(
     PaymentOrderItem,
     {
       $or: refs.map(({ kind, refId }) => ({ kind, refId })),
-      order: { buyerUserId: userId, ...GIVES_ACCESS },
+      order: { buyerUserId: userId, ...MAY_GIVE_ACCESS },
     },
     { populate: ['order'] },
   );
-  const times = paying.flatMap((item) => (item.order.paidAt ? [item.order.paidAt.getTime()] : []));
+  const times = paying.flatMap(({ order }) =>
+    order.paidAt && givesAccess(order, now) ? [order.paidAt.getTime()] : [],
+  );
   return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
@@ -486,19 +508,32 @@ export interface ItemPayment {
   amount: number;
   currency: string;
   paidAt: Date | null;
-  /** False once a refund in part closed the access the order opened (ADR 0037). */
+  /** False once a refund in part closed the access the order opened (ADR 0037), or while it is suspended (ADR 0039). */
   givesAccess: boolean;
 }
 
-/** The payments of the orders that still pay for the item (paid, or refunded in part), newest first. */
+/**
+ * The payments of the orders that still pay for the item (paid, or refunded in part) or whose cancelled plan left its
+ * access, newest first.
+ */
 export async function itemPayments(
   { em }: TenantContext,
   { kind, refId }: { kind: string; refId: string },
+  now: Date = new Date(),
 ): Promise<ItemPayment[]> {
   if (!z.uuid().safeParse(refId).success) return [];
   const items = await em.find(
     PaymentOrderItem,
-    { kind, refId, order: { status: { $in: PAYING } } },
+    {
+      kind,
+      refId,
+      order: {
+        $or: [
+          { status: { $in: PAYING } },
+          { status: 'canceled', canceledBy: { $ne: null }, accessClosed: false },
+        ],
+      },
+    },
     { populate: ['order'], orderBy: { order: { paidAt: 'desc' }, id: 'asc' } },
   );
   return items.map((item) => ({
@@ -507,7 +542,7 @@ export async function itemPayments(
     amount: item.amount,
     currency: item.order.currency,
     paidAt: item.order.paidAt ?? null,
-    givesAccess: !item.order.accessClosed,
+    givesAccess: givesAccess(item.order, now),
   }));
 }
 

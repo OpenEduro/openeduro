@@ -9,6 +9,7 @@ import { z } from 'zod';
  * - `not-refundable`: the order is not paid, or already refunded;
  * - `invalid-refund`: a refund's amount, reason or description is not valid;
  * - `refund-too-large`: more than is left to refund (refunds Stripe has not confirmed yet count);
+ * - `not-cancelable`: the order has no installments still to come;
  * - `stripe-unreachable`: Stripe did not answer.
  */
 export type PaymentErrorCode =
@@ -20,6 +21,7 @@ export type PaymentErrorCode =
   | 'not-refundable'
   | 'invalid-refund'
   | 'refund-too-large'
+  | 'not-cancelable'
   | 'stripe-unreachable';
 
 /** An expected refusal; screens show their own translated text for `code`. */
