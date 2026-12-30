@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { demoStudentArea, expectAccessible, hydrated, signInAsAnna } from './support';
 
-// PLAN 4 "Theme SDK" (ADR 0040) on the demo platform: the theme chosen in the list of pages changes published pages at
+// PLAN 4 "Theme SDK" (ADR 0040) on the demo platform: the theme chosen in the brand settings changes published pages at
 // once, the panel stays as it is, and a theme's block stays on its page after the theme changes. The theme belongs to
 // the whole platform, so these tests run one after another and give Default back.
 test.describe.configure({ mode: 'serial' });
@@ -13,14 +13,16 @@ const path = `/motyw-${run}`;
 
 async function chooseTheme(page: Page, name: string): Promise<void> {
   await page.goto('/admin/pages');
-  const open = page.getByRole('button', { name: 'Motyw', exact: true });
-  await hydrated(open);
-  await open.click();
-  const dialog = page.getByRole('dialog', { name: 'Motyw stron' });
-  await dialog.getByRole('radio', { name: new RegExp(`^${name}`) }).click();
-  await dialog.getByRole('button', { name: 'Zapisz motyw' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('status').filter({ hasText: 'Zapisano motyw stron.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Motyw', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/brand/);
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  await hydrated(save);
+  await page
+    .getByRole('radiogroup', { name: 'Motyw stron' })
+    .getByRole('radio', { name: new RegExp(`^${name}`) })
+    .click();
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisano zmiany' })).toBeVisible();
 }
 
 const look = (page: Page) =>
@@ -50,6 +52,7 @@ test('a new theme changes a published page at once, in the brand colour, and lea
   baseURL,
 }) => {
   await chooseTheme(page, 'Warm');
+  await page.goto('/admin/pages');
   const panel = () => page.locator('body').evaluate((body) => getComputedStyle(body).cssText);
   const panelBefore = await panel();
 
@@ -84,6 +87,7 @@ test('a new theme changes a published page at once, in the brand colour, and lea
 
   // Not published again: only the platform's theme changes.
   await chooseTheme(page, 'Minimal');
+  await page.goto('/admin/pages');
   expect(await panel()).toBe(panelBefore);
   await page.goto(address);
   const minimal = await look(page);
@@ -93,19 +97,4 @@ test('a new theme changes a published page at once, in the brand colour, and lea
   expect(minimal.primary).toBe(warm.primary);
   await expect(page.locator('.oe-warm_Callout')).toContainText('Ważne');
   await expectAccessible(page, 'the page in Minimal');
-});
-
-test('the dialog shows the current theme, is accessible, and keeps it on cancel', async ({
-  page,
-}) => {
-  await chooseTheme(page, 'Minimal');
-  const open = page.getByRole('button', { name: 'Motyw', exact: true });
-  await open.click();
-  const dialog = page.getByRole('dialog', { name: 'Motyw stron' });
-  await expect(dialog.getByRole('radio', { name: /^Minimal/ })).toBeChecked();
-  await expectAccessible(page, 'the theme dialog');
-  await dialog.getByRole('radio', { name: /^Warm/ }).click();
-  await dialog.getByRole('button', { name: 'Anuluj' }).click();
-  await open.click();
-  await expect(dialog.getByRole('radio', { name: /^Minimal/ })).toBeChecked();
 });

@@ -315,7 +315,10 @@ export function BrandStep({
   platformName,
   logo,
   onLogoChange,
+  colorRequired = true,
 }: StepProps<BrandValues> & {
+  /** The settings let a platform that never chose a colour stay without one. */
+  colorRequired?: boolean;
   platformName: string;
   logo: LogoView | null;
   onLogoChange: (logo: LogoView | null) => void;
@@ -353,14 +356,14 @@ export function BrandStep({
       </fieldset>
       <FormField
         id="color"
-        label={<Required>{t('color')}</Required>}
+        label={colorRequired ? <Required>{t('color')}</Required> : t('color')}
         hint={colorError ? undefined : t('colorHint')}
         error={colorError}
       >
         {(field) => (
           <Input
             {...field}
-            required
+            required={colorRequired}
             spellCheck={false}
             autoComplete="off"
             placeholder={t('colorPlaceholder')}

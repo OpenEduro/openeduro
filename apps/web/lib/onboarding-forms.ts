@@ -23,6 +23,7 @@ import {
   SELLER_NAME_MIN_LENGTH,
   STREET_MAX_LENGTH,
   STREET_MIN_LENGTH,
+  LOCALES,
   contrastWithWhite,
   isHexColor,
   isNip,
@@ -71,6 +72,16 @@ export interface PlatformValues {
 export interface BrandValues {
   color: string;
 }
+
+/** The settings screen "Marka i wygląd" (mockup SettingsBrand). */
+export interface BrandSettingsValues extends BrandValues {
+  name: string;
+  /** The id of the public pages' theme. */
+  theme: string;
+  locale: string;
+}
+
+export type BrandSettingsErrors = Errors<'name' | 'color' | 'locale'>;
 
 export interface SellerValues {
   kind: string;
@@ -202,6 +213,23 @@ export function brandErrors(values: BrandValues): Errors<'color'> {
   return contrastWithWhite(color) < MIN_BRAND_CONTRAST
     ? { color: { key: 'colorContrast', values: { ratio: shownContrast(color) } } }
     : {};
+}
+
+/**
+ * The settings screen checks what onboarding does; the pages module checks the theme. A platform that never chose a
+ * colour (`colorSaved` false) may still go without one: its pages then have the theme's own.
+ */
+export function brandSettingsErrors(
+  values: BrandSettingsValues,
+  colorSaved = true,
+): BrandSettingsErrors {
+  return only({
+    name: nameError(values.name),
+    color: !colorSaved && values.color.trim() === '' ? undefined : brandErrors(values).color,
+    locale: LOCALES.some((locale) => locale === values.locale)
+      ? undefined
+      : { key: 'chooseLocale' },
+  });
 }
 
 function taxIdError(taxId: string): OnboardingFieldError | undefined {

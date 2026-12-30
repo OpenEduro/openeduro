@@ -313,6 +313,10 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await page.getByRole('button', { name: 'Dalej' }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
+  // The brand has its settings screen (PLAN 4): its step no longer opens on its own.
+  await page.goto('/admin/onboarding?step=brand');
+  await expect(page).toHaveURL(/\/admin$/);
+
   // A finished setup does not show the wizard again.
   await page.goto('/admin/onboarding');
   await expect(page).toHaveURL(/\/admin$/);
@@ -384,6 +388,74 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
     secondTab.getByRole('main').getByRole('link', { name: 'Asertywna komunikacja' }),
   ).toHaveCount(1);
   await secondTab.close();
+});
+
+test('the brand settings save the name, colour, theme, language and logo of the platform', async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsOwner(page, baseURL);
+  await page.goto('/admin/settings/brand');
+  const name = page.getByRole('textbox', { name: 'Nazwa platformy' });
+  const color = page.getByRole('textbox', { name: 'Kolor główny' });
+  const language = page.getByRole('combobox', { name: 'Język domyślny' });
+  const theme = (title: RegExp) =>
+    page.getByRole('radiogroup', { name: 'Motyw stron' }).getByRole('radio', { name: title });
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  const saved = page.getByRole('status').filter({ hasText: 'Zapisano zmiany' });
+  await hydrated(save);
+  await expect(name).toHaveValue(PLATFORM.name);
+  const before = await color.inputValue();
+
+  await name.fill('Akademia Po Zmianie');
+  await color.fill('#1d4ed8');
+  // The preview and the themes' dots follow the form before it is saved.
+  await expect(page.getByRole('region', { name: 'Podgląd strony kursanta' })).toContainText(
+    'Akademia Po Zmianie',
+  );
+  await expect(page.locator('[data-theme-swatch]').first()).toHaveCSS(
+    'background-color',
+    'rgb(29, 78, 216)',
+  );
+  await theme(/^Minimal/).click();
+  await language.selectOption('en');
+  await save.click();
+  await expect(saved).toBeVisible();
+
+  await page.reload();
+  await hydrated(save);
+  await expect(name).toHaveValue('Akademia Po Zmianie');
+  await expect(color).toHaveValue('#1D4ED8');
+  await expect(theme(/^Minimal/)).toBeChecked();
+  await expect(language).toHaveValue('en');
+  await expectAccessible(page, 'the brand settings, saved');
+
+  // The logo is saved without "Zapisz zmiany".
+  const removeLogo = page.getByRole('button', { name: 'Usuń logo' });
+  if (await removeLogo.isVisible()) await removeLogo.click();
+  await chooseFiles(page, page.getByRole('button', { name: 'Wgraj logo' }), {
+    name: 'nowe-logo.png',
+    mimeType: 'image/png',
+    buffer: pngImage(256, 256),
+  });
+  await expect(page.getByText('nowe-logo.png · 256×256 px')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('nowe-logo.png · 256×256 px')).toBeVisible();
+
+  // The student area carries the new name.
+  const { host, protocol } = new URL(page.url());
+  await page.goto(`${protocol}//${PLATFORM.address}.${host}/learn/login`);
+  await expect(page.getByText('Akademia Po Zmianie').first()).toBeVisible();
+
+  // The next tests know the platform as it was.
+  await page.goto(`${baseURL}/admin/settings/brand`);
+  await hydrated(save);
+  await name.fill(PLATFORM.name);
+  await color.fill(before);
+  await theme(/^Default/).click();
+  await language.selectOption('pl');
+  await save.click();
+  await expect(saved).toBeVisible();
 });
 
 test('a second creator cannot create another platform on this installation', async ({

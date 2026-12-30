@@ -550,9 +550,35 @@
     "subtitle": "Twoje dane należą do Ciebie — eksport w każdej chwili",
     "nav": "Sekcje ustawień",
     "sections": {
+      "brand": "Marka i wygląd",
       "data": "Dane i RODO",
       "video": "Wideo",
       "payments": "Płatności i faktury"
+    },
+    "brand": {
+      "title": "Marka i wygląd",
+      "brand": "Marka",
+      "name": "Nazwa platformy",
+      "nameHint": "Kursanci widzą ją w panelu, na stronach i w e-mailach.",
+      "theme": "Motyw stron",
+      "address": "Adres platformy",
+      "addressText": "Pod tym adresem kursanci widzą Twoje strony, sklep i kursy:",
+      "language": "Język",
+      "languageLabel": "Język domyślny",
+      "languageHint": "Język szablonów nowych stron. Wyszukiwarki i czytniki ekranu odczytają w nim wszystkie Twoje strony, także gotowe. Treści nie tłumaczymy.",
+      "cancel": "Anuluj",
+      "save": "Zapisz zmiany",
+      "saved": "✓ Zapisano zmiany",
+      "errors": {
+        "nameNotSaved": "Zapisaliśmy kolor, motyw i język, ale nie nazwę platformy. Zapisz jeszcze raz.",
+        "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+      },
+      "themeHint": "Motyw zmienia wygląd wszystkich stron, także opublikowanych, od razu po zapisaniu. Kolor główny to kolor Twojej marki. Panel, kursy i sklep wyglądają bez zmian.",
+      "themes": {
+        "default": "Jasny i neutralny.",
+        "warm": "Kremowe tło, szeryfowe nagłówki, zaokrąglone rogi.",
+        "minimal": "Morska zieleń, proste rogi, więcej przestrzeni."
+      }
     },
     "video": {
       "title": "Wideo",
@@ -2510,18 +2536,7 @@
         "invalidImage": "Tej zmiany nie da się zapisać: obraz nie należy do tej strony. Wybierz go ponownie."
       }
     },
-    "theme": {
-      "open": "Motyw",
-      "title": "Motyw stron",
-      "hint": "Motyw zmienia wygląd wszystkich stron, także opublikowanych, od razu po zapisaniu. Kolor główny to kolor Twojej marki. Panel, kursy i sklep wyglądają bez zmian.",
-      "save": "Zapisz motyw",
-      "saved": "Zapisano motyw stron.",
-      "themes": {
-        "default": "Jasny i neutralny.",
-        "warm": "Kremowe tło, szeryfowe nagłówki, zaokrąglone rogi.",
-        "minimal": "Morska zieleń, proste rogi, więcej przestrzeni."
-      }
-    }
+    "theme": "Motyw"
   },
   "site": {
     "notFound": "Nie ma takiej strony",
