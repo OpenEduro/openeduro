@@ -27,8 +27,11 @@ import {
 import { organizationModule, saveLocaleSettings, saveSeller } from '@openeduro/organization';
 import {
   PaymentOrder,
+  cancelPlan,
   connectStripe,
   handleStripeEvent,
+  installmentOverdue,
+  orderCanceled,
   orderPaid,
   orderRefunded,
   paymentsModule,
@@ -54,6 +57,7 @@ import { saleItems } from '../src/catalog';
 import { checkoutBillingOffer, saveCheckoutBilling } from '../src/checkout-billing';
 import { invoiceDocuments } from '../src/invoice-documents';
 import { invoiceIssuingModule } from '../src/invoices';
+import { installmentNoticeModule } from '../src/installment-notice';
 import { orderConfirmationModule, type ConfirmationAuth } from '../src/order-confirmation';
 import { orderView } from '../src/order-view';
 import { purchaseAccessModule } from '../src/purchases';
@@ -132,6 +136,7 @@ beforeAll(async () => {
     invoiceIssuingModule({ events: () => Promise.resolve(bus) }),
     orderConfirmationModule({ auth: () => confirmationAuth }),
     refundNoticeModule({ auth: () => confirmationAuth }),
+    installmentNoticeModule({ auth: () => confirmationAuth, payments: () => payments }),
     purchaseAccessModule({ events: () => Promise.resolve(bus) }),
   ]);
 });
@@ -833,5 +838,59 @@ describe('the order detail (ADR 0037)', () => {
       }),
     );
     expect(await inTenant(randomUUID(), (ctx) => orderView(ctx, orderId))).toBeNull();
+  });
+});
+
+describe('the emails about installments (ADR 0039)', () => {
+  async function plan() {
+    const { tenantId } = await invoicingPlatform({ connect: false });
+    const { orderId, checkoutSessionId } = await inTenant(tenantId, (ctx) =>
+      startCheckout(ctx, payments, {
+        items: [
+          {
+            kind: 'course',
+            refId: randomUUID(),
+            title: 'Pewność siebie',
+            amount: 30_000,
+            currency: 'PLN',
+            installments: 3,
+          },
+        ],
+        buyer: { userId: randomUUID(), ...BUYER },
+        installments: 3,
+        returnUrl: RETURN,
+      }),
+    );
+    const subscriptionId = stripe.pay(checkoutSessionId).subscriptionId ?? '';
+    await deliver(tenantId, 'checkout.session.completed', checkoutSessionId);
+    const invoice = stripe.failInvoice(subscriptionId, 10_000);
+    await deliver(tenantId, 'invoice.payment_failed', invoice.id);
+    confirmations.length = 0;
+    return { tenantId, orderId, invoice };
+  }
+
+  it('tells the student of an unpaid installment once, with the link to pay it', async () => {
+    const { tenantId, orderId, invoice } = await plan();
+    const job = () => runJob(tenantId, 'installment-notice', installmentOverdue.name, { orderId });
+    await job();
+    await job();
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]?.subject).toMatch(/^Nie udało się pobrać raty/);
+    expect(confirmations[0]?.text).toContain(invoice.hostedUrl ?? 'no link');
+  });
+
+  it('tells the student that the creator cancelled the plan, and nothing when Stripe did', async () => {
+    const { tenantId, orderId } = await plan();
+    const job = (id = orderId) =>
+      runJob(tenantId, 'installment-notice', orderCanceled.name, { orderId: id });
+    await job();
+    await job(randomUUID());
+    expect(confirmations).toEqual([]);
+    await inTenant(tenantId, (ctx) =>
+      cancelPlan(ctx, payments, bus, orderId, { closeAccess: false, canceledBy: 'user-anna' }),
+    );
+    await job();
+    expect(confirmations[0]?.subject).toMatch(/anulowane$/);
+    expect(confirmations[0]?.text).toContain('zostaje bez zmian');
   });
 });

@@ -62,8 +62,11 @@ interface Invoice {
   id: string;
   account: string | null;
   subscription: string;
-  paymentIntent: string;
+  /** Null while it waits to be paid. */
+  paymentIntent: string | null;
+  status: 'open' | 'paid' | 'void';
   amountPaid: number;
+  amountRemaining: number;
 }
 
 interface StoredEvent {
@@ -181,22 +184,26 @@ const subscriptionJson = (subscription: Subscription) => ({
 const invoiceJson = (invoice: Invoice) => ({
   id: invoice.id,
   object: 'invoice',
-  status: 'paid',
+  status: invoice.status,
   amount_paid: invoice.amountPaid,
+  amount_remaining: invoice.amountRemaining,
+  hosted_invoice_url: `${origin}/test/invoices/${invoice.id}`,
   parent: {
     type: 'subscription_details',
     subscription_details: { subscription: invoice.subscription },
   },
   payments: {
     object: 'list',
-    data: [
-      {
-        id: newId('inpay'),
-        object: 'invoice_payment',
-        status: 'paid',
-        payment: { type: 'payment_intent', payment_intent: invoice.paymentIntent },
-      },
-    ],
+    data: invoice.paymentIntent
+      ? [
+          {
+            id: newId('inpay'),
+            object: 'invoice_payment',
+            status: 'paid',
+            payment: { type: 'payment_intent', payment_intent: invoice.paymentIntent },
+          },
+        ]
+      : [],
   },
 });
 
@@ -334,7 +341,9 @@ async function paySession(session: Session): Promise<void> {
       account: session.account,
       subscription: subscription.id,
       paymentIntent,
+      status: 'paid',
       amountPaid: session.amountTotal,
+      amountRemaining: 0,
     });
     session.subscription = subscription.id;
   } else {
@@ -417,6 +426,56 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     return ok({ amountRefunded: charge.amountRefunded });
   }
 
+  // e2e only: Stripe cannot charge the plan's next installment (`amount` in minor units); the answer names its invoice.
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'checkout' &&
+    third === 'sessions' &&
+    path[4] === 'fail-installment'
+  ) {
+    const subscription = subscriptions.get(sessions.get(fourth ?? '')?.subscription ?? '');
+    if (!subscription) throw new Refusal(404, 'No such installment plan.');
+    const invoice: Invoice = {
+      id: newId('in'),
+      account: subscription.account,
+      subscription: subscription.id,
+      paymentIntent: null,
+      status: 'open',
+      amountPaid: 0,
+      amountRemaining: Number(required(params, 'amount')),
+    };
+    invoices.set(invoice.id, invoice);
+    const { account, appOrigin } = subscription;
+    await deliver('invoice.payment_failed', invoice.id, account, appOrigin);
+    return ok({ invoice: invoice.id });
+  }
+  // e2e only: Stripe's page of an invoice; opening it pays the invoice.
+  if (method === 'GET' && first === 'test' && second === 'invoices' && third) {
+    const invoice = invoices.get(third);
+    if (invoice?.status !== 'open') throw new Refusal(404, 'No such open invoice.');
+    const appOrigin = subscriptions.get(invoice.subscription)?.appOrigin ?? null;
+    const { account, amountRemaining: amount } = invoice;
+    const paymentIntent = newId('pi');
+    const charge = {
+      id: newId('ch'),
+      account,
+      paymentIntent,
+      amount,
+      amountRefunded: 0,
+      appOrigin,
+    };
+    charges.set(charge.id, charge);
+    Object.assign(invoice, {
+      paymentIntent,
+      status: 'paid',
+      amountPaid: amount,
+      amountRemaining: 0,
+    });
+    await deliver('invoice.paid', invoice.id, account, appOrigin);
+    return ok({ status: 'paid' });
+  }
+
   if (first !== 'v1') throw new Refusal(404, 'Unrecognized request URL.');
   const resource = path.slice(1).join('/');
   const id = path.at(-1) ?? '';
@@ -496,6 +555,21 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
       );
     }
     return ok(subscriptionJson(subscription));
+  }
+  if (method === 'GET' && resource === 'invoices') {
+    const data = [...invoices.values()].filter(
+      (invoice) =>
+        invoice.account === scope &&
+        invoice.subscription === params.get('subscription') &&
+        invoice.status === params.get('status'),
+    );
+    return ok({ object: 'list', has_more: false, data: data.reverse().map(invoiceJson) });
+  }
+  if (method === 'POST' && second === 'invoices' && fourth === 'void') {
+    const invoice = found(invoices, third ?? '', scope);
+    if (invoice.status !== 'open') throw new Refusal(400, 'The invoice is not open.');
+    invoice.status = 'void';
+    return ok(invoiceJson(invoice));
   }
   if (method === 'GET' && second === 'invoices' && path.length === 3) {
     return ok(invoiceJson(found(invoices, id, scope)));

@@ -84,7 +84,7 @@
       "products": "Products",
       "communities": "Communities",
       "orders": "Orders",
-      "subscriptions": "Subscriptions",
+      "subscriptions": "Installments",
       "coupons": "Coupons",
       "students": "Students",
       "bookings": "Bookings",
@@ -648,7 +648,7 @@
         "webhookSecret": "Webhook signing secret",
         "webhookSecretHint": "Starts with whsec_. Stripe shows it after you add a webhook with the address below.",
         "webhook": "Webhook address",
-        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events.",
+        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events. For overdue installments also add invoice.payment_failed.",
         "copy": "Copy",
         "copied": "Address copied",
         "copyFailed": "Could not copy. Select the address and copy it yourself.",
@@ -3480,7 +3480,8 @@
       "label": "Student activity",
       "all": "All",
       "active": "Active",
-      "inactive": "Inactive"
+      "inactive": "Inactive",
+      "overdue": "Overdue"
     },
     "columns": {
       "items": "Products",
@@ -3671,6 +3672,76 @@
       "joinedAt": "Since",
       "lastSeen": "Last seen",
       "status": "Status"
+    }
+  },
+  "installments": {
+    "title": "Installments",
+    "summary": "{monthly} / month · {count, plural, one {# running plan} other {# running plans}}",
+    "summaryNone": "No running installment plans",
+    "tabs": {
+      "label": "Installment status",
+      "all": "All",
+      "active": "Active",
+      "overdue": "Overdue",
+      "canceled": "Cancelled"
+    },
+    "columns": {
+      "items": "Product",
+      "amount": "Amount",
+      "paid": "Paid",
+      "next": "Next payment"
+    },
+    "moreItems": "{title} +{count}",
+    "order": "Order #{number}",
+    "monthly": "{amount} / month",
+    "progress": "{paid}/{count}",
+    "none": "—",
+    "state": {
+      "active": "Active",
+      "overdue": "Payment overdue",
+      "suspended": "Access suspended",
+      "completed": "Paid off",
+      "canceled": "Cancelled",
+      "refunded": "Refunded"
+    },
+    "cancel": {
+      "open": "Cancel",
+      "openFor": "Cancel installments: {name}",
+      "title": "Cancel the installments?",
+      "description": "{name} · {items}",
+      "closeAccess": "Take back access to the purchased items",
+      "closeAccessHint": "Unticked, the student keeps the access without paying the remaining installments.",
+      "confirm": "I confirm the cancellation. It cannot be undone.",
+      "confirmRequired": "Confirm the cancellation.",
+      "info": "Stripe will take no further or overdue installments, and the student gets an email. You keep what was paid; a refund is made in the order.",
+      "back": "Back",
+      "submit": "Cancel installments",
+      "close": "Close",
+      "done": "Installments cancelled. The student will get an email.",
+      "notices": {
+        "not-cancelable": "These installments can no longer be cancelled. Refresh the page.",
+        "not-ready": "Stripe refused the request. Check the connection in Settings › Payments.",
+        "stripe-unreachable": "Stripe is not answering. Try again in a moment.",
+        "unexpected": "Something went wrong. Try again."
+      }
+    },
+    "list": {
+      "search": "Search by student, product or order number…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search by another field.",
+      "noneInTab": "No installment plans with this status.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "No installment payments yet",
+      "emptyDescription": "When someone buys in installments, you will see their progress and overdue payments here. Turn installments on in the price of a course or product.",
+      "emptyAction": "Go to products",
+      "error": "The data could not be loaded.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}"
     }
   }
 }

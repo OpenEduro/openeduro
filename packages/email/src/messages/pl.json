@@ -71,5 +71,22 @@
     "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian.",
     "invoice": "Korektę faktury wyśle {service} osobnym e-mailem.",
     "bill": "Korektę rachunku wyśle {service} osobnym e-mailem."
+  },
+  "installments": {
+    "overdueSubject": "Nie udało się pobrać raty — zamówienie #{number}",
+    "overduePreheader": "Opłać {amount}, aby zachować dostęp.",
+    "reminderSubject": "Rata za zamówienie #{number} nadal nieopłacona",
+    "reminderPreheader": "Dostęp zostanie wstrzymany {date}.",
+    "overdueBody": "nie udało się pobrać raty {amount} za zamówienie #{number}: {items}.",
+    "reminderBody": "rata {amount} za zamówienie #{number} ({items}) nadal nie jest opłacona.",
+    "deadline": "Masz dostęp do {date}. Potem go wstrzymamy, a po wpłacie otworzy się ponownie, z zachowanym postępem.",
+    "card": "Możesz zapłacić tą samą albo inną kartą. Kartą, którą zapłacisz, pobierzemy też kolejne raty.",
+    "button": "Opłać ratę",
+    "paid": "Jeśli rata została już opłacona, pomiń tę wiadomość.",
+    "canceledSubject": "Raty za zamówienie #{number} anulowane",
+    "canceledPreheader": "Kolejne raty nie będą pobierane.",
+    "canceledBody": "raty za zamówienie #{number} ({items}) zostały anulowane. Kolejne raty nie będą pobierane.",
+    "accessClosed": "Dostęp do materiałów z zamówienia został zamknięty.",
+    "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian."
   }
 }

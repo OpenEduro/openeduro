@@ -84,7 +84,7 @@
       "products": "Produkty",
       "communities": "Społeczności",
       "orders": "Zamówienia",
-      "subscriptions": "Subskrypcje",
+      "subscriptions": "Raty",
       "coupons": "Kupony",
       "students": "Kursanci",
       "bookings": "Rezerwacje",
@@ -648,7 +648,7 @@
         "webhookSecret": "Sekret webhooka",
         "webhookSecretHint": "Zaczyna się od whsec_. Pokaże go Stripe po dodaniu webhooka z adresem poniżej.",
         "webhook": "Adres webhooka",
-        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji.",
+        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji. Dla zaległych rat dodaj też invoice.payment_failed.",
         "copy": "Kopiuj",
         "copied": "Skopiowano adres",
         "copyFailed": "Nie udało się skopiować. Zaznacz adres i skopiuj go ręcznie.",
@@ -3480,7 +3480,8 @@
       "label": "Aktywność kursantów",
       "all": "Wszyscy",
       "active": "Aktywni",
-      "inactive": "Nieaktywni"
+      "inactive": "Nieaktywni",
+      "overdue": "Zaległości"
     },
     "columns": {
       "items": "Produkty",
@@ -3671,6 +3672,76 @@
       "joinedAt": "Od",
       "lastSeen": "Ostatnio",
       "status": "Status"
+    }
+  },
+  "installments": {
+    "title": "Raty",
+    "summary": "{monthly} / mies. · {count, plural, one {# trwający plan} few {# trwające plany} many {# trwających planów} other {# trwającego planu}}",
+    "summaryNone": "Brak trwających planów ratalnych",
+    "tabs": {
+      "label": "Status rat",
+      "all": "Wszystkie",
+      "active": "Aktywne",
+      "overdue": "Zaległe",
+      "canceled": "Anulowane"
+    },
+    "columns": {
+      "items": "Produkt",
+      "amount": "Kwota",
+      "paid": "Rata",
+      "next": "Następna płatność"
+    },
+    "moreItems": "{title} +{count}",
+    "order": "Zamówienie #{number}",
+    "monthly": "{amount} / mies.",
+    "progress": "{paid}/{count}",
+    "none": "—",
+    "state": {
+      "active": "Aktywne",
+      "overdue": "Zaległa płatność",
+      "suspended": "Dostęp wstrzymany",
+      "completed": "Spłacone",
+      "canceled": "Anulowane",
+      "refunded": "Zwrócone"
+    },
+    "cancel": {
+      "open": "Anuluj",
+      "openFor": "Anuluj raty: {name}",
+      "title": "Anulować raty?",
+      "description": "{name} · {items}",
+      "closeAccess": "Odbierz dostęp do zakupionych materiałów",
+      "closeAccessHint": "Bez zaznaczenia kursant zachowa dostęp, choć nie zapłaci reszty rat.",
+      "confirm": "Potwierdzam anulowanie. Tego nie można cofnąć.",
+      "confirmRequired": "Potwierdź anulowanie.",
+      "info": "Stripe nie pobierze kolejnych ani zaległych rat, a kursant dostanie e-mail. Wpłacone raty zostają u Ciebie; zwrot zlecisz w zamówieniu.",
+      "back": "Wróć",
+      "submit": "Anuluj raty",
+      "close": "Zamknij",
+      "done": "Raty anulowane. Kursant dostanie e-mail.",
+      "notices": {
+        "not-cancelable": "Tych rat nie można już anulować. Odśwież stronę.",
+        "not-ready": "Stripe odrzucił prośbę. Sprawdź połączenie w Ustawienia › Płatności.",
+        "stripe-unreachable": "Stripe nie odpowiada. Spróbuj ponownie za chwilę.",
+        "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+      }
+    },
+    "list": {
+      "search": "Szukaj po kursancie, produkcie lub numerze zamówienia…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+      "noneInTab": "Brak rat o tym statusie.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Jeszcze nie ma płatności ratalnych",
+      "emptyDescription": "Gdy ktoś kupi na raty, zobaczysz tu postęp spłaty i zaległości. Raty włączysz w cenie kursu lub produktu.",
+      "emptyAction": "Przejdź do produktów",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}"
     }
   }
 }

@@ -1,6 +1,7 @@
 import { followPurchase } from '@openeduro/enrolments';
 import {
   PaymentError,
+  accessChanged,
   orderCanceled,
   orderPaid,
   orderRefunded,
@@ -34,7 +35,7 @@ export async function coursePaidAt(
 
 /**
  * Courses follow their orders (ADR 0030): a paid order opens its courses to the buyer, and a refunded one or an
- * installment plan given up closes them, unless another of the buyer's orders still pays. Composed here, so neither
+ * installment plan given up or unpaid for too long closes them, unless another of the buyer's orders still pays. Composed here, so neither
  * enrolments nor payments depends on the other. The jobs read the order again each time, so a repeated or late job
  * leaves the access as the orders are.
  */
@@ -81,6 +82,8 @@ export function purchaseAccessModule({
       on(orderPaid, 'job', follow),
       on(orderRefunded, 'job', follow),
       on(orderCanceled, 'job', follow),
+      // An installment unpaid for too long, or paid after all (ADR 0039).
+      on(accessChanged, 'job', follow),
     ],
   });
 }
