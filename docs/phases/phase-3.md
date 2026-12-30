@@ -508,3 +508,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - A lawyer should check the texts, and D5–D7, before the private beta.
   - `LeadMagnet` (Phase 4) and the mailing integration (Phase 4b, `marketingUserIds`) use this module.
   - After merging: run `pnpm db:migrate` and restart the app and the worker.
+
+## 2026-12-30 — Fix: the name typed at the checkout did not reach the account
+
+- **Item:** a fix in Phase 3, approved by the developer. A buyer with a new account was greeted with the first part of their email, and the creator saw the same in Kursanci.
+- **Change:** `fix/3-checkout-name`.
+- **Built:** an account made from an email alone gets the typed name once the order is paid or the emailed link of a free product is confirmed. Not earlier: the name goes into the sign-in email, and anyone may type someone else's address at the checkout. A name the account already has stays, and an account with a password or a social login is never renamed.
+- **Tests:** `packages/auth/test/students.test.ts`, `packages/app/test/purchases.test.ts`, `e2e/products-purchase.spec.ts`. Manual: TC-3-PROD-08.
+- **Deviations:** none.
+- **Follow-ups:** a free product without the emailed confirmation, and an order for 0, still leave the account unnamed, as nothing proves the address; the student sets the name in their account. Accounts already made keep their name until the next purchase.

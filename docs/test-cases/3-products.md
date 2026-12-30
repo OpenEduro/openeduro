@@ -111,3 +111,21 @@ Manual checks for PLAN item 3 "Products module" (ADR 0032): the "Produkty" panel
 **Expected result:**
 
 - `products` lists each product with its price, files, bundle items and who has access, and `orders` lists each order with its items and payments.
+
+## TC-3-PROD-08 — The name typed at the checkout
+
+**Steps:**
+
+1. With a new email address, type a name and press "Dalej", but do not pay. Look the address up in Kursanci.
+2. Pay, and sign in with the link from the access email.
+3. Buy something else with the same address and another name.
+4. Claim a free product that asks for the emailed confirmation, with another new address.
+5. Buy with a coupon for 100% and a new address.
+
+**Expected result:**
+
+- (1) The person has the first part of the email as their name: nothing proves the address yet.
+- (2) The access email and "Dzień dobry, …" use the typed name; Kursanci shows it.
+- (3) The account keeps its first name.
+- (4) The typed name shows in Kursanci once the link is confirmed.
+- (5) As in (1): an order for nothing proves nothing about the address.

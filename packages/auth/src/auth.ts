@@ -28,6 +28,7 @@ import {
 } from './student-deletion';
 import { authEmail, type Locale } from './emails';
 import {
+  NAME_MAX_LENGTH,
   nameProblem,
   PANEL_LOCALES,
   passwordProblem,
@@ -507,6 +508,28 @@ export function createAuth(config: AuthConfig) {
           });
         }
         return { userId: user.id, created: !found, joined };
+      },
+      /**
+       * Gives an account made from an email alone the name its owner typed; a name the account already has stays, and
+       * so does that of an account with a password or a social login. Only once a payment or an emailed link stands
+       * behind the name: it goes into emails to that address, and anyone may type someone else's at the checkout.
+       * Never throws: access must not wait for a name.
+       */
+      nameNewStudent: async (userId: string, name: string): Promise<void> => {
+        const typed = name.trim().slice(0, NAME_MAX_LENGTH).trim();
+        if (nameProblem(typed)) return;
+        try {
+          await pool.query(
+            `update "user" set name = $2, "updatedAt" = now()
+             where id = $1 and name = split_part(email, '@', 1)
+               and not exists (select 1 from account where "userId" = $1)`,
+            [userId, typed],
+          );
+        } catch (error) {
+          console.error(
+            `Naming an account failed (${error instanceof Error ? error.name : 'unknown'})`,
+          );
+        }
       },
       /**
        * Emails a student that they have access to a course (mockup EmailWelcome), with a link that signs them in on

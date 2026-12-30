@@ -140,6 +140,8 @@ test('one cart pays a course and a file product; the file downloads from "Twoje 
   await buyer.goto(access.link);
   const products = buyer.getByRole('region', { name: 'Twoje produkty' });
   await expect(products).toContainText(ebook);
+  // The new account has the name typed at the checkout.
+  await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Dzień dobry, Ala');
   const downloading = buyer.waitForEvent('download');
   await products.getByRole('link', { name: `Pobierz plik ${ebookSlug}.pdf` }).click();
   expect((await downloading).suggestedFilename()).toBe(`${ebookSlug}.pdf`);
@@ -228,9 +230,9 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   await confirmButton.click();
   await expect(visitor.getByRole('heading', { name: 'Gotowe!' })).toBeVisible();
   await emailWithSubject(request, student.email, new RegExp(`^Masz dostęp: ${freebie}$`));
-  // The confirmed link proves the address, and the consent given with it counts from now on.
+  // The confirmed link proves the address: the typed name and the consent count from now on.
   await page.goto(`/admin/students?tab=marketing&q=${encodeURIComponent(student.email)}`);
-  await page.getByRole('link', { name: student.email.split('@')[0] ?? '' }).click();
+  await page.getByRole('link', { name: 'Ola Darmowa' }).click();
   await expect(page.getByRole('region', { name: 'Dane', exact: true })).toContainText(
     /Zgoda marketingowaod \d/,
   );

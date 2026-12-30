@@ -503,6 +503,8 @@ export async function confirmFreeClaimAction(token: unknown): Promise<'granted' 
     );
     if (!claim) return 'invalid';
     const { userId } = await getAuth().ensureStudent(tenantId, claim.email);
+    // The link proves the address is theirs, so the name typed with it may name the account.
+    await getAuth().nameNewStudent(userId, claim.name);
     const bus = await getBus();
     await withTenant(orm, tenantId, async (em) => {
       await grantFreeProduct({ em, tenantId }, bus, { productId: claim.productId, userId });

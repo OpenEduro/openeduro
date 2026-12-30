@@ -780,7 +780,7 @@ test('buyers accept the creator’s documents, and a student withdraws the conse
 
   const agreed = `/admin/students?tab=marketing&q=${encodeURIComponent(email)}`;
   await page.goto(agreed);
-  await expect(page.getByRole('link', { name: `zgody-${run}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Zoja Zgodna', exact: true })).toBeVisible();
 
   // Withdrawn as easily as it was given.
   await signInWithLink(buyer, request, area, email);

@@ -58,6 +58,7 @@ const box = createSecretBox(randomBytes(32));
 const usage = usageGate(createRegistry([]));
 /** Buyers who deleted their accounts. */
 const left = new Set<string>();
+const named = new Map<string, string>();
 const RETURN = 'https://anna.test/checkout/done';
 
 beforeAll(async () => {
@@ -74,6 +75,10 @@ beforeAll(async () => {
       events: () => Promise.resolve(bus),
       auth: () => ({
         memberRole: (_tenantId, userId) => Promise.resolve(left.has(userId) ? null : 'student'),
+        nameNewStudent: (userId, name) => {
+          named.set(userId, name);
+          return Promise.resolve();
+        },
       }),
     }),
   ]);
@@ -169,6 +174,7 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     await follow(tenantId, orderPaid.name, started.orderId);
     const [enrolment] = await enrolmentsOf(tenantId, buyer.userId);
     expect(enrolment).toMatchObject({ courseId, source: 'purchase', accessUntil: null });
+    expect(named.get(buyer.userId)).toBe('Marta Nowak');
     expect(bus.emitted.filter(({ name }) => name === studentEnrolled.name)).toEqual([
       { name: studentEnrolled.name, payload: { enrolmentId: enrolment?.id, welcome: true } },
     ]);
@@ -183,6 +189,30 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     await follow(tenantId, orderRefunded.name, started.orderId);
     const [closed] = await enrolmentsOf(tenantId, buyer.userId);
     expect(closed?.accessUntil?.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('opens an order discounted to nothing, but takes no name from it: nobody proved the address', async () => {
+    const { tenantId, courseId } = await sellingPlatform();
+    const buyer = { userId: randomUUID(), email: 'obca@example.com', name: 'Wpisane Cudze' };
+    const { orderId } = await inTenant(tenantId, async (ctx) =>
+      startCheckout(
+        ctx,
+        deps,
+        {
+          items: (await saleItems(ctx, [{ kind: 'course', id: courseId }])).items.map((item) => ({
+            ...item,
+            discount: item.amount,
+          })),
+          buyer,
+          installments: 1,
+          returnUrl: RETURN,
+        },
+        bus,
+      ),
+    );
+    await follow(tenantId, orderPaid.name, orderId);
+    expect(await enrolmentsOf(tenantId, buyer.userId)).toHaveLength(1);
+    expect(named.has(buyer.userId)).toBe(false);
   });
 
   it('gives nothing back to a buyer who deleted their account (ADR 0041)', async () => {
@@ -204,6 +234,8 @@ describe('access from orders (PLAN 3, ADR 0030)', () => {
     left.add(buyer.userId);
     await follow(tenantId, orderRefunded.name, orderId);
     expect(await enrolmentsOf(tenantId, buyer.userId)).toEqual([]);
+    await follow(tenantId, orderPaid.name, orderId);
+    expect(named.has(buyer.userId)).toBe(false);
   });
 
   it('opens a bundle and its courses; a refund closes them, but not a course another order pays for', async () => {
