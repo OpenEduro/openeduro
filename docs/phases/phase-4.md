@@ -136,3 +136,19 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `modules/organization/test/catalogue.test.ts`, `onboarding-forms.test.ts`; e2e in `fresh-install/onboarding.spec.ts`; manual TC-4-BRAND-06.
 - **Review** (`security-reviewer`); one low finding, fixed: two photo (or logo) changes at once could leave an unused public image; they now run one after another.
 - **After merging:** `pnpm db:migrate` (new columns), then restart `pnpm dev`.
+
+## 2026-12-30 — Sales page
+
+- **Item:** Phase 4, "Screens": `SalesPage`. Developer's decisions D1–D7 in ADR 0043.
+- **Built:**
+  - `@openeduro/pages`: what a page sells (`item_kind`, `item_id`, one page per item; migration `PageItem`), `listItemPages`; the sales template starts with the item's title, program and purchase.
+  - `@openeduro/page-document`, `@openeduro/theme-sdk`: the blocks "Cena i zakup" and "Program", for pages only.
+  - `@openeduro/app`: `createPlatformPage`, `updatePlatformPage`, `pageOffer`, `salesPagePath`, `sitemapPages`; the catalogue's cards lead to sales pages.
+  - `apps/web`: the field "Kurs lub produkt", the redirects from `/courses/<address>` and `/products/<address>`, the item's data in the public page, preview and builder, structured data and the sharing image.
+- **Tests:** `modules/pages/test/sales-page.test.ts`, `packages/app/test/sales-pages.test.ts`, `offer-render.test.ts`, `offer-view.test.ts`, the cases in `page-forms.test.ts` and `page-seo.test.ts`; e2e `sales-page.spec.ts`; manual `docs/test-cases/4-sales-page.md` TC-4-SALES-01 … 04.
+- **Deviations from the mockup:** "Dla kogo jest ten kurs" is the template's "Co dostajesz" list; the header's button leads to the price instead of repeating it; no consultation variant (D7).
+- **Deviation from the plan:** the program and purchase are in the template only when a course or product is chosen, so a page without one has no empty sections.
+- **Review** (`security-reviewer`); no critical or high findings. Fixed: the page of a draft or private item gave away the item's description and cover, and a draft's page was open to search engines; a page whose course was deleted could not be renamed; items were read more than once in a visit; offers past the limit showed nothing without a word.
+- **Also fixed:** the builder's buttons were too tall on public pages, with their text at the top.
+- **Follow-ups:** `LeadMagnet`.
+- **After merging:** `pnpm db:migrate` (new columns), then restart `pnpm dev`.

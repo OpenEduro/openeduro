@@ -1,4 +1,4 @@
-import { storefrontPaths } from '@openeduro/app';
+import { storefrontPaths, type PageOffer } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { getPageTheme, getPublishedPage, type PublishedPage } from '@openeduro/pages';
 import type { Metadata } from 'next';
@@ -12,29 +12,41 @@ import {
   publicPageMetadata,
   type PublicPage,
 } from '../../../../lib/page-seo';
+import { pageOffers } from '../../../../lib/page-offers';
 import { pageTheme } from '../../../../lib/page-theme';
 import { currentSite, type Site } from '../../../../lib/site';
 import { STORE_PATH } from '../../../../lib/store-seo';
+import type { OfferViews } from '@openeduro/theme-sdk/builder/offer';
 import { PageView } from '@openeduro/theme-sdk/builder/page-view';
 
 type Params = Promise<{ path?: string[] }>;
 
-/** The address's published page with its platform, read once per request; null when there is none. */
-const load = cache(
-  async (
-    segments: readonly string[],
-  ): Promise<{ site: Site; page: PublishedPage; theme: string } | null> => {
-    const site = await currentSite();
-    if (!site) return null;
-    return withTenant(await getOrm(), site.tenantId, async (em) => {
-      const context = { em, tenantId: site.tenantId };
-      const page = await getPublishedPage(context, `/${segments.join('/')}`);
-      return page ? { site, page, theme: await getPageTheme(context) } : null;
-    });
-  },
-);
+interface Found {
+  site: Site;
+  page: PublishedPage;
+  theme: string;
+  /** What the page sells, read on every visit (ADR 0043). */
+  own: PageOffer | null;
+  offers: OfferViews;
+}
 
-const publicPage = ({ site, page }: { site: Site; page: PublishedPage }): PublicPage => ({
+/** A text, so that `cache` finds the same address again. */
+const addressOf = (segments: readonly string[] = []) => `/${segments.join('/')}`;
+
+/** The address's published page with its platform, read once per request; null when there is none. */
+const load = cache(async (path: string): Promise<Found | null> => {
+  const site = await currentSite();
+  if (!site) return null;
+  return withTenant(await getOrm(), site.tenantId, async (em) => {
+    const context = { em, tenantId: site.tenantId };
+    const page = await getPublishedPage(context, path);
+    if (!page) return null;
+    const sold = await pageOffers(context, page, { language: site.language, preview: false });
+    return { site, page, theme: await getPageTheme(context), ...sold };
+  });
+});
+
+const publicPage = ({ site, page, own }: Found): PublicPage => ({
   document: page.document,
   name: page.name,
   path: page.path,
@@ -42,10 +54,11 @@ const publicPage = ({ site, page }: { site: Site; page: PublishedPage }): Public
   siteName: site.name,
   language: site.language,
   mediaBase: site.mediaBase,
+  offer: own,
 });
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const found = await load((await params).path ?? []);
+  const found = await load(addressOf((await params).path));
   return found ? publicPageMetadata(publicPage(found)) : notFoundMetadata();
 }
 
@@ -56,7 +69,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function SitePage({ params }: { params: Params }) {
   const segments = (await params).path ?? [];
-  const found = await load(segments);
+  const found = await load(addressOf(segments));
   if (!found) {
     const site = segments.length === 0 ? await currentSite() : null;
     if (site) {
@@ -74,6 +87,7 @@ export default async function SitePage({ params }: { params: Params }) {
         document={page.document}
         css={found.page.css}
         mediaBase={page.mediaBase}
+        offers={found.offers}
         themeCss={pageTheme(found.theme, found.site.brandColor).css}
       />
       <script

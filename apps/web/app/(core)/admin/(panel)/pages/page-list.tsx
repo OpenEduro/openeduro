@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { pageCount, searchTerm } from '../../../../../lib/course-forms';
 import { PAGE_LIST_PAGE_SIZE } from '../../../../../lib/page-forms';
 import { BRAND_SETTINGS_PATH } from '../../../../../lib/settings-paths';
-import { DeletePageDialog, PageFormDialog } from './page-dialogs';
+import { DeletePageDialog, PageFormDialog, type ItemOption } from './page-dialogs';
 
 /** The pause after typing before the list is searched on the server. */
 const SEARCH_DELAY_MS = 300;
@@ -19,6 +19,8 @@ export interface PageRow {
   name: string;
   path: string;
   status: PageStatus;
+  /** The course or product it sells (`itemValue`); empty for none. */
+  item: string;
 }
 
 const VARIANTS: Record<PageStatus, NonNullable<BadgeProps['variant']>> = {
@@ -35,6 +37,7 @@ export const builderPath = (id: string) => `/admin/pages/${id}/edit`;
  */
 export function PageList({
   pages,
+  items,
   total,
   pageTotal,
   page,
@@ -43,6 +46,8 @@ export function PageList({
   limit,
 }: {
   pages: readonly PageRow[];
+  /** What a page can sell. */
+  items: readonly ItemOption[];
   /** Pages found by the search. */
   total: number;
   /** All the platform's pages; none shows the empty state. */
@@ -101,7 +106,7 @@ export function PageList({
     limit ? (
       <Button disabled>{label}</Button>
     ) : (
-      <PageFormDialog trigger={<Button>{label}</Button>} />
+      <PageFormDialog items={items} trigger={<Button>{label}</Button>} />
     );
   return (
     <div className="flex flex-col gap-6">
@@ -137,7 +142,7 @@ export function PageList({
           onPageChange={(next) => show(query, next)}
           items={pages}
           getKey={(row) => row.id}
-          renderItem={(row) => <Row row={row} fallbackFocus={heading} />}
+          renderItem={(row) => <Row row={row} items={items} fallbackFocus={heading} />}
           totalCount={pageTotal}
           empty={
             <EmptyState
@@ -171,9 +176,11 @@ export function PageList({
 
 function Row({
   row,
+  items,
   fallbackFocus,
 }: {
   row: PageRow;
+  items: readonly ItemOption[];
   fallbackFocus: React.RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('web.pages');
@@ -192,6 +199,7 @@ function Row({
       <div className="flex gap-1">
         <PageFormDialog
           page={row}
+          items={items}
           trigger={
             <Button variant="ghost" size="icon" aria-label={t('settings.open', { name: row.name })}>
               <Settings aria-hidden="true" />

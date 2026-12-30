@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DOCUMENT_LIMITS,
   documentImages,
+  offeredItems,
   validateDocument,
   withImageSizes,
   type DocumentCheck,
@@ -291,5 +292,54 @@ describe('withImageSizes', () => {
     expect(image).toEqual({ fileId: FILE, width: 1200, height: 800 });
     expect(sized.root.props.ogImage).toEqual({ fileId: OTHER_FILE, width: 1200, height: 630 });
     expect(data).toEqual(copy);
+  });
+});
+
+describe('the blocks of a sales page (ADR 0043)', () => {
+  const item = 'course:0b0f8f0e-6f0a-4c39-9d3c-1c7d4e1f2a3b';
+  const page = (...content: unknown[]) => ({ root: { props: {} }, content });
+
+  it('keeps the item another offer shows, and refuses anything that names none', () => {
+    const offer = (value: unknown) =>
+      validateDocument(
+        page({ type: 'Offer', props: { id: 'Offer-1', item: value, label: 'Kup' } }),
+      );
+    expect(offer(item).ok).toBe(true);
+    expect(offer('').ok).toBe(true);
+    for (const wrong of ['course:1', 'file:0b0f8f0e-6f0a-4c39-9d3c-1c7d4e1f2a3b', `${item} `, 7]) {
+      expect(offer(wrong).ok, String(wrong)).toBe(false);
+    }
+  });
+
+  it('refuses more other items than a visit reads', () => {
+    const offers = (count: number) =>
+      page(
+        ...Array.from({ length: count }, (_, index) => ({
+          type: 'Offer',
+          props: { id: `Offer-${index}`, item: `${item.slice(0, -2)}${10 + index}` },
+        })),
+      );
+    expect(validateDocument(offers(DOCUMENT_LIMITS.offers)).ok).toBe(true);
+    expect(validateDocument(offers(DOCUMENT_LIMITS.offers + 1)).ok).toBe(false);
+  });
+
+  it('names the other items a page offers, each once, nested ones too', () => {
+    const check = validateDocument(
+      page(
+        { type: 'Offer', props: { id: 'Offer-1', item: '' } },
+        {
+          type: 'Container',
+          props: {
+            id: 'C-1',
+            items: [
+              { type: 'Offer', props: { id: 'Offer-2', item } },
+              { type: 'Offer', props: { id: 'Offer-3', item } },
+              { type: 'Program', props: { id: 'Program-1' } },
+            ],
+          },
+        },
+      ),
+    );
+    expect(check.ok && offeredItems(check.document)).toEqual([item]);
   });
 });

@@ -4,6 +4,7 @@ import { Fragment, isValidElement, type ReactNode } from 'react';
 import { installedThemeBlocks } from '../installed';
 import { THEME_RENDERS } from '../renders';
 import { ICONS, iconName } from './icons';
+import { OfferBlock, ProgramBlock, offerOf, type OfferViews } from './offer';
 import {
   containerLabel,
   containerTag,
@@ -96,6 +97,14 @@ export interface ImageProps extends Styled {
   alt: string;
   decorative: boolean;
 }
+/** The price and purchase of what the page sells, or of another item (ADR 0043). */
+export interface OfferProps extends Styled {
+  /** `course:<id>` or `product:<id>`; empty for the page's own item. */
+  item: string;
+  /** The button's text; empty for the usual one. */
+  label: string;
+}
+export type ProgramProps = Styled;
 export interface RootProps {
   title: string;
   description: string;
@@ -121,6 +130,8 @@ interface Components {
   Icon: IconProps;
   Button: ButtonProps;
   Image: ImageProps;
+  Offer: OfferProps;
+  Program: ProgramProps;
 }
 export type BuilderConfig = Config<Components, RootProps>;
 export type BlockType = keyof Components;
@@ -169,6 +180,12 @@ export const BASE_LOOK: Record<BlockType, Declarations> = {
     display: 'inline-block',
   },
   Image: {},
+  Offer: {
+    fontSize: px(16),
+    padding: { top: px(20), right: px(20), bottom: px(20), left: px(20) },
+    display: 'block',
+  },
+  Program: { fontSize: px(16) },
 };
 
 /**
@@ -212,12 +229,14 @@ const slotsOnly = <Props extends DefaultComponentProps>(
   fields: Partial<Fields<Props>>,
 ): Fields<Props> => fields as Fields<Props>;
 
-/**
- * Where the page's images are served (`/media/<tenant>`), given by the page that renders the blocks through Puck's
- * metadata; without it (the sandbox) images are not shown.
- */
+/** What the page that renders the blocks gives them through Puck's metadata. */
 export interface PageMetadata {
+  /** Where the page's images are served (`/media/<tenant>`); without it (the sandbox) images are not shown. */
   mediaBase?: string;
+  /** What the page sells, as it is now (ADR 0043); without it the blocks of an item show nothing. */
+  offers?: OfferViews;
+  /** Said in the editor by those blocks while there is nothing to show. */
+  offerMissing?: string;
 }
 
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -249,6 +268,21 @@ const mediaBaseOf = (metadata: unknown, variant: BuilderVariant): string | undef
       ? (metadata as PageMetadata).mediaBase
       : undefined;
   return typeof base === 'string' && MEDIA_BASES[variant].test(base) ? base : undefined;
+};
+
+/** An item's view for a block, and what the editor says without one. */
+const offerBlock = (
+  { id, classes }: { id: string; classes?: string[] },
+  puck: { metadata: unknown; isEditing: boolean },
+  item: unknown,
+) => {
+  const metadata = (puck.metadata ?? {}) as PageMetadata;
+  return {
+    id,
+    classes,
+    offer: offerOf(metadata.offers, item),
+    missing: puck.isEditing ? (metadata.offerMissing ?? '') : undefined,
+  };
 };
 
 /** A name for screen readers, or none. */
@@ -501,6 +535,14 @@ export function renderConfig(variant: BuilderVariant = 'page'): BuilderConfig {
             />
           );
         },
+      },
+      Offer: {
+        render: ({ item, label, puck, ...props }) => (
+          <OfferBlock {...offerBlock(props, puck, item)} label={label} />
+        ),
+      },
+      Program: {
+        render: ({ puck, ...props }) => <ProgramBlock {...offerBlock(props, puck, '')} />,
       },
       Button: {
         render: ({ id, label, href, newTab, rel, classes, puck }) => {

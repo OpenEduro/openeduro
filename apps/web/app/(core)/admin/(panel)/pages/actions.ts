@@ -1,5 +1,6 @@
 'use server';
 
+import { createPlatformPage, updatePlatformPage } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import {
   abortUpload,
@@ -11,7 +12,6 @@ import {
 import {
   PageError,
   attachPageImage,
-  createPage,
   deletePage,
   getPage,
   listPageVersions,
@@ -19,10 +19,10 @@ import {
   restorePageVersion,
   savePageDraft,
   unpublishPage,
-  updatePageSettings,
 } from '@openeduro/pages';
 import { PAGE_PATH_INPUT_MAX_LENGTH } from '@openeduro/pages/rules';
 import type { TenantContext } from '@openeduro/platform';
+import type { OfferView } from '@openeduro/theme-sdk/builder/offer';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getBus } from '../../../../../lib/bus';
@@ -38,6 +38,7 @@ import {
   type PageFailure,
   type PageFieldErrors,
 } from '../../../../../lib/page-forms';
+import { itemView } from '../../../../../lib/page-offers';
 import { managedPlatform, platformProfile } from '../../../../../lib/platform';
 
 // Server actions of the page screens (PLAN 4, mockups PagesList and Builder): they check who asks and the shape of
@@ -53,8 +54,10 @@ const REVISION = z.number().int().nonnegative();
 // Longer text is never a valid name or address: refused before any rule reads it.
 const NAME = z.string().max(500);
 const PATH = z.string().max(PAGE_PATH_INPUT_MAX_LENGTH);
-const NEW_PAGE_INPUT = z.object({ name: NAME, path: PATH, template: z.string().max(20) });
-const SETTINGS_INPUT = z.object({ name: NAME, path: PATH });
+/** A course or product, `course:<id>`; empty for none. */
+const ITEM = z.string().max(60);
+const SETTINGS_INPUT = z.object({ name: NAME, path: PATH, item: ITEM });
+const NEW_PAGE_INPUT = SETTINGS_INPUT.extend({ template: z.string().max(20) });
 const PICKED = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
 
 const UNEXPECTED: PageActionResult<never> = {
@@ -103,11 +106,11 @@ export async function createPageAction(values: unknown): Promise<PageActionResul
   if (invalid) return invalid;
   const language = (await platformProfile(tenantId)).locale ?? 'pl';
   return inPages(tenantId, (context) =>
-    createPage(context, usage, newPagePayload(input.data, language)),
+    createPlatformPage(context, usage, newPagePayload(input.data, language)),
   );
 }
 
-/** "Ustawienia" of a page in the list: its name and address. */
+/** "Ustawienia" of a page in the list: its name, its address and what it sells. */
 export async function savePageSettingsAction(
   pageId: unknown,
   values: unknown,
@@ -119,7 +122,7 @@ export async function savePageSettingsAction(
   const invalid = refused(pageSettingsErrors(input.data));
   if (invalid) return invalid;
   return inPages(tenantId, async (context) => {
-    await updatePageSettings(context, id.data, pageSettingsPayload(input.data));
+    await updatePlatformPage(context, id.data, pageSettingsPayload(input.data));
     return null;
   });
 }
@@ -175,6 +178,17 @@ export async function pageDraftAction(
     },
     { refresh: false },
   );
+}
+
+/** A course or product an offer in the builder was set to, as the page shows it now (ADR 0043). */
+export async function offerViewAction(item: unknown): Promise<PageActionResult<OfferView | null>> {
+  const tenantId = await managedPlatform();
+  const name = ITEM.safeParse(item);
+  if (!tenantId || !name.success) return UNEXPECTED;
+  const language = (await platformProfile(tenantId)).locale ?? 'pl';
+  return inPages(tenantId, (context) => itemView(context, name.data, { language, preview: true }), {
+    refresh: false,
+  });
 }
 
 /** "Opublikuj" and "Wycofaj publikację" in the builder. */

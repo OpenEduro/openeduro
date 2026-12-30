@@ -340,6 +340,19 @@ export async function catalogRows(
   return sorted(await withSales(context, matching), filter.sort, filter.dir);
 }
 
+/** Every course and product that is not archived, by title: what a sales page can sell (ADR 0043). */
+export async function catalogItems(
+  context: TenantContext,
+): Promise<{ kind: 'course' | 'product'; id: string; title: string }[]> {
+  const filter = { type: 'all', sort: 'name', dir: 'asc' } as const;
+  const { matching } = await filteredRows(context, filter);
+  return sorted(matching, filter.sort, filter.dir).map(({ kind, id, title }) => ({
+    kind,
+    id,
+    title,
+  }));
+}
+
 /** What the cart sells now, the newest first, without sales: the public catalogue (ADR 0041). */
 export async function sellingRows(context: TenantContext): Promise<CatalogListRow[]> {
   const filter = { type: 'all', onSale: true, sort: 'created', dir: 'desc' } as const;

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
 import type { PageDocument } from '@openeduro/page-document/document';
-import { PAGE_NAME_MAX_LENGTH, PAGE_PATH_MAX_LENGTH } from './rules';
+import { PAGE_NAME_MAX_LENGTH, PAGE_PATH_MAX_LENGTH, type PageItem } from './rules';
 
 /**
  * A page (ADR 0027): its name and address, its draft as the editor saved it, and which version is published. The
@@ -12,7 +12,7 @@ export const Page = defineEntity({
   name: 'Page',
   tableName: 'page',
   ...tenantScoped,
-  uniques: [{ properties: ['tenantId', 'path'] }],
+  uniques: [{ properties: ['tenantId', 'path'] }, { properties: ['tenantId', 'itemId'] }],
   properties: {
     id: p
       .uuid()
@@ -23,6 +23,9 @@ export const Page = defineEntity({
     /** The name as search compares it (`searchKey`), kept in step with the name. */
     searchKey: p.string().length(PAGE_NAME_MAX_LENGTH),
     path: p.string().length(PAGE_PATH_MAX_LENGTH),
+    /** The course or product the page sells (ADR 0043), one page each; both null for any other page. */
+    itemKind: p.string().$type<PageItem['kind']>().length(10).nullable(),
+    itemId: p.uuid().nullable(),
     /** Checked with `validateDocument` whenever it is saved. */
     draft: p.json<PageDocument>(),
     revision: p.integer(),

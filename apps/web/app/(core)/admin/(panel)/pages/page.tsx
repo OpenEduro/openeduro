@@ -1,3 +1,4 @@
+import { catalogItems } from '@openeduro/app';
 import { withTenant } from '@openeduro/db';
 import { listPages } from '@openeduro/pages';
 import { usageGate, type TenantContext } from '@openeduro/platform';
@@ -7,7 +8,7 @@ import { headers } from 'next/headers';
 import { getAuth } from '../../../../../lib/auth';
 import { listLimit, pageCount, searchTerm } from '../../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../../lib/db';
-import { PAGE_LIST_PAGE_SIZE } from '../../../../../lib/page-forms';
+import { PAGE_LIST_PAGE_SIZE, itemValue } from '../../../../../lib/page-forms';
 import { requirePlatform } from '../../../../../lib/platform';
 import { PageList } from './page-list';
 
@@ -71,7 +72,7 @@ export default async function PagesPage({
     );
     // Without a search the list itself tells whether the platform has pages (the empty state).
     const all = query ? await listPages(context, { page: 1, pageSize: 1 }) : found;
-    return { ...found, pageTotal: all.total };
+    return { ...found, pageTotal: all.total, items: await catalogItems(context) };
   });
   return (
     <PageList
@@ -80,7 +81,9 @@ export default async function PagesPage({
         name: page.name,
         path: page.path,
         status: page.status,
+        item: page.item ? itemValue(page.item) : '',
       }))}
+      items={list.items.map((item) => ({ value: itemValue(item), label: item.title }))}
       total={list.total}
       pageTotal={list.pageTotal}
       page={list.page}

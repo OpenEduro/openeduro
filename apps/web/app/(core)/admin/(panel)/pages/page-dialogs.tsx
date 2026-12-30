@@ -8,6 +8,7 @@ import {
   FormField,
   Input,
   RadioCards,
+  Select,
   useFocusFirstInvalid,
   useSnackbar,
 } from '@openeduro/ui';
@@ -30,7 +31,15 @@ import {
   type PageActionResult,
 } from './actions';
 
-const NEW_PAGE: NewPageValues = { name: '', path: '', template: 'sales' };
+const NEW_PAGE: NewPageValues = { name: '', path: '', template: 'sales', item: '' };
+
+/** A course or product a page can sell. */
+export interface ItemOption {
+  value: string;
+  label: string;
+}
+
+type EditedPage = { id: string; name: string; path: string; item: string };
 
 function withoutFields(errors: PageFieldErrors, fields: readonly string[]): PageFieldErrors {
   return Object.fromEntries(Object.entries(errors).filter(([name]) => !fields.includes(name)));
@@ -42,15 +51,18 @@ function usePageErrorText(): (error: PageFieldError | undefined) => string | und
 }
 
 /**
- * "Nowa strona" (mockup PagesList) or a page's "Ustawienia": its name and address, and for a new page its template.
+ * "Nowa strona" (mockup PagesList) or a page's "Ustawienia": its name and address, what it sells (ADR 0043), and
+ * for a new page its template.
  * A new page opens in the builder; settings close with a snackbar. Errors stay in the dialog.
  */
 export function PageFormDialog({
   page,
+  items,
   trigger,
 }: {
   /** The page whose settings change; without it the dialog creates one. */
-  page?: { id: string; name: string; path: string };
+  page?: EditedPage;
+  items: readonly ItemOption[];
   trigger: ReactNode;
 }) {
   const t = useTranslations('web.pages');
@@ -63,17 +75,24 @@ export function PageFormDialog({
       title={page ? t('settings.title', { name: page.name }) : t('create.title')}
       closeLabel={t('close')}
     >
-      <PageForm page={page} onCancel={() => setOpen(false)} onSaved={() => setOpen(false)} />
+      <PageForm
+        page={page}
+        items={items}
+        onCancel={() => setOpen(false)}
+        onSaved={() => setOpen(false)}
+      />
     </Dialog>
   );
 }
 
 function PageForm({
   page,
+  items,
   onCancel,
   onSaved,
 }: {
-  page?: { id: string; name: string; path: string };
+  page?: EditedPage;
+  items: readonly ItemOption[];
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -83,7 +102,7 @@ function PageForm({
   const router = useRouter();
   const ids = useId();
   const [values, setValues] = useState<NewPageValues>(
-    page ? { name: page.name, path: page.path, template: 'blank' } : NEW_PAGE,
+    page ? { name: page.name, path: page.path, item: page.item, template: 'blank' } : NEW_PAGE,
   );
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<PageFieldErrors>({});
@@ -212,6 +231,33 @@ function PageForm({
           />
         </div>
       )}
+      {page || values.template === 'sales' ? (
+        <FormField
+          id={`${ids}-item`}
+          label={t('fields.item')}
+          hint={t('fields.itemHint')}
+          error={errorText(errors.item)}
+        >
+          {(field) => (
+            <Select
+              {...field}
+              value={values.item}
+              onChange={(event) => change('item', event.target.value)}
+            >
+              <option value="">{t('fields.itemNone')}</option>
+              {/* Archived or deleted since: kept until the creator chooses. */}
+              {page?.item && !items.some((item) => item.value === page.item) ? (
+                <option value={page.item}>{t('fields.itemGone')}</option>
+              ) : null}
+              {items.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+      ) : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           {t('cancel')}

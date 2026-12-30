@@ -13,11 +13,14 @@ import { sendFile } from '../../../../../../lib/upload';
 import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
 import { BuilderEditor } from '@openeduro/theme-sdk/builder/editor';
 import type { EditorTheme } from '@openeduro/theme-sdk/builder/theme-context';
+import type { OfferViews } from '@openeduro/theme-sdk/builder/offer';
+import type { PageOffers } from '@openeduro/theme-sdk/builder/offer-field';
 import type { PageImages } from '@openeduro/theme-sdk/builder/image-field';
 import { usePanelState } from '@openeduro/theme-sdk/builder/styles/panel-state';
 import {
   abortPageImageAction,
   completePageImageAction,
+  offerViewAction,
   pageDraftAction,
   pageVersionsAction,
   restorePageVersionAction,
@@ -449,6 +452,8 @@ export function PageBuilder({
   data,
   mediaBase,
   theme,
+  offers: initialOffers,
+  items,
 }: {
   page: {
     id: string;
@@ -462,7 +467,11 @@ export function PageBuilder({
   mediaBase: string;
   /** The platform's theme (ADR 0040). */
   theme: EditorTheme;
+  /** What the page's blocks sell now, and what else they may (ADR 0043). */
+  offers: OfferViews;
+  items: PageOffers['items'];
 }) {
+  const t = useTranslations('web.builder.offer');
   const initialSavedAt = useMemo(() => new Date(page.savedAt), [page.savedAt]);
   const autosave = useAutosave(page.id, page.revision, initialSavedAt);
   const [status, setStatus] = useState<PageStatus>(page.status);
@@ -490,7 +499,27 @@ export function PageBuilder({
     }),
     [mediaBase, page.id],
   );
-  const metadata = useMemo(() => ({ mediaBase }), [mediaBase]);
+  const [views, setViews] = useState(initialOffers);
+  const offers = useMemo<PageOffers>(
+    () => ({
+      items,
+      onChoose: (item) => {
+        if (item === '') return;
+        // Without an answer the block says that it has nothing to show; the saved page is not affected.
+        void offerViewAction(item)
+          .then((result) => {
+            const view = result.ok ? result.value : null;
+            if (view) setViews((current) => ({ ...current, [item]: view }));
+          })
+          .catch(() => undefined);
+      },
+    }),
+    [items],
+  );
+  const metadata = useMemo(
+    () => ({ mediaBase, offers: views, offerMissing: t('missing') }),
+    [mediaBase, views, t],
+  );
   return (
     <BuilderEditor
       data={data}
@@ -498,6 +527,7 @@ export function PageBuilder({
       path={page.path}
       metadata={metadata}
       images={images}
+      offers={offers}
       theme={theme}
       onChange={onChange}
       actions={<TopBar pageId={page.id} autosave={autosave} status={status} onStatus={setStatus} />}

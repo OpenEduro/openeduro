@@ -9,6 +9,7 @@ export {
   exportPages,
   getPage,
   getPublishedPage,
+  listItemPages,
   listPageVersions,
   listPages,
   listPublishedPages,

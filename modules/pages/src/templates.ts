@@ -45,9 +45,9 @@ const paragraphs = (id: string, texts: string[]): DocumentBlock => ({
   props: { id, text: texts.map((text) => `<p>${text}</p>`).join(''), styles: {} },
 });
 
-const button = (id: string, label: string): DocumentBlock => ({
+const button = (id: string, label: string, href = ''): DocumentBlock => ({
   type: 'Button',
-  props: { id, label, href: '', newTab: false, rel: [], styles: {} },
+  props: { id, label, href, newTab: false, rel: [], styles: {} },
 });
 
 const question = (id: string, summary: string, answer: string): DocumentBlock => ({
@@ -65,6 +65,10 @@ interface SalesText {
   title: string;
   lead: string;
   cta: string;
+  programLabel: string;
+  program: string;
+  offerLabel: string;
+  offer: string;
   benefitsLabel: string;
   benefits: string;
   items: { term: string; description: string }[];
@@ -78,6 +82,10 @@ const SALES: Record<PageLanguage, SalesText> = {
     title: 'Tytuł Twojego kursu',
     lead: 'Jedno zdanie o tym, co kursant osiągnie dzięki kursowi.',
     cta: 'Dołącz teraz',
+    programLabel: 'Program',
+    program: 'Program',
+    offerLabel: 'Zakup',
+    offer: 'Dołącz do kursu',
     benefitsLabel: 'Korzyści',
     benefits: 'Co dostajesz',
     items: [
@@ -96,6 +104,10 @@ const SALES: Record<PageLanguage, SalesText> = {
     title: 'Your course title',
     lead: 'One sentence about what students achieve with your course.',
     cta: 'Join now',
+    programLabel: 'Program',
+    program: 'Program',
+    offerLabel: 'Purchase',
+    offer: 'Join the course',
     benefitsLabel: 'Benefits',
     benefits: 'What you get',
     items: [
@@ -146,13 +158,17 @@ const ABOUT: Record<PageLanguage, AboutText> = {
   },
 };
 
-function salesPage(language: PageLanguage): DocumentBlock[] {
+/** The purchase of the page's item: the header's button leads to it. */
+const OFFER_ID = 'Offer-main';
+
+/** `itemTitle` is the course or product the page sells (ADR 0043): only then it shows a program and a purchase. */
+function salesPage(language: PageLanguage, itemTitle?: string): DocumentBlock[] {
   const text = SALES[language];
   return [
     section('Container-hero', 'header', '', [
-      heading('Heading-hero', text.title, 'h1'),
+      heading('Heading-hero', itemTitle || text.title, 'h1'),
       paragraphs('Text-hero', [text.lead]),
-      button('Button-hero', text.cta),
+      button('Button-hero', text.cta, itemTitle ? `#${OFFER_ID}` : ''),
     ]),
     section('Container-benefits', 'section', text.benefitsLabel, [
       heading('Heading-benefits', text.benefits, 'h2'),
@@ -161,6 +177,26 @@ function salesPage(language: PageLanguage): DocumentBlock[] {
         props: { id: 'DefinitionList-benefits', items: text.items, styles: {} },
       },
     ]),
+    ...(itemTitle
+      ? [
+          section('Container-program', 'section', text.programLabel, [
+            heading('Heading-program', text.program, 'h2'),
+            { type: 'Program' as const, props: { id: 'Program-main', styles: {} } },
+          ]),
+          section('Container-offer', 'section', text.offerLabel, [
+            heading('Heading-offer', text.offer, 'h2'),
+            {
+              type: 'Offer' as const,
+              props: {
+                id: OFFER_ID,
+                item: '',
+                label: '',
+                styles: { desktop: { normal: { maxWidth: px(480) } } },
+              },
+            },
+          ]),
+        ]
+      : []),
     section('Container-faq', 'section', text.faqLabel, [
       heading('Heading-faq', text.faq, 'h2'),
       ...text.questions.map(([summary, answer], index) =>
@@ -190,8 +226,13 @@ export function templateDocument(
   template: PageTemplate,
   language: PageLanguage,
   name: string,
+  itemTitle?: string,
 ): PageDocument {
   const content =
-    template === 'sales' ? salesPage(language) : template === 'about' ? aboutPage(language) : [];
+    template === 'sales'
+      ? salesPage(language, itemTitle)
+      : template === 'about'
+        ? aboutPage(language)
+        : [];
   return { root: { props: { title: name, description: '' } }, content };
 }

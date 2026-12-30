@@ -58,6 +58,7 @@ export {
   CATALOG_PRICES,
   CATALOG_SORT_DIRECTIONS,
   CATALOG_STATUSES,
+  catalogItems,
   catalogList,
   catalogStatus,
   catalogRows,
@@ -113,6 +114,7 @@ export {
   storefrontCourse,
   storefrontPaths,
   storefrontProduct,
+  type PageOffer,
   type Storefront,
   type StorefrontCard,
   type StorefrontItem,
@@ -132,3 +134,10 @@ export {
   type Purchases,
   type StudentData,
 } from './student-account';
+export {
+  createPlatformPage,
+  pageOffer,
+  salesPagePath,
+  sitemapPages,
+  updatePlatformPage,
+} from './sales-pages';

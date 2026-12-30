@@ -68,6 +68,13 @@ export function pagePathProblem(path: string): PagePathProblem | null {
   return RESERVED_PATH_SEGMENTS.has(segments[0] ?? '') ? 'reserved' : null;
 }
 
+/** What a sales page sells (ADR 0043): a course or a product, by its id. The module never looks into either. */
+export const PAGE_ITEM_KINDS = ['course', 'product'] as const;
+export interface PageItem {
+  kind: (typeof PAGE_ITEM_KINDS)[number];
+  id: string;
+}
+
 /** Starting points of a new page (mockup PagesList's empty state). */
 export const PAGE_TEMPLATES = ['blank', 'sales', 'about'] as const;
 export type PageTemplate = (typeof PAGE_TEMPLATES)[number];
