@@ -20,7 +20,7 @@ The developer approved D1–D7 on 2026-12-30.
 
 **The platform's root (D2).** A published page at `/` wins. Without one, `/` redirects to the catalogue when it sells anything, else to the student area as before.
 
-**Header (D3).** The logo and the platform's name. The photo and headline of the mockup come with `SettingsBrand` (Phase 4); the number of students is left out.
+**Header (D3).** The logo and the platform's name. The catalogue opens with the creator's photo, headline and tagline from `SettingsBrand` (Phase 4), each optional; without them it has its usual title. The photo is a public image (ADR 0027), so a removed one can stay in browsers' caches for a year; the number of students is left out.
 
 **Search engines.** Title, description, canonical address, Open Graph with the cover, JSON-LD (`Course` or `Product` with its offer, `ItemList` for the catalogue) and the sitemap. The description is the item's short one, else the start of the long one.
 

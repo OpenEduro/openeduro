@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { OrganizationProfile } from './entity';
 import { getSeller } from './seller';
 import {
+  CATALOGUE_HEADLINE_MAX_LENGTH,
+  CATALOGUE_TAGLINE_MAX_LENGTH,
   CURRENCIES,
   LOCALES,
   MIN_BRAND_CONTRAST,
@@ -58,6 +60,10 @@ export interface Profile {
   brandColor: string | null;
   /** The logo (an uploaded PNG or SVG in the files module); null without one. */
   logoFileId: string | null;
+  /** The catalogue's photo (a public image in the files module), headline and tagline; null without one. */
+  cataloguePhotoFileId: string | null;
+  catalogueHeadline: string | null;
+  catalogueTagline: string | null;
   /** The creator hid the "Dokończ konfigurację" list on the dashboard. */
   setupListHidden: boolean;
   /** When the scheduled deletion runs; null when none is scheduled (ADR 0015). */
@@ -89,6 +95,9 @@ export async function getProfile(context: TenantContext): Promise<Profile> {
     // It ends up in inline styles; only a #RRGGBB value written through BRAND_SCHEMA is handed out.
     brandColor: row?.brandColor && isHexColor(row.brandColor) ? row.brandColor : null,
     logoFileId: row?.logoFileId ?? null,
+    cataloguePhotoFileId: row?.cataloguePhotoFileId ?? null,
+    catalogueHeadline: row?.catalogueHeadline ?? null,
+    catalogueTagline: row?.catalogueTagline ?? null,
     setupListHidden: Boolean(row?.setupListHiddenAt),
     deletionDueAt: row?.deletionDueAt ? new Date(row.deletionDueAt) : null,
   };
@@ -179,16 +188,76 @@ export async function setLogo(
   events: EventBus,
   fileId: string | null,
 ): Promise<void> {
-  if (fileId) await requireReadyFile(context, fileId, 'logo');
+  await setFile(context, events, { field: 'logoFileId', purpose: 'logo', fileId });
+}
+
+/** Sets the photo of the catalogue's header (ADR 0041): a ready public image, or null to remove it. */
+export async function setCataloguePhoto(
+  context: TenantContext,
+  events: EventBus,
+  fileId: string | null,
+): Promise<void> {
+  await setFile(context, events, { field: 'cataloguePhotoFileId', purpose: 'image', fileId });
+}
+
+/** Sets one of the profile's files; the file it replaces is discarded. */
+async function setFile(
+  context: TenantContext,
+  events: EventBus,
+  {
+    field,
+    purpose,
+    fileId,
+  }: {
+    field: 'logoFileId' | 'cataloguePhotoFileId';
+    purpose: 'logo' | 'image';
+    fileId: string | null;
+  },
+): Promise<void> {
+  // Two changes at once run one after another: the later one then discards the file the earlier one set.
+  await context.em.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `organization-files:${context.tenantId}`,
+  ]);
+  if (fileId) await requireReadyFile(context, fileId, purpose);
   const row = await context.em.findOne(OrganizationProfile, { tenantId: context.tenantId });
-  const previous = row?.logoFileId ?? null;
+  const previous = row?.[field] ?? null;
   if (previous === fileId) return;
   await context.em.upsert(
     OrganizationProfile,
-    { tenantId: context.tenantId, logoFileId: fileId },
-    { onConflictFields: ['tenantId'], onConflictMergeFields: ['logoFileId'] },
+    { tenantId: context.tenantId, [field]: fileId },
+    { onConflictFields: ['tenantId'], onConflictMergeFields: [field] },
   );
   if (previous) await discardFile(context, events, previous);
+}
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((text) => text || null);
+
+/** The catalogue's texts; an empty one gives back the usual title. */
+export const CATALOGUE_TEXT_SCHEMA = z.object({
+  headline: optionalText(CATALOGUE_HEADLINE_MAX_LENGTH),
+  tagline: optionalText(CATALOGUE_TAGLINE_MAX_LENGTH),
+});
+
+export type CatalogueTextInput = z.input<typeof CATALOGUE_TEXT_SCHEMA>;
+
+export async function saveCatalogueText(
+  context: TenantContext,
+  input: CatalogueTextInput,
+): Promise<void> {
+  const { headline, tagline } = CATALOGUE_TEXT_SCHEMA.parse(input);
+  await context.em.upsert(
+    OrganizationProfile,
+    { tenantId: context.tenantId, catalogueHeadline: headline, catalogueTagline: tagline },
+    {
+      onConflictFields: ['tenantId'],
+      onConflictMergeFields: ['catalogueHeadline', 'catalogueTagline'],
+    },
+  );
 }
 
 /** "Ukryj" on the dashboard's setup list: remembered for the platform, not the browser. */

@@ -23,6 +23,8 @@ import {
   SELLER_NAME_MIN_LENGTH,
   STREET_MAX_LENGTH,
   STREET_MIN_LENGTH,
+  CATALOGUE_HEADLINE_MAX_LENGTH,
+  CATALOGUE_TAGLINE_MAX_LENGTH,
   LOCALES,
   contrastWithWhite,
   isHexColor,
@@ -79,9 +81,12 @@ export interface BrandSettingsValues extends BrandValues {
   /** The id of the public pages' theme. */
   theme: string;
   locale: string;
+  /** The catalogue's own headline and the line under it; empty for none. */
+  headline: string;
+  tagline: string;
 }
 
-export type BrandSettingsErrors = Errors<'name' | 'color' | 'locale'>;
+export type BrandSettingsErrors = Errors<'name' | 'color' | 'locale' | 'headline' | 'tagline'>;
 
 export interface SellerValues {
   kind: string;
@@ -112,6 +117,11 @@ function lengthError(value: string, min: number, max: number): OnboardingFieldEr
   if (text.length < min) return { key: 'minLength', values: { min } };
   if (text.length > max) return { key: 'maxLength', values: { max, count: text.length } };
   return undefined;
+}
+
+/** The error of a text field that may stay empty. */
+function optionalLengthError(value: string, max: number): OnboardingFieldError | undefined {
+  return value.trim() === '' ? undefined : lengthError(value, 0, max);
 }
 
 /** Drops fields without an error, so `{}` means the step is valid. */
@@ -229,6 +239,8 @@ export function brandSettingsErrors(
     locale: LOCALES.some((locale) => locale === values.locale)
       ? undefined
       : { key: 'chooseLocale' },
+    headline: optionalLengthError(values.headline, CATALOGUE_HEADLINE_MAX_LENGTH),
+    tagline: optionalLengthError(values.tagline, CATALOGUE_TAGLINE_MAX_LENGTH),
   });
 }
 

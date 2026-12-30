@@ -27,6 +27,10 @@ export const OrganizationProfile = defineEntity({
     brandColor: p.string().length(7).nullable(),
     /** The logo in the files module (ADR 0025). */
     logoFileId: p.uuid().nullable(),
+    /** The catalogue's header (mockup Storefront, ADR 0041): a public image of the files module and two texts. */
+    cataloguePhotoFileId: p.uuid().nullable(),
+    catalogueHeadline: p.string().length(100).nullable(),
+    catalogueTagline: p.string().length(160).nullable(),
     setupListHiddenAt: p.datetime().nullable(),
     /** When the scheduled deletion of the platform runs (ADR 0015); null when none is scheduled. */
     deletionDueAt: p.datetime().nullable(),

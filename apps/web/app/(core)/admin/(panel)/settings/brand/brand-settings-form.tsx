@@ -1,7 +1,12 @@
 'use client';
 
 import { PLATFORM_NAME_MAX_LENGTH } from '@openeduro/auth/rules';
-import { LOCALES, isHexColor } from '@openeduro/organization/rules';
+import {
+  CATALOGUE_HEADLINE_MAX_LENGTH,
+  CATALOGUE_TAGLINE_MAX_LENGTH,
+  LOCALES,
+  isHexColor,
+} from '@openeduro/organization/rules';
 import type { Theme } from '@openeduro/theme-sdk/theme';
 import { themeColors } from '@openeduro/theme-sdk/theme-css';
 import {
@@ -28,6 +33,7 @@ import {
   type BrandSettingsValues,
 } from '../../../../../../lib/onboarding-forms';
 import { RequiredLabel } from '../../../../(auth)/form-kit';
+import { CoverField } from '../../../cover-field';
 import { BrandStep, useOnboardingErrorText } from '../../../onboarding/steps';
 import { saveBrandSettingsAction, type BrandSettingsNotice } from './actions';
 
@@ -38,11 +44,14 @@ import { saveBrandSettingsAction, type BrandSettingsNotice } from './actions';
 export function BrandSettingsForm({
   saved,
   logo: savedLogo,
+  photo,
   themes,
   address,
 }: {
   saved: BrandSettingsValues;
   logo: LogoView | null;
+  /** The catalogue's photo, saved at once like the logo. */
+  photo: { fileId: string | null; mediaBase: string };
   themes: readonly Pick<Theme, 'id' | 'name' | 'colors'>[];
   address: string;
 }) {
@@ -65,6 +74,8 @@ export function BrandSettingsForm({
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const errors = { ...(submitted ? brandSettingsErrors(values, colorSaved) : {}), ...serverErrors };
   const nameError = errorText(errors.name);
+  const headlineError = errorText(errors.headline);
+  const taglineError = errorText(errors.tagline);
   const localeError = errorText(errors.locale);
   const typedColor = values.color.trim();
   const swatchColor = isHexColor(typedColor) ? typedColor : saved.color || null;
@@ -198,6 +209,57 @@ export function BrandSettingsForm({
               };
             })}
           />
+        </CardContent>
+      </Card>
+      <Card aria-labelledby={`${ids}-catalogue`}>
+        <CardHeader>
+          <CardTitle id={`${ids}-catalogue`}>{t('catalogue')}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-text-secondary">{t('catalogueHint')}</p>
+          <CoverField
+            item={{ kind: 'catalogue' }}
+            mediaBase={photo.mediaBase}
+            initial={photo.fileId}
+          />
+          <FormField
+            id="headline"
+            label={t('headline')}
+            aside={tCounter('counter', {
+              count: values.headline.trim().length,
+              max: CATALOGUE_HEADLINE_MAX_LENGTH,
+            })}
+            hint={headlineError ? undefined : t('headlineHint')}
+            error={headlineError}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                autoComplete="off"
+                value={values.headline}
+                onChange={(event) => change({ headline: event.target.value })}
+              />
+            )}
+          </FormField>
+          <FormField
+            id="tagline"
+            label={t('tagline')}
+            aside={tCounter('counter', {
+              count: values.tagline.trim().length,
+              max: CATALOGUE_TAGLINE_MAX_LENGTH,
+            })}
+            hint={taglineError ? undefined : t('taglineHint')}
+            error={taglineError}
+          >
+            {(field) => (
+              <Input
+                {...field}
+                autoComplete="off"
+                value={values.tagline}
+                onChange={(event) => change({ tagline: event.target.value })}
+              />
+            )}
+          </FormField>
         </CardContent>
       </Card>
       <Card aria-labelledby={`${ids}-address`}>

@@ -2,6 +2,7 @@
 
 import { setCourseCover } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
+import { setCataloguePhoto } from '@openeduro/organization';
 import {
   abortUpload,
   completeUpload,
@@ -21,11 +22,15 @@ import { mediaNotice, type MediaResult } from '../../../lib/media-forms';
 import { managedPlatform } from '../../../lib/platform';
 
 // The cover of a product or course (ADR 0035): an image of the files module (purpose `image`, public under `/media`,
-// ADR 0027) uploaded from the editor and set on the item; the old cover goes once nothing else uses it.
+// ADR 0027) uploaded from the editor and set on the item; the old cover goes once nothing else uses it. The photo of
+// the catalogue's header (ADR 0041) is uploaded the same way, from the brand settings.
 
 const UNEXPECTED: MediaResult<never> = { ok: false, notice: 'unexpected' };
 const PICKED = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
-const ITEM = z.object({ kind: z.enum(['course', 'product']), id: z.uuid() });
+const ITEM = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['course', 'product']), id: z.uuid() }),
+  z.object({ kind: z.literal('catalogue') }),
+]);
 
 async function inCovers<T>(
   tenantId: string,
@@ -36,6 +41,7 @@ async function inCovers<T>(
     if (result.ok) {
       revalidatePath('/admin/products', 'layout');
       revalidatePath('/admin/courses', 'layout');
+      revalidatePath('/admin/settings/brand');
     }
     return result;
   } catch (error) {
@@ -53,7 +59,8 @@ async function setCover(
   fileId: string | null,
 ): Promise<void> {
   const events = await getBus();
-  if (item.kind === 'product') await setProductCover(context, events, item.id, fileId);
+  if (item.kind === 'catalogue') await setCataloguePhoto(context, events, fileId);
+  else if (item.kind === 'product') await setProductCover(context, events, item.id, fileId);
   else await setCourseCover(context, events, item.id, fileId);
 }
 

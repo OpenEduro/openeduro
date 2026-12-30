@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../lib/db';
 import { jsonLd } from '../../../../lib/page-seo';
+import { platformProfile } from '../../../../lib/platform';
 import { currentSite } from '../../../../lib/site';
 import { STORE_PATH, storeStructuredData } from '../../../../lib/store-seo';
 import { studentPlatform } from '../../../../lib/student-platform';
@@ -52,13 +53,24 @@ export async function generateMetadata({
   const state = await stateOf(searchParams);
   const platform = site?.name ?? '';
   const url = `${site?.origin ?? ''}${href({ ...state, type: 'all' })}`;
-  const description = t('description', { platform });
+  const header = site ? await platformProfile(site.tenantId) : null;
+  const description =
+    [header?.catalogueHeadline, header?.catalogueTagline].filter(Boolean).join(' — ') ||
+    t('description', { platform });
+  const photo = header?.cataloguePhotoFileId;
   return {
     title: t('title'),
     description,
     ...(site ? { alternates: { canonical: url } } : {}),
     ...(state.type === 'all' ? {} : { robots: { index: false, follow: true } }),
-    openGraph: { type: 'website', url, title: t('title'), description, siteName: platform },
+    openGraph: {
+      type: 'website',
+      url,
+      title: t('title'),
+      description,
+      siteName: platform,
+      ...(site && photo ? { images: [{ url: `${site.origin}${site.mediaBase}/${photo}` }] } : {}),
+    },
   };
 }
 
@@ -72,12 +84,30 @@ export default async function StorePage({ searchParams }: { searchParams: Search
   const found = await withTenant(await getOrm(), tenantId, (em) =>
     storefront({ em, tenantId }, { type, page }),
   );
+  const header = await platformProfile(tenantId);
   const t = await getTranslations('web.store');
   const pages = Math.max(1, Math.ceil(found.total / STOREFRONT_PAGE_SIZE));
   const types = CATALOG_LIST_TYPES.filter((each) => each === 'all' || found.counts[each] > 0);
   return (
     <>
-      <h1 className="text-3xl font-semibold text-balance">{t('title')}</h1>
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+        {header.cataloguePhotoFileId ? (
+          // Decorative: the headline and the tagline next to it say who this is.
+          <img
+            src={`${site.mediaBase}/${header.cataloguePhotoFileId}`}
+            alt=""
+            className="size-24 shrink-0 rounded-full object-cover sm:size-28"
+          />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-3xl font-semibold text-balance break-words">
+            {header.catalogueHeadline ?? t('title')}
+          </h1>
+          {header.catalogueTagline ? (
+            <p className="break-words text-text-secondary">{header.catalogueTagline}</p>
+          ) : null}
+        </div>
+      </div>
       {found.counts.all === 0 ? (
         <EmptyState
           icon={<ShoppingBag />}

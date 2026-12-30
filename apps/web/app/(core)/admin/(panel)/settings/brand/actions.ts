@@ -6,6 +6,7 @@ import {
   LOCALE_SETTINGS_SCHEMA,
   getProfile,
   saveBrand,
+  saveCatalogueText,
   saveLocaleSettings,
 } from '@openeduro/organization';
 import { savePageTheme } from '@openeduro/pages';
@@ -32,10 +33,13 @@ const VALUES = z.object({
   color: z.string().max(50),
   theme: z.string().max(40),
   locale: z.string().max(10),
+  headline: z.string().max(1000),
+  tagline: z.string().max(1000),
 });
 
 /**
- * "Zapisz zmiany" (mockup SettingsBrand), for owners and admins. The colour, theme and language are saved together;
+ * "Zapisz zmiany" (mockup SettingsBrand), for owners and admins. The colour, theme, catalogue texts and language are saved
+ * together;
  * the name belongs to Better Auth, outside that transaction, so it goes last and its failure is told apart: saving
  * again is enough.
  */
@@ -43,7 +47,7 @@ export async function saveBrandSettingsAction(values: unknown): Promise<BrandSet
   const tenantId = await managedPlatform();
   const input = VALUES.safeParse(values);
   if (!tenantId || !input.success) return { ok: false, notice: 'unexpected' };
-  const { name, color, theme, locale } = input.data;
+  const { name, color, theme, locale, headline, tagline } = input.data;
   const colorSaved = (await platformProfile(tenantId)).brandColor !== null;
   const fields = brandSettingsErrors(input.data, colorSaved);
   if (Object.keys(fields).length > 0) return { ok: false, fields };
@@ -57,6 +61,7 @@ export async function saveBrandSettingsAction(values: unknown): Promise<BrandSet
         await saveBrand(context, BRAND_SCHEMA.parse({ brandColor: color.trim() }));
       }
       await savePageTheme(context, { theme });
+      await saveCatalogueText(context, { headline, tagline });
       // The currency and the time zone stay as they are.
       await saveLocaleSettings(
         context,
