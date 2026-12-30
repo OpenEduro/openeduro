@@ -231,7 +231,7 @@ function Row({ row, timeZone }: { row: PlanRow; timeZone: string }) {
         </Link>
         <span className="truncate text-xs text-text-secondary">{row.buyer.email}</span>
       </div>
-      <dl className="order-last grid w-full min-w-0 grid-cols-2 gap-x-6 gap-y-2 text-sm lg:order-none lg:w-auto lg:flex-[3] lg:grid-cols-[minmax(0,1fr)_7rem_6rem_8rem]">
+      <dl className="order-last grid w-full min-w-0 grid-cols-2 gap-x-6 gap-y-2 text-sm lg:order-none lg:w-auto lg:flex-[4] lg:grid-cols-[minmax(0,1fr)_7rem_3rem_7rem]">
         <div className="flex min-w-0 flex-col">
           <dt className="text-xs text-text-secondary">{t('columns.items')}</dt>
           <dd className="truncate">
@@ -261,7 +261,7 @@ function Row({ row, timeZone }: { row: PlanRow; timeZone: string }) {
           <dd className="tabular-nums">{next}</dd>
         </div>
       </dl>
-      <div className="flex items-center gap-3 lg:w-60 lg:justify-between">
+      <div className="flex items-center gap-3 lg:w-56 lg:justify-between">
         <Badge variant={PLAN_BADGES[row.state]}>{t(`state.${row.state}`)}</Badge>
         {row.cancelable ? <CancelPlanDialog row={row} /> : null}
       </div>
