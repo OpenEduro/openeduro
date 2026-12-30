@@ -4,6 +4,7 @@ import {
   StripeUnreachable,
   type CheckoutView,
   type InvoiceView,
+  type RefundView,
   type StripeGateway,
   type StripeScope,
 } from './gateway';
@@ -11,6 +12,13 @@ import { installmentsEnd, type StripeAccountView } from './rules';
 
 /** More unpaid installments than any plan has. */
 const INVOICES_MAX = 100;
+/** More refunds of one payment than any order has. */
+const REFUNDS_MAX = 1_000;
+/**
+ * For calls made while an order is locked (refunds and stopping a plan): Stripe's client waits 80 seconds and tries
+ * three times by default, and everything else about the order would wait with it (ADR 0045).
+ */
+const WHILE_LOCKED = { timeout: 10_000, maxNetworkRetries: 1 } as const;
 
 /**
  * The Stripe gateway over the `stripe` package (ADR 0030): the installation's Connect platform key with the
@@ -104,6 +112,18 @@ export function createStripeGateway({
     const payment = invoice.payments?.data.find((item) => item.status === 'paid');
     return idOf(payment?.payment.payment_intent);
   };
+
+  const refundView = (refund: Stripe.Refund): RefundView => ({
+    id: refund.id,
+    paymentIntentId: idOf(refund.payment_intent),
+    amount: refund.amount,
+    status:
+      refund.status === 'succeeded'
+        ? 'succeeded'
+        : refund.status === 'failed' || refund.status === 'canceled'
+          ? 'failed'
+          : 'pending',
+  });
 
   const invoiceView = (invoice: Stripe.Invoice, id: string): InvoiceView => ({
     id: invoice.id ?? id,
@@ -301,15 +321,31 @@ export function createStripeGateway({
     refund: (scope, { paymentIntentId, amount, reason, idempotencyKey }) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        await stripe.refunds.create(
-          { payment_intent: paymentIntentId, amount, ...(reason ? { reason } : {}) },
-          { ...options, idempotencyKey },
+        return refundView(
+          await stripe.refunds.create(
+            { payment_intent: paymentIntentId, amount, ...(reason ? { reason } : {}) },
+            { ...options, ...WHILE_LOCKED, idempotencyKey },
+          ),
         );
+      }),
+    retrieveRefund: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        return refundView(await stripe.refunds.retrieve(id, {}, options));
+      }),
+    listRefunds: (scope, paymentIntentId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const refunds = await stripe.refunds
+          .list({ payment_intent: paymentIntentId, limit: 100 }, { ...options, ...WHILE_LOCKED })
+          .autoPagingToArray({ limit: REFUNDS_MAX });
+        // Stripe lists the newest first.
+        return refunds.map(refundView).reverse();
       }),
     cancelSubscription: (scope, subscriptionId) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        await stripe.subscriptions.cancel(subscriptionId, {}, options);
+        await stripe.subscriptions.cancel(subscriptionId, {}, { ...options, ...WHILE_LOCKED });
       }),
     retrieveEvent: (scope, id) =>
       call(async () => {
@@ -322,16 +358,16 @@ export function createStripeGateway({
       call(async () => {
         const [stripe, options] = of(scope);
         const charge = await stripe.charges.retrieve(id, {}, options);
-        return {
-          paymentIntentId: idOf(charge.payment_intent),
-          amount: charge.amount,
-          amountRefunded: charge.amount_refunded,
-        };
+        return { paymentIntentId: idOf(charge.payment_intent) };
       }),
     retrieveSubscription: (scope, id) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        const subscription = await stripe.subscriptions.retrieve(id, {}, options);
+        const subscription = await stripe.subscriptions.retrieve(
+          id,
+          {},
+          { ...options, ...WHILE_LOCKED },
+        );
         return { id: subscription.id, status: subscription.status };
       }),
     retrieveInvoice: (scope, id) =>
@@ -347,7 +383,7 @@ export function createStripeGateway({
         const [stripe, options] = of(scope);
         const { data } = await stripe.invoices.list(
           { subscription: subscriptionId, status: 'open', limit: INVOICES_MAX },
-          options,
+          { ...options, ...WHILE_LOCKED },
         );
         // Stripe lists the newest first.
         return data.map((invoice) => invoiceView(invoice, invoice.id ?? '')).reverse();
@@ -355,7 +391,7 @@ export function createStripeGateway({
     voidInvoice: (scope, id) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        await stripe.invoices.voidInvoice(id, {}, options);
+        await stripe.invoices.voidInvoice(id, {}, { ...options, ...WHILE_LOCKED });
       }),
     keepPayingCard: (scope, subscriptionId) =>
       call(async () => {

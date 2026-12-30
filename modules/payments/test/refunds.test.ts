@@ -5,6 +5,8 @@ import {
   PaymentOrder,
   PaymentRefund,
   StripeUnreachable,
+  accessChanged,
+  cancelPlan,
   getOrder,
   markRefundNotified,
   orderPayments,
@@ -341,6 +343,211 @@ describe('refunds (ADR 0037)', () => {
     expect(await h.inTenant(randomUUID(), (ctx) => refundsToNotify(ctx, orderId))).toEqual([]);
   });
 
+  describe('that fail or take their time (ADR 0045)', () => {
+    it('waits while Stripe sends the money, then counts it', async () => {
+      const tenant = await h.sellingPlatform();
+      const { orderId, paid } = await h.paidOrder(tenant, { method: 'blik' });
+      await refund(tenant, orderId, {});
+      const id = h.stripe.setRefund(0, 'pending');
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'paid', refunded: 0 });
+      expect(await payments(tenant, orderId)).toMatchObject({
+        refundable: 0,
+        refunds: [{ confirmedAt: null, failedAt: null }],
+      });
+      expect(refundedEvents()).toEqual([]);
+
+      h.stripe.setRefund(0, 'succeeded');
+      await h.deliver(tenant, 'refund.updated', id);
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'refunded', refunded: 49_700 });
+      expect(refundedEvents()).toHaveLength(1);
+      expect(await access(tenant, orderId)).toEqual([null]);
+    });
+
+    it('gives the money back to the order when a refund fails, so it can be asked again', async () => {
+      const tenant = await h.sellingPlatform();
+      const { orderId } = await h.paidOrder(tenant, { method: 'p24' });
+      await refund(tenant, orderId, { amount: 10_000, closeAccess: true });
+      expect(await order(tenant, orderId)).toMatchObject({ accessClosed: true });
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(0, 'failed'));
+
+      expect(await order(tenant, orderId)).toMatchObject({
+        status: 'paid',
+        refunded: 0,
+        accessClosed: false,
+      });
+      expect(await access(tenant, orderId)).toEqual([expect.any(Date)]);
+      expect(await payments(tenant, orderId)).toMatchObject({
+        refundable: 49_700,
+        refunds: [
+          { amount: 10_000, failed: 10_000, confirmedAt: null, failedAt: expect.any(Date) },
+        ],
+      });
+      // Nothing came back to the buyer: nothing to tell.
+      expect(refundedEvents()).toEqual([]);
+      expect(await h.inTenant(tenant, (ctx) => refundsToNotify(ctx, orderId))).toEqual([]);
+
+      // The same refund again is a new one for Stripe, not the answer about the failed one.
+      await refund(tenant, orderId, { amount: 10_000, closeAccess: true });
+      const [first, second] = h.stripe.refundRequests;
+      expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
+      expect(h.stripe.refundsMade.size).toBe(2);
+    });
+
+    it('opens the order again when a refund fails after it succeeded', async () => {
+      const tenant = await h.sellingPlatform();
+      const { orderId, paid } = await h.paidOrder(tenant);
+      await refund(tenant, orderId, {});
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'refunded' });
+
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(0, 'failed'));
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'paid', refunded: 0 });
+      expect(await access(tenant, orderId)).toEqual([expect.any(Date)]);
+      expect((await payments(tenant, orderId))?.refundable).toBe(49_700);
+      expect(h.bus.emitted.at(-1)).toEqual({ name: accessChanged.name, payload: { orderId } });
+    });
+
+    it('confirms the refund Stripe names, not the one that waits the longest', async () => {
+      const tenant = await h.sellingPlatform();
+      const { orderId } = await h.paidOrder(tenant);
+      await refund(tenant, orderId, { amount: 5_000, reason: 'duplicate' });
+      await refund(tenant, orderId, { amount: 5_000, reason: 'fraudulent' });
+      h.stripe.setRefund(0, 'pending');
+      await h.deliver(tenant, 'refund.updated', h.stripe.setRefund(1, 'succeeded'));
+      expect((await payments(tenant, orderId))?.refunds).toMatchObject([
+        { reason: 'duplicate', confirmedAt: null },
+        { reason: 'fraudulent', confirmedAt: expect.any(Date) },
+      ]);
+    });
+
+    it('keeps what succeeded of a refund over several payments, and frees the rest', async () => {
+      const tenant = await h.sellingPlatform();
+      const items = [saleItem({ installments: 3 })];
+      const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+      const second = h.stripe.payInvoice(paid.subscriptionId ?? '', 16_566);
+      await h.deliver(tenant, 'invoice.paid', second.id);
+      await refund(tenant, orderId, { amount: 20_000 });
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(second.paymentIntentId));
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(1, 'failed'));
+      expect(await order(tenant, orderId)).toMatchObject({ refunded: 16_566 });
+      expect(await payments(tenant, orderId)).toMatchObject({
+        refundable: 16_568,
+        refunds: [
+          {
+            amount: 20_000,
+            confirmed: 16_566,
+            failed: 3_434,
+            confirmedAt: expect.any(Date),
+            failedAt: expect.any(Date),
+          },
+        ],
+      });
+    });
+
+    it('opens access and tells the buyer right when a refund over several payments fails part by part', async () => {
+      const tenant = await h.sellingPlatform();
+      const items = [saleItem({ installments: 3 })];
+      const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+      const second = h.stripe.payInvoice(paid.subscriptionId ?? '', 16_566);
+      await h.deliver(tenant, 'invoice.paid', second.id);
+      const toNotify = () => h.inTenant(tenant, (ctx) => refundsToNotify(ctx, orderId));
+
+      await refund(tenant, orderId, { amount: 20_000, closeAccess: true });
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(second.paymentIntentId));
+      expect(refundedEvents()).toHaveLength(1);
+      expect(await toNotify()).toEqual([]);
+      // The part that succeeded is told once the other failed.
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(1, 'failed'));
+      expect(refundedEvents()).toHaveLength(2);
+      expect(await toNotify()).toMatchObject([{ confirmed: 16_566, failed: 3_434 }]);
+      expect(await access(tenant, orderId)).toEqual([null]);
+      // Then that part fails too: nothing came back.
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(0, 'failed'));
+      expect(await order(tenant, orderId)).toMatchObject({ refunded: 0, accessClosed: false });
+      expect(await access(tenant, orderId)).toEqual([expect.any(Date)]);
+    });
+
+    it('keeps a plan refunded whole as refunded, and gives access back if that refund fails', async () => {
+      const tenant = await h.sellingPlatform();
+      const items = [saleItem({ installments: 3 })];
+      const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+      await refund(tenant, orderId, { closeAccess: true, requestedBy: 'user-anna' });
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+      await h.deliver(tenant, 'customer.subscription.deleted', paid.subscriptionId ?? '');
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'refunded' });
+      const announced = refundedEvents().length;
+      // Stripe tells of the same refund again (its bank reference came).
+      await h.deliver(tenant, 'refund.updated', h.stripe.setRefund(0, 'succeeded'));
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'refunded' });
+      expect(refundedEvents()).toHaveLength(announced);
+
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(0, 'failed'));
+      expect(await order(tenant, orderId)).toMatchObject({ status: 'canceled', refunded: 0 });
+      expect(await access(tenant, orderId)).toEqual([expect.any(Date)]);
+    });
+
+    it('opens the access a cancelled plan had kept when the refund that closed it fails', async () => {
+      const tenant = await h.sellingPlatform();
+      const items = [saleItem({ installments: 3 })];
+      const { orderId } = await h.paidOrder(tenant, { items, installments: 3 });
+      const cancel = (id: string, closeAccess: boolean) =>
+        h.inTenant(tenant, (ctx) =>
+          cancelPlan(ctx, h.deps, h.bus, id, { closeAccess, canceledBy: 'user-anna' }),
+        );
+      await cancel(orderId, false);
+      await refund(tenant, orderId, { closeAccess: true });
+      expect(await access(tenant, orderId)).toEqual([null]);
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(0, 'failed'));
+      expect(await access(tenant, orderId)).toEqual([expect.any(Date)]);
+
+      // Closed by cancelling the plan: a failed refund changes nothing.
+      const other = await h.paidOrder(tenant, {
+        items: [saleItem({ installments: 3 })],
+        installments: 3,
+      });
+      await refund(tenant, other.orderId, { amount: 100, closeAccess: true });
+      await cancel(other.orderId, true);
+      await h.deliver(tenant, 'refund.failed', h.stripe.setRefund(1, 'failed'));
+      expect(await access(tenant, other.orderId)).toEqual([null]);
+    });
+
+    it('gives Stripe’s ids to refunds kept before it had them', async () => {
+      const tenant = await h.sellingPlatform();
+      const items = [saleItem({ installments: 3 })];
+      const { orderId, paid } = await h.paidOrder(tenant, { items, installments: 3 });
+      const second = h.stripe.payInvoice(paid.subscriptionId ?? '', 16_566);
+      await h.deliver(tenant, 'invoice.paid', second.id);
+      await refund(tenant, orderId, { amount: 16_566, requestedBy: 'user-anna' });
+      await h.inTenant(tenant, ({ em }) =>
+        em.nativeUpdate(PaymentRefund, { order: orderId }, { parts: [] }),
+      );
+      // It still holds the newest payment: the next refund takes the older one.
+      await refund(tenant, orderId, { amount: 100 });
+      expect(h.stripe.refundRequests.at(-1)).toMatchObject({
+        paymentIntentId: paid.paymentIntentId,
+      });
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(second.paymentIntentId));
+      await h.deliver(tenant, 'charge.refunded', h.chargeOf(paid.paymentIntentId));
+      expect((await payments(tenant, orderId))?.refunds).toMatchObject([
+        { amount: 16_566, source: 'panel', confirmedAt: expect.any(Date) },
+        { amount: 100, source: 'panel', confirmedAt: expect.any(Date) },
+      ]);
+    });
+
+    it('ignores a refund of a payment that is no order’s', async () => {
+      const tenant = await h.sellingPlatform();
+      h.stripe.refundsMade.set('re_other', {
+        id: 're_other',
+        paymentIntentId: 'pi_other',
+        amount: 100,
+        status: 'failed',
+      });
+      await h.deliver(tenant, 'refund.failed', 're_other');
+      expect(refundedEvents()).toEqual([]);
+    });
+  });
+
   it('keeps each platform’s refunds to itself', async () => {
     const owner = randomUUID();
     const orderRow = await h.inTenant(owner, async ({ em }) => {
@@ -371,12 +578,16 @@ describe('refunds (ADR 0037)', () => {
         order: orderRow,
         amount: 100,
         confirmed: 0,
+        failed: 0,
+        parts: [],
         reason: 'duplicate',
         note: null,
         closeAccess: false,
+        closedAccess: false,
         source: 'panel',
         requestedBy: null,
         confirmedAt: null,
+        failedAt: null,
         notifiedAt: null,
       }),
     });

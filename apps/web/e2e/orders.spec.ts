@@ -143,6 +143,8 @@ test('the owner finds an order by its buyer, opens it and downloads the list as 
 
   // The course's title finds it too, and the CSV holds what the list shows.
   await search(page).fill(course.title);
+  // The unfiltered list shows the order already: the search has to end first, or its new address undoes a click.
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(course.title);
   await expect(orderLink(page, order)).toBeVisible();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Eksport CSV' }).click();
@@ -312,6 +314,60 @@ test('the owner refunds part of an order and keeps the access, then the rest, wh
   await expect(page.getByRole('listitem').filter({ has: orderLink(page, order) })).toContainText(
     'Zwrócone',
   );
+});
+
+test('a refund that did not reach the buyer is shown, and can be made again', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const person = newStudent(run, 'nieudany-zwrot');
+  const placed = await pay(
+    await toPayment(browser, baseURL, { email: person.email, name: 'Jan Zwrotny' }),
+  );
+  await signInAsAnna(page, baseURL);
+  await page.goto(ORDERS);
+  await hydrated(search(page));
+  await search(page).fill(person.email);
+  await orderLink(page, placed).click();
+  const details = region(page, 'Szczegóły');
+  const open = page.getByRole('button', { name: 'Zwróć środki' });
+  const refundWhole = async () => {
+    await hydrated(open);
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Zwrócić środki?' });
+    await expect(dialog.getByRole('textbox', { name: 'Kwota zwrotu' })).toHaveValue('497');
+    await dialog.getByRole('combobox', { name: 'Powód' }).selectOption({
+      label: 'Prośba kupującego',
+    });
+    await dialog.getByRole('checkbox', { name: /Rozumiem, że zwrotu nie można cofnąć/ }).click();
+    await dialog.getByRole('button', { name: 'Zwróć środki' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(async () => {
+      await page.reload();
+      await expect(details.getByText('Zwrócone', { exact: true })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 60_000, intervals: [1_000, 2_000] });
+  };
+  await refundWhole();
+  await expect(open).toHaveCount(0);
+
+  // The buyer's bank sent the money back: the order is paid again and the panel says what to do.
+  const payment = await details.getByText(/^pi_/).textContent();
+  const failed = await request.post(`${STRIPE}/test/payment_intents/${payment}/fail-refund`);
+  expect(failed.ok()).toBe(true);
+  const warning = page.getByText(/^Stripe nie zdołał zwrócić 497,00\szł\. Pieniądze są z powrotem/);
+  await expect(async () => {
+    await page.reload();
+    await expect(warning).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 60_000, intervals: [1_000, 2_000] });
+  await expect(details.getByText('Opłacone', { exact: true })).toBeVisible();
+  await expect(region(page, 'Historia')).toContainText(/Stripe nie zwrócił 497,00\szł/);
+  await expectAccessible(page, 'an order with a failed refund');
+
+  await refundWhole();
+  await expect(warning).toHaveCount(0);
 });
 
 test('a checkout that runs out of time leaves the lists, a failed payment shows under "Nieudane"', async ({

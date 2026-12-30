@@ -605,7 +605,7 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
       tenantId,
       courseId,
       { kind: 'person', wantsInvoice: false },
-      { email: 'ola@example.com', name: '=HYPERLINK("http://x")' },
+      { email: 'ola@example.com', name: '=HYPERLINK("http://x");"=1\n=2' },
     );
     await paidAt(tenantId, person.orderId, '2026-11-16T10:00:00Z');
     await runEmitted(tenantId);
@@ -642,7 +642,7 @@ describe('the sales record and the CSV of paid orders (PLAN 3 invoicing, ADR 003
     expect(csv.slice(1).split('\r\n')).toEqual([
       '"Nr","Data","Kupujący","E-mail","Rodzaj","Firma","NIP","Adres","Pozycje","Kwota","Zwrot","Waluta","Dokument","Status"',
       '"1","2026-11-15","Marta Nowak","marta@example.com","company","Firma Szkoleniowa Sp. z o.o.","5260001246","Prosta 1, 00-001 Warszawa","Pewność siebie","497.00","0.00","PLN","1/12/2026","issued"',
-      '"2","2026-11-16","\'=HYPERLINK(""http://x"")","ola@example.com","person","","","","Pewność siebie","497.00","0.00","PLN","",""',
+      '"2","2026-11-16","\'=HYPERLINK(""http://x"");""\'=1\n\'=2","ola@example.com","person","","","","Pewność siebie","497.00","0.00","PLN","",""',
       '',
     ]);
     const semicolons = await csvOf(

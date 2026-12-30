@@ -51,8 +51,17 @@ export interface RefundRequest {
 
 export interface ChargeView {
   paymentIntentId: string | null;
+}
+
+/**
+ * A refund as Stripe has it now. `pending` covers everything on its way (BLIK and Przelewy24 refunds take up to days);
+ * `failed` also covers a cancelled one: the money is back on the creator's Stripe balance.
+ */
+export interface RefundView {
+  id: string;
+  paymentIntentId: string | null;
   amount: number;
-  amountRefunded: number;
+  status: 'pending' | 'succeeded' | 'failed';
 }
 
 export interface SubscriptionView {
@@ -95,7 +104,10 @@ export interface StripeGateway {
   retrieveCheckout(scope: StripeScope, id: string): Promise<CheckoutView>;
   /** Ends a subscription after `count` monthly payments (an installment plan). */
   limitInstallments(scope: StripeScope, subscriptionId: string, count: number): Promise<void>;
-  refund(scope: StripeScope, request: RefundRequest): Promise<void>;
+  refund(scope: StripeScope, request: RefundRequest): Promise<RefundView>;
+  retrieveRefund(scope: StripeScope, id: string): Promise<RefundView>;
+  /** Every refund of a payment, the earliest first. */
+  listRefunds(scope: StripeScope, paymentIntentId: string): Promise<RefundView[]>;
   cancelSubscription(scope: StripeScope, subscriptionId: string): Promise<void>;
   retrieveEvent(scope: StripeScope, id: string): Promise<EventView>;
   retrieveCharge(scope: StripeScope, id: string): Promise<ChargeView>;

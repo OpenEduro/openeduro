@@ -15,7 +15,8 @@ import {
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
 import { clearOverdue, installmentFailed, installmentVoided, overduePaid } from './installments';
-import { recordRefunded, stopPlan, voidOpenInvoices } from './refunds';
+import { reconcileRefunds, stopRefundedPlan, voidOpenInvoices } from './refunds';
+import type { OrderStatus } from './rules';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
 
@@ -228,26 +229,38 @@ async function refundedWhole({ em }: TenantContext, order: OrderRow): Promise<bo
   const charges = await em.find(PaymentCharge, { order: order.id });
   const paid = charges.reduce((sum, item) => sum + item.amount, 0);
   const refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
-  const planEnded = order.status === 'canceled' || order.paidInstallments >= order.installments;
+  const planEnded =
+    order.status === 'canceled' ||
+    order.status === 'refunded' ||
+    order.paidInstallments >= order.installments;
   return paid > 0 && refunded >= paid && planEnded;
 }
 
+/** The order's status once its refunds changed, up or down: a refund may fail after it succeeded (ADR 0045). */
+async function statusAfterRefunds(context: TenantContext, order: OrderRow): Promise<OrderStatus> {
+  if (await refundedWhole(context, order)) return 'refunded';
+  if (order.status === 'canceled') return 'canceled';
+  // Refunded whole until now, and its plan was stopped with that refund.
+  if (order.status === 'refunded' && order.paidInstallments < order.installments) return 'canceled';
+  return order.refunded > 0 ? 'partially-refunded' : 'paid';
+}
+
 /**
- * A charge was refunded (here or in Stripe's dashboard): the order follows; a whole refund closes its courses. Every
- * refund that adds to the order's refunded amount is announced, in part too: invoicing corrects the invoice by it
- * (ADR 0033), and the purchase access reads the order again.
+ * A payment's refunds changed (here or in Stripe's dashboard): the order follows what Stripe gave back; a whole refund
+ * closes its courses, and one that failed after all opens them again (ADR 0045). Every refund that adds to the order's
+ * refunded amount is announced, in part too: invoicing corrects the invoice by it (ADR 0033), and the purchase access
+ * reads the order again.
  */
-async function chargeRefunded(
+async function refundsChanged(
   context: TenantContext,
   deps: PaymentDeps,
   events: EventBus,
   scope: StripeScope,
-  chargeId: string,
+  paymentIntentId: string | null,
 ): Promise<void> {
-  const charge = await askStripe(() => deps.gateway.retrieveCharge(scope, chargeId));
-  if (!charge.paymentIntentId) return;
+  if (!paymentIntentId) return;
   const { em } = context;
-  const found = await em.findOne(PaymentCharge, { paymentIntentId: charge.paymentIntentId });
+  const found = await em.findOne(PaymentCharge, { paymentIntentId });
   if (!found) return;
   // The order first: a refund asked in the panel is kept before Stripe hears of it (`refundOrder`).
   const order = await em.findOneOrFail(
@@ -256,25 +269,35 @@ async function chargeRefunded(
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
   const row = await em.findOneOrFail(PaymentCharge, { id: found.id }, { refresh: true });
-  // Stripe's refunded amount only grows: a late job with an older answer changes nothing.
-  row.refunded = Math.max(row.refunded, Math.min(row.amount, charge.amountRefunded));
+  // Read once the order is locked, so a late job never brings back an older answer.
+  const refunds = await askStripe(() => deps.gateway.listRefunds(scope, paymentIntentId));
+  const confirmed = await reconcileRefunds(context, order, paymentIntentId, refunds);
+  const given = refunds.filter(({ status }) => status === 'succeeded');
+  row.refunded = Math.min(
+    row.amount,
+    given.reduce((sum, { amount }) => sum + amount, 0),
+  );
   const charges = await em.find(PaymentCharge, { order: order.id });
-  const refundedBefore = order.refunded;
+  const before = { refunded: order.refunded, status: order.status };
   order.refunded = charges.reduce((sum, item) => sum + item.refunded, 0);
-  const wasRefunded = order.status === 'refunded';
-  if (await refundedWhole(context, order)) order.status = 'refunded';
-  else if (order.refunded > 0 && order.status === 'paid') order.status = 'partially-refunded';
+  order.status = await statusAfterRefunds(context, order);
   await em.flush();
-  if (order.refunded > refundedBefore) {
-    await recordRefunded(context, order, order.refunded - refundedBefore);
-  }
   // Everything paid is refunded (in the panel or Stripe's dashboard): the plan stops here too, in case stopping it
   // after the panel's refund failed (ADR 0037); the order ends refunded with `customer.subscription.deleted`.
   const paid = charges.reduce((sum, item) => sum + item.amount, 0);
-  if (paid > 0 && order.refunded >= paid) await stopPlan(context, deps, order, scope);
-  const becameRefunded = order.status === 'refunded' && !wasRefunded;
-  if (becameRefunded || order.refunded > refundedBefore) {
-    await events.emit(context, orderRefunded, { orderId: order.id });
+  if (paid > 0 && order.refunded >= paid) await stopRefundedPlan(context, deps, order, scope);
+  const payload = { orderId: order.id };
+  const grew =
+    order.refunded > before.refunded ||
+    (order.status === 'refunded' && before.status !== 'refunded');
+  // Once for each refund it confirmed, also one whose last part failed: a job tells the buyer of one.
+  const announced = Math.max(grew ? 1 : 0, confirmed);
+  for (let told = 0; told < announced; told += 1) {
+    await events.emit(context, orderRefunded, payload);
+  }
+  // A refund failed: the access it closed may be open again.
+  if (announced === 0 && refunds.some(({ status }) => status === 'failed')) {
+    await events.emit(context, accessChanged, payload);
   }
 }
 
@@ -348,7 +371,24 @@ export async function handleStripeEvent(
         await installmentFailed(context, deps, events, scope, id);
         break;
       case 'charge.refunded':
-        await chargeRefunded(context, deps, events, scope, id);
+        await refundsChanged(
+          context,
+          deps,
+          events,
+          scope,
+          (await askStripe(() => deps.gateway.retrieveCharge(scope, id))).paymentIntentId,
+        );
+        break;
+      // A refund on its way got through, or failed, also long after it succeeded (ADR 0045).
+      case 'refund.updated':
+      case 'refund.failed':
+        await refundsChanged(
+          context,
+          deps,
+          events,
+          scope,
+          (await askStripe(() => deps.gateway.retrieveRefund(scope, id))).paymentIntentId,
+        );
         break;
       case 'customer.subscription.deleted':
         await subscriptionEnded(context, deps, events, scope, id);
