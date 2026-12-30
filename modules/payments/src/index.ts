@@ -87,6 +87,7 @@ export {
   orderPayments,
   REFUND_SCHEMA,
   refundOrder,
+  STOPPED_BY_REFUND,
   refundsToNotify,
   type OrderPayments,
   type RefundInput,

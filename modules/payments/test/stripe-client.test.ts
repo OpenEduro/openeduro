@@ -96,3 +96,42 @@ describe('the Stripe gateway’s checkout', () => {
     expect(line).not.toContain('sk_test');
   });
 });
+
+describe('the Stripe gateway’s refunds (ADR 0045)', () => {
+  it.each([
+    ['succeeded', 'succeeded'],
+    ['pending', 'pending'],
+    ['requires_action', 'pending'],
+    ['failed', 'failed'],
+    ['canceled', 'failed'],
+  ])('reads a refund that is %s as %s', async (status, expected) => {
+    answer = {
+      status: 200,
+      body: { id: 're_1', object: 'refund', amount: 500, payment_intent: 'pi_1', status },
+    };
+    const gateway = createStripeGateway({ platformSecretKey: null, apiUrl });
+    expect(await gateway.retrieveRefund(SCOPE, 're_1')).toEqual({
+      id: 're_1',
+      paymentIntentId: 'pi_1',
+      amount: 500,
+      status: expected,
+    });
+  });
+
+  it('lists a payment’s refunds, the earliest first', async () => {
+    const refund = (id: string) => ({
+      id,
+      object: 'refund',
+      amount: 500,
+      payment_intent: 'pi_1',
+      status: 'succeeded',
+    });
+    answer = {
+      status: 200,
+      body: { object: 'list', has_more: false, data: [refund('re_2'), refund('re_1')] },
+    };
+    const gateway = createStripeGateway({ platformSecretKey: null, apiUrl });
+    const refunds = await gateway.listRefunds(SCOPE, 'pi_1');
+    expect(refunds.map(({ id }) => id)).toEqual(['re_1', 're_2']);
+  });
+});

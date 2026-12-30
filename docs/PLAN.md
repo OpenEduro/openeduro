@@ -219,6 +219,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 - [x] **Marketing consent** (ADR 0042). An optional, unticked "news and offers" checkbox on `Checkout`, `LeadMagnet` and `StudentAccount`. Each consent is stored with its time and the consent text (GDPR proof) and can be withdrawn; the mailing integration (Phase 4b) sends only to students who consented.
   - Developer's decisions for both (ADR 0042): without links the shop still sells and the panel warns; with one link the checkbox names only that document; a fixed marketing text in both languages; students added by hand or by CSV have no consent; deleting an account removes the marketing consent and keeps those given with an order; changed documents are not accepted again; a marketing consent counts at once, and with an emailed confirmation once the link is confirmed. There is no student sign-up, so the login screen shows the links only. `LeadMagnet` takes both with its own screen (Phase 4).
 - [ ] **Done when:** e2e in Stripe test mode covers buying a course with a coupon and an added offer, getting access, and a refund that removes access. Then run `/security-review` and **open the private beta**.
+  - Ready (ADR 0045): `pnpm test:stripe`, refunds that fail, the review of the sales area. Left: a run with real test keys and the checklist in `docs/test-cases/3-beta-readiness.md`; the developer opens the beta.
 
 ## Phase 4 — Builder and Theme SDK (weeks 23–38)
 
