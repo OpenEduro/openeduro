@@ -157,12 +157,32 @@ const PLAN_END_DAYS = 15;
  * 29th–31st would overflow into the next month and let one more installment through.
  */
 export function installmentsEnd(start: Date, count: number): Date {
-  const last = new Date(start);
-  last.setUTCDate(1);
-  last.setUTCMonth(last.getUTCMonth() + count - 1);
-  const daysInMonth = new Date(
-    Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  last.setUTCDate(Math.min(start.getUTCDate(), daysInMonth));
-  return new Date(last.getTime() + PLAN_END_DAYS * DAY_MS);
+  return new Date(installmentDue(start, count - 1).getTime() + PLAN_END_DAYS * DAY_MS);
 }
+
+/** When the installment after `paid` ones is due: monthly from `start`, on its day or a shorter month's last day. */
+export function installmentDue(start: Date, paid: number): Date {
+  const due = new Date(start);
+  due.setUTCDate(1);
+  due.setUTCMonth(due.getUTCMonth() + paid);
+  const daysInMonth = new Date(
+    Date.UTC(due.getUTCFullYear(), due.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  due.setUTCDate(Math.min(start.getUTCDate(), daysInMonth));
+  return due;
+}
+
+/** How long an unpaid installment leaves access open, and how long before its end the student is reminded (ADR 0039). */
+export const OVERDUE_GRACE_DAYS = 14;
+const OVERDUE_REMINDER_DAYS = 3;
+
+export const accessSuspendedAt = (overdueSince: Date): Date =>
+  new Date(overdueSince.getTime() + OVERDUE_GRACE_DAYS * DAY_MS);
+
+export const overdueReminderAt = (overdueSince: Date): Date =>
+  new Date(overdueSince.getTime() + (OVERDUE_GRACE_DAYS - OVERDUE_REMINDER_DAYS) * DAY_MS);
+
+/** The tabs of the installments list, and what a plan is in it: `suspended` is overdue with its access suspended. */
+export const PLAN_TAB_NAMES = ['all', 'active', 'overdue', 'canceled'] as const;
+export type PlanTab = (typeof PLAN_TAB_NAMES)[number];
+export type PlanState = 'active' | 'overdue' | 'suspended' | 'completed' | 'canceled' | 'refunded';

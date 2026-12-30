@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
 import { PaymentCharge, PaymentOrder, PaymentRefund } from './entity';
 import { PaymentError, assertId } from './errors';
-import type { RefundRequest } from './gateway';
+import type { RefundRequest, StripeScope } from './gateway';
 import { askStripe, requireOrder } from './orders';
 import {
   AMOUNT_MAX,
@@ -146,8 +146,20 @@ function partsOf(charges: readonly ChargeRow[], held: number, amount: number) {
 const stripeReason = (reason: RefundReason): RefundRequest['reason'] =>
   reason === 'other' ? null : reason;
 
+/** Makes the plan's unpaid installments unpayable: a student could still pay them through Stripe's link. */
+export async function voidOpenInvoices(
+  deps: PaymentDeps,
+  scope: StripeScope,
+  subscriptionId: string,
+): Promise<void> {
+  for (const invoice of await askStripe(() => deps.gateway.openInvoices(scope, subscriptionId))) {
+    await askStripe(() => deps.gateway.voidInvoice(scope, invoice.id));
+  }
+}
+
 /**
- * Stops an unfinished installment plan: nothing more is charged once everything paid is refunded. Asks Stripe first,
+ * Stops an unfinished installment plan: nothing more is charged, once everything paid is refunded or the creator
+ * cancels it. Asks Stripe first,
  * so a plan already stopped is left alone and a job tried again asks nothing twice.
  */
 export async function stopPlan(
@@ -162,6 +174,8 @@ export async function stopPlan(
     deps.gateway.retrieveSubscription(scope, subscriptionId),
   );
   if (subscription.status !== 'canceled') {
+    // First what waits to be paid: once the plan is stopped, this is not tried again (ADR 0039).
+    await voidOpenInvoices(deps, scope, subscriptionId);
     await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
   }
 }

@@ -3,10 +3,14 @@ import {
   StripeRefused,
   StripeUnreachable,
   type CheckoutView,
+  type InvoiceView,
   type StripeGateway,
   type StripeScope,
 } from './gateway';
 import { installmentsEnd, type StripeAccountView } from './rules';
+
+/** More unpaid installments than any plan has. */
+const INVOICES_MAX = 100;
 
 /**
  * The Stripe gateway over the `stripe` package (ADR 0030): the installation's Connect platform key with the
@@ -90,6 +94,17 @@ export function createStripeGateway({
     const payment = invoice.payments?.data.find((item) => item.status === 'paid');
     return idOf(payment?.payment.payment_intent);
   };
+
+  const invoiceView = (invoice: Stripe.Invoice, id: string): InvoiceView => ({
+    id: invoice.id ?? id,
+    subscriptionId: idOf(invoice.parent?.subscription_details?.subscription),
+    paymentIntentId: invoicePaymentIntent(invoice),
+    amountPaid: invoice.amount_paid,
+    paid: invoice.status === 'paid',
+    open: invoice.status === 'open',
+    amountDue: invoice.amount_remaining,
+    hostedUrl: invoice.hosted_invoice_url ?? null,
+  });
 
   /**
    * How a paid session was paid: its payment's method type when Stripe gave the payment expanded; an installment
@@ -311,14 +326,34 @@ export function createStripeGateway({
     retrieveInvoice: (scope, id) =>
       call(async () => {
         const [stripe, options] = of(scope);
-        const invoice = await stripe.invoices.retrieve(id, { expand: ['payments'] }, options);
-        return {
-          id: invoice.id ?? id,
-          subscriptionId: idOf(invoice.parent?.subscription_details?.subscription),
-          paymentIntentId: invoicePaymentIntent(invoice),
-          amountPaid: invoice.amount_paid,
-          paid: invoice.status === 'paid',
-        };
+        return invoiceView(
+          await stripe.invoices.retrieve(id, { expand: ['payments'] }, options),
+          id,
+        );
+      }),
+    openInvoices: (scope, subscriptionId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const { data } = await stripe.invoices.list(
+          { subscription: subscriptionId, status: 'open', limit: INVOICES_MAX },
+          options,
+        );
+        // Stripe lists the newest first.
+        return data.map((invoice) => invoiceView(invoice, invoice.id ?? '')).reverse();
+      }),
+    voidInvoice: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        await stripe.invoices.voidInvoice(id, {}, options);
+      }),
+    keepPayingCard: (scope, subscriptionId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        await stripe.subscriptions.update(
+          subscriptionId,
+          { payment_settings: { save_default_payment_method: 'on_subscription' } },
+          options,
+        );
       }),
   };
 }
