@@ -60,6 +60,9 @@
     "bill": "Rachunek przyjdzie osobnym e-mailem od {service}.",
     "seller": "Sprzedawca: {name}.",
     "sellerTaxId": "Sprzedawca: {name}, NIP {taxId}.",
+    "waiver": "Twoja zgoda przy zamówieniu: „{text}”.",
+    "terms": "Regulamin: {url}",
+    "privacy": "Polityka prywatności: {url}",
     "button": "Przejdź do swoich kursów"
   },
   "refund": {

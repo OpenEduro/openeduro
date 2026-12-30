@@ -61,7 +61,7 @@ Manual checks for the Students and StudentDetail screens of PLAN item 3 "Creator
 
 **Expected result:**
 
-- (1) Breadcrumbs with a back arrow; email, member since, money spent and last visit; both courses with their progress and end of access. There is no section for bookings or marketing consent.
+- (1) Breadcrumbs with a back arrow; email, member since, money spent and last visit; both courses with their progress and end of access. "Zgoda marketingowa" says since when, or "brak" (ADR 0042). There is no section for bookings.
 - (2) The orders are listed and lead to their detail; the money spent is what was paid less the refund, with each currency separate.
 - (3) The mail program opens with Tomasz's address.
 

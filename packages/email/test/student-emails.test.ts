@@ -181,7 +181,21 @@ describe('the order confirmation (mockup EmailReceipt, ADR 0036)', () => {
     installments: null,
     seller: { name: 'Anna Kowalska', taxId: '5250000000' },
     invoice: null,
+    waiver: null,
+    legal: [],
   };
+
+  it('repeats the waiver the buyer ticked and the documents they accepted (ADR 0042)', () => {
+    const { text, html } = orderConfirmationEmail({
+      ...ORDER,
+      waiver: 'Chcę dostępu od razu <b>',
+      legal: [{ document: 'terms', url: 'https://a.example.com/regulamin' }],
+    });
+    expect(text).toContain('Twoja zgoda przy zamówieniu: „Chcę dostępu od razu <b>”.');
+    expect(text).toContain('Regulamin: https://a.example.com/regulamin');
+    expect(text).not.toContain('Polityka prywatności');
+    expect(html).not.toContain('od razu <b>');
+  });
 
   it('lists each item with its kind and price and the total with VAT', () => {
     const email = orderConfirmationEmail(ORDER);

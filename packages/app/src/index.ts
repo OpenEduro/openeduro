@@ -132,3 +132,10 @@ export {
   type Purchases,
   type StudentData,
 } from './student-account';
+export {
+  consentsOf,
+  legalSettings,
+  recordCheckoutConsents,
+  saveLegalSettings,
+  type TickedTexts,
+} from './consents';

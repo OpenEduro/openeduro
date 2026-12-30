@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
 import { addComment, commentsModule, exportComments } from '@openeduro/comments';
+import { consentsModule, exportConsents, recordConsents } from '@openeduro/consents';
 import {
   addLesson,
   addModule,
@@ -76,6 +77,7 @@ beforeAll(async () => {
     invoicingModule({ deps: () => ({}) as InvoicingDeps, events: () => Promise.resolve(bus) }),
     studentsModule,
     commentsModule,
+    consentsModule,
   ]);
   auth = createAuth({
     databaseUrl: withDatabase(testAppUrl(), db.dbName),
@@ -189,6 +191,7 @@ const student = async (tenantId: string, name = 'ola') => {
   const email = mail(name);
   return { email, userId: (await auth.ensureStudent(tenantId, email, { name: 'Ola Lis' })).userId };
 };
+const consent = (kind: 'terms' | 'marketing') => ({ kind, text: `Zgoda ${kind}`, links: [] });
 const tokenFor = (email: string) =>
   outbox
     .filter((message) => message.to === email)
@@ -268,6 +271,14 @@ describe("the student's purchases and data", () => {
         await addComment(ctx, { courseId: id, lessonId, userId, body: `Od ${userId}` });
       }
       await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
+      for (const { userId } of [ola, jan]) {
+        await recordConsents(ctx, {
+          userId,
+          locale: 'pl',
+          source: 'account',
+          consents: [consent('marketing')],
+        });
+      }
     });
 
     const data = await inTenant(tenant, (ctx) => studentData(ctx, ola.userId));
@@ -276,6 +287,7 @@ describe("the student's purchases and data", () => {
       orders: [],
       courses: [{ title: 'Kurs nawyki' }],
       comments: [{ body: `Od ${ola.userId}` }],
+      consents: [{ kind: 'marketing', text: 'Zgoda marketing' }],
     });
     expect(JSON.stringify(data)).not.toMatch(new RegExp(`Prywatne|vip|${jan.userId}`));
   });
@@ -303,7 +315,16 @@ describe('deleting the account', () => {
     await inTenant(tenant, (ctx) =>
       grantProductAccess(ctx, bus, { productId, userId: ola.userId }),
     );
-    await order(tenant, ola.userId, {});
+    const orderId = await order(tenant, ola.userId, {});
+    await inTenant(tenant, (ctx) =>
+      recordConsents(ctx, {
+        userId: ola.userId,
+        orderId,
+        locale: 'pl',
+        source: 'checkout',
+        consents: [consent('terms'), consent('marketing')],
+      }),
+    );
 
     expect(await requestAccountDeletion(services(), tenant, ola.userId)).toBeNull();
     const token = tokenFor(ola.email);
@@ -325,6 +346,8 @@ describe('deleting the account', () => {
       ]);
       expect((await studentData(context, ola.userId)).products).toEqual([]);
       expect((await listOrders(context, { buyerUserId: ola.userId })).total).toBe(1);
+      // What proves the order's contract stays with the order.
+      expect((await exportConsents(context)).map((row) => row.kind)).toEqual(['terms']);
     });
   });
 

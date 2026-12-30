@@ -184,6 +184,10 @@ export interface OrderConfirmationInput extends StudentEmailBase {
   seller: { name: string; taxId: string | null } | null;
   /** The document the buyer asked for and the invoicing service that emails it (ADR 0033), or null. */
   invoice: { document: 'invoice' | 'bill'; service: string } | null;
+  /** The text the buyer ticked to get access at once and lose the right to withdraw; null on older orders. */
+  waiver: string | null;
+  /** The seller's documents the buyer accepted (ADR 0042). */
+  legal: readonly { document: 'terms' | 'privacy'; url: string }[];
 }
 
 /** The order confirmation (EmailReceipt): what was bought, the total, and where the invoice comes from. */
@@ -226,6 +230,8 @@ export function orderConfirmationEmail(input: OrderConfirmationInput): StudentEm
           ),
         ]
       : []),
+    ...(input.waiver ? [paragraph(t('order.waiver', { text: input.waiver }))] : []),
+    ...input.legal.map(({ document, url }) => paragraph(t(`order.${document}`, { url }))),
   ];
   return message(t, input, {
     subject: t('order.subject', { number: String(input.number) }),

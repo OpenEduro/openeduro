@@ -13,6 +13,7 @@ import {
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { StripeCheckoutElementsSdk } from '@stripe/stripe-js';
 import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import {
   createContext,
   useContext,
@@ -31,6 +32,7 @@ import {
   type CheckoutNotice,
   type CheckoutValues,
 } from '../../../../lib/checkout-forms';
+import { legalKey } from '@openeduro/consents/rules';
 import { installmentAmounts } from '@openeduro/payments/rules';
 import {
   EMPTY_BILLING,
@@ -46,8 +48,16 @@ import type { CartRef } from '../../../../lib/cart';
 import { formatMoney } from '../../../../lib/price-forms';
 import { RequiredLabel } from '../../(auth)/form-kit';
 import { startCheckoutAction, type PaymentStart } from './actions';
+import { ConsentBox, MarketingBox, TermsBox, useCheckoutLegal } from './consents';
 
-const INITIAL: CheckoutValues = { email: '', name: '', plan: 'once', waiver: false };
+const INITIAL: CheckoutValues = {
+  email: '',
+  name: '',
+  plan: 'once',
+  terms: false,
+  waiver: false,
+  marketing: false,
+};
 
 const BillingOfferContext = createContext<BillingOffer | null>(null);
 
@@ -121,6 +131,8 @@ export function CheckoutForm({
   const [billing, setBilling] = useState(EMPTY_BILLING);
   const [billingServerErrors, setBillingServerErrors] = useState<BillingErrors>({});
   const documents = offer?.documents ?? null;
+  const { links } = useCheckoutLegal();
+  const router = useRouter();
 
   // Installments gone from the cart (an item removed): the plan goes back to paying at once.
   useEffect(() => {
@@ -135,7 +147,7 @@ export function CheckoutForm({
     formRef.current?.querySelector('input')?.focus();
     setBackFromPayment(false);
   }, [backFromPayment, payment, formRef]);
-  const course = { installments: installments?.count ?? null };
+  const course = { installments: installments?.count ?? null, legal: links.length > 0 };
   const errors: CheckoutErrors = {
     ...(submitted ? checkoutErrors(values, course) : {}),
     ...serverErrors,
@@ -175,7 +187,7 @@ export function CheckoutForm({
     onPayingChange?.(true);
     const result = await startCheckoutAction(
       { refs: cart.refs, offers: cart.offers, couponCode: cart.code },
-      { ...values, billing: documents ? billing : null },
+      { ...values, billing: documents ? billing : null, legalKey: legalKey(links) },
     ).catch(() => null);
     if (result?.ok && 'paid' in result) {
       // Discounted to nothing and paid already (ADR 0034 D3): no payment form. The form stays busy while it leaves.
@@ -206,6 +218,12 @@ export function CheckoutForm({
     const failed = result?.notice ?? 'unexpected';
     setNotice(failed);
     if (failed === 'changed') onChanged?.();
+    if (failed === 'legalChanged') {
+      // Other documents than those ticked: the page shows the new ones, to accept again.
+      change({ terms: false });
+      setSubmitted(false);
+      router.refresh();
+    }
   }
 
   if (payment) {
@@ -223,7 +241,6 @@ export function CheckoutForm({
     );
   }
 
-  const waiverError = errorText('waiver');
   return (
     <form
       ref={formRef}
@@ -303,30 +320,21 @@ export function CheckoutForm({
           />
         </fieldset>
       ) : null}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-start gap-2">
-          <Checkbox
-            id={`${ids}-waiver`}
-            className="mt-0.5"
-            checked={values.waiver}
-            aria-invalid={waiverError ? true : undefined}
-            aria-describedby={waiverError ? `${ids}-waiver-error` : `${ids}-waiver-hint`}
-            onCheckedChange={(state) => change({ waiver: state === true })}
-          />
-          <label htmlFor={`${ids}-waiver`} className="text-sm">
-            <RequiredLabel>{t('waiver')}</RequiredLabel>
-          </label>
-        </div>
-        {waiverError ? (
-          <p id={`${ids}-waiver-error`} className="text-sm text-danger-foreground">
-            {waiverError}
-          </p>
-        ) : (
-          <p id={`${ids}-waiver-hint`} className="text-sm text-text-secondary">
-            {t('waiverHint')}
-          </p>
-        )}
-      </div>
+      <TermsBox
+        checked={values.terms}
+        onChange={(terms) => change({ terms })}
+        error={errorText('terms')}
+      />
+      <ConsentBox
+        required
+        checked={values.waiver}
+        onChange={(waiver) => change({ waiver })}
+        error={errorText('waiver')}
+        hint={t('waiverHint')}
+      >
+        {t('waiver')}
+      </ConsentBox>
+      <MarketingBox checked={values.marketing} onChange={(marketing) => change({ marketing })} />
       <BillingNote offer={offer} wantsDocument={documents !== null && wantsDocument(billing)} />
       <Button type="submit" className="self-start" aria-disabled={pending || cartBusy || undefined}>
         {t('next')}

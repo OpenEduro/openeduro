@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { StudentPlatform } from '../../../lib/student-platform';
 import { AccountMenu } from './account-menu';
 import { BrandMark } from './brand-mark';
+import { LegalNav } from './legal-nav';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -81,6 +82,10 @@ export async function StudentShell({
           {children}
         </main>
       </div>
+      <LegalNav
+        area={area}
+        className="relative z-1 border-t border-border bg-surface px-4 py-4 sm:px-6"
+      />
       <nav
         aria-label={t('bottomLabel')}
         className="sticky bottom-0 z-10 grid grid-cols-3 border-t border-border bg-surface sm:hidden"

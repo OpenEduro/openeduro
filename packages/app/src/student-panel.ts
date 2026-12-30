@@ -1,4 +1,5 @@
 import type { PlatformStudent } from '@openeduro/auth';
+import { marketingConsents, marketingUserIds } from '@openeduro/consents';
 import { getCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
@@ -29,7 +30,7 @@ import {
 // The students screens (mockups Students, StudentDetail; ADR 0038): names and emails come from the accounts, the rest
 // from the modules by user id. The modules say who matches, the accounts page them, the modules fill in the rows.
 
-export const STUDENT_TABS = ['all', 'active', 'inactive', 'overdue'] as const;
+export const STUDENT_TABS = ['all', 'active', 'inactive', 'overdue', 'marketing'] as const;
 export type StudentTab = (typeof STUDENT_TABS)[number];
 /** Most students in one read: a page, or a part of the CSV. */
 export const STUDENT_ROWS_MAX = 500;
@@ -46,6 +47,8 @@ export interface StudentListRow {
   /** Paid less refunds, per currency. */
   spent: Revenue[];
   tags: string[];
+  /** Since when they agree to news and offers (ADR 0042); null without a consent. */
+  marketingSince: Date | null;
   lastSeen: Date | null;
   /** Signed in or learned this (UTC) month. */
   active: boolean;
@@ -71,12 +74,14 @@ async function rowsOf(
   const products = await lastingProductCounts(context, ids, now);
   const spent = await spentByBuyers(context, ids);
   const profiles = await studentProfiles(context, ids);
+  const marketing = await marketingConsents(context, ids);
   const seen = await lastSeen(context, ids);
   return students.map((student) => ({
     ...student,
     items: (courses.get(student.userId) ?? 0) + (products.get(student.userId) ?? 0),
     spent: spent.get(student.userId) ?? [],
     tags: profiles.get(student.userId)?.tags ?? [],
+    marketingSince: marketing.get(student.userId)?.givenAt ?? null,
     lastSeen: seen.get(student.userId) ?? null,
     active: active.has(student.userId),
   }));
@@ -94,18 +99,24 @@ export async function studentList(
   now: Date = new Date(),
 ): Promise<StudentList> {
   const size = Math.min(Math.max(pageSize, 1), STUDENT_ROWS_MAX);
-  const { activeIds, tagged, overdueIds } = await withTenant(orm, tenantId, async (em) => ({
-    activeIds: await activeStudentIds({ em, tenantId }, monthOf(now)),
-    tagged: query.trim() ? await studentIdsByTag({ em, tenantId }, query) : [],
-    // With an unpaid installment (ADR 0039).
-    overdueIds: tab === 'overdue' ? await overdueBuyerIds({ em, tenantId }) : [],
-  }));
+  const { activeIds, tagged, overdueIds, marketingIds } = await withTenant(
+    orm,
+    tenantId,
+    async (em) => ({
+      activeIds: await activeStudentIds({ em, tenantId }, monthOf(now)),
+      tagged: query.trim() ? await studentIdsByTag({ em, tenantId }, query) : [],
+      // With an unpaid installment (ADR 0039).
+      overdueIds: tab === 'overdue' ? await overdueBuyerIds({ em, tenantId }) : [],
+      marketingIds: tab === 'marketing' ? await marketingUserIds({ em, tenantId }) : [],
+    }),
+  );
   const filter = {
     query,
     orUserIds: tagged,
     ...(tab === 'active' ? { onlyUserIds: activeIds } : {}),
     ...(tab === 'inactive' ? { exceptUserIds: activeIds } : {}),
     ...(tab === 'overdue' ? { onlyUserIds: overdueIds } : {}),
+    ...(tab === 'marketing' ? { onlyUserIds: marketingIds } : {}),
     pageSize: size,
   };
   let shown = Math.max(page, 1);
@@ -205,6 +216,8 @@ export interface StudentView extends PlatformStudent {
   lastSeen: Date | null;
   active: boolean;
   tags: string[];
+  /** Since when they agree to news and offers (ADR 0042); null without a consent. */
+  marketingSince: Date | null;
   note: string;
   accesses: StudentAccessRow[];
   /** The newest first, without abandoned checkouts; at most ORDERS_SHOWN. */
@@ -271,6 +284,7 @@ export async function studentView(
       lastSeen: (await lastSeen(context, [userId])).get(userId) ?? null,
       active: active.includes(userId),
       tags: profile?.tags ?? [],
+      marketingSince: (await marketingConsents(context, [userId])).get(userId)?.givenAt ?? null,
       note: profile?.note ?? '',
       accesses: await accessesOf(context, userId, now),
       orders: orders.orders,

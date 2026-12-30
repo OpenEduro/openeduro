@@ -115,13 +115,14 @@ describe('files', () => {
           joinedAt: new Date('2026-12-24T23:30:00Z'),
           lastSeen: null,
           active: false,
+          marketingSince: new Date('2026-12-26T12:00:00Z'),
         },
       ],
       (active) => (active ? 'Aktywny' : 'Nieaktywny'),
       'Europe/Warsaw',
     );
     expect(csv).toBe(
-      `'=Ola,ola@example.com,2,20.00 EUR + 99.50 PLN,"vip, lato",2026-12-25,,Nieaktywny\r\n`,
+      `'=Ola,ola@example.com,2,20.00 EUR + 99.50 PLN,"vip, lato",2026-12-25,,Nieaktywny,2026-12-26\r\n`,
     );
   });
 
