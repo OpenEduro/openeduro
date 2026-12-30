@@ -16,6 +16,7 @@ import {
   Page,
   PageError,
   PageImage,
+  PageTheme,
   PageVersion,
   PAGE_VERSIONS_KEPT,
   attachPageImage,
@@ -23,6 +24,7 @@ import {
   deletePage,
   exportPages,
   getPage,
+  getPageTheme,
   getPublishedPage,
   listPageVersions,
   listPages,
@@ -30,6 +32,7 @@ import {
   publishPage,
   restorePageVersion,
   savePageDraft,
+  savePageTheme,
   searchPages,
   unpublishPage,
   updatePageSettings,
@@ -40,7 +43,9 @@ let db: TestDatabase;
 const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
-  db = await createTestDatabase({ entities: [Page, PageVersion, PageImage, StoredFile] });
+  db = await createTestDatabase({
+    entities: [Page, PageVersion, PageImage, PageTheme, StoredFile],
+  });
 });
 
 afterAll(async () => {
@@ -469,6 +474,43 @@ describe('pages (PLAN 4, ADR 0027)', () => {
       entity: PageImage,
       owner,
       makeData: () => ({ page: parent, fileId: randomUUID() }),
+    });
+  });
+});
+
+describe('the platform’s theme (ADR 0040)', () => {
+  it('is Default until one is chosen, and the last choice stays', async () => {
+    const tenant = randomUUID();
+    expect(await inTenant(tenant, getPageTheme)).toBe('default');
+    await inTenant(tenant, (ctx) => savePageTheme(ctx, { theme: 'warm' }));
+    expect(await inTenant(tenant, getPageTheme)).toBe('warm');
+    await inTenant(tenant, (ctx) => savePageTheme(ctx, { theme: 'minimal' }));
+    expect(await inTenant(tenant, getPageTheme)).toBe('minimal');
+    expect(await inTenant(randomUUID(), getPageTheme)).toBe('default');
+  });
+
+  it('refuses a theme that is not installed', async () => {
+    const tenant = randomUUID();
+    await expect(
+      inTenant(tenant, (ctx) => savePageTheme(ctx, { theme: 'constructor' })),
+    ).rejects.toThrow(ZodError);
+    expect(await inTenant(tenant, getPageTheme)).toBe('default');
+  });
+
+  it('gives Default for a stored theme that was uninstalled', async () => {
+    const tenant = randomUUID();
+    await inTenant(tenant, async ({ em, tenantId }) => {
+      em.create(PageTheme, { tenantId, theme: 'gone' });
+      await em.flush();
+    });
+    expect(await inTenant(tenant, getPageTheme)).toBe('default');
+  });
+
+  it('is isolated between platforms', async () => {
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: PageTheme,
+      makeData: () => ({ theme: 'warm' }),
     });
   });
 });

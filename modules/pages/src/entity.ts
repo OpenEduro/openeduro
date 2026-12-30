@@ -89,3 +89,22 @@ export const PageImage = defineEntity({
     fileId: p.uuid().index(),
   },
 });
+
+/**
+ * The theme of a platform's pages (Theme SDK, ADR 0040), one row per tenant once the creator chose one. Kept apart from
+ * the pages: it is no part of a published version, so changing it changes published pages at once.
+ */
+export const PageTheme = defineEntity({
+  name: 'PageTheme',
+  tableName: 'page_theme',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId'] }],
+  properties: {
+    id: p
+      .uuid()
+      .primary()
+      .onCreate(() => randomUUID()),
+    ...tenantProperties,
+    theme: p.string().length(40),
+  },
+});

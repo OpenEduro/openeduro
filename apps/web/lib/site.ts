@@ -12,6 +12,8 @@ export interface Site {
   origin: string;
   /** Where its page images are served. */
   mediaBase: string;
+  /** Its brand colour, the primary colour of its pages (ADR 0040). */
+  brandColor: string | null;
 }
 
 /**
@@ -34,5 +36,6 @@ export const currentSite = cache(async (): Promise<Site | null> => {
     language: profile.locale ?? 'pl',
     origin: auth.studentAreaOrigin(platform),
     mediaBase: `/media/${platform.id}`,
+    brandColor: profile.brandColor,
   };
 });

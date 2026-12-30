@@ -16,6 +16,7 @@
     "./builder/editor-fields": "./src/builder/editor-fields.tsx",
     "./builder/image-field": "./src/builder/image-field.tsx",
     "./builder/page-view": "./src/builder/page-view.tsx",
+    "./builder/theme-context": "./src/builder/theme-context.ts",
     "./builder/styles/panel-state": "./src/builder/styles/panel-state.tsx"
   },
   "scripts": {

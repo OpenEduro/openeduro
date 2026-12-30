@@ -2509,6 +2509,18 @@
         "invalidDocument": "Tej zmiany nie da się zapisać: strona ma nieprawidłową budowę (np. za długi tekst). Cofnij ją albo popraw.",
         "invalidImage": "Tej zmiany nie da się zapisać: obraz nie należy do tej strony. Wybierz go ponownie."
       }
+    },
+    "theme": {
+      "open": "Motyw",
+      "title": "Motyw stron",
+      "hint": "Motyw zmienia wygląd wszystkich stron, także opublikowanych, od razu po zapisaniu. Kolor główny to kolor Twojej marki. Panel, kursy i sklep wyglądają bez zmian.",
+      "save": "Zapisz motyw",
+      "saved": "Zapisano motyw stron.",
+      "themes": {
+        "default": "Jasny i neutralny.",
+        "warm": "Kremowe tło, szeryfowe nagłówki, zaokrąglone rogi.",
+        "minimal": "Morska zieleń, proste rogi, więcej przestrzeni."
+      }
     }
   },
   "site": {

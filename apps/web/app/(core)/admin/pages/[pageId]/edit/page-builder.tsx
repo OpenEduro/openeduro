@@ -12,6 +12,7 @@ import { BUILDER_IMAGE_RULES } from '../../../../../../lib/builder-images';
 import { sendFile } from '../../../../../../lib/upload';
 import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
 import { BuilderEditor } from '@openeduro/theme-sdk/builder/editor';
+import type { EditorTheme } from '@openeduro/theme-sdk/builder/theme-context';
 import type { PageImages } from '@openeduro/theme-sdk/builder/image-field';
 import { usePanelState } from '@openeduro/theme-sdk/builder/styles/panel-state';
 import {
@@ -447,6 +448,7 @@ export function PageBuilder({
   page,
   data,
   mediaBase,
+  theme,
 }: {
   page: {
     id: string;
@@ -458,6 +460,8 @@ export function PageBuilder({
   };
   data: BuilderData;
   mediaBase: string;
+  /** The platform's theme (ADR 0040). */
+  theme: EditorTheme;
 }) {
   const initialSavedAt = useMemo(() => new Date(page.savedAt), [page.savedAt]);
   const autosave = useAutosave(page.id, page.revision, initialSavedAt);
@@ -494,6 +498,7 @@ export function PageBuilder({
       path={page.path}
       metadata={metadata}
       images={images}
+      theme={theme}
       onChange={onChange}
       actions={<TopBar pageId={page.id} autosave={autosave} status={status} onStatus={setStatus} />}
     />
