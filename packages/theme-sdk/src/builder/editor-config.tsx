@@ -34,6 +34,8 @@ import {
   type RootProps,
 } from './blocks';
 import { installedThemeBlocks, themeBlockOf, themeOf } from '../installed';
+import { THEME_LOOKS } from '../renders';
+import type { ThemeBlockType } from '../theme';
 import { AreaLabelField } from './editor-fields';
 import { ClassPicker, ClassesManager } from './classes-fields';
 import { BlockCssField, PageCssField } from './custom-css-field';
@@ -148,12 +150,17 @@ const stylesField = (block: BlockType): CustomField<Styles> => ({
   ),
 });
 
-const themeStylesField: CustomField<Styles> = {
+const themeStylesField = (type: ThemeBlockType): CustomField<Styles> => ({
   type: 'custom',
   render: ({ value, onChange }) => (
-    <StylesField properties={TEXT_STYLES} base={{}} value={value} onChange={onChange} />
+    <StylesField
+      properties={TEXT_STYLES}
+      base={THEME_LOOKS[type] ?? {}}
+      value={value}
+      onChange={onChange}
+    />
   ),
-};
+});
 
 /** A block's classes and its own CSS per device (B4, ADR 0026): every block has them, on "Zaawansowane". */
 const classesField: CustomField<string[] | undefined> = {
@@ -509,7 +516,7 @@ function withThemeBlocks(
             { type: field.kind, label: field.label[language] },
           ]),
         ),
-        styles: themeStylesField,
+        styles: themeStylesField(type),
         classes: classesField,
         css: cssField,
       },

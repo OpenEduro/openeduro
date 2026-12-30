@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { renderConfig, type BuilderData } from './builder/blocks';
 import { installedThemeBlocks, themeOf, validatePageDocument } from './installed';
-import { THEME_RENDERS } from './renders';
+import { THEME_LOOKS, THEME_RENDERS } from './renders';
 import { defineTheme, type ThemeInput } from './theme';
 
 // Blocks a theme brings (ADR 0040, D6): registered for every installed theme, whichever the platform uses.
@@ -20,7 +20,8 @@ const html = (document: unknown, variant: 'page' | 'lesson' = 'page') =>
   );
 
 describe('a theme’s blocks', () => {
-  it('each have a render, and nothing else has one', () => {
+  it('each have a render and a base look, and nothing else has one', () => {
+    expect(Object.keys(THEME_LOOKS).sort()).toEqual(Object.keys(THEME_RENDERS).sort());
     expect(Object.keys(THEME_RENDERS).sort()).toEqual(
       installedThemeBlocks.map(({ type }) => type).sort(),
     );

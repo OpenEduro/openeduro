@@ -33,6 +33,32 @@ describe('defineTheme', () => {
     expect(() => defineTheme({ ...base(), colors: css })).toThrow();
   });
 
+  it('refuses a dark theme: a brand colour is only ever darkened on it', () => {
+    const colors = {
+      ...base().colors,
+      background: '#0B1120',
+      surface: '#0B1120',
+      surfaceMuted: '#111827',
+      textPrimary: '#F8FAFC',
+      textSecondary: '#CBD5E1',
+      primary: '#A5B4FC',
+      primaryHover: '#C7D2FE',
+      primaryActive: '#E0E7FF',
+      primaryForeground: '#0B1120',
+      dangerForeground: '#FCA5A5',
+      ring: '#A5B4FC',
+      controlBorder: '#94A3B8',
+      accent: '#1E293B',
+      accentForeground: '#C7D2FE',
+    };
+    expect(() => defineTheme({ ...base(), colors })).toThrow(/light/);
+  });
+
+  it('refuses plain text unreadable on the accent colour', () => {
+    const colors = { ...base().colors, accent: '#1E293B', accentForeground: '#FFFFFF' };
+    expect(() => defineTheme({ ...base(), colors })).toThrow(/textPrimary on accent/);
+  });
+
   it('refuses text below 4.5:1 and names the pair', () => {
     const colors = { ...base().colors, textSecondary: '#CBD5E1' };
     expect(() => defineTheme({ ...base(), colors })).toThrow(/textSecondary/);
@@ -84,6 +110,8 @@ describe('themeCss', () => {
       expect(css).toContain(`--${name}:`);
     }
     expect(css).toContain('--primary:#C2410C');
+    // A first block's margin stays inside the page's background.
+    expect(css).toContain('display:flow-root');
     const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((match) => match[1]);
     expect(selectors.every((selector) => selector?.includes('.oe-page'))).toBe(true);
   });

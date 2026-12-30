@@ -1,3 +1,4 @@
+import type { Declarations } from '@openeduro/page-document/styles/model';
 import type { ReactNode } from 'react';
 import type { ThemeBlockType } from './theme';
 
@@ -21,4 +22,18 @@ export const THEME_RENDERS: Readonly<
       {fields.text ? <p className="oe-callout-text">{fields.text}</p> : null}
     </aside>
   ),
+};
+
+const px = (value: number) => ({ value, unit: 'px' as const });
+
+/**
+ * Each block's base look, exactly as `builder.css` gives it (keep the two in step): the editor starts a partial edit
+ * from it and checks contrast with it, as `BASE_LOOK` does for the builder's own blocks.
+ */
+export const THEME_LOOKS: Readonly<Record<ThemeBlockType, Declarations>> = {
+  warm_Callout: {
+    padding: { top: px(16), right: px(20), bottom: px(16), left: px(20) },
+    color: { token: 'textPrimary' },
+    backgroundColor: { token: 'accent' },
+  },
 };

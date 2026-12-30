@@ -78,6 +78,6 @@ export function EditorAccessibility({ preview }: { preview: Document | undefined
       cancelAnimationFrame(frame);
       for (const observer of observers) observer.disconnect();
     };
-  }, [preview, getPuck, t]);
+  }, [preview, getPuck, t, blockLabel]);
   return null;
 }

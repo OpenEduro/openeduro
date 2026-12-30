@@ -39,6 +39,7 @@ const TEXT_PAIRS: readonly (readonly [ThemeColor, ThemeColor])[] = [
   ['primaryForeground', 'primaryHover'],
   ['primaryForeground', 'primaryActive'],
   ['accentForeground', 'accent'],
+  ['textPrimary', 'accent'],
 ];
 
 /** Focus rings and the edges of controls: 3:1 (WCAG 1.4.11). */
@@ -130,6 +131,12 @@ export function failingPairs(colors: ThemeColors): string[] {
 /** Checks a theme when the app starts; a theme that does not fit the contract stops it with the reason. */
 export function defineTheme(input: ThemeInput): Theme {
   const theme = themeSchema.parse(input);
+  // `themeColors` only darkens a brand colour, so black at least has to be readable on every surface (ADR 0040, D5).
+  for (const surface of ['background', 'surface', 'surfaceMuted'] as const) {
+    if (contrastRatio('#000000', theme.colors[surface]) < 4.5) {
+      throw new Error(`Theme ${theme.id}: ${surface} is too dark, public themes are light`);
+    }
+  }
   const failing = failingPairs(theme.colors);
   if (failing.length > 0) {
     throw new Error(`Theme ${theme.id}: too little contrast (WCAG AA): ${failing.join(', ')}`);

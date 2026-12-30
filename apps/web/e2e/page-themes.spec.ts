@@ -63,7 +63,7 @@ test('a new theme changes a published page at once, in the brand colour, and lea
   // The builder shows the theme, and offers its block.
   const preview = page.frameLocator('#preview-frame');
   await expect(preview.locator('.oe-page')).toHaveCSS('background-color', 'rgb(255, 247, 237)');
-  const item = page.locator('[data-puck-drawer-item]').filter({ hasText: 'Wyróżnienie' });
+  const item = page.locator('[data-puck-drawer-item][role="button"]', { hasText: 'Wyróżnienie' });
   await item.focus();
   await page.keyboard.press('Enter');
   await page
@@ -80,7 +80,7 @@ test('a new theme changes a published page at once, in the brand colour, and lea
   const warm = await look(page);
   expect(warm.background).toBe('rgb(255, 247, 237)');
   expect(warm.heading).toContain('Georgia');
-  await expectAccessible(page);
+  await expectAccessible(page, 'the page in Warm');
 
   // Not published again: only the platform's theme changes.
   await chooseTheme(page, 'Minimal');
@@ -92,7 +92,7 @@ test('a new theme changes a published page at once, in the brand colour, and lea
   // The platform's brand colour, in every theme.
   expect(minimal.primary).toBe(warm.primary);
   await expect(page.locator('.oe-warm_Callout')).toContainText('Ważne');
-  await expectAccessible(page);
+  await expectAccessible(page, 'the page in Minimal');
 });
 
 test('the dialog shows the current theme, is accessible, and keeps it on cancel', async ({
@@ -103,7 +103,7 @@ test('the dialog shows the current theme, is accessible, and keeps it on cancel'
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Motyw stron' });
   await expect(dialog.getByRole('radio', { name: /^Minimal/ })).toBeChecked();
-  await expectAccessible(page);
+  await expectAccessible(page, 'the theme dialog');
   await dialog.getByRole('radio', { name: /^Warm/ }).click();
   await dialog.getByRole('button', { name: 'Anuluj' }).click();
   await open.click();

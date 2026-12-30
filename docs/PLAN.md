@@ -228,10 +228,11 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - Search engines (developer's decision in 1.9): canonical URL, Open Graph, structured data (JSON-LD `Course`), a sitemap, images with `alt` and dimensions.
   - Templates, publishing and versioning.
   - Developer's decisions (ADR 0027): the document's code went to the `@openeduro/page-document` package; the blocks and the editor stay in `apps/web/page-builder` until the Theme SDK; JSON-LD `Course` moved to `SalesPage`, where a page is tied to a course; the image block came with this item; public pages are served on the platform's address through the student area's host resolution (2.3a).
-- [ ] **Theme SDK.**
+- [x] **Theme SDK** (ADR 0040).
   - Tokens map to CSS variables.
   - Theme components are registered as Puck blocks, carry version metadata and are isolated from Core UI.
   - In Cloud, only official or verified code themes are allowed.
+  - Developer's decisions (ADR 0040): Default, Warm and Minimal; one theme for a platform, chosen in a dialog in `PagesList` until `SettingsBrand`; the brand colour replaces the theme's primary colour; only built pages, light only; a theme's blocks stay on a page when the theme changes; a self-hosted installation adds its own theme in code.
 - [ ] **Screens.** `PagesList`, `Builder`, `SalesPage`, `LeadMagnet`, `SettingsBrand` (domain, theme, contrast check). (`PagesList` and `Builder` shipped with the pages module.)
 
 ## Phase 4b — Funnels (weeks 39–50)

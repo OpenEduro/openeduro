@@ -55,6 +55,6 @@ export function themeCss(theme: Theme, brandColor: string | null): string {
   ].join(';');
   return (
     `.oe-page{${variables}}` +
-    ':where(.oe-page){min-height:100vh;background-color:var(--background);font-family:var(--font-sans)}'
+    ':where(.oe-page){display:flow-root;min-height:100vh;background-color:var(--background);font-family:var(--font-sans)}'
   );
 }
