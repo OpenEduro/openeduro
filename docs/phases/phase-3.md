@@ -415,3 +415,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - "Dodaj kursanta" with the email of someone on the team says that they are already on the list.
   - A hosted edition: what an import may show about accounts that exist already (ADR 0038, "Accepted for now").
   - After merging: run `pnpm install`, `pnpm db:migrate` (three tables, a column, an index and the `student-import` job queue), and restart the worker.
+
+## 2026-12-30 — Tooling: the e2e databases of `local.sh` can be set
+
+- **Item:** tooling outside `docs/PLAN.md`, approved by the developer.
+- **Change:** PR #51.
+- **Built:** `scripts/ci/local.sh` takes `E2E_DATABASE_SERVER` (host and port) and `E2E_DATABASE_NAME` for its two e2e databases, and `POSTGRES_PORT` for every test. A name that does not end in `_e2e` stops the run before any check. The defaults are the addresses used before, so CI does not change.
+- **Tests:** no automated test (the bash scripts have no test setup; the developer approved the exception). The full suite ran on its own port and e2e databases. Manual: TC-0-09.
+- **Deviations:** none.
+- **Follow-ups:** the e2e bucket (`openeduro-e2e`) is still shared by every run on the machine.
