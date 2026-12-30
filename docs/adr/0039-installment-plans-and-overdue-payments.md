@@ -26,6 +26,7 @@ The developer decided D1–D5.
 - `invoice.payment_failed` marks the order overdue from the first failure (`overdue_since`). The invoice is read from Stripe again, as with every event: one paid meanwhile changes nothing.
 - Access stays open for 14 days, then it is suspended. The order gives no access while `overdue_since` is more than 14 days ago; this is worked out from the date, never stored as a second state.
 - Paying clears it and opens access again. When a later installment is already due too, the order stays overdue from that installment's date.
+- An installment the creator marks as paid outside Stripe counts as paid. One voided in Stripe's dashboard is no longer overdue, but does not count as paid; it needs the event `invoice.voided`.
 - Another order of the student that pays for the same item keeps it open, as with refunds.
 - When a plan that Stripe cancelled is then paid to the end through the invoice, the order is paid again and its access returns.
 - Stripe's own retry settings still apply. If the creator's account cancels a plan sooner than 14 days, the plan ends then, as before.

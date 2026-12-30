@@ -151,7 +151,7 @@ test('an unpaid installment is shown and paid through the email, then the owner 
   await expect(async () => {
     await page.reload();
     await expect(
-      page.getByRole('region', { name: 'Dostępy (1)' }).getByText(/zakończony \d/),
+      page.getByRole('region', { name: 'Dostępy (0)' }).getByText(/zakończony \d/),
     ).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
 });

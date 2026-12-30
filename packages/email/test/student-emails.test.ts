@@ -320,6 +320,7 @@ describe('the emails about installments (ADR 0039)', () => {
     amount: 16_566,
     // Already the next day in Warsaw.
     suspendedAt: new Date('2027-01-13T23:30:00Z'),
+    suspended: false,
     timeZone: 'Europe/Warsaw',
     url: 'https://invoice.stripe.com/i/1',
   };
@@ -333,6 +334,12 @@ describe('the emails about installments (ADR 0039)', () => {
     expect(email.text).toContain('Masz dostęp do 14 stycznia 2027.');
     expect(email.text).toContain(OVERDUE.url);
     expect(email.html).toContain(`href="${OVERDUE.url}"`);
+  });
+
+  it('names no past day once access is suspended', () => {
+    const email = installmentOverdueEmail({ ...OVERDUE, suspended: true });
+    expect(email.text).toContain('Dostęp jest wstrzymany. Po wpłacie otworzy się ponownie');
+    expect(email.text).not.toContain('Masz dostęp do');
   });
 
   it('reminds in the student’s language', () => {

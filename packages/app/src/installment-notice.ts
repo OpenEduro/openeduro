@@ -31,7 +31,7 @@ export function installmentNoticeModule({
       on(installmentOverdue, 'job', async ({ orderId }, context) => {
         const notice = await overdueNotice(context, payments(), orderId);
         if (!notice) return;
-        const { kind, order, amount, payUrl, suspendedAt } = notice;
+        const { kind, order, amount, payUrl, suspendedAt, suspended } = notice;
         const { timeZone } = await getProfile(context);
         await auth().sendToStudent({
           organizationId: context.tenantId,
@@ -49,6 +49,7 @@ export function installmentNoticeModule({
               currency: order.currency,
               amount,
               suspendedAt,
+              suspended,
               timeZone: timeZone ?? 'UTC',
               url: payUrl,
             }),

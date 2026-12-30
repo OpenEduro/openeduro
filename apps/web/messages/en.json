@@ -648,7 +648,7 @@
         "webhookSecret": "Webhook signing secret",
         "webhookSecretHint": "Starts with whsec_. Stripe shows it after you add a webhook with the address below.",
         "webhook": "Webhook address",
-        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events. For overdue installments also add invoice.payment_failed.",
+        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events. For overdue installments also add invoice.payment_failed and invoice.voided.",
         "copy": "Copy",
         "copied": "Address copied",
         "copyFailed": "Could not copy. Select the address and copy it yourself.",

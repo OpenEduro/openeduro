@@ -87,6 +87,8 @@
     "canceledPreheader": "Kolejne raty nie będą pobierane.",
     "canceledBody": "raty za zamówienie #{number} ({items}) zostały anulowane. Kolejne raty nie będą pobierane.",
     "accessClosed": "Dostęp do materiałów z zamówienia został zamknięty.",
-    "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian."
+    "accessKept": "Dostęp do materiałów z zamówienia zostaje bez zmian.",
+    "suspended": "Dostęp jest wstrzymany. Po wpłacie otworzy się ponownie, z zachowanym postępem.",
+    "suspendedPreheader": "Opłać {amount}, aby odzyskać dostęp."
   }
 }

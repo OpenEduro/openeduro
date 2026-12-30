@@ -87,6 +87,8 @@
     "canceledPreheader": "No more installments will be taken.",
     "canceledBody": "the installments for order #{number} ({items}) have been cancelled. No more installments will be taken.",
     "accessClosed": "Your access to the items of this order has ended.",
-    "accessKept": "Your access to the items of this order stays as it is."
+    "accessKept": "Your access to the items of this order stays as it is.",
+    "suspended": "Your access is suspended. It opens again, with your progress kept, once you pay.",
+    "suspendedPreheader": "Pay {amount} to get your access back."
   }
 }

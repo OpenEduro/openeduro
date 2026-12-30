@@ -269,6 +269,8 @@ export function installmentOverdueEmail(
     /** What is left to pay, in minor units. */
     amount: number;
     suspendedAt: Date;
+    /** The day has passed: access is suspended already. */
+    suspended: boolean;
     timeZone: string;
     url: string;
   },
@@ -287,7 +289,7 @@ export function installmentOverdueEmail(
   const items = input.items.join(', ');
   return message(t, input, {
     subject: t(`installments.${kind}Subject`, { number }),
-    preheader: t(`installments.${kind}Preheader`, { amount, date }),
+    preheader: t(`installments.${input.suspended ? 'suspended' : kind}Preheader`, { amount, date }),
     blocks: [
       paragraph(t('layout.greeting', { name: input.name })),
       paragraph(
@@ -296,7 +298,9 @@ export function installmentOverdueEmail(
           amount,
         ),
       ),
-      paragraph(...withStrong((value) => t('installments.deadline', { date: value }), date)),
+      input.suspended
+        ? paragraph(t('installments.suspended'))
+        : paragraph(...withStrong((value) => t('installments.deadline', { date: value }), date)),
       { kind: 'button', label: t('installments.button'), url: input.url },
       paragraph(t('installments.card')),
       paragraph(t('installments.paid')),

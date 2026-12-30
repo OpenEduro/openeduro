@@ -276,6 +276,11 @@ function required(params: URLSearchParams, name: string): string {
 }
 
 function createSession(params: URLSearchParams, scope: string | null): Session {
+  // Gone from Stripe's API since 2026-09-30.endive: a checkout that still sends it is refused.
+  if ([...params.keys()].some((name) => name.startsWith('payment_method_types'))) {
+    throw new Refusal(400, 'The `payment_method_types` parameter is no longer supported.');
+  }
+  required(params, 'allowed_payment_method_types[0]');
   const metadata: Record<string, string> = {};
   for (const [name, value] of params) {
     const key = /^metadata\[(.+)\]$/.exec(name)?.[1];

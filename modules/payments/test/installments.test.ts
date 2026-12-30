@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   PaymentOrder,
   accessChanged,
@@ -16,6 +16,7 @@ import {
   planSummary,
   purchasedItems,
   refundOrder,
+  StripeUnreachable,
 } from '../src/index';
 import { BUYER, paymentsHarness, saleItem } from './harness';
 
@@ -171,6 +172,47 @@ describe('overdue installments (ADR 0039)', () => {
     expect(await h.inTenant(tenant, (ctx) => overdueNotice(ctx, h.deps, orderId))).toBeNull();
   });
 
+  it('is not overdue when the installment was paid while the job waited for the order', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    const invoice = h.stripe.failInvoice(subscriptionId, REST);
+    const retrieve = h.stripe.retrieveInvoice;
+    h.stripe.retrieveInvoice = async (scope, id) => {
+      const view = await retrieve(scope, id);
+      if (view.open) h.stripe.payOpenInvoice(id);
+      return view;
+    };
+    await h.deliver(tenant, 'invoice.payment_failed', invoice.id);
+    expect((await h.inTenant(tenant, (ctx) => getOrder(ctx, orderId)))?.overdueSince).toBeNull();
+  });
+
+  it('counts an installment settled outside Stripe once, with nothing to refund', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    const invoice = await failInstallment(tenant, subscriptionId);
+    h.stripe.invoices.set(invoice.id, { ...invoice, open: false, paid: true, amountDue: 0 });
+    await h.deliver(tenant, 'invoice.paid', invoice.id);
+    await h.deliver(tenant, 'invoice.paid', invoice.id);
+    expect(await h.inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      paidInstallments: 2,
+      overdueSince: null,
+    });
+    await h.inTenant(tenant, (ctx) => refundOrder(ctx, h.deps, orderId));
+    expect(h.stripe.refundRequests.map(({ amount }) => amount)).toEqual([FIRST]);
+  });
+
+  it('is no longer overdue when the creator voids the invoice in Stripe', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    const invoice = await failInstallment(tenant, subscriptionId);
+    h.stripe.invoices.set(invoice.id, { ...invoice, open: false });
+    await h.deliver(tenant, 'invoice.voided', invoice.id);
+    expect(await h.inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      paidInstallments: 1,
+      overdueSince: null,
+    });
+  });
+
   it('is paid again when the last installment of a plan Stripe ended is paid', async () => {
     const tenant = await h.sellingPlatform();
     const { orderId, item, subscriptionId } = await startedPlan(tenant);
@@ -236,6 +278,33 @@ describe('cancelling a plan (ADR 0039)', () => {
     const [paymentIntentId = ''] = h.stripe.refunds;
     await h.deliver(tenant, 'charge.refunded', h.chargeOf(paymentIntentId));
     expect(await accessAt(tenant, item, new Date())).toBeNull();
+  });
+
+  it('leaves everything as it was when Stripe does not stop the plan', async () => {
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    const invoice = await failInstallment(tenant, subscriptionId);
+    h.stripe.cancelSubscription = () => Promise.reject(new StripeUnreachable());
+    await expect(cancel(tenant, orderId, true)).rejects.toMatchObject({
+      code: 'stripe-unreachable',
+    });
+    expect(h.stripe.invoices.get(invoice.id)?.open).toBe(true);
+    expect((await h.inTenant(tenant, (ctx) => getOrder(ctx, orderId)))?.status).toBe('paid');
+  });
+
+  it('cancels the plan even when its unpaid invoice cannot be voided', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const tenant = await h.sellingPlatform();
+    const { orderId, subscriptionId } = await startedPlan(tenant);
+    await failInstallment(tenant, subscriptionId);
+    h.stripe.voidInvoice = () => Promise.reject(new StripeUnreachable());
+    await cancel(tenant, orderId, false);
+    expect(await h.inTenant(tenant, (ctx) => getOrder(ctx, orderId))).toMatchObject({
+      status: 'canceled',
+      canceledBy: 'user-anna',
+    });
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it('refuses orders with no running plan, and other platforms’ orders', async () => {

@@ -14,7 +14,7 @@ import {
 } from './events';
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
-import { clearOverdue, installmentFailed, overduePaid } from './installments';
+import { clearOverdue, installmentFailed, installmentVoided, overduePaid } from './installments';
 import { recordRefunded, stopPlan, voidOpenInvoices } from './refunds';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
@@ -197,13 +197,18 @@ async function invoicePaid(
 ): Promise<void> {
   const invoice = await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId));
   const { subscriptionId, paymentIntentId } = invoice;
-  if (!invoice.paid || !subscriptionId || !paymentIntentId) return;
+  if (!invoice.paid || !subscriptionId) return;
   // Locked: two invoices' jobs may count at once.
   const order = await lockedOrder(context, { subscriptionId });
   if (!order || order.status === 'pending') return;
   // The first installment is counted with the checkout; its invoice only brings its payment when the checkout had none.
   const first = (await context.em.count(PaymentCharge, { order: order.id })) === 0;
-  if (!(await recordCharge(context, order, paymentIntentId, invoice.amountPaid))) return;
+  // Settled outside Stripe (the creator marked it paid): counted under the invoice's id, with no money to refund.
+  if (!paymentIntentId && first) return;
+  const recorded = paymentIntentId
+    ? await recordCharge(context, order, paymentIntentId, invoice.amountPaid)
+    : await recordCharge(context, order, invoice.id, 0);
+  if (!recorded) return;
   if (!first) order.paidInstallments = Math.min(order.installments, order.paidInstallments + 1);
   const complete = order.paidInstallments >= order.installments;
   // Stripe had given the plan up, but its last installment was paid after all (ADR 0039): the order pays again.
@@ -335,6 +340,9 @@ export async function handleStripeEvent(
         break;
       case 'invoice.paid':
         await invoicePaid(context, deps, events, scope, id);
+        break;
+      case 'invoice.voided':
+        await installmentVoided(context, deps, events, scope, id);
         break;
       case 'invoice.payment_failed':
         await installmentFailed(context, deps, events, scope, id);

@@ -174,10 +174,13 @@ export async function stopPlan(
     deps.gateway.retrieveSubscription(scope, subscriptionId),
   );
   if (subscription.status !== 'canceled') {
-    // First what waits to be paid: once the plan is stopped, this is not tried again (ADR 0039).
-    await voidOpenInvoices(deps, scope, subscriptionId);
     await askStripe(() => deps.gateway.cancelSubscription(scope, subscriptionId));
   }
+  // The plan is stopped and Stripe takes nothing more by itself, so a failure here does not undo what the caller did.
+  await voidOpenInvoices(deps, scope, subscriptionId).catch((error: unknown) => {
+    if (!(error instanceof PaymentError)) throw error;
+    console.error('Unpaid installments of a stopped plan were not voided:', error.code);
+  });
 }
 
 /**

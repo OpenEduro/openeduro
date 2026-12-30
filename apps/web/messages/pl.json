@@ -648,7 +648,7 @@
         "webhookSecret": "Sekret webhooka",
         "webhookSecretHint": "Zaczyna się od whsec_. Pokaże go Stripe po dodaniu webhooka z adresem poniżej.",
         "webhook": "Adres webhooka",
-        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji. Dla zaległych rat dodaj też invoice.payment_failed.",
+        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji. Dla zaległych rat dodaj też invoice.payment_failed i invoice.voided.",
         "copy": "Kopiuj",
         "copied": "Skopiowano adres",
         "copyFailed": "Nie udało się skopiować. Zaznacz adres i skopiuj go ręcznie.",

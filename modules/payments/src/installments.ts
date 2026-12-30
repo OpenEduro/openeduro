@@ -81,6 +81,8 @@ export async function installmentFailed(
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
   if (!order || !isRunning(order) || order.overdueSince) return;
+  // Asked again under the lock: it may have been paid, and counted, while this job waited for the order.
+  if (!(await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId))).open) return;
   // A new card used to pay it serves the next installments too; a refusal does not hide that the order is overdue.
   await askStripe(() => deps.gateway.keepPayingCard(scope, subscriptionId)).catch(
     (error: unknown) => {
@@ -91,7 +93,7 @@ export async function installmentFailed(
 }
 
 /**
- * An installment of an overdue order was paid (the order locked and counted): access opens again, unless another
+ * An installment of an overdue order was paid or voided (the order locked and counted): access opens again, unless another
  * installment is unpaid too; then the order is overdue from the day that one was due.
  */
 export async function overduePaid(
@@ -117,6 +119,25 @@ export async function overduePaid(
   await events.emit(context, accessChanged, { orderId: order.id });
 }
 
+/** Nobody has to pay an installment any more (`invoice.voided`, e.g. in Stripe's dashboard): overdue only if another is. */
+export async function installmentVoided(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  invoiceId: string,
+): Promise<void> {
+  const { subscriptionId } = await askStripe(() => deps.gateway.retrieveInvoice(scope, invoiceId));
+  const order = subscriptionId
+    ? await context.em.findOne(
+        PaymentOrder,
+        { subscriptionId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+      )
+    : null;
+  if (order) await overduePaid(context, deps, events, scope, order);
+}
+
 /** What to tell the student of an overdue installment. */
 export interface OverdueNotice {
   /** `overdue` at the first failure, `reminder` shortly before access is suspended. */
@@ -127,6 +148,8 @@ export interface OverdueNotice {
   /** Stripe's page to pay it, with any card. */
   payUrl: string;
   suspendedAt: Date;
+  /** Access is suspended already, e.g. when an older installment was paid but this one is long due too. */
+  suspended: boolean;
 }
 
 /**
@@ -161,7 +184,14 @@ export async function overdueNotice(
   if (kind === 'overdue') row.overdueNotifiedAt = now;
   else row.overdueRemindedAt = now;
   await context.em.flush();
-  return { kind, order, amount: invoice.amountDue, payUrl: invoice.hostedUrl, suspendedAt };
+  return {
+    kind,
+    order,
+    amount: invoice.amountDue,
+    payUrl: invoice.hostedUrl,
+    suspendedAt,
+    suspended: suspendedAt <= now,
+  };
 }
 
 const CANCEL_SCHEMA = z.object({
