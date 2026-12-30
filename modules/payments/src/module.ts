@@ -9,13 +9,21 @@ import {
   PaymentOrderItem,
   PaymentRefund,
 } from './entity';
-import { orderCanceled, orderPaid, orderRefunded, stripeEventReceived } from './events';
+import {
+  accessChanged,
+  installmentOverdue,
+  orderCanceled,
+  orderPaid,
+  orderRefunded,
+  stripeEventReceived,
+} from './events';
 import { cancelPlatformSubscriptions, limitOrderInstallments } from './orders';
 import { Migration20261204152425PaymentInit } from './migrations/Migration20261204152425PaymentInit';
 import { Migration20261207093430OrderItemPosition } from './migrations/Migration20261207093430OrderItemPosition';
 import { Migration20261214132917OrderDiscount } from './migrations/Migration20261214132917OrderDiscount';
 import { Migration20261222101425OrdersRefunds } from './migrations/Migration20261222101425OrdersRefunds';
 import { Migration20261225152849OrderBuyerIndex } from './migrations/Migration20261225152849OrderBuyerIndex';
+import { Migration20261230130853OverdueInstallments } from './migrations/Migration20261230130853OverdueInstallments';
 import { handleStripeEvent } from './stripe-events';
 
 /**
@@ -56,8 +64,19 @@ export function paymentsModule({
         name: 'Migration20261225152849OrderBuyerIndex',
         class: Migration20261225152849OrderBuyerIndex,
       },
+      {
+        name: 'Migration20261230130853OverdueInstallments',
+        class: Migration20261230130853OverdueInstallments,
+      },
     ],
-    emits: [orderPaid, orderRefunded, orderCanceled, stripeEventReceived],
+    emits: [
+      orderPaid,
+      orderRefunded,
+      orderCanceled,
+      installmentOverdue,
+      accessChanged,
+      stripeEventReceived,
+    ],
     listens: [
       on(stripeEventReceived, 'job', async ({ eventId }, context) =>
         handleStripeEvent(context, deps(), await events(), eventId),

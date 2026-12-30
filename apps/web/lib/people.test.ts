@@ -25,7 +25,7 @@ describe("the list's address", () => {
       query: 'ola',
       page: 3,
     });
-    expect(peopleListParams({ tab: 'overdue', page: '-1' })).toEqual({
+    expect(peopleListParams({ tab: 'late', page: '-1' })).toEqual({
       tab: 'all',
       query: '',
       page: 1,

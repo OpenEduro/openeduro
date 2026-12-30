@@ -33,7 +33,7 @@ export const saleItem = (fields: Partial<SaleItem> = {}): SaleItem => ({
   ...fields,
 });
 
-type RecordingBus = EventBus & { emitted: { name: string; payload: unknown }[] };
+type RecordingBus = EventBus & { emitted: { name: string; payload: unknown; startAfter?: Date }[] };
 
 /**
  * A test database with the payments module and a fake Stripe, fresh for each test, with the steps most tests take: a
@@ -65,8 +65,8 @@ export function paymentsHarness() {
     const emitted: RecordingBus['emitted'] = [];
     bus = {
       emitted,
-      emit: (_context, event, payload) => {
-        emitted.push({ name: event.name, payload });
+      emit: (_context, event, payload, options) => {
+        emitted.push({ name: event.name, payload, ...options });
         return Promise.resolve();
       },
       close: () => Promise.resolve(),
