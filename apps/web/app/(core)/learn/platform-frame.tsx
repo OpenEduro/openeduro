@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { StudentPlatform } from '../../../lib/student-platform';
 import { SignOutButton } from './account-menu';
 import { BrandMark } from './brand-mark';
+import { LegalNav } from './legal-nav';
 
 /** The frame of the student sign-in screens (mockup StudentLogin): the platform's mark above a centred column. */
 export function PlatformFrame({ area, children }: { area: StudentPlatform; children: ReactNode }) {
@@ -13,6 +14,7 @@ export function PlatformFrame({ area, children }: { area: StudentPlatform; child
         <span className="text-xl font-medium text-text-secondary">{area.platform.name}</span>
       </div>
       <main className="flex w-full max-w-110 flex-col items-center gap-4">{children}</main>
+      <LegalNav area={area} />
     </div>
   );
 }

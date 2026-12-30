@@ -5,9 +5,11 @@ import { paymentSettings } from '@openeduro/payments';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../lib/db';
+import { legalLinks } from '../../../../lib/legal';
 import { studentPlatform } from '../../../../lib/student-platform';
 import { CartCheckout } from './cart';
 import { CheckoutBillingOffer } from './checkout-form';
+import { CheckoutLegal } from './consents';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.checkout');
@@ -34,8 +36,8 @@ async function billingOfferOf(tenantId: string): Promise<BillingOffer | null> {
 
 /**
  * Mockup Checkout as one cart for everything (PLAN 3, ADR 0032) on the platform's address: the buyer's details, then
- * Stripe's payment form for the whole cart. The billing data ("Kupuję jako") is invoicing's (ADR 0033); coupons,
- * offers in the cart and the creator's legal links come with their PLAN items.
+ * Stripe's payment form for the whole cart. The billing data ("Kupuję jako") is invoicing's (ADR 0033); the
+ * creator's terms and privacy policy are accepted with the order (ADR 0042).
  */
 export default async function CheckoutPage({
   searchParams,
@@ -54,11 +56,13 @@ export default async function CheckoutPage({
     <>
       <h1 className="text-2xl font-semibold">{t('heading')}</h1>
       <CheckoutBillingOffer billingOffer={billingOffer}>
-        <CartCheckout
-          add={(Array.isArray(add) ? add[0] : add) ?? null}
-          ready={state === 'connected'}
-          platformName={area.platform.name}
-        />
+        <CheckoutLegal links={await legalLinks(area)} platformName={area.platform.name}>
+          <CartCheckout
+            add={(Array.isArray(add) ? add[0] : add) ?? null}
+            ready={state === 'connected'}
+            platformName={area.platform.name}
+          />
+        </CheckoutLegal>
       </CheckoutBillingOffer>
     </>
   );

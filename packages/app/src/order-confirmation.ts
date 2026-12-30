@@ -1,4 +1,5 @@
 import type { Auth } from '@openeduro/auth';
+import { orderConsents } from '@openeduro/consents';
 import { orderConfirmationEmail } from '@openeduro/email';
 import { orderDocumentPlan } from '@openeduro/invoicing';
 import { getSeller } from '@openeduro/organization';
@@ -38,7 +39,7 @@ export function orderConfirmationModule({
   return defineModule({
     id: 'order-confirmation',
     version: '1.0.0',
-    dependsOn: ['organization', 'payments', 'products', 'invoicing'],
+    dependsOn: ['organization', 'payments', 'products', 'invoicing', 'consents'],
     listens: [
       on(orderPaid, 'job', async ({ orderId }, context) => {
         const order = await getOrder(context, orderId);
@@ -46,6 +47,7 @@ export function orderConfirmationModule({
         const seller = await getSeller(context);
         const kinds = await itemKinds(context, order);
         const document = await orderDocumentPlan(context, { order, seller });
+        const consents = await orderConsents(context, order.id);
         const discount = order.items.reduce((sum, item) => sum + item.discount, 0);
         await auth().sendToStudent({
           organizationId: context.tenantId,
@@ -76,6 +78,8 @@ export function orderConfirmationModule({
                     }
                   : null,
               seller: seller ? { name: seller.name, taxId: seller.taxId } : null,
+              waiver: consents.find((each) => each.kind === 'withdrawal')?.text ?? null,
+              legal: consents.find((each) => each.kind === 'terms')?.links ?? [],
               invoice: document ? { document: document.kind, service: document.service } : null,
             }),
         });

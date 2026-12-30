@@ -20,6 +20,7 @@
   "dependencies": {
     "@openeduro/auth": "workspace:*",
     "@openeduro/comments": "workspace:*",
+    "@openeduro/consents": "workspace:*",
     "@openeduro/coupons": "workspace:*",
     "@openeduro/courses": "workspace:*",
     "@openeduro/email": "workspace:*",

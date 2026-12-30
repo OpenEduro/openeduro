@@ -70,7 +70,7 @@ Manual checks for PLAN item 3 "Student and public screens" (ADR 0041): the catal
 
 ## TC-3-STU-05 — Account settings
 
-**Mockup:** `StudentAccount` (without notification switches and marketing consent)
+**Mockup:** `StudentAccount` (without notification switches; the marketing consent is in `3-legal-consents.md`)
 
 **Steps:**
 

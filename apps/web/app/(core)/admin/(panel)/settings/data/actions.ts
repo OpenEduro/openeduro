@@ -2,6 +2,7 @@
 
 import type { Auth } from '@openeduro/auth';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
+import { exportConsents, getLegalLinks } from '@openeduro/consents';
 import { exportCoupons } from '@openeduro/coupons';
 import { exportCourses } from '@openeduro/courses';
 import { exportOrders } from '@openeduro/payments';
@@ -210,6 +211,9 @@ export async function exportData(): Promise<ExportResult> {
       coupons: await exportCoupons(context),
       // The invoicing service (never its keys), VAT settings, buyers' billing data and documents (ADR 0033).
       invoicing: await exportInvoicing(context),
+      // The creator's documents and what each person agreed to, with the text they saw (ADR 0042).
+      legalLinks: await getLegalLinks(context),
+      consents: await exportConsents(context),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);

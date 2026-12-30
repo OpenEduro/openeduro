@@ -136,6 +136,7 @@ test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) 
   await expect(nav.getByRole('link')).toHaveText([
     'Marka i wygląd',
     'Płatności i faktury',
+    'Regulamin i zgody',
     'Wideo',
     'Dane i RODO',
   ]);

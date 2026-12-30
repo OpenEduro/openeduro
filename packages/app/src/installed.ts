@@ -1,5 +1,6 @@
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
 import { commentsModule } from '@openeduro/comments';
+import { consentsModule } from '@openeduro/consents';
 import { couponsModule } from '@openeduro/coupons';
 import { coursesModule } from '@openeduro/courses';
 import { enrolmentsModule } from '@openeduro/enrolments';
@@ -76,6 +77,7 @@ export const installedModules: ModuleDefinition[] = [
   enrolmentsModule,
   commentsModule,
   studentsModule,
+  consentsModule,
   studentWelcomeModule({ auth: authInstance }),
   pagesModule,
   productsModule,

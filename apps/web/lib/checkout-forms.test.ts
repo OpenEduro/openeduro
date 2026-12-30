@@ -14,6 +14,8 @@ const values: CheckoutValues = {
   name: 'Marta Nowak',
   plan: 'once',
   waiver: true,
+  terms: false,
+  marketing: false,
 };
 
 /** A refusal of the payments module, as the action catches it. */
@@ -21,28 +23,45 @@ const refusal = (code: string) => Object.assign(new Error(code), { name: 'Paymen
 
 describe('checkoutErrors (mockup Checkout)', () => {
   it('accepts the buyer’s details and the waiver', () => {
-    expect(checkoutErrors(values, { installments: null })).toEqual({});
-    expect(checkoutErrors({ ...values, plan: 'installments' }, { installments: 3 })).toEqual({});
+    expect(checkoutErrors(values, { installments: null, legal: false })).toEqual({});
+    expect(
+      checkoutErrors({ ...values, plan: 'installments' }, { installments: 3, legal: false }),
+    ).toEqual({});
   });
 
   it('names each missing or wrong field', () => {
     expect(
-      checkoutErrors({ email: ' ', name: '', plan: 'once', waiver: false }, { installments: null }),
+      checkoutErrors(
+        { email: ' ', name: '', plan: 'once', waiver: false, terms: false },
+        { installments: null, legal: false },
+      ),
     ).toEqual({
       email: { key: 'required' },
       name: { key: 'required' },
       waiver: { key: 'waiver' },
     });
-    expect(checkoutErrors({ ...values, email: 'marta@' }, { installments: null })).toEqual({
+    expect(
+      checkoutErrors({ ...values, email: 'marta@' }, { installments: null, legal: false }),
+    ).toEqual({
       email: { key: 'email' },
     });
-    expect(checkoutErrors({ ...values, name: 'x'.repeat(121) }, { installments: null })).toEqual({
+    expect(
+      checkoutErrors({ ...values, name: 'x'.repeat(121) }, { installments: null, legal: false }),
+    ).toEqual({
       name: { key: 'maxLength', values: { max: 120 } },
     });
     // Installments only when the course has them.
-    expect(checkoutErrors({ ...values, plan: 'installments' }, { installments: null })).toEqual({
+    expect(
+      checkoutErrors({ ...values, plan: 'installments' }, { installments: null, legal: false }),
+    ).toEqual({
       plan: { key: 'plan' },
     });
+  });
+
+  it('asks to accept the documents only when the creator set any (ADR 0042)', () => {
+    const legal = { installments: null, legal: true };
+    expect(checkoutErrors(values, legal)).toEqual({ terms: { key: 'terms' } });
+    expect(checkoutErrors({ ...values, terms: true }, legal)).toEqual({});
   });
 });
 

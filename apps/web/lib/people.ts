@@ -23,6 +23,7 @@ export const PEOPLE_TABS = [
   'active',
   'inactive',
   'overdue',
+  'marketing',
 ] as const satisfies readonly StudentTab[];
 
 export interface PeopleListState {
@@ -184,6 +185,7 @@ export const PEOPLE_CSV_COLUMNS = [
   'joinedAt',
   'lastSeen',
   'status',
+  'marketingSince',
 ] as const;
 
 export interface PeopleCsvRow {
@@ -195,6 +197,7 @@ export interface PeopleCsvRow {
   joinedAt: Date;
   lastSeen: Date | null;
   active: boolean;
+  marketingSince: Date | null;
 }
 
 /** The lines of "Eksport CSV"; its `email`, `name` and `tags` columns can be imported again. */
@@ -214,6 +217,7 @@ export function peopleCsvLines(
         calendarDay(row.joinedAt, timeZone),
         row.lastSeen ? calendarDay(row.lastSeen, timeZone) : '',
         status(row.active),
+        row.marketingSince ? calendarDay(row.marketingSince, timeZone) : '',
       ]),
     )
     .join('');

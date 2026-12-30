@@ -1,4 +1,6 @@
 import { accountDeletionRefusal } from '@openeduro/app';
+import { marketingConsents } from '@openeduro/consents';
+import { withTenant } from '@openeduro/db';
 import { STUDENT_ROLE } from '@openeduro/auth';
 import { PANEL_LOCALES } from '@openeduro/auth/rules';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@openeduro/ui';
@@ -11,6 +13,7 @@ import { firstParam, type SearchParams } from '../../(auth)/auth-page';
 import { PlatformClosed, PlatformNoAccess } from '../platform-frame';
 import { StudentShell } from '../student-shell';
 import { DeleteAccount } from './delete-account';
+import { MarketingConsent } from './marketing-consent';
 import { StudentAccountForm } from './student-account-form';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,6 +33,13 @@ export default async function StudentAccountPage({ searchParams }: { searchParam
   const { area, user, role } = visit.learner;
   const t = await getTranslations('web.learn.settings');
   const title = <h1 className="text-2xl font-semibold">{t('title')}</h1>;
+  const tenantId = area.platform.id;
+  const marketing = await withTenant(await getOrm(), tenantId, (em) =>
+    marketingConsents({ em, tenantId }, [user.id]),
+  );
+  const marketingCard = (
+    <MarketingConsent given={marketing.has(user.id)} platform={area.platform.name} />
+  );
   if (role !== STUDENT_ROLE) {
     return (
       <StudentShell area={area} user={user} section="account">
@@ -42,6 +52,7 @@ export default async function StudentAccountPage({ searchParams }: { searchParam
             {t('toPanel')}
           </a>
         </Button>
+        {marketingCard}
       </StudentShell>
     );
   }
@@ -68,6 +79,7 @@ export default async function StudentAccountPage({ searchParams }: { searchParam
         hasPassword={await auth.hasPassword(user.id)}
         emailLink={emailLink}
       />
+      {marketingCard}
       <Card>
         <CardHeader>
           <CardTitle>{t('data')}</CardTitle>

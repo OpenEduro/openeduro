@@ -9,11 +9,13 @@ import {
   clientIp,
   courseForSale,
   emailedLink,
+  emailWithSubject,
   emailedSubject,
   expectAccessible,
   hydrated,
   newBrowser,
   pngImage,
+  signInWithLink,
   todayIn,
 } from '../support';
 
@@ -255,7 +257,7 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Dzień dobry, Ewa' })).toBeVisible();
   const setup = page.getByRole('region', { name: /^Dokończ konfigurację/ });
-  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 5');
+  await expect(setup.getByRole('heading', { level: 2 })).toHaveText('Dokończ konfigurację · 1 z 6');
   await expect(setup.getByRole('link', { name: /Ustaw kolor marki/ })).toHaveCount(0);
   const invoiceTask = setup.getByRole('link', { name: /Dodaj dane do faktur/ });
   await expect(invoiceTask).toHaveAttribute('href', '/admin/onboarding?step=invoice');
@@ -629,6 +631,108 @@ test('an unregistered seller issues bills: no company at checkout, "Chcę rachun
   const csv = await readFile((await download.path()) ?? '', 'utf8');
   expect(csv).toContain(`"PLN","${today}","497.00","497.00"`);
   await expect(record.getByRole('status')).toHaveText('Pobieranie rozpoczęte.');
+  await buyer.context().close();
+});
+
+test('buyers accept the creator’s documents, and a student withdraws the consent to news and offers', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  // ADR 0042 here, on a platform of its own: with the documents set, every purchase must accept them.
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const privacy = 'https://example.com/polityka';
+  await signInAsOwner(page, baseURL);
+  const slug = `zgody-${run}`;
+  await courseForSale(page, `Kurs ze zgodami ${run}`, slug);
+
+  // The page opened before the documents are set: the buyer is asked again, never charged without them.
+  const buyer = await newBrowser(browser, baseURL);
+  const area = `http://${PLATFORM.address}.${new URL(baseURL ?? '').host}`;
+  const email = `zgody-${run}@example.com`;
+  await buyer.goto(`${area}/checkout?add=course:${slug}`);
+  const next = buyer.getByRole('button', { name: 'Dalej' });
+  await hydrated(next);
+  await expect(buyer.getByRole('checkbox', { name: /^Akceptuję/ })).toHaveCount(0);
+
+  await page.goto('/admin/settings/legal');
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  await hydrated(save);
+  await expect(page.getByText(/^Nie masz tu jeszcze regulaminu/)).toBeVisible();
+  const terms = page
+    .getByRole('textbox', { name: 'Regulamin' })
+    .or(page.getByRole('combobox', { name: 'Regulamin' }));
+  const policy = page
+    .getByRole('textbox', { name: 'Polityka prywatności' })
+    .or(page.getByRole('combobox', { name: 'Polityka prywatności' }));
+  await terms.fill('http://example.com/regulamin');
+  await policy.fill(privacy);
+  await save.click();
+  await expect(terms).toBeFocused();
+  await expect(terms).toHaveAccessibleDescription(/^Podaj adres zaczynający się od https/);
+  await terms.fill('/regulamin');
+  await save.click();
+  await expect(terms).toHaveAccessibleDescription('Nie ma opublikowanej strony pod tym adresem.');
+  await expectAccessible(page, 'legal settings with an error');
+  await terms.fill('https://example.com/regulamin');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: '✓ Zapisano zmiany' })).toBeVisible();
+  await expect(page.getByText(/^Nie masz tu jeszcze regulaminu/)).toHaveCount(0);
+
+  await buyer.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await buyer.getByRole('textbox', { name: 'Imię i nazwisko', exact: true }).fill('Zoja Zgodna');
+  await buyer.getByRole('checkbox', { name: /tracę prawo odstąpienia/ }).click();
+  await next.click();
+  await expect(alertBox(buyer)).toHaveText(
+    'Sprzedawca zmienił dokumenty. Sprawdź je i spróbuj jeszcze raz.',
+  );
+  const accept = buyer.getByRole('checkbox', {
+    name: /^Akceptuję regulamin .*i politykę prywatności/,
+  });
+  await expect(accept).not.toBeChecked();
+  await next.click();
+  await expect(accept).toHaveAccessibleDescription('Zaznacz, aby przejść dalej.');
+  await expect(accept).toBeFocused();
+  await expect(buyer.getByRole('link', { name: /^regulamin/ })).toHaveAttribute(
+    'href',
+    'https://example.com/regulamin',
+  );
+  await expect(buyer.getByRole('navigation', { name: 'Dokumenty' }).getByRole('link')).toHaveText([
+    'Regulamin',
+    'Polityka prywatności',
+  ]);
+  await expectAccessible(buyer, 'checkout with consents');
+  await accept.click();
+  const news = buyer.getByRole('checkbox', { name: /^Chcę dostawać e-mailem nowości i oferty/ });
+  await expect(news).not.toBeChecked();
+  await news.click();
+  await next.click();
+  await buyer.getByRole('button', { name: /^Zapłać 497,00\szł$/ }).click();
+  await expect(buyer).toHaveURL(/\/thank-you\?session_id=cs_/);
+
+  const confirmation = await emailWithSubject(request, email, /^Zamówienie #\d+ — potwierdzenie$/);
+  expect(confirmation.text).toContain('Twoja zgoda przy zamówieniu: „Chcę dostać dostęp od razu');
+  expect(confirmation.text).toContain('Regulamin: https://example.com/regulamin');
+  expect(confirmation.text).toContain(`Polityka prywatności: ${privacy}`);
+
+  const agreed = `/admin/students?tab=marketing&q=${encodeURIComponent(email)}`;
+  await page.goto(agreed);
+  await expect(page.getByRole('link', { name: `zgody-${run}`, exact: true })).toBeVisible();
+
+  // Withdrawn as easily as it was given.
+  await signInWithLink(buyer, request, area, email);
+  await buyer.goto(`${area}/learn/account`);
+  await hydrated(news);
+  await expect(news).toBeChecked();
+  await news.click();
+  await expect(buyer.getByRole('status').filter({ hasText: 'Zgoda wycofana.' })).toBeVisible();
+  await expectAccessible(buyer, 'student account with the consent');
+  await buyer.reload();
+  await expect(news).not.toBeChecked();
+  await page.goto(agreed);
+  await expect(page.locator('strong', { hasText: `Brak wyników dla „${email}”` })).toBeVisible();
   await buyer.context().close();
 });
 
