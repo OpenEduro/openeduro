@@ -1,0 +1,522 @@
+import { randomUUID } from 'node:crypto';
+import { withTenant } from '@openeduro/db';
+import { createRegistry, usageGate, type EventBus, type TenantContext } from '@openeduro/platform';
+import { refusingUsageGate } from '@openeduro/platform/testing';
+import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  Funnel,
+  FunnelRun,
+  FunnelVersion,
+  advanceRun,
+  createFunnel,
+  deleteFunnel,
+  deleteStudentFunnels,
+  exportFunnels,
+  exportStudentFunnels,
+  getFunnel,
+  itemReceived,
+  listFunnels,
+  pauseFunnel,
+  publishFunnel,
+  renameFunnel,
+  resumeFunnel,
+  saveFunnelDraft,
+  wakeRuns,
+  type FunnelDefinition,
+  type FunnelItem,
+  type FunnelServices,
+  type FunnelStep,
+} from '../src/index';
+
+// ADR 0046: people go through a funnel's steps; the database and the queue's times are real, other modules are stubs.
+
+let db: TestDatabase;
+const usage = usageGate(createRegistry([]));
+const NOW = new Date('2027-01-05T10:00:00.000Z');
+const hours = (count: number) => new Date(NOW.getTime() + count * 3_600_000);
+const days = (count: number) => hours(count * 24);
+
+type Emitted = { name: string; payload: unknown; startAfter: Date | undefined };
+let emitted: Emitted[] = [];
+/** What people have: `user:item`. */
+const owned = new Set<string>();
+const consented = new Set<string>();
+const pages = new Map<string, FunnelItem | null>();
+let tags: string[] = [];
+const own = (userId: string, item: FunnelItem) => owned.add(`${userId}:${item.id}`);
+const services: FunnelServices = {
+  events: {
+    emit: (_context, event, payload, options) => {
+      emitted.push({ name: event.name, payload, startAfter: options?.startAfter });
+      return Promise.resolve();
+    },
+    close: () => Promise.resolve(),
+  } satisfies EventBus,
+  hasItem: (_context, userId, item) => Promise.resolve(owned.has(`${userId}:${item.id}`)),
+  itemExists: (_context, item) => Promise.resolve(item.id !== GONE),
+  hasMarketingConsent: (_context, userId) => Promise.resolve(consented.has(userId)),
+  pageItem: (_context, pageId) => Promise.resolve(pages.get(pageId) ?? null),
+  timeZone: () => Promise.resolve('Europe/Warsaw'),
+  addTag: (_context, { userId, tag }) => {
+    tags.push(`${userId}:${tag}`);
+    return Promise.resolve();
+  },
+};
+const GONE = randomUUID();
+
+beforeAll(async () => {
+  db = await createTestDatabase({ entities: [Funnel, FunnelVersion, FunnelRun] });
+});
+afterAll(async () => {
+  await db?.drop();
+});
+beforeEach(() => {
+  emitted = [];
+  tags = [];
+});
+
+const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
+  withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
+const product = (): FunnelItem => ({ kind: 'product', id: randomUUID() });
+const tag = (id: string, next: string | null, name = id): FunnelStep => ({
+  id,
+  type: 'action',
+  action: { kind: 'add-tag', tag: name },
+  next,
+});
+const wait = (id: string, next: string | null, amount = 2): FunnelStep => ({
+  id,
+  type: 'wait',
+  amount,
+  unit: 'days',
+  workdays: false,
+  next,
+});
+const page = (id: string, item: FunnelItem, next: string | null): FunnelStep => {
+  const pageId = randomUUID();
+  pages.set(pageId, item);
+  return { id, type: 'page', pageId, timeoutDays: 5, next };
+};
+const define = (
+  item: FunnelItem,
+  steps: FunnelStep[],
+  over: Partial<FunnelDefinition> = {},
+): FunnelDefinition => ({
+  entry: { item, includeAdded: false },
+  goal: null,
+  start: steps[0]?.id ?? null,
+  steps,
+  ...over,
+});
+
+async function save(tenant: string, id: string, definition: FunnelDefinition) {
+  await inTenant(tenant, async (ctx) => {
+    const revision = (await getFunnel(ctx, id))?.revision ?? 0;
+    await saveFunnelDraft(ctx, id, { revision, definition });
+  });
+}
+async function published(tenant: string, definition: FunnelDefinition): Promise<string> {
+  const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Lejek' }));
+  await save(tenant, id, definition);
+  await inTenant(tenant, (ctx) => publishFunnel(ctx, services, id));
+  return id;
+}
+/** The person gets the item, as the app reports it. */
+const receive = (
+  tenant: string,
+  userId: string,
+  item: FunnelItem,
+  now = NOW,
+  source: 'own' | 'added' = 'own',
+  at = new Date(),
+) => {
+  own(userId, item);
+  return inTenant(tenant, (ctx) => itemReceived(ctx, services, { userId, item, source, at }, now));
+};
+const runs = (tenant: string, userId: string) =>
+  inTenant(tenant, (ctx) => exportStudentFunnels(ctx, userId));
+/** Runs the newest queued step, as the worker would. */
+async function due(tenant: string, now: Date, job = emitted.at(-1)) {
+  expect(job?.name).toBe('funnels.run-due');
+  await inTenant(tenant, (ctx) =>
+    advanceRun(ctx, services, job?.payload as { runId: string; step: number }, now),
+  );
+}
+
+describe('funnels of a platform', () => {
+  it('are created, renamed, listed and searched; a stale save is refused', async () => {
+    const tenant = randomUUID();
+    const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: ' Żółty ebook ' }));
+    await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Webinar' }));
+    const list = (query?: string) =>
+      inTenant(tenant, (ctx) => listFunnels(ctx, { query, page: 1, pageSize: 10 }));
+    expect((await list()).funnels.map(({ name, status }) => [name, status])).toEqual([
+      ['Webinar', 'draft'],
+      ['Żółty ebook', 'draft'],
+    ]);
+    expect((await list('ZOLTY')).funnels.map((funnel) => funnel.id)).toEqual([id]);
+    expect((await list('%')).total).toBe(0);
+    await inTenant(tenant, (ctx) => renameFunnel(ctx, id, 'Ebook'));
+    await save(tenant, id, define(product(), [wait('a', null)]));
+    await expect(
+      inTenant(tenant, (ctx) =>
+        saveFunnelDraft(ctx, id, { revision: 0, definition: define(product(), []) }),
+      ),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      inTenant(tenant, (ctx) =>
+        saveFunnelDraft(ctx, id, { revision: 1, definition: { steps: 'x' } }),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid-definition' });
+    expect((await inTenant(tenant, (ctx) => getFunnel(ctx, id)))?.name).toBe('Ebook');
+  });
+
+  it('refuse text the database cannot keep', async () => {
+    const tenant = randomUUID();
+    const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Lejek' }));
+    await expect(
+      inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'a\u0000b' })),
+    ).rejects.toThrow();
+    await expect(
+      save(tenant, id, define(product(), [tag('t', null, 'a\u0000b')])),
+    ).rejects.toMatchObject({ code: 'invalid-definition' });
+  });
+
+  it('ask the usage gate before creating (ADR 0018)', async () => {
+    await expect(
+      inTenant(randomUUID(), (ctx) =>
+        createFunnel(ctx, refusingUsageGate({ used: 20, limit: 20 }), { name: 'x' }),
+      ),
+    ).rejects.toMatchObject({ kind: 'funnel' });
+  });
+
+  it('are published only when every step is finished and its page and items are there', async () => {
+    const tenant = randomUUID();
+    const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Lejek' }));
+    const publish = (with_: FunnelServices = services) =>
+      inTenant(tenant, (ctx) => publishFunnel(ctx, with_, id));
+    await expect(publish()).rejects.toMatchObject({
+      code: 'incomplete',
+      problems: [
+        { stepId: null, code: 'entry-missing' },
+        { stepId: null, code: 'no-steps' },
+      ],
+    });
+    const unknownPage: FunnelStep = {
+      id: 'p',
+      type: 'page',
+      pageId: randomUUID(),
+      timeoutDays: 3,
+      next: 'c',
+    };
+    const gone: FunnelItem = { kind: 'course', id: GONE };
+    await save(
+      tenant,
+      id,
+      define(
+        gone,
+        [
+          unknownPage,
+          {
+            id: 'c',
+            type: 'condition',
+            rule: { kind: 'has-item', item: gone },
+            yes: 't',
+            no: null,
+          },
+          tag('t', null),
+        ],
+        { goal: { kind: 'product', id: GONE } },
+      ),
+    );
+    const withoutMailing = { ...services };
+    delete withoutMailing.addTag;
+    await expect(publish(withoutMailing)).rejects.toMatchObject({
+      problems: [
+        { stepId: null, code: 'entry-gone' },
+        { stepId: null, code: 'goal-gone' },
+        { stepId: 'p', code: 'page-unavailable' },
+        { stepId: 'c', code: 'item-gone' },
+        { stepId: 't', code: 'mailing-missing' },
+      ],
+    });
+    expect((await inTenant(tenant, (ctx) => getFunnel(ctx, id)))?.status).toBe('draft');
+  });
+
+  it('keep platforms apart', async () => {
+    const [mine, other] = [randomUUID(), randomUUID()];
+    const item = product();
+    const id = await published(mine, define(item, [wait('a', null)]));
+    await expect(inTenant(other, (ctx) => getFunnel(ctx, id))).resolves.toBeNull();
+    await expect(inTenant(other, (ctx) => pauseFunnel(ctx, id))).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    const user = randomUUID();
+    await receive(other, user, item);
+    expect(await runs(other, user)).toEqual([]);
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: Funnel,
+      owner: randomUUID(),
+      makeData: () => ({
+        name: 'x',
+        searchKey: 'x',
+        draft: define(product(), []),
+        revision: 0,
+        draftSavedAt: NOW,
+      }),
+    });
+  });
+});
+
+describe('a person in a funnel', () => {
+  it('goes through actions, waits and pages, each step once', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const [ebook, course] = [product(), product()];
+    consented.add(user);
+    await published(
+      tenant,
+      define(ebook, [
+        tag('lead', 'w'),
+        wait('w', 'p'),
+        page('p', course, 'thanks'),
+        tag('thanks', null),
+      ]),
+    );
+    await receive(tenant, user, ebook);
+    expect(tags).toEqual([`${user}:lead`]);
+    expect(await runs(tenant, user)).toMatchObject([{ status: 'active', stepId: 'w' }]);
+    const first = emitted.at(-1);
+    expect(first?.startAfter).toEqual(days(2));
+
+    // Too early (e.g. woken by a resume), then in time, then the same job again.
+    await due(tenant, days(1));
+    expect(await runs(tenant, user)).toMatchObject([{ stepId: 'w' }]);
+    await due(tenant, days(2), first);
+    expect(await runs(tenant, user)).toMatchObject([{ stepId: 'p' }]);
+    expect(emitted.at(-1)?.startAfter).toEqual(days(7));
+    const queued = emitted.length;
+    await due(tenant, days(2), first);
+    expect(emitted).toHaveLength(queued);
+
+    // The page did its work before its limit.
+    await receive(tenant, user, course, days(3));
+    expect(tags).toEqual([`${user}:lead`, `${user}:thanks`]);
+    expect(await runs(tenant, user)).toMatchObject([
+      { status: 'done', stepId: null, finishedAt: days(3) },
+    ]);
+    await due(tenant, days(7));
+    expect(tags).toHaveLength(2);
+
+    // Once per person, also after the funnel ended for them.
+    await receive(tenant, user, ebook, days(8));
+    expect(await runs(tenant, user)).toHaveLength(1);
+  });
+
+  it('goes on past a page after its limit, and at once when the page’s item is theirs', async () => {
+    const tenant = randomUUID();
+    const [late, quick] = [randomUUID(), randomUUID()];
+    const [ebook, course] = [product(), product()];
+    await published(tenant, define(ebook, [page('p', course, 'w'), wait('w', null)]));
+    await receive(tenant, late, ebook);
+    await due(tenant, days(5));
+    expect(await runs(tenant, late)).toMatchObject([{ stepId: 'w' }]);
+    own(quick, course);
+    await receive(tenant, quick, ebook);
+    expect(await runs(tenant, quick)).toMatchObject([{ stepId: 'w' }]);
+  });
+
+  it('takes the branch of the condition, and jumps', async () => {
+    const tenant = randomUUID();
+    const [ebook, course] = [product(), product()];
+    const [has, hasNot] = [randomUUID(), randomUUID()];
+    consented.add(has).add(hasNot);
+    await published(
+      tenant,
+      define(ebook, [
+        {
+          id: 'c',
+          type: 'condition',
+          rule: { kind: 'has-item', item: course },
+          yes: 'buyer',
+          no: 'jump',
+        },
+        tag('buyer', null),
+        { id: 'jump', type: 'goto', target: 'buyer' },
+      ]),
+    );
+    own(has, course);
+    await receive(tenant, has, ebook);
+    await receive(tenant, hasNot, ebook);
+    expect(tags).toEqual([`${has}:buyer`, `${hasNot}:buyer`]);
+    expect((await runs(tenant, has))[0]?.steps).toBe(2);
+    expect((await runs(tenant, hasNot))[0]?.steps).toBe(3);
+  });
+
+  it('gets a tag only with the marketing consent they have at that moment', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const ebook = product();
+    await published(tenant, define(ebook, [tag('a', 'w'), wait('w', 'b'), tag('b', null)]));
+    await receive(tenant, user, ebook);
+    expect(tags).toEqual([]);
+    consented.add(user);
+    await due(tenant, days(2));
+    expect(tags).toEqual([`${user}:b`]);
+    expect(await runs(tenant, user)).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('leaves as soon as they have the goal, and does not enter with it', async () => {
+    const tenant = randomUUID();
+    const [buyer, owner] = [randomUUID(), randomUUID()];
+    const [ebook, course] = [product(), product()];
+    await published(tenant, define(ebook, [wait('w', null)], { goal: course }));
+    await receive(tenant, buyer, ebook);
+    await receive(tenant, buyer, course, days(1));
+    expect(await runs(tenant, buyer)).toMatchObject([{ status: 'goal', finishedAt: days(1) }]);
+    own(owner, course);
+    await receive(tenant, owner, ebook);
+    expect(await runs(tenant, owner)).toEqual([]);
+  });
+
+  it('enters when the creator added them only if the funnel says so', async () => {
+    const tenant = randomUUID();
+    const [item, open] = [product(), product()];
+    await published(tenant, define(item, [wait('w', null)]));
+    await published(
+      tenant,
+      define(open, [wait('w', null)], { entry: { item: open, includeAdded: true } }),
+    );
+    const user = randomUUID();
+    await receive(tenant, user, item, NOW, 'added');
+    expect(await runs(tenant, user)).toEqual([]);
+    await receive(tenant, user, open, NOW, 'added');
+    expect(await runs(tenant, user)).toHaveLength(1);
+  });
+
+  it('does not enter with an item they got before the funnel was published', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const item = product();
+    const before = new Date(Date.now() - 1000);
+    await published(tenant, define(item, [wait('w', null)]));
+    await receive(tenant, user, item, NOW, 'own', before);
+    expect(await runs(tenant, user)).toEqual([]);
+  });
+
+  it('does not enter once the item is gone: refunded, or the account deleted meanwhile', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const item = product();
+    await published(tenant, define(item, [wait('w', null)]));
+    await inTenant(tenant, (ctx) =>
+      itemReceived(ctx, services, { userId: user, item, source: 'own', at: new Date() }, NOW),
+    );
+    expect(await runs(tenant, user)).toEqual([]);
+  });
+
+  it('enters once when two reports of the same item race', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const item = product();
+    await published(tenant, define(item, [wait('w', null)]));
+    await Promise.all([receive(tenant, user, item), receive(tenant, user, item)]);
+    expect(await runs(tenant, user)).toHaveLength(1);
+    expect(emitted.filter(({ name }) => name === 'funnels.run-due')).toHaveLength(1);
+  });
+
+  it('is let go after too many steps of a loop', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const item = product();
+    await published(
+      tenant,
+      define(item, [wait('w', 'g', 1), { id: 'g', type: 'goto', target: 'w' }]),
+    );
+    await receive(tenant, user, item);
+    let now = NOW;
+    for (let turn = 0; turn < 200; turn += 1) {
+      const [run] = await runs(tenant, user);
+      if (run?.status !== 'active') break;
+      now = new Date(now.getTime() + 86_400_000);
+      await due(tenant, now);
+    }
+    expect(await runs(tenant, user)).toMatchObject([{ status: 'stopped', steps: 200 }]);
+  });
+});
+
+describe('versions and pausing', () => {
+  it('finishes the version a person entered; new people get the new one', async () => {
+    const tenant = randomUUID();
+    const [first, second] = [randomUUID(), randomUUID()];
+    consented.add(first).add(second);
+    const ebook = product();
+    const id = await published(tenant, define(ebook, [wait('w', 'old'), tag('old', null)]));
+    await receive(tenant, first, ebook);
+    const job = emitted.at(-1);
+    await save(tenant, id, define(ebook, [tag('new', null)]));
+    const status = async () => (await inTenant(tenant, (ctx) => getFunnel(ctx, id)))?.status;
+    expect(await status()).toBe('changed');
+    // More versions than are kept: the one still in use stays.
+    for (let number = 0; number < 25; number += 1) {
+      await save(tenant, id, define(ebook, [tag('new', null)]));
+      await inTenant(tenant, (ctx) => publishFunnel(ctx, services, id));
+    }
+    expect(await status()).toBe('active');
+    await receive(tenant, second, ebook);
+    await due(tenant, days(2), job);
+    expect(tags).toEqual([`${second}:new`, `${first}:old`]);
+    const [exported] = await inTenant(tenant, (ctx) => exportFunnels(ctx));
+    expect(exported?.versions).toHaveLength(21);
+    expect(new Set(exported?.runs.map((run) => run.version))).toEqual(new Set([1, 26]));
+    expect(exported?.runs).toHaveLength(2);
+  });
+
+  it('stands still while paused, lets nobody in, and goes on when resumed', async () => {
+    const tenant = randomUUID();
+    const [inside, outside] = [randomUUID(), randomUUID()];
+    const [ebook, course] = [product(), product()];
+    const id = await published(tenant, define(ebook, [wait('w', 'p'), page('p', course, null)]));
+    await receive(tenant, inside, ebook);
+    const job = emitted.at(-1);
+    await inTenant(tenant, (ctx) => pauseFunnel(ctx, id));
+    expect((await inTenant(tenant, (ctx) => getFunnel(ctx, id)))?.status).toBe('paused');
+    await due(tenant, days(2), job);
+    await receive(tenant, outside, ebook);
+    expect(await runs(tenant, inside)).toMatchObject([{ stepId: 'w' }]);
+    expect(await runs(tenant, outside)).toEqual([]);
+
+    await inTenant(tenant, (ctx) => resumeFunnel(ctx, services.events, id));
+    expect(emitted.at(-1)).toMatchObject({ name: 'funnels.resumed', payload: { funnelId: id } });
+    await inTenant(tenant, (ctx) => wakeRuns(ctx, services.events, id));
+    await due(tenant, days(4));
+    expect(await runs(tenant, inside)).toMatchObject([{ stepId: 'p' }]);
+    // Bought while paused: noticed when it goes on.
+    await inTenant(tenant, (ctx) => pauseFunnel(ctx, id));
+    await receive(tenant, inside, course, days(5));
+    expect(await runs(tenant, inside)).toMatchObject([{ status: 'active' }]);
+    await inTenant(tenant, (ctx) => resumeFunnel(ctx, services.events, id));
+    await inTenant(tenant, (ctx) => wakeRuns(ctx, services.events, id));
+    await due(tenant, days(5));
+    expect(await runs(tenant, inside)).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('forgets a deleted person, and everybody with a deleted funnel', async () => {
+    const tenant = randomUUID();
+    const [ola, jan] = [randomUUID(), randomUUID()];
+    const ebook = product();
+    const id = await published(tenant, define(ebook, [wait('w', null)]));
+    await receive(tenant, ola, ebook);
+    const job = emitted.at(-1);
+    await receive(tenant, jan, ebook);
+    await inTenant(tenant, (ctx) => deleteStudentFunnels(ctx, ola));
+    await due(tenant, days(2), job);
+    expect(await runs(tenant, ola)).toEqual([]);
+    expect(await runs(tenant, jan)).toHaveLength(1);
+    await inTenant(tenant, (ctx) => deleteFunnel(ctx, id));
+    expect(await runs(tenant, jan)).toEqual([]);
+    await due(tenant, days(2));
+  });
+});

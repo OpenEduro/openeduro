@@ -1,0 +1,280 @@
+import { LockMode, type InferEntity } from '@mikro-orm/core';
+import type { EventBus, TenantContext } from '@openeduro/platform';
+import { z } from 'zod';
+import { Funnel, FunnelRun, FunnelVersion } from './entity';
+import { runDue } from './events';
+import { lockPerson } from './lock';
+import {
+  RUN_STEPS_MAX,
+  waitUntil,
+  type FunnelDefinition,
+  type FunnelItem,
+  type FunnelRule,
+  type FunnelStep,
+} from './rules';
+import type { FunnelServices } from './services';
+
+// People's way through the funnels (ADR 0046). Every change of a person's place goes: the person's lock, the funnel
+// (shared: a pause, publishing or deletion waits, and is waited for), the run. A person takes as many steps as they can
+// in one transaction, up to one that has to wait; its job is queued in that transaction, so neither exists alone.
+
+type RunRow = InferEntity<typeof FunnelRun>;
+
+const DAY_MS = 24 * 3_600_000;
+/** A job starts by the database's clock and the time is checked by the worker's. */
+const CLOCK_TOLERANCE_MS = 5 * 60_000;
+
+/** The funnel as it is now, kept from changing; null when it was deleted. */
+const holdFunnel = ({ em }: TenantContext, id: string) =>
+  em.findOne(Funnel, { id }, { lockMode: LockMode.PESSIMISTIC_READ, refresh: true });
+
+function finish(run: RunRow, status: 'done' | 'goal' | 'stopped', now: Date): void {
+  run.status = status;
+  run.stepId = null;
+  run.dueAt = null;
+  run.finishedAt = now;
+}
+
+const holds = (
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  rule: FunnelRule,
+): Promise<boolean> =>
+  rule.kind === 'has-item'
+    ? services.hasItem(context, userId, rule.item)
+    : services.hasMarketingConsent(context, userId);
+
+/** Whether the page did its work: the person has what it gives or sells. */
+async function pageDone(
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  pageId: string | null,
+): Promise<boolean> {
+  const item = pageId ? await services.pageItem(context, pageId) : null;
+  return item !== null && services.hasItem(context, userId, item);
+}
+
+/** Does the step for the person: where they go next, or until when they stay. */
+async function take(
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  step: FunnelStep,
+  now: Date,
+): Promise<{ next: string | null } | { until: Date }> {
+  switch (step.type) {
+    case 'page':
+      if (await pageDone(context, services, userId, step.pageId)) return { next: step.next };
+      return { until: new Date(now.getTime() + (step.timeoutDays ?? 0) * DAY_MS) };
+    case 'wait':
+      return {
+        until: waitUntil(
+          now,
+          { ...step, amount: step.amount ?? 0 },
+          await services.timeZone(context),
+        ),
+      };
+    case 'condition':
+      return {
+        next: step.rule && (await holds(context, services, userId, step.rule)) ? step.yes : step.no,
+      };
+    case 'goto':
+      return { next: step.target };
+    case 'action':
+      // A mailing may only reach people who agreed to it (ADR 0042), whatever the creator's steps say.
+      if (step.action && (await services.hasMarketingConsent(context, userId))) {
+        await services.addTag?.(context, { userId, tag: step.action.tag });
+      }
+      return { next: step.next };
+  }
+}
+
+/** Takes the person from `stepId` on, up to a step that waits or the end. */
+async function walk(
+  context: TenantContext,
+  services: FunnelServices,
+  run: RunRow,
+  { steps }: FunnelDefinition,
+  stepId: string | null,
+  now: Date,
+): Promise<void> {
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  const { em } = context;
+  let next = stepId;
+  for (;;) {
+    const step = next === null ? undefined : byId.get(next);
+    if (!step) {
+      finish(run, 'done', now);
+      break;
+    }
+    if (run.steps >= RUN_STEPS_MAX) {
+      finish(run, 'stopped', now);
+      break;
+    }
+    run.stepId = step.id;
+    run.steps += 1;
+    const taken = await take(context, services, run.userId, step, now);
+    if ('until' in taken) {
+      run.dueAt = taken.until;
+      await em.flush();
+      await services.events.emit(
+        context,
+        runDue,
+        { runId: run.id, step: run.steps },
+        { startAfter: taken.until },
+      );
+      return;
+    }
+    next = taken.next;
+  }
+  await em.flush();
+}
+
+/** Looks at a waiting person again: out with the goal, on when their step is over, or left where they are. */
+async function wake(
+  context: TenantContext,
+  services: FunnelServices,
+  run: RunRow,
+  now: Date,
+): Promise<void> {
+  const { em } = context;
+  const { definition } = await em.findOneOrFail(FunnelVersion, { id: run.version.id });
+  if (definition.goal && (await services.hasItem(context, run.userId, definition.goal))) {
+    finish(run, 'goal', now);
+    await em.flush();
+    return;
+  }
+  const step = definition.steps.find(({ id }) => id === run.stepId);
+  if (step?.type !== 'page' && step?.type !== 'wait') return;
+  const due = (run.dueAt?.getTime() ?? 0) <= now.getTime() + CLOCK_TOLERANCE_MS;
+  const over =
+    due || (step.type === 'page' && (await pageDone(context, services, run.userId, step.pageId)));
+  if (over) await walk(context, services, run, definition, step.next, now);
+}
+
+/** The run, locked, if it is still at that step and its funnel is not paused. */
+async function holdRun(
+  context: TenantContext,
+  { runId, step, funnelId }: { runId: string; step?: number; funnelId: string },
+): Promise<RunRow | null> {
+  const funnel = await holdFunnel(context, funnelId);
+  if (!funnel || funnel.pausedAt) return null;
+  return context.em.findOne(
+    FunnelRun,
+    { id: runId, status: 'active', ...(step === undefined ? {} : { steps: step }) },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+}
+
+/** The job of `runDue`: again, late or for a step left behind, it changes nothing. */
+export async function advanceRun(
+  context: TenantContext,
+  services: FunnelServices,
+  { runId, step }: { runId: string; step: number },
+  now: Date = new Date(),
+): Promise<void> {
+  const found = await context.em.findOne(FunnelRun, { id: runId });
+  if (!found) return;
+  await lockPerson(context, found.userId);
+  const run = await holdRun(context, { runId, step, funnelId: found.funnel.id });
+  if (run) await wake(context, services, run, now);
+}
+
+/** The job of `funnelResumed`: queues a look at everybody in the funnel. */
+export async function wakeRuns(
+  context: TenantContext,
+  events: EventBus,
+  funnelId: string,
+): Promise<void> {
+  const runs = await context.em.find(
+    FunnelRun,
+    { funnel: funnelId, status: 'active' },
+    { fields: ['id', 'steps'], orderBy: { id: 'asc' } },
+  );
+  for (const run of runs) await events.emit(context, runDue, { runId: run.id, step: run.steps });
+}
+
+/** Lets the person into the funnel, unless they were in it already or have its goal. */
+async function enter(
+  context: TenantContext,
+  services: FunnelServices,
+  { funnelId, userId, item, source, at }: ReceivedItem & { funnelId: string },
+  now: Date,
+): Promise<void> {
+  const { em, tenantId } = context;
+  const funnel = await holdFunnel(context, funnelId);
+  if (!funnel?.publishedVersionId || funnel.pausedAt || funnel.entryItemId !== item.id) return;
+  if (!funnel.firstPublishedAt || at < funnel.firstPublishedAt) return;
+  if ((await em.count(FunnelRun, { funnel: funnelId, userId })) > 0) return;
+  const version = await em.findOneOrFail(FunnelVersion, { id: funnel.publishedVersionId });
+  const { entry, goal, start } = version.definition;
+  if (source === 'added' && !entry.includeAdded) return;
+  // Asked under the person's lock: the access may have ended, or the account been deleted, since it was reported.
+  if (!(await services.hasItem(context, userId, item))) return;
+  if (goal && (await services.hasItem(context, userId, goal))) return;
+  const run = em.create(FunnelRun, {
+    tenantId,
+    funnel,
+    version,
+    userId,
+    status: 'active',
+    stepId: start,
+    steps: 0,
+    dueAt: null,
+    enteredAt: now,
+    finishedAt: null,
+  });
+  await em.flush();
+  await walk(context, services, run, version.definition, start, now);
+}
+
+const RECEIVED_SCHEMA = z.object({
+  userId: z.uuid(),
+  item: z.object({ kind: z.enum(['course', 'product']), id: z.uuid() }),
+  source: z.enum(['own', 'added']),
+  at: z.date(),
+});
+export interface ReceivedItem {
+  userId: string;
+  item: FunnelItem;
+  /** `own`: the person bought or claimed it; `added`: the creator gave it, by hand or an import. */
+  source: 'own' | 'added';
+  /** When they got it. */
+  at: Date;
+}
+
+/**
+ * A person got a course or product: the funnels they are in are looked at again (it may be the goal, or what a page was
+ * for), then they enter those it opens. The app reports it; the same report again changes nothing.
+ */
+export async function itemReceived(
+  context: TenantContext,
+  services: FunnelServices,
+  input: ReceivedItem,
+  now: Date = new Date(),
+): Promise<void> {
+  const received = RECEIVED_SCHEMA.parse(input);
+  const { userId, item } = received;
+  const { em } = context;
+  await lockPerson(context, userId);
+  // By funnel, so two transactions take the funnels in the same order.
+  const active = await em.find(
+    FunnelRun,
+    { userId, status: 'active' },
+    { orderBy: { funnel: 'asc' } },
+  );
+  for (const { id, funnel } of active) {
+    const run = await holdRun(context, { runId: id, funnelId: funnel.id });
+    if (run) await wake(context, services, run, now);
+  }
+  const opened = await em.find(
+    Funnel,
+    { entryItemKind: item.kind, entryItemId: item.id, pausedAt: null },
+    { fields: ['id'], orderBy: { id: 'asc' } },
+  );
+  for (const { id } of opened) {
+    await enter(context, services, { ...received, funnelId: id }, now);
+  }
+}

@@ -15,6 +15,14 @@ import { withTenant } from '@openeduro/db';
 import { enrolStudent, enrolmentsModule, exportEnrolments } from '@openeduro/enrolments';
 import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
+import {
+  createFunnel,
+  exportStudentFunnels,
+  funnelsModule,
+  itemReceived,
+  publishFunnel,
+  saveFunnelDraft,
+} from '@openeduro/funnels';
 import { invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule } from '@openeduro/pages';
@@ -38,6 +46,7 @@ import { saveStudentProfile, studentProfiles, studentsModule } from '@openeduro/
 import { testAppUrl, withDatabase } from '@openeduro/testing';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { funnelServices } from '../src/funnels';
 import {
   deleteStudentAccount,
   requestAccountDeletion,
@@ -80,6 +89,7 @@ beforeAll(async () => {
     commentsModule,
     consentsModule,
     pagesModule,
+    funnelsModule({ services: () => Promise.resolve(funnelServices(bus)) }),
   ]);
   auth = createAuth({
     databaseUrl: withDatabase(testAppUrl(), db.dbName),
@@ -328,6 +338,37 @@ describe('deleting the account', () => {
       }),
     );
 
+    const { id: entry } = await course(tenant, 'lejek');
+    await inTenant(tenant, async (ctx) => {
+      const funnel = await createFunnel(ctx, usage, { name: 'Lejek' });
+      const item = { kind: 'course' as const, id: entry };
+      await saveFunnelDraft(ctx, funnel, {
+        revision: 0,
+        definition: {
+          entry: { item, includeAdded: false },
+          goal: null,
+          start: 'w',
+          steps: [{ id: 'w', type: 'wait', amount: 1, unit: 'days', workdays: false, next: null }],
+        },
+      });
+      await publishFunnel(ctx, funnelServices(bus), funnel);
+      for (const { userId } of [ola, jan]) {
+        await enrolStudent(ctx, bus, {
+          courseId: entry,
+          userId,
+          accessUntil: null,
+          welcome: false,
+        });
+        await itemReceived(ctx, funnelServices(bus), {
+          userId,
+          item,
+          source: 'own',
+          at: new Date(Date.now() + 1000),
+        });
+      }
+      expect((await studentData(ctx, ola.userId)).funnels).toMatchObject([{ funnel: 'Lejek' }]);
+    });
+
     expect(await requestAccountDeletion(services(), tenant, ola.userId)).toBeNull();
     const token = tokenFor(ola.email);
     expect(token).not.toBe('');
@@ -341,13 +382,17 @@ describe('deleting the account', () => {
     const ctx = await auth.$context;
     expect(await ctx.internalAdapter.findUserById(ola.userId)).toBeNull();
     await inTenant(tenant, async (context) => {
-      expect((await exportEnrolments(context)).map((row) => row.userId)).toEqual([jan.userId]);
+      expect(new Set((await exportEnrolments(context)).map((row) => row.userId))).toEqual(
+        new Set([jan.userId]),
+      );
       expect((await exportComments(context)).map((row) => row.userId)).toEqual([jan.userId]);
       expect([...(await studentProfiles(context, [ola.userId, jan.userId])).keys()]).toEqual([
         jan.userId,
       ]);
       expect((await studentData(context, ola.userId)).products).toEqual([]);
       expect((await listOrders(context, { buyerUserId: ola.userId })).total).toBe(1);
+      expect(await exportStudentFunnels(context, ola.userId)).toEqual([]);
+      expect(await exportStudentFunnels(context, jan.userId)).toHaveLength(1);
       // What proves the order's contract stays with the order.
       expect((await exportConsents(context)).map((row) => row.kind)).toEqual(['terms']);
     });

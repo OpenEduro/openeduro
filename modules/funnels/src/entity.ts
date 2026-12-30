@@ -1,0 +1,89 @@
+import { randomUUID } from 'node:crypto';
+import { defineEntity, p } from '@mikro-orm/core';
+import { tenantProperties, tenantScoped } from '@openeduro/db';
+import {
+  FUNNEL_NAME_MAX_LENGTH,
+  STEP_ID_MAX_LENGTH,
+  type FunnelDefinition,
+  type FunnelItem,
+  type FunnelRunStatus,
+} from './rules';
+
+const id = () =>
+  p
+    .uuid()
+    .primary()
+    .onCreate(() => randomUUID());
+
+/** A funnel (ADR 0046): its draft as the editor saved it, and which version people enter. */
+export const Funnel = defineEntity({
+  name: 'Funnel',
+  tableName: 'funnel',
+  ...tenantScoped,
+  indexes: [{ properties: ['tenantId', 'entryItemId'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    name: p.string().length(FUNNEL_NAME_MAX_LENGTH),
+    /** The name as search compares it (`searchKey`). */
+    searchKey: p.string().length(FUNNEL_NAME_MAX_LENGTH),
+    draft: p.json<FunnelDefinition>(),
+    /** Counts the draft's saves, so a save from a stale editor is refused. */
+    revision: p.integer(),
+    draftSavedAt: p.datetime(),
+    publishedVersionId: p.uuid().nullable(),
+    publishedAt: p.datetime().nullable(),
+    publishedRevision: p.integer().nullable(),
+    /** People who got the entry's item before this do not enter, e.g. when its email is sent to them again. */
+    firstPublishedAt: p.datetime().nullable(),
+    /** The published version's entry, to find the funnels an item opens. */
+    entryItemKind: p.string().$type<FunnelItem['kind']>().length(10).nullable(),
+    entryItemId: p.uuid().nullable(),
+    pausedAt: p.datetime().nullable(),
+    createdAt: p
+      .datetime()
+      .defaultRaw('current_timestamp')
+      .onCreate(() => new Date()),
+  },
+});
+
+/** A published version: people finish the one they entered. */
+export const FunnelVersion = defineEntity({
+  name: 'FunnelVersion',
+  tableName: 'funnel_version',
+  ...tenantScoped,
+  uniques: [{ properties: ['funnel', 'number'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    funnel: () => p.manyToOne(Funnel).deleteRule('cascade'),
+    number: p.integer(),
+    definition: p.json<FunnelDefinition>(),
+    createdAt: p.datetime(),
+  },
+});
+
+/** One person's way through a funnel, once per funnel. The person is a Better Auth user, by id only. */
+export const FunnelRun = defineEntity({
+  name: 'FunnelRun',
+  tableName: 'funnel_run',
+  ...tenantScoped,
+  uniques: [{ properties: ['funnel', 'userId'] }],
+  indexes: [{ properties: ['tenantId', 'userId'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    funnel: () => p.manyToOne(Funnel).deleteRule('cascade'),
+    version: () => p.manyToOne(FunnelVersion).deleteRule('cascade').index(),
+    userId: p.uuid(),
+    status: p.string().$type<FunnelRunStatus>().length(10),
+    /** The step they stand at; null once they left. */
+    stepId: p.string().length(STEP_ID_MAX_LENGTH).nullable(),
+    /** Steps taken: a queued job names the one it is for, so it never moves the person twice. */
+    steps: p.integer(),
+    /** When the step lets them go on by itself. */
+    dueAt: p.datetime().nullable(),
+    enteredAt: p.datetime(),
+    finishedAt: p.datetime().nullable(),
+  },
+});
