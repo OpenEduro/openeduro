@@ -6,14 +6,15 @@ import { paymentSettings } from '@openeduro/payments';
 import { Button, cn, Link, Progress } from '@openeduro/ui';
 import { getTranslations } from 'next-intl/server';
 import { getOrm } from '../../../../lib/db';
+import { BRAND_SETTINGS_PATH } from '../../../../lib/settings-paths';
 import { hideSetup } from './actions';
 
 /** The organization module's tasks and those of other modules, composed here so no module reads another's data. */
 type TaskId = SetupTaskId | 'payments' | 'invoicing' | 'firstCourse';
 
-/** Where each task is done: its onboarding step on its own, until settings screens exist (ADR 0014). */
+/** Where each task is done: its settings screen, or its onboarding step on its own until it has one (ADR 0014). */
 const TASK_LINKS: Record<TaskId, string> = {
-  brand: '/admin/onboarding?step=brand',
+  brand: BRAND_SETTINGS_PATH,
   invoiceData: '/admin/onboarding?step=invoice',
   payments: '/admin/settings/payments',
   invoicing: '/admin/settings/payments#invoicing-service',

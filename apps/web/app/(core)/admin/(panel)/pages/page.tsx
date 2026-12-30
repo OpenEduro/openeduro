@@ -1,10 +1,10 @@
 import { withTenant } from '@openeduro/db';
-import { getPageTheme, listPages } from '@openeduro/pages';
+import { listPages } from '@openeduro/pages';
 import { usageGate, type TenantContext } from '@openeduro/platform';
-import { installedThemes } from '@openeduro/theme-sdk/installed';
-import { themeColors } from '@openeduro/theme-sdk/theme-css';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
+import { getAuth } from '../../../../../lib/auth';
 import { listLimit, pageCount, searchTerm } from '../../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../../lib/db';
 import { PAGE_LIST_PAGE_SIZE } from '../../../../../lib/page-forms';
@@ -58,7 +58,7 @@ export default async function PagesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { tenantId, profile } = await requirePlatform();
+  const { tenantId } = await requirePlatform();
   const params = await searchParams;
   const query = searchTerm(single(params.q));
   const requested = Number.parseInt(single(params.page), 10);
@@ -71,7 +71,7 @@ export default async function PagesPage({
     );
     // Without a search the list itself tells whether the platform has pages (the empty state).
     const all = query ? await listPages(context, { page: 1, pageSize: 1 }) : found;
-    return { ...found, pageTotal: all.total, theme: await getPageTheme(context) };
+    return { ...found, pageTotal: all.total };
   });
   return (
     <PageList
@@ -85,18 +85,7 @@ export default async function PagesPage({
       pageTotal={list.pageTotal}
       page={list.page}
       query={query}
-      theme={list.theme}
-      themes={installedThemes.map((theme) => {
-        const { primary, background, surface, textPrimary } = themeColors(
-          theme,
-          profile.brandColor,
-        );
-        return {
-          id: theme.id,
-          name: theme.name,
-          swatches: [primary, background, surface, textPrimary],
-        };
-      })}
+      canManage={await getAuth().canManageOrganization(await headers())}
       limit={await creationLimit(tenantId)}
     />
   );

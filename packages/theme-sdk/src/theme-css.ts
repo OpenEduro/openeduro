@@ -10,7 +10,7 @@ const TINT = 0.9;
  * A theme's colours with the platform's brand colour as the primary one (ADR 0040), darkened only until it is readable
  * on the theme's surfaces; without a valid brand colour the theme's own.
  */
-export function themeColors(theme: Theme, brandColor: string | null): ThemeColors {
+export function themeColors(theme: Pick<Theme, 'colors'>, brandColor: string | null): ThemeColors {
   const { colors } = theme;
   if (!brandColor || !HEX.test(brandColor)) return colors;
   const { background, surface, surfaceMuted } = colors;
