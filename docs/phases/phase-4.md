@@ -164,3 +164,16 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); no critical or high findings. Fixed: the cart would have kept the shipped consent text where a platform has its own translation.
 - **Known, from before:** for a product without the emailed confirmation, anyone can type someone else's address (ADR 0032); the limit per client is kept per process.
 - **Follow-ups:** the email series after a sign-up (Phase 4b).
+
+## 2026-12-30 — Funnels module (Phase 4b)
+
+- **Item:** Phase 4b, "Funnels module". Developer's decisions D1–D8 in ADR 0046.
+- **Built:**
+  - `modules/funnels`: `funnel`, `funnel_version`, `funnel_run` (migration `FunnelsInit`); drafts, publishing with a list of what is unfinished, versions, pausing; the engine on the job queue (`funnels.run-due`, `funnels.resumed`); the usage gate's `funnel`.
+  - `@openeduro/funnels/rules`: the funnel's schema, its problems and the time of a wait, without the database, for the editor.
+  - `@openeduro/app`: `funnelServices` and `funnelEntryModule`, which tells funnels who got a course or product; a student's data and account deletion, and the platform's export, include funnels.
+- **Tests:** `modules/funnels/test` (rules, engine on PostgreSQL), `packages/app/test/funnels.test.ts` (real modules, queue and worker), `student-account.test.ts`. No e2e or manual cases: there is no screen yet.
+- **Deviation from PLAN:** the A/B split step comes with "Analytics and A/B".
+- **Review** (`security-reviewer`); no critical or high findings. Fixed: a person whose account was deleted while they entered would have stayed in the funnel; entering was tried again for a minute only; a student added again to a course did not enter; the export did not name a person's version. Known limits are in ADR 0046.
+- **Follow-ups:** `addTag` with the mailing integration; `FunnelsList` and the canvas editor, with panel search.
+- **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`.

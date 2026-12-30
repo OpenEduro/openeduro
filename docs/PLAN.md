@@ -244,7 +244,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 ## Phase 4b — Funnels (weeks 39–50)
 
-- [ ] **Funnels module.** A funnel is a graph of steps: page, action, wait, condition, A/B split, go-to.
+- [x] **Funnels module.** A funnel is a graph of steps: page, action, wait, condition, go-to. (The A/B split comes with "Analytics and A/B".)
+  - Developer's decisions (ADR 0046): people enter with a purchase, a free claim or access to a chosen item, so nobody anonymous is followed; no own email series, only tags at the mailing service with the marketing consent; no webinar attendance, so the reference funnel's webinar is a sign-up page. No screens yet: a funnel is usable once the canvas editor ships.
 - [ ] **Canvas editor** (mockup `Funnel`, modeled on the MailerLite automation editor):
   - vertical flow, "+" between steps, Yes/No branches;
   - a settings panel for the selected step;

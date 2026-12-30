@@ -165,6 +165,8 @@ describe('an access as its email tells it', () => {
       productId,
       userId,
       title: expect.any(String),
+      source: 'purchase',
+      grantedAt: PAID,
       accessUntil: null,
     });
     expect(await inTenant(randomUUID(), (ctx) => productAccess(ctx, accessId))).toBeNull();
