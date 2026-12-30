@@ -444,7 +444,7 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - an unpaid installment leaves access open for 14 days, then suspends it; paying opens it again;
   - cancelling stops the charges, with "Odbierz dostęp" ticked; a refund stays in the order;
   - our own emails, at the first failure and before access is suspended.
-- **Change:** PR (branch `feat/3-subscriptions`).
+- **Change:** PR #54 (`feat/3-subscriptions`).
 - **Built:**
   - **`@openeduro/payments`:** `invoice.payment_failed`; `installments.ts` (overdue orders, what to tell the student, cancelling, the list and its summary); the events `payments.installment-overdue` and `payments.access-changed`; unpaid invoices are voided when a plan is stopped; four columns on `payment_order`.
   - **`@openeduro/email`, `@openeduro/app`:** three emails and `installment-notice`; purchase access follows `payments.access-changed`; the students' tab.
