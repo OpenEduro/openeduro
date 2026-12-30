@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
 import pl from '../messages/pl.json';
-import { KEYWORD_OPTIONS, KEYWORD_PROPERTIES, optionKey } from './keywords';
+import {
+  KEYWORD_OPTIONS,
+  KEYWORD_PROPERTIES,
+  optionKey,
+} from '@openeduro/theme-sdk/builder/keywords';
 import { PROPERTY_NAMES, STYLE_GROUPS } from '@openeduro/page-document/styles/properties';
 
 // PLAN 1.10 (B3): every property, group and keyword the panel offers has its label in Polish and English.

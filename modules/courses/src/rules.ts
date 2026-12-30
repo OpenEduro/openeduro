@@ -1,8 +1,8 @@
 // Rules of the course screens (mockups NewCourse, CourseSettings, ModuleEditor, LessonEditor; ADR 0023). Browsers
 // load this file through `@openeduro/courses/rules` for inline validation, so it stays free of server-only imports.
 
-import type { HeadingLevel } from '@openeduro/page-document/content';
-import type { BlockType, PageDocument, RootSettings } from '@openeduro/page-document/document';
+import type { PageDocument } from '@openeduro/page-document/document';
+import type { LessonBlockType } from '@openeduro/page-document/lesson';
 import { walkBlocks } from '@openeduro/page-document/walk';
 
 export const COURSE_TITLE_MIN_LENGTH = 3;
@@ -133,42 +133,12 @@ export type FirstCourseStart = (typeof FIRST_COURSE_STARTS)[number];
 /** Most files to download from one lesson. */
 export const LESSON_FILES_MAX = 20;
 
-/**
- * The builder blocks a lesson's content may hold (ADR 0031): the pages' blocks of today, listed here so a block added
- * to pages later reaches lessons only when it is added to this list too.
- */
-export const LESSON_BLOCK_TYPES = [
-  'Container',
-  'Heading',
-  'Text',
-  'Quote',
-  'DefinitionList',
-  'Divider',
-  'Table',
-  'Details',
-  'Icon',
-  'Button',
-  'Image',
-] as const satisfies readonly BlockType[];
-export type LessonBlockType = (typeof LESSON_BLOCK_TYPES)[number];
-
-/**
- * The document settings a lesson keeps: its classes and custom CSS. A page's search engine fields (title, description,
- * sharing image, `noindex`) belong to the course's pages, not to a lesson, so they are dropped when it is saved.
- */
-export const LESSON_ROOT_FIELDS = [
-  'classes',
-  'css',
-] as const satisfies readonly (keyof RootSettings)[];
-
-/** A lesson's content starts at h2: the lesson's title is the page's h1. */
-export const LESSON_HEADING_LEVELS = [
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-] as const satisfies readonly HeadingLevel[];
+export {
+  LESSON_BLOCK_TYPES,
+  LESSON_HEADING_LEVELS,
+  LESSON_ROOT_FIELDS,
+  type LessonBlockType,
+} from '@openeduro/page-document/lesson';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

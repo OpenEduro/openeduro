@@ -7,8 +7,8 @@ import { HEADING_LEVELS } from '@openeduro/page-document/content';
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
 import pl from '../messages/pl.json';
-import { editorConfig } from './editor-config';
-import { builderOutline, variantKey } from './editor-fields';
+import { editorConfig } from '@openeduro/theme-sdk/builder/editor-config';
+import { builderOutline, variantKey } from '@openeduro/theme-sdk/builder/editor-fields';
 
 // PLAN 2.3c, ADR 0031: the editor's lesson variant. A lesson keeps only its classes and CSS (its course's pages carry
 // the search engine fields), starts its headings at h2 (the lesson's title is the h1) and offers only the blocks

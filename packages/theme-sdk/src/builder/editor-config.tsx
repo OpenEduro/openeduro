@@ -2,7 +2,7 @@ import {
   LESSON_BLOCK_TYPES,
   LESSON_HEADING_LEVELS,
   LESSON_ROOT_FIELDS,
-} from '@openeduro/courses/rules';
+} from '@openeduro/page-document/lesson';
 import type { CustomField, Fields, RichtextField } from '@puckeditor/core';
 import { ICON_NAMES, type IconName } from './icons';
 import {

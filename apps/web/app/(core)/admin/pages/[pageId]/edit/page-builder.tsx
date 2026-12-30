@@ -8,11 +8,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { validateDocument } from '@openeduro/page-document/document';
 import { sameJson, savedAgo } from '../../../../../../lib/page-forms';
+import { BUILDER_IMAGE_RULES } from '../../../../../../lib/builder-images';
 import { sendFile } from '../../../../../../lib/upload';
-import type { BuilderData } from '../../../../../../page-builder/blocks';
-import { BuilderEditor } from '../../../../../../page-builder/editor';
-import type { PageImages } from '../../../../../../page-builder/image-field';
-import { usePanelState } from '../../../../../../page-builder/styles/panel-state';
+import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
+import { BuilderEditor } from '@openeduro/theme-sdk/builder/editor';
+import type { PageImages } from '@openeduro/theme-sdk/builder/image-field';
+import { usePanelState } from '@openeduro/theme-sdk/builder/styles/panel-state';
 import {
   abortPageImageAction,
   completePageImageAction,
@@ -472,6 +473,7 @@ export function PageBuilder({
   );
   const images = useMemo<PageImages>(
     () => ({
+      ...BUILDER_IMAGE_RULES,
       mediaBase,
       upload: (file, onProgress) =>
         sendFile(file, {

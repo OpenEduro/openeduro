@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getOrm } from '../../../../../../lib/db';
 import { requirePlatform } from '../../../../../../lib/platform';
-import { PageView, pageTitle } from '../../../../../../page-builder/page-view';
+import { PageView, pageTitle } from '@openeduro/theme-sdk/builder/page-view';
 
 type Params = Promise<{ pageId: string }>;
 

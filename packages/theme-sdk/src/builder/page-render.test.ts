@@ -1,4 +1,4 @@
-import { LESSON_BLOCK_TYPES } from '@openeduro/courses/rules';
+import { LESSON_BLOCK_TYPES } from '@openeduro/page-document/lesson';
 import { Render } from '@puckeditor/core/rsc';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

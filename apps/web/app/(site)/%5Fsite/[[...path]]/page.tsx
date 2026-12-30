@@ -11,7 +11,7 @@ import {
   type PublicPage,
 } from '../../../../lib/page-seo';
 import { currentSite, type Site } from '../../../../lib/site';
-import { PageView } from '../../../../page-builder/page-view';
+import { PageView } from '@openeduro/theme-sdk/builder/page-view';
 
 type Params = Promise<{ path?: string[] }>;
 

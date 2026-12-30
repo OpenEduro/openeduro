@@ -1,4 +1,4 @@
-import { LESSON_BLOCK_TYPES } from '@openeduro/courses/rules';
+import { LESSON_BLOCK_TYPES } from '@openeduro/page-document/lesson';
 import type { Config, Data, DefaultComponentProps, Fields, Slot } from '@puckeditor/core';
 import { Fragment, isValidElement, type ReactNode } from 'react';
 import { ICONS, iconName } from './icons';

@@ -1,7 +1,7 @@
 import '@openeduro/design-tokens/tokens.css';
 import type { ReactNode } from 'react';
 import { requirePlatform } from '../../../../../../lib/platform';
-import '../../../../../../page-builder/builder.css';
+import '@openeduro/theme-sdk/builder/builder.css';
 import '../../../../site.css';
 
 /**

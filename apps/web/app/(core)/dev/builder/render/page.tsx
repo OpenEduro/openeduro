@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { pageMetadata } from '@openeduro/page-document/content';
 import { compilePageCss, styleSheetKey } from '@openeduro/page-document/styles/compile';
-import { renderConfig, type BuilderData } from '../../../../../page-builder/blocks';
-import '../../../../../page-builder/builder.css';
+import { renderConfig, type BuilderData } from '@openeduro/theme-sdk/builder/blocks';
+import '@openeduro/theme-sdk/builder/builder.css';
 import sample from '../sample-page.json';
 
 /** The page's own title, without the panel's " · OpenEduro": it is the creator's page, not ours. */

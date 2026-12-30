@@ -49,7 +49,7 @@
 /* The content's headings sit under the lesson's title, its h1 (20px, 24px from sm): by default they are smaller, from
    20px for an h2 to 16px for an h4 and below, a step smaller on a phone. Only the variable builder.css sizes headings
    with is set, never `font-size`, and without specificity: any size of the creator's (a class, the lesson's CSS, the
-   style panel) still wins. The lesson editor's preview gets the same scale (page-builder/editor.tsx): keep them in
+   style panel) still wins. The lesson editor's preview gets the same scale (packages/theme-sdk/src/builder/editor.tsx): keep them in
    step. */
 :where(.oe-lesson-content h2.oe-heading) {
   --oe-heading-size: 20px;
