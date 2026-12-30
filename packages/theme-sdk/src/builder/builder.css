@@ -324,6 +324,91 @@
   white-space: nowrap;
 }
 
+/* The form of a free product (ADR 0044). */
+:where(.oe-sign-up) {
+  display: block;
+  box-sizing: border-box;
+  margin: 0 0 var(--oe-space, 16px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+:where(.oe-sign-up) :where(p) {
+  margin: 0;
+}
+
+:where(.oe-sign-up .oe-sign-up-title) {
+  font-size: 1.125em;
+  font-weight: 600;
+}
+
+:where(.oe-sign-up-field) {
+  margin: 0 0 16px;
+}
+
+:where(.oe-sign-up-field > label) {
+  display: block;
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+
+:where(.oe-sign-up input:not([type='checkbox'])) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  /* A field is recognised by its frame alone: 3:1 or more (WCAG 1.4.11). */
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+:where(.oe-sign-up input[aria-invalid='true']) {
+  border-color: var(--danger-foreground);
+}
+
+:where(.oe-sign-up-box) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+:where(.oe-sign-up input[type='checkbox']) {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+:where(.oe-sign-up a) {
+  color: inherit;
+  text-decoration: underline;
+}
+
+:where(.oe-sign-up) :where(input, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+:where(.oe-sign-up .oe-sign-up-error) {
+  margin: 6px 0 0;
+  color: var(--danger-foreground);
+  font-size: 0.875em;
+}
+
+:where(.oe-sign-up button) {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* A block of an item while the page has none, shown only in the editor. */
 :where(.oe-offer-missing) {
   margin: 0 0 var(--oe-space, 16px);

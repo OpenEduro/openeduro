@@ -4,6 +4,7 @@ import { styleSheetKey } from '@openeduro/page-document/styles/compile';
 import { Render } from '@puckeditor/core/rsc';
 import { renderConfig, type BuilderData, type BuilderVariant } from './blocks';
 import type { OfferViews } from './offer';
+import type { SignUpView } from './sign-up';
 
 /**
  * A stored page as visitors get it (PLAN 4, ADR 0019, 0020 and 0027): plain HTML from the blocks' render (no editor
@@ -16,6 +17,7 @@ export function PageView({
   mediaBase,
   themeCss,
   offers,
+  signUp,
   variant = 'page',
 }: {
   document: PageDocument;
@@ -26,6 +28,8 @@ export function PageView({
   themeCss?: string;
   /** What a sales page sells, as it is now (ADR 0043). */
   offers?: OfferViews;
+  /** The form of a free product (ADR 0044). */
+  signUp?: SignUpView | null;
   /** A page (the default) or a lesson's content inside the student area. */
   variant?: BuilderVariant;
 }) {
@@ -45,7 +49,7 @@ export function PageView({
       <Render
         config={renderConfig(variant)}
         data={document as unknown as BuilderData}
-        metadata={{ mediaBase, ...(offers ? { offers } : {}) }}
+        metadata={{ mediaBase, ...(offers ? { offers } : {}), ...(signUp ? { signUp } : {}) }}
       />
     </>
   );

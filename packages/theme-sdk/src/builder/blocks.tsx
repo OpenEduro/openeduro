@@ -5,6 +5,8 @@ import { installedThemeBlocks } from '../installed';
 import { THEME_RENDERS } from '../renders';
 import { ICONS, iconName } from './icons';
 import { OfferBlock, ProgramBlock, offerOf, type OfferViews } from './offer';
+import type { SignUpView } from './sign-up';
+import { LazySignUpForm } from './sign-up-lazy';
 import {
   containerLabel,
   containerTag,
@@ -105,6 +107,11 @@ export interface OfferProps extends Styled {
   label: string;
 }
 export type ProgramProps = Styled;
+/** The form that gives the page's free product (ADR 0044). */
+export interface SignUpProps extends Styled {
+  /** The button's text; empty for the usual one. */
+  label: string;
+}
 export interface RootProps {
   title: string;
   description: string;
@@ -132,6 +139,7 @@ interface Components {
   Image: ImageProps;
   Offer: OfferProps;
   Program: ProgramProps;
+  SignUp: SignUpProps;
 }
 export type BuilderConfig = Config<Components, RootProps>;
 export type BlockType = keyof Components;
@@ -186,6 +194,11 @@ export const BASE_LOOK: Record<BlockType, Declarations> = {
     display: 'block',
   },
   Program: { fontSize: px(16) },
+  SignUp: {
+    fontSize: px(16),
+    padding: { top: px(20), right: px(20), bottom: px(20), left: px(20) },
+    display: 'block',
+  },
 };
 
 /**
@@ -235,8 +248,12 @@ export interface PageMetadata {
   mediaBase?: string;
   /** What the page sells, as it is now (ADR 0043); without it the blocks of an item show nothing. */
   offers?: OfferViews;
+  /** The form of the page's free product (ADR 0044). */
+  signUp?: SignUpView;
   /** Said in the editor by those blocks while there is nothing to show. */
   offerMissing?: string;
+  /** The same for the form of a free product (ADR 0044). */
+  signUpMissing?: string;
 }
 
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -543,6 +560,29 @@ export function renderConfig(variant: BuilderVariant = 'page'): BuilderConfig {
       },
       Program: {
         render: ({ puck, ...props }) => <ProgramBlock {...offerBlock(props, puck, '')} />,
+      },
+      SignUp: {
+        render: ({ id, label, classes, puck }) => {
+          const { signUp, signUpMissing } = (puck.metadata ?? {}) as PageMetadata;
+          if (!signUp) {
+            return puck.isEditing ? (
+              <div className="oe-offer-missing" data-oe-id={id}>
+                {signUpMissing}
+              </div>
+            ) : (
+              <></>
+            );
+          }
+          return (
+            <div id={id} className={withClasses('oe-sign-up', classes)} data-oe-id={id}>
+              {signUp.closed === null ? (
+                <LazySignUpForm id={id} label={plainText(label).trim()} view={signUp} />
+              ) : (
+                <p className="oe-sign-up-title">{signUp.closed}</p>
+              )}
+            </div>
+          );
+        },
       },
       Button: {
         render: ({ id, label, href, newTab, rel, classes, puck }) => {

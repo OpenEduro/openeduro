@@ -76,7 +76,7 @@ export interface PageItem {
 }
 
 /** Starting points of a new page (mockup PagesList's empty state). */
-export const PAGE_TEMPLATES = ['blank', 'sales', 'about'] as const;
+export const PAGE_TEMPLATES = ['blank', 'sales', 'signup', 'about'] as const;
 export type PageTemplate = (typeof PAGE_TEMPLATES)[number];
 
 /** The languages of the templates' text: the platform's language. */

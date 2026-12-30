@@ -140,6 +140,10 @@ describe('what a page sells (ADR 0043)', () => {
       kind: 'course',
       id,
     });
+    expect(newPagePayload({ ...values, template: 'signup' }, 'pl').item).toEqual({
+      kind: 'course',
+      id,
+    });
     expect(newPagePayload({ ...values, template: 'about' }, 'pl').item).toBeNull();
   });
 

@@ -19,6 +19,7 @@
     "./builder/offer-field": "./src/builder/offer-field.tsx",
     "./builder/page-view": "./src/builder/page-view.tsx",
     "./builder/theme-context": "./src/builder/theme-context.ts",
+    "./builder/sign-up": "./src/builder/sign-up.ts",
     "./builder/styles/panel-state": "./src/builder/styles/panel-state.tsx"
   },
   "scripts": {

@@ -75,7 +75,8 @@ type FieldLabel =
   | 'ogImage'
   | 'ogImageHint'
   | 'noindex'
-  | 'offerLabel';
+  | 'offerLabel'
+  | 'signUpLabel';
 
 /** Labels of the editor, from `web.builder`. */
 export type BuilderLabel =
@@ -129,6 +130,7 @@ export const STYLE_PROPERTIES: Record<BlockType, readonly PropertyName[]> = {
   Image: COMMON_STYLES,
   Offer: TEXT_STYLES,
   Program: TEXT_STYLES,
+  SignUp: TEXT_STYLES,
 };
 
 /** The slot a container keeps its children in (`block-moves.ts`). */
@@ -268,7 +270,7 @@ export function editorConfig(
       },
       media: { title: t('categories.media'), components: ['Image'] },
       actions: { title: t('categories.actions'), components: ['Button', 'Icon'] },
-      sales: { title: t('categories.sales'), components: ['Offer', 'Program'] },
+      sales: { title: t('categories.sales'), components: ['Offer', 'Program', 'SignUp'] },
     },
     components: {
       Container: {
@@ -513,6 +515,17 @@ export function editorConfig(
         label: t('blocks.Program'),
         fields: { styles: stylesField('Program'), classes: classesField, css: cssField },
         defaultProps: { styles: {} },
+      },
+      SignUp: {
+        ...components.SignUp,
+        label: t('blocks.SignUp'),
+        fields: {
+          label: { type: 'text', label: t('fields.signUpLabel') },
+          styles: stylesField('SignUp'),
+          classes: classesField,
+          css: cssField,
+        },
+        defaultProps: { label: '', styles: {} },
       },
     },
   };

@@ -1,9 +1,12 @@
+import { getLegalLinks, legalLinksOn } from '@openeduro/consents';
 import { pageOffer, platformTimeZone, type PageOffer } from '@openeduro/app';
 import { offeredItems, type PageDocument } from '@openeduro/page-document/document';
 import type { PageItem } from '@openeduro/pages';
 import type { TenantContext } from '@openeduro/platform';
 import type { OfferView, OfferViews } from '@openeduro/theme-sdk/builder/offer';
+import type { SignUpView } from '@openeduro/theme-sdk/builder/sign-up';
 import { offerView } from './offer-view';
+import { signUpView } from './sign-up-view';
 import { itemValue, pageItemOf } from './page-forms';
 
 interface Options {
@@ -21,6 +24,20 @@ export async function itemView(
   const ref = pageItemOf(item);
   const offer = ref ? await pageOffer(context, ref) : null;
   return offer ? offerView(offer, { ...options, timeZone: await platformTimeZone(context) }) : null;
+}
+
+/**
+ * The form of a page's free product (ADR 0044); null for a page without a product. `origin` is the
+ * platform's address, for its documents that are pages.
+ */
+export async function pageSignUp(
+  context: TenantContext,
+  own: PageOffer | null,
+  { language, platform, origin }: { language: 'pl' | 'en'; platform: string; origin: string },
+): Promise<SignUpView | null> {
+  if (!own) return null;
+  const links = legalLinksOn(origin, await getLegalLinks(context));
+  return signUpView(own, { language, platform, links });
 }
 
 /** What a page sells as it is now (ADR 0043): its own item, and every item its blocks show. */

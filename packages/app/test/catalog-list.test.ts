@@ -38,7 +38,12 @@ import {
 } from '@openeduro/products';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { catalogList, catalogRows, type CatalogListOptions } from '../src/catalog-list';
+import {
+  catalogItems,
+  catalogList,
+  catalogRows,
+  type CatalogListOptions,
+} from '../src/catalog-list';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // PLAN 3 products (D4): one creator panel "Produkty" lists courses and products together.
@@ -420,6 +425,24 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
     } finally {
       await inTenant(anna, (ctx) => restoreProduct(ctx, ids.pakiet ?? ''));
     }
+  });
+
+  it('names what a page may sell or give: free only for a product priced at 0 (ADR 0044)', async () => {
+    const items = await inTenant(anna, (ctx) => catalogItems(ctx));
+    const { rows } = await inTenant(anna, (ctx) =>
+      catalogList(ctx, {
+        type: 'all',
+        price: 'free',
+        sort: 'name',
+        dir: 'asc',
+        page: 1,
+        pageSize: 100,
+      }),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(items.filter((item) => item.free).map((item) => item.id)).toEqual(
+      rows.filter((row) => row.kind === 'product').map((row) => row.id),
+    );
   });
 
   it('gives every row of a filter at once, sorted, for the CSV and "select all" (ADR 0035)', async () => {
