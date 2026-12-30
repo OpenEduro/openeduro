@@ -39,7 +39,7 @@ The developer approved D1–D7 on 2026-12-30.
 
 **Unpaid installments (D6).** With a running plan the deletion is refused with an explanation, both when it is asked for and when it is confirmed. The plan ends when it is paid or the creator cancels it.
 
-**Later (D7).** Links to the creator's terms and privacy policy and the marketing consent are the next PLAN items. The email notification switches of the mockup wait for the emails they would control.
+**Later (D7).** Links to the creator's terms and privacy policy and the marketing consent are the next PLAN items (done in ADR 0042). The email notification switches of the mockup wait for the emails they would control.
 
 ## Consequences
 

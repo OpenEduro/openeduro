@@ -124,7 +124,9 @@ test('the creator adds a student with a course and an email, then finds them by 
   ]);
   expect(download.suggestedFilename()).toBe('kursanci.csv');
   const lines = (await readFile(await download.path(), 'utf8')).split('\r\n').filter(Boolean);
-  expect(lines[0]).toBe('﻿Imię i nazwisko,E-mail,Produkty,Wydane,Tagi,Od,Ostatnio,Status');
+  expect(lines[0]).toBe(
+    '﻿Imię i nazwisko,E-mail,Produkty,Wydane,Tagi,Od,Ostatnio,Status,Zgoda marketingowa od',
+  );
   expect(lines).toHaveLength(2);
   expect(lines[1]).toContain(`${person.name},${person.email},1,`);
 

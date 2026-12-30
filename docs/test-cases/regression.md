@@ -129,6 +129,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `3-students.md`                                     | Tomasz, Ewa, Jan and Ola; Karolina of Studio Bartka must never show; Poranna rutyna (capacity 50) for the import's refusals, with its capacity lowered |
 | `3-installments.md`                                 | a student of your own with a course in 3 installments; a Stripe test clock for the later installments                                                  |
 | `3-student-screens.md`                              | the whole catalogue of Akademia Anny; Jan's and Ola's purchases; Karolina of Studio Bartka enrolled on Akademia Anny too for TC-3-STU-06 step 5        |
+| `3-legal-consents.md`                               | Akademia Anny with a published page at `/regulamin`; Nawyki w 30 dni; a free product; Tomasz in the student area                                       |
 | `4-pages.md`                                        | the two seeded pages                                                                                                                                   |
 | `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                                        |
 

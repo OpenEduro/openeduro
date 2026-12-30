@@ -1,13 +1,16 @@
 'use client';
 
+import { legalKey } from '@openeduro/consents/rules';
 import { Alert, Button, FormField, Input, useFocusFirstInvalid } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CartRef } from '../../../../lib/cart';
 import { writeCart } from '../../../../lib/cart';
 import { checkoutErrors, type CheckoutErrors } from '../../../../lib/checkout-forms';
 import { RequiredLabel } from '../../(auth)/form-kit';
 import { claimFreeAction, type FreeClaimResult } from './actions';
+import { MarketingBox, TermsBox, useCheckoutLegal } from './consents';
 
 /**
  * "Odbierz" for a cart of free products (D7, ADR 0032): an email and a name, no payment. The products that ask for a
@@ -17,7 +20,9 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
   const t = useTranslations('web.freeClaim');
   const tCheckout = useTranslations('web.checkout');
   const ids = useId();
-  const [values, setValues] = useState({ email: '', name: '' });
+  const [values, setValues] = useState({ email: '', name: '', terms: false, marketing: false });
+  const { links } = useCheckoutLegal();
+  const router = useRouter();
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<CheckoutErrors>({});
   const [result, setResult] = useState<FreeClaimResult | null>(null);
@@ -29,9 +34,12 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
     if (result?.ok) doneHeading.current?.focus();
   }, [result]);
   const check = () =>
-    checkoutErrors({ ...values, plan: 'once', waiver: true }, { installments: null });
+    checkoutErrors(
+      { ...values, plan: 'once', waiver: true },
+      { installments: null, legal: links.length > 0 },
+    );
   const errors: CheckoutErrors = { ...(submitted ? check() : {}), ...serverErrors };
-  const errorText = (field: 'email' | 'name') => {
+  const errorText = (field: 'email' | 'name' | 'terms') => {
     const error = errors[field];
     return error ? tCheckout(`errors.${error.key}`, error.values) : undefined;
   };
@@ -46,13 +54,21 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
       return;
     }
     pending.current = true;
-    const answer = await claimFreeAction(cart, values).catch(() => null);
+    const answer = await claimFreeAction(cart, { ...values, legalKey: legalKey(links) }).catch(
+      () => null,
+    );
     pending.current = false;
     if (answer?.ok) writeCart(window.localStorage, []);
     if (answer && !answer.ok && 'fields' in answer) {
       setServerErrors(answer.fields);
       focusFirstInvalid();
       return;
+    }
+    if (answer && 'notice' in answer && answer.notice === 'legalChanged') {
+      // Other documents than those ticked: the page shows the new ones, to accept again.
+      setValues((current) => ({ ...current, terms: false }));
+      setSubmitted(false);
+      router.refresh();
     }
     setResult(answer ?? { ok: false, notice: 'unexpected' });
   }
@@ -119,6 +135,18 @@ export function FreeClaimForm({ cart }: { cart: readonly CartRef[] }) {
           />
         )}
       </FormField>
+      <TermsBox
+        checked={values.terms}
+        onChange={(terms) => {
+          setValues((current) => ({ ...current, terms }));
+          setServerErrors({});
+        }}
+        error={errorText('terms')}
+      />
+      <MarketingBox
+        checked={values.marketing}
+        onChange={(marketing) => setValues((current) => ({ ...current, marketing }))}
+      />
       <Button type="submit" className="self-start">
         {t('submit')}
       </Button>

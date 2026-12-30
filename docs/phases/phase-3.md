@@ -490,6 +490,25 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - After merging: run `pnpm db:migrate`. A page of the builder at `/products…` moves to `/products-<id part>`; links to it must be changed.
   - The panel's account page still shows a failed email link as a changed address.
 
+## 2026-12-30 — 3 Legal links and marketing consent
+
+- **Items:** Phase 3, "Creator's legal links" and "Marketing consent", as one change (ADR 0042). The developer approved D1–D7: selling goes on without links, a fixed marketing text, no consent for students added by hand, consents given with an order outlive the account, changed documents are not accepted again.
+- **Change:** `feat/3-legal-consents`.
+- **Built:**
+  - **`@openeduro/consents` (new module):** the platform's two links; each consent with its text, links, language, place and time; consents that wait for an emailed confirmation; withdrawal, export and deletion.
+  - **`@openeduro/app`, `@openeduro/email`:** links to the platform's own pages must be published; consents recorded with the order; the waiver and the documents in the order confirmation; the students' tab, the copy of the data and the deletion of an account.
+  - **Web:** Ustawienia › Regulamin i zgody and its task in the setup list; the checkboxes of the checkout and of free products; "Nowości i oferty" in the student's account; the links in the footers of the public screens, the student area and the login.
+- **Tests:**
+  - `modules/consents/test/consents.test.ts`, `packages/app/test/consents.test.ts`, `apps/web/lib/legal-forms.test.ts`; cases in the students', account's, invoices' and emails' tests, `checkout-forms` and `people`.
+  - E2E: `fresh-install/onboarding.spec.ts` (settings, a purchase, the email, the withdrawal), `products-purchase.spec.ts` (a free product's consent).
+  - Manual: `docs/test-cases/3-legal-consents.md` TC-3-LEG-01 … 05.
+- **Review:** `/code-review` found three defects, all fixed: a consent lost because it was tied to an abandoned order, a withdrawn consent brought back by an older emailed link, and no way for a team member to withdraw one.
+- **Deviations:** the builder's pages get no links by themselves: their footer is the creator's (ADR 0026).
+- **Follow-ups:**
+  - A lawyer should check the texts, and D5–D7, before the private beta.
+  - `LeadMagnet` (Phase 4) and the mailing integration (Phase 4b, `marketingUserIds`) use this module.
+  - After merging: run `pnpm db:migrate` and restart the app and the worker.
+
 ## 2026-12-30 — Fix: the name typed at the checkout did not reach the account
 
 - **Item:** a fix in Phase 3, approved by the developer. A buyer with a new account was greeted with the first part of their email, and the creator saw the same in Kursanci.

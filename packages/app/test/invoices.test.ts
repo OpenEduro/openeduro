@@ -1,3 +1,4 @@
+import { consentsModule, recordConsents } from '@openeduro/consents';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   addLesson,
@@ -132,6 +133,7 @@ beforeAll(async () => {
     enrolmentsModule,
     paymentsModule({ deps: () => payments, events: () => Promise.resolve(bus) }),
     productsModule,
+    consentsModule,
     invoicingModule({ deps: () => invoicing, events: () => Promise.resolve(bus) }),
     invoiceIssuingModule({ events: () => Promise.resolve(bus) }),
     orderConfirmationModule({ auth: () => confirmationAuth }),
@@ -676,6 +678,23 @@ describe('the order confirmation (PLAN 3 transactional emails, ADR 0036)', () =>
       async ({ em }) => (await em.findOneOrFail(PaymentOrder, orderId)).number,
     );
 
+    await inTenant(tenantId, (ctx) =>
+      recordConsents(ctx, {
+        userId: randomUUID(),
+        orderId,
+        locale: 'pl',
+        source: 'checkout',
+        consents: [
+          {
+            kind: 'terms',
+            text: 'Akceptuję regulamin.',
+            links: [{ document: 'terms', url: 'https://anna.test/regulamin' }],
+          },
+          { kind: 'withdrawal', text: 'Chcę dostępu od razu.' },
+        ],
+      }),
+    );
+
     await runJob(tenantId, 'order-confirmation', orderPaid.name, { orderId });
 
     expect(confirmations).toHaveLength(1);
@@ -688,6 +707,8 @@ describe('the order confirmation (PLAN 3 transactional emails, ADR 0036)', () =>
     expect(email?.text).toContain('Faktura przyjdzie osobnym e-mailem od Fakturownia.');
     expect(email?.text).toContain('Sprzedawca: Akademia Anny Sp. z o.o., NIP 5213017228.');
     expect(email?.text).toContain('Przejdź do swoich kursów: https://anna.test/learn');
+    expect(email?.text).toContain('Twoja zgoda przy zamówieniu: „Chcę dostępu od razu.”.');
+    expect(email?.text).toContain('Regulamin: https://anna.test/regulamin');
     // The platform's brand as the job reads it: no colour saved, so the default accent; the seller in the footer.
     expect(email?.html).toContain('background:#C2410C;color:#FFFFFF');
     expect(email?.html).toContain(

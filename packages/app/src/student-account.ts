@@ -1,4 +1,5 @@
 import { deleteStudentComments, exportComments, type ExportedComment } from '@openeduro/comments';
+import { deleteStudentConsents, exportConsents, type ConsentView } from '@openeduro/consents';
 import { getCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { deleteAccountEmail } from '@openeduro/email';
@@ -96,6 +97,7 @@ export interface StudentData {
   courses: (Omit<ExportedEnrolment, 'userId'> & { title: string | null })[];
   products: StudentProductAccess[];
   comments: Omit<ExportedComment, 'userId'>[];
+  consents: ConsentView[];
 }
 
 function withoutUserId<Row extends { userId: string }>(row: Row): Omit<Row, 'userId'> {
@@ -119,6 +121,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     courses,
     products: await studentProductAccesses(context, userId),
     comments: (await exportComments(context, { userId })).map(withoutUserId),
+    consents: (await exportConsents(context, { userId })).map(withoutUserId),
   };
 }
 
@@ -188,6 +191,7 @@ export async function deleteStudentAccount(
     await deleteStudentProducts(context, person);
     await deleteStudentComments(context, userId);
     await deleteStudentRecords(context, person);
+    await deleteStudentConsents(context, userId);
     await auth.removeStudent(tenantId, userId);
     return null;
   });

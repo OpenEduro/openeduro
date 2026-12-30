@@ -50,16 +50,16 @@ test('"/" jumps to the search, which lands on the results page', async ({ page }
   await page.keyboard.press('/');
   await expect(topbarSearch(page)).toBeFocused();
   // In a field "/" is just a character.
-  await page.keyboard.type('marta/');
-  await expect(topbarSearch(page)).toHaveValue('marta/');
-  await topbarSearch(page).fill('marta');
+  await page.keyboard.type('nieznana/');
+  await expect(topbarSearch(page)).toHaveValue('nieznana/');
+  await topbarSearch(page).fill('nieznana');
   await page.keyboard.press('Enter');
 
-  await expect(page).toHaveURL(/\/admin\/search\?q=marta$/);
+  await expect(page).toHaveURL(/\/admin\/search\?q=nieznana$/);
   await expect(page).toHaveTitle('Wyszukiwanie · OpenEduro');
-  await expect(heading(page)).toHaveText('Wyniki dla „marta”');
+  await expect(heading(page)).toHaveText('Wyniki dla „nieznana”');
   await expect(page.getByRole('heading', { level: 2, name: 'Brak wyników' })).toBeVisible();
-  await expect(topbarSearch(page)).toHaveValue('marta');
+  await expect(topbarSearch(page)).toHaveValue('nieznana');
   await expectAccessible(page, 'search without results');
 
   await page.goto('/admin/search');
@@ -136,6 +136,7 @@ test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) 
   await expect(nav.getByRole('link')).toHaveText([
     'Marka i wygląd',
     'Płatności i faktury',
+    'Regulamin i zgody',
     'Wideo',
     'Dane i RODO',
   ]);

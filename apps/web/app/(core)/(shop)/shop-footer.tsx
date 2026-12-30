@@ -1,10 +1,11 @@
 import { getTranslations } from 'next-intl/server';
 import { publicSeller } from '../../../lib/public-frame';
 import type { StudentPlatform } from '../../../lib/student-platform';
+import { LegalNav } from '../learn/legal-nav';
 
 /**
- * The footer of the public screens (mockups Storefront, Checkout, ThankYou, NotFound): who sells here. The links to the
- * creator's terms and privacy policy come with their PLAN item (ADR 0041, D7).
+ * The footer of the public screens (mockups Storefront, Checkout, ThankYou, NotFound): who sells here. and the links to
+ * the creator's terms and privacy policy (ADR 0042).
  */
 export async function ShopFooter({ area }: { area: StudentPlatform }) {
   const t = await getTranslations('web.store.footer');
@@ -18,6 +19,7 @@ export async function ShopFooter({ area }: { area: StudentPlatform }) {
           ? ` · ${seller.taxId ? t('sellerTaxId', { name: seller.name, taxId: seller.taxId }) : seller.name}`
           : null}
       </span>
+      <LegalNav area={area} />
       <span className="sm:ml-auto">{t('madeWith')}</span>
     </footer>
   );
