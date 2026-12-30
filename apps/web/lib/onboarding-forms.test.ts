@@ -6,6 +6,7 @@ import {
   aboutErrors,
   aboutPayload,
   brandErrors,
+  brandSettingsErrors,
   firstCourseErrors,
   firstCourseFailure,
   firstCoursePayload,
@@ -156,6 +157,45 @@ const BUSINESS = {
   postalCode: '00-001',
   city: 'Warszawa',
 };
+
+describe('brandSettingsErrors (settings screen "Marka i wygląd")', () => {
+  const valid = { name: 'Akademia Anny', color: '#0F766E', theme: 'default', locale: 'pl' };
+
+  it('accepts a complete form', () => {
+    expect(brandSettingsErrors(valid)).toEqual({});
+  });
+
+  it('checks the name, the colour and the language as onboarding does', () => {
+    expect(brandSettingsErrors({ ...valid, name: ' A ' })).toEqual({
+      name: { key: 'minLength', values: { min: 2 } },
+    });
+    expect(brandSettingsErrors({ ...valid, name: '', color: 'red', locale: '' })).toEqual({
+      name: { key: 'required' },
+      color: { key: 'colorFormat' },
+      locale: { key: 'chooseLocale' },
+    });
+    expect(brandSettingsErrors({ ...valid, color: '#FFFF00' })).toHaveProperty(
+      'color.key',
+      'colorContrast',
+    );
+  });
+
+  it('takes no colour from a platform that never chose one, but no removal of a chosen one', () => {
+    expect(brandSettingsErrors({ ...valid, color: '' }, false)).toEqual({});
+    expect(brandSettingsErrors({ ...valid, color: '' }, true)).toEqual({
+      color: { key: 'required' },
+    });
+    expect(brandSettingsErrors({ ...valid, color: 'red' }, false)).toEqual({
+      color: { key: 'colorFormat' },
+    });
+  });
+
+  it('refuses a language the app does not ship', () => {
+    expect(brandSettingsErrors({ ...valid, locale: 'de' })).toEqual({
+      locale: { key: 'chooseLocale' },
+    });
+  });
+});
 
 describe('sellerErrors (step "Dane do faktur")', () => {
   it('accepts a sole trader and a private person without a NIP', () => {

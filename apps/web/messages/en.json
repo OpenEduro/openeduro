@@ -550,9 +550,35 @@
     "subtitle": "Your data belongs to you — export it at any time",
     "nav": "Settings sections",
     "sections": {
+      "brand": "Brand and look",
       "data": "Data and privacy",
       "video": "Video",
       "payments": "Payments and invoices"
+    },
+    "brand": {
+      "title": "Brand and look",
+      "brand": "Brand",
+      "name": "Platform name",
+      "nameHint": "Students see it in their area, on your pages and in emails.",
+      "theme": "Page theme",
+      "address": "Platform address",
+      "addressText": "Students find your pages, shop and courses at this address:",
+      "language": "Language",
+      "languageLabel": "Default language",
+      "languageHint": "The language of new pages’ templates. Search engines and screen readers take all your pages, existing ones too, to be in it. Content is not translated.",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saved": "✓ Changes saved",
+      "errors": {
+        "nameNotSaved": "We saved the colour, theme and language, but not the platform name. Save again.",
+        "unexpected": "Saving failed. Check your connection and try again."
+      },
+      "themeHint": "The theme changes the look of all your pages, published ones too, as soon as you save it. The main colour is your brand colour. The panel, courses and shop stay as they are.",
+      "themes": {
+        "default": "Light and neutral.",
+        "warm": "A cream background, serif headings, rounded corners.",
+        "minimal": "Teal, straight corners, more space."
+      }
     },
     "video": {
       "title": "Video",
@@ -2510,18 +2536,7 @@
         "invalidImage": "This change cannot be saved: the image does not belong to this page. Choose it again."
       }
     },
-    "theme": {
-      "open": "Theme",
-      "title": "Page theme",
-      "hint": "The theme changes the look of all your pages, published ones too, as soon as you save it. The main colour is your brand colour. The panel, courses and shop stay as they are.",
-      "save": "Save theme",
-      "saved": "Page theme saved.",
-      "themes": {
-        "default": "Light and neutral.",
-        "warm": "A cream background, serif headings, rounded corners.",
-        "minimal": "Teal, straight corners, more space."
-      }
-    }
+    "theme": "Theme"
   },
   "site": {
     "notFound": "There is no such page",

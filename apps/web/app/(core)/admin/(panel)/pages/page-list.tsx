@@ -8,8 +8,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { pageCount, searchTerm } from '../../../../../lib/course-forms';
 import { PAGE_LIST_PAGE_SIZE } from '../../../../../lib/page-forms';
+import { BRAND_SETTINGS_PATH } from '../../../../../lib/settings-paths';
 import { DeletePageDialog, PageFormDialog } from './page-dialogs';
-import { ThemeDialog, type ThemeChoice } from './theme-dialog';
 
 /** The pause after typing before the list is searched on the server. */
 const SEARCH_DELAY_MS = 300;
@@ -39,8 +39,7 @@ export function PageList({
   pageTotal,
   page,
   query,
-  theme,
-  themes,
+  canManage,
   limit,
 }: {
   pages: readonly PageRow[];
@@ -50,9 +49,8 @@ export function PageList({
   pageTotal: number;
   page: number;
   query: string;
-  /** The id of the platform's theme, and the themes to choose from. */
-  theme: string;
-  themes: readonly ThemeChoice[];
+  /** Owners and admins choose the pages' theme, in the brand settings. */
+  canManage: boolean;
   limit: { used: number; limit: number } | null;
 }) {
   const t = useTranslations('web.pages');
@@ -112,11 +110,11 @@ export function PageList({
           {t('title')}
         </h1>
         <div className="flex flex-wrap gap-2">
-          <ThemeDialog
-            theme={theme}
-            themes={themes}
-            trigger={<Button variant="outline">{t('theme.open')}</Button>}
-          />
+          {canManage ? (
+            <Button asChild variant="outline">
+              <Link href={`${BRAND_SETTINGS_PATH}#theme`}>{t('theme')}</Link>
+            </Button>
+          ) : null}
           {create(t('newPage'))}
         </div>
       </div>

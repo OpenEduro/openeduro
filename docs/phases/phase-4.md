@@ -110,3 +110,17 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
   - `SettingsBrand` takes over the choice of theme; a page header and footer; the column "Motyw" of the `PagesList` mockup is not needed with one theme for a platform.
   - A theme's block has text fields only: no nested blocks or images yet.
   - After merging: `pnpm db:migrate` (a new table), then restart `pnpm dev`.
+
+## 2026-12-30 — Brand settings
+
+- **Item:** Phase 4, "Screens": `SettingsBrand`.
+- **Built:**
+  - `/admin/settings/brand`, the first settings section, for owners and admins: name, logo, colour with a preview and its contrast, theme, address (shown only) and default language. The logo and colour fields are those of onboarding's step "Marka".
+  - The colour, theme and language are saved in one transaction; the name goes last, because Better Auth keeps it outside that transaction. When only the name fails, the screen says so.
+  - The dialog "Motyw" in `PagesList` became a link here; the dashboard's brand task leads here, and `/admin/onboarding?step=brand` no longer opens on its own.
+- **Tests:** `brandSettingsErrors` in `onboarding-forms.test.ts`; e2e `settings-brand.spec.ts`, `page-themes.spec.ts` and the saving on the empty installation in `fresh-install/onboarding.spec.ts`, because specs running at the same time read the demo platform's name. Manual: `docs/test-cases/4-settings-brand.md` TC-4-BRAND-01 … 05.
+- **Deviations from the mockup:** no "Font" field (the font belongs to the theme); no own domain; the language is only the default one.
+- **Deviation from the plan:** the default language does not change the student area, which follows the student's own choice or browser; the screen's hint says what it does change (templates of new pages, `lang` of all pages).
+- **Review** (`security-reviewer`); no security findings. Fixed: saving another field gave a default colour to a platform that never chose one; "Anuluj" or an edit during a save left the form out of step with what was saved.
+- **Not tested automatically:** a platform without a colour, a member who is neither owner nor admin (no such member can be added in the panel yet), and a failure of the name alone.
+- **Follow-ups:** an own domain; the list of languages with translations (Phase 7); the logo in emails.

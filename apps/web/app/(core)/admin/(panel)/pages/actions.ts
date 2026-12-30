@@ -18,7 +18,6 @@ import {
   publishPage,
   restorePageVersion,
   savePageDraft,
-  savePageTheme,
   unpublishPage,
   updatePageSettings,
 } from '@openeduro/pages';
@@ -56,7 +55,6 @@ const NAME = z.string().max(500);
 const PATH = z.string().max(PAGE_PATH_INPUT_MAX_LENGTH);
 const NEW_PAGE_INPUT = z.object({ name: NAME, path: PATH, template: z.string().max(20) });
 const SETTINGS_INPUT = z.object({ name: NAME, path: PATH });
-const THEME = z.string().max(40);
 const PICKED = z.object({ name: z.string().max(1000), size: z.number().int().nonnegative() });
 
 const UNEXPECTED: PageActionResult<never> = {
@@ -122,17 +120,6 @@ export async function savePageSettingsAction(
   if (invalid) return invalid;
   return inPages(tenantId, async (context) => {
     await updatePageSettings(context, id.data, pageSettingsPayload(input.data));
-    return null;
-  });
-}
-
-/** "Motyw": the theme of all the platform's pages, published ones too (ADR 0040). */
-export async function savePageThemeAction(theme: unknown): Promise<PageActionResult> {
-  const tenantId = await managedPlatform();
-  const input = THEME.safeParse(theme);
-  if (!tenantId || !input.success) return UNEXPECTED;
-  return inPages(tenantId, async (context) => {
-    await savePageTheme(context, { theme: input.data });
     return null;
   });
 }

@@ -27,15 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Steps the dashboard's setup list can open on their own once the platform is set up (ADR 0014). */
-const SINGLE_STEPS = new Set(['brand', 'invoice', 'payments'] as const);
-type SingleStep = 'brand' | 'invoice' | 'payments';
+const SINGLE_STEPS = new Set(['invoice', 'payments'] as const);
+type SingleStep = 'invoice' | 'payments';
 
 function singleStep(value: string | string[] | undefined): SingleStep | undefined {
   return SINGLE_STEPS.has(value as SingleStep) ? (value as SingleStep) : undefined;
 }
 
 /**
- * Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). With `?step=brand|invoice|payments`
+ * Mockups Onboarding1–8: the setup wizard, outside the panel's shell (ADR 0014). With `?step=invoice|payments`
  * a set-up platform gets that one step, opened from the dashboard's "Dokończ konfigurację" list or on the way back
  * from Stripe's onboarding (PLAN 3).
  */

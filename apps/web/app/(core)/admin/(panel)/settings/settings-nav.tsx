@@ -3,24 +3,26 @@
 import { cn, Link } from '@openeduro/ui';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { BRAND_SETTINGS_PATH } from '../../../../../lib/settings-paths';
 
 /**
- * Only sections that exist are listed, in the mockups' order; brand, payments, team and the rest join with their
- * modules (PLAN 1.7).
+ * Only sections that exist are listed, in the mockups' order; team and the rest join with their modules
+ * (PLAN 1.7). The brand is for owners and admins.
  */
 const SECTIONS = [
+  { id: 'brand', href: BRAND_SETTINGS_PATH },
   { id: 'payments', href: '/admin/settings/payments' },
   { id: 'video', href: '/admin/settings/video' },
   { id: 'data', href: '/admin/settings/data' },
 ] as const;
 
-export function SettingsNav() {
+export function SettingsNav({ canManage }: { canManage: boolean }) {
   const t = useTranslations('web.settings');
   const pathname = usePathname();
   return (
     <nav aria-label={t('nav')}>
       <ul className="flex flex-col gap-1">
-        {SECTIONS.map((section) => {
+        {SECTIONS.filter(({ id }) => canManage || id !== 'brand').map((section) => {
           const current = pathname === section.href;
           return (
             <li key={section.id}>

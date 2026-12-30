@@ -8,7 +8,7 @@ Automated: `apps/web/e2e/page-themes.spec.ts`. Decisions: ADR 0040. Precondition
 
 **Steps:**
 
-1. Strony → "Motyw". Move through the themes with the arrow keys and listen with a screen reader.
+1. Strony → "Motyw" (opens Ustawienia → "Marka i wygląd"). Move through the themes with the arrow keys and listen with a screen reader.
 2. Choose "Warm", save, and reload the published page in a private window.
 3. Repeat with "Minimal" and "Default".
 

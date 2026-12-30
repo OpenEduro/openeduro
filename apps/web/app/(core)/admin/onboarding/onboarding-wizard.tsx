@@ -86,7 +86,7 @@ export interface OnboardingWizardProps {
   /** "about" for a new creator; "locale" when the platform exists but its required settings do not. */
   start: 'about' | 'locale';
   /** One optional step on its own, opened from the dashboard's setup list; saving returns to the dashboard. */
-  only?: 'brand' | 'invoice' | 'payments';
+  only?: 'invoice' | 'payments';
   domain: string;
   timeZones: readonly string[];
   platform: PlatformValues | null;
