@@ -2,6 +2,7 @@
 @import '@openeduro/design-tokens/tokens.css';
 @import '@openeduro/design-tokens/theme.css';
 @source '../../../../packages/ui/src';
+@source '../../../../packages/theme-sdk/src';
 
 body {
   background: var(--background);

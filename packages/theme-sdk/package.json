@@ -1,0 +1,49 @@
+{
+  "name": "@openeduro/theme-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./theme": "./src/theme.ts",
+    "./installed": "./src/installed.ts",
+    "./theme-css": "./src/theme-css.ts",
+    "./builder/builder.css": "./src/builder/builder.css",
+    "./builder/keywords": "./src/builder/keywords.ts",
+    "./builder/blocks": "./src/builder/blocks.tsx",
+    "./builder/editor": "./src/builder/editor.tsx",
+    "./builder/editor-config": "./src/builder/editor-config.tsx",
+    "./builder/editor-fields": "./src/builder/editor-fields.tsx",
+    "./builder/image-field": "./src/builder/image-field.tsx",
+    "./builder/page-view": "./src/builder/page-view.tsx",
+    "./builder/theme-context": "./src/builder/theme-context.ts",
+    "./builder/styles/panel-state": "./src/builder/styles/panel-state.tsx"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openeduro/design-tokens": "workspace:*",
+    "@openeduro/page-document": "workspace:*",
+    "@openeduro/ui": "workspace:*",
+    "@puckeditor/core": "0.24.2",
+    "lucide-react": "^1.86.0",
+    "next-intl": "^4.16.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@openeduro/config": "workspace:*",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

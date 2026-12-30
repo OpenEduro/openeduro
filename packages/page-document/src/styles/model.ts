@@ -7,7 +7,7 @@ import {
   type PropertyName,
   type PropertyValue,
 } from './properties';
-import { colorHex, type Theme } from './values';
+import { colorHex, type Theme, type ThemePalette } from './values';
 
 const THEMES: readonly Theme[] = ['light', 'dark'];
 
@@ -120,24 +120,25 @@ export function withoutStyle(
 /**
  * The contrast of the block's text against its own background on a device and state (WCAG 1.4.3), when both are
  * known and opaque: the block's own values, else its base look. Theme colours differ between the light and the dark
- * theme, so the worse of the two is given. A background from an outer block is not known here.
+ * theme, so the worse of the two is given; a page with a public theme has that theme's colours only (ADR 0040). A background from an outer block is not known here.
  */
 export function contrastOf(
   styles: Styles,
   device: Device,
   state: State,
   base: Declarations = {},
+  palettes: readonly ThemePalette[] = THEMES,
 ): number | undefined {
   const text = resolveStyle(styles, device, state, 'color')?.value ?? base.color;
   const background =
     resolveStyle(styles, device, state, 'backgroundColor')?.value ?? base.backgroundColor;
   if (text === undefined || background === undefined) return undefined;
-  const ratios = THEMES.flatMap((theme) => {
+  const ratios = palettes.flatMap((theme) => {
     const textHex = colorHex(text, theme);
     const backgroundHex = colorHex(background, theme);
     return textHex && backgroundHex ? [contrastRatio(textHex, backgroundHex)] : [];
   });
-  return ratios.length === THEMES.length ? Math.min(...ratios) : undefined;
+  return ratios.length === palettes.length ? Math.min(...ratios) : undefined;
 }
 
 /**

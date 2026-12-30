@@ -1,4 +1,4 @@
-export { Page, PageImage, PageVersion } from './entity';
+export { Page, PageImage, PageTheme, PageVersion } from './entity';
 export { PageError, type PageErrorCode } from './errors';
 export { pagesModule } from './module';
 export {
@@ -32,5 +32,6 @@ export {
   type PageSettingsInput,
   type SaveDraftInput,
 } from './schemas';
+export { PAGE_THEME_SCHEMA, getPageTheme, savePageTheme, type PageThemeInput } from './theme';
 export { templateDocument } from './templates';
 export * from './rules';

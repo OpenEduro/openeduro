@@ -4,7 +4,7 @@ import { Button, Dialog } from '@openeduro/ui';
 import { Puck, createUsePuck, useGetPuck, type Overrides } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
 import { Laptop, Monitor, MonitorUp, Smartphone, Tablet } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   createContext,
   useContext,
@@ -23,6 +23,7 @@ import { EditorAccessibility } from './editor-a11y';
 import { BuilderVariantContext } from './editor-fields';
 import { PageImagesContext, type PageImages } from './image-field';
 import { PanelFields } from './panel-tabs';
+import { EditorThemeContext, type EditorTheme } from './theme-context';
 import { useLivePatch } from './styles/live-styles';
 import { PanelStateProvider } from './styles/panel-state';
 
@@ -83,12 +84,14 @@ const LESSON_HEADING_SCALE = [
 function PreviewStyles() {
   const variant = useContext(BuilderVariantContext);
   const data = usePuck((state) => state.appState.data);
+  const theme = useContext(EditorThemeContext);
   const live = useLivePatch();
   // A change still in progress (a colour being picked, CSS being typed) is shown here only; the page changes once.
   const css = useMemo(() => compilePageCss(live ? live(data) : data), [data, live]);
   return (
     <>
       {variant === 'lesson' ? <style data-oe-lesson-styles="">{LESSON_HEADING_SCALE}</style> : null}
+      {theme ? <style data-oe-theme={theme.id}>{theme.css}</style> : null}
       <style data-oe-page-styles="">{css}</style>
     </>
   );
@@ -159,6 +162,7 @@ export function BuilderEditor({
   metadata,
   images = null,
   variant = 'page',
+  theme = null,
 }: {
   data: BuilderData;
   /** The top bar's title: the page's name (the sandbox's own title by default). */
@@ -175,9 +179,16 @@ export function BuilderEditor({
   images?: PageImages | null;
   /** A page (the default) or a lesson's content (ADR 0031): its settings, heading levels and blocks. */
   variant?: BuilderVariant;
+  /** The platform's theme, for a page (ADR 0040). */
+  theme?: EditorTheme | null;
 }) {
   const t = useTranslations('web.builder');
-  const config = useMemo(() => editorConfig((key) => t(key), variant), [t, variant]);
+  const language = useLocale() === 'en' ? 'en' : 'pl';
+  const themeId = theme?.id;
+  const config = useMemo(
+    () => editorConfig((key) => t(key), variant, { ...(themeId ? { themeId } : {}), language }),
+    [t, variant, themeId, language],
+  );
   const viewports = useMemo(
     () =>
       DEVICES.map((device) => ({
@@ -227,5 +238,9 @@ export function BuilderEditor({
       </PageImagesContext.Provider>
     </PanelStateProvider>
   );
-  return <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>;
+  return (
+    <EditorThemeContext.Provider value={theme}>
+      <BuilderVariantContext.Provider value={variant}>{editor}</BuilderVariantContext.Provider>
+    </EditorThemeContext.Provider>
+  );
 }

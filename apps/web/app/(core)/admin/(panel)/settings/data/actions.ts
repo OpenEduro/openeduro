@@ -10,7 +10,7 @@ import { withTenant } from '@openeduro/db';
 import { exportEnrolments, type ExportedEnrolment } from '@openeduro/enrolments';
 import { exportFiles } from '@openeduro/files';
 import { exportInvoicing } from '@openeduro/invoicing';
-import { exportPages } from '@openeduro/pages';
+import { exportPages, getPageTheme } from '@openeduro/pages';
 import {
   cancelDeletion,
   deletionCancelled,
@@ -196,6 +196,7 @@ export async function exportData(): Promise<ExportResult> {
       courses: await exportCourses(context),
       // Each page's draft and published versions (PLAN 4).
       pages: await exportPages(context),
+      pageTheme: await getPageTheme(context),
       // Names, types and sizes, without links (PLAN 2.2); the files themselves come with the ZIP export (ADR 0015).
       files: await exportFiles(context),
       videos: await exportVideos(context),

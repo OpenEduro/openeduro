@@ -10,8 +10,8 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getOrm } from '../../../../../../../../lib/db';
 import { requirePlatform } from '../../../../../../../../lib/platform';
-import { editorSafeData, type BuilderData } from '../../../../../../../../page-builder/blocks';
-import '../../../../../../../../page-builder/builder.css';
+import { editorSafeData, type BuilderData } from '@openeduro/theme-sdk/builder/blocks';
+import '@openeduro/theme-sdk/builder/builder.css';
 import { LessonContentEditor } from './lesson-content-editor';
 
 type Params = Promise<{ courseId: string; lessonId: string }>;

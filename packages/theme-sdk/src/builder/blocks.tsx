@@ -1,6 +1,8 @@
-import { LESSON_BLOCK_TYPES } from '@openeduro/courses/rules';
+import { LESSON_BLOCK_TYPES } from '@openeduro/page-document/lesson';
 import type { Config, Data, DefaultComponentProps, Fields, Slot } from '@puckeditor/core';
 import { Fragment, isValidElement, type ReactNode } from 'react';
+import { installedThemeBlocks } from '../installed';
+import { THEME_RENDERS } from '../renders';
 import { ICONS, iconName } from './icons';
 import {
   containerLabel,
@@ -329,6 +331,28 @@ export function TableBlock({
   );
 }
 
+const THEME_COMPONENTS = Object.fromEntries(
+  installedThemeBlocks.map(({ type, fields }) => [
+    type,
+    {
+      render: ({
+        id,
+        classes,
+        ...props
+      }: { id: string; classes?: unknown } & Record<string, unknown>) =>
+        THEME_RENDERS[type]?.({
+          fields: Object.fromEntries(
+            Object.keys(fields).map((name) => [name, plainText(props[name]).trim()]),
+          ),
+          element: {
+            className: withClasses(`oe-theme-block oe-${type}`, classes),
+            'data-oe-id': id,
+          },
+        }) ?? <></>,
+    },
+  ]),
+);
+
 /**
  * How the prototype's blocks render (PLAN 1.9 and 1.10, ADR 0019, 0020 and 0022), for the server and the editor
  * alike. No client code here, and no fields but the slots: the public page imports only this, so it ships none of
@@ -505,5 +529,7 @@ export function renderConfig(variant: BuilderVariant = 'page'): BuilderConfig {
       },
     },
   };
-  return { ...config, components: variantBlocks(config.components, variant) };
+  const components = variantBlocks(config.components, variant);
+  // Puck's type lists the builder's own blocks; the themes' (pages only, ADR 0040) are added past it.
+  return { ...config, components: lesson ? components : { ...components, ...THEME_COMPONENTS } };
 }
