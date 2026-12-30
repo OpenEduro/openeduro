@@ -99,7 +99,7 @@ Manual checks for PLAN item 3 "Payments module" (ADR 0030) with Stripe itself in
 
 - (1) The platform's mark and name, "Bezpieczna płatność", the summary with the course, "Kurs online · dostęp bez limitu czasu", 697,00 zł struck through, "Do zapłaty 497,00 zł", the installments line and the seller. The page matches the mockup without the company, coupon and cart offers (their PLAN items).
 - (2) "To pole jest wymagane." under the email and the name, "Zaznacz, aby dostać dostęp od razu." under the waiver; the focus on the email.
-- (3) "Płatność" with the buyer's name and email, "Zmień dane", Stripe's form with the account's methods, "Zapłać 497,00 zł".
+- (3) "Płatność" with the buyer's name and email, "Zmień dane", Stripe's form with the account's methods, "Zapłać 497,00 zł". No "Ten kurs nie przyjmuje teraz płatności": if it shows, the server log names the parameter Stripe refused.
 - (4) Stripe's message stays on the page; nothing is charged.
 - (5) The ThankYou page: "Dziękujemy, <first name>!", "Zamówienie #N opłacone. Dostęp do kursu wyślemy na <email>.", the course, "Przejdź do kursu". In Stripe's dashboard the payment is on the creator's account with no application fee.
 - (6) "Masz dostęp: <course>"; the link signs in on the platform's address and the course is on "Moje kursy".

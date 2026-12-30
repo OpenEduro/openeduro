@@ -62,7 +62,17 @@ export function createStripeGateway({
       ) {
         throw new StripeUnreachable(error.message);
       }
-      if (error instanceof Stripe.errors.StripeError) throw new StripeRefused(error.message);
+      if (error instanceof Stripe.errors.StripeError) {
+        // Callers only say that payments do not work now, so the reason is kept here. Never Stripe's message: it may
+        // quote personal data or part of a key; the request id finds it in Stripe's dashboard.
+        console.error('Stripe refused a request:', {
+          type: error.type,
+          code: error.code,
+          param: error.param,
+          requestId: error.requestId,
+        });
+        throw new StripeRefused(error.message);
+      }
       throw error;
     }
   }
@@ -187,10 +197,11 @@ export function createStripeGateway({
         const base = {
           ui_mode: 'elements' as const,
           customer_email: request.email,
-          payment_method_types: [...request.methods],
+          allowed_payment_method_types: [...request.methods],
           metadata,
           return_url: request.returnUrl,
-        };
+          // Checked here: spread into a call below, a parameter the API dropped would pass unseen.
+        } satisfies Stripe.Checkout.SessionCreateParams;
         const plan = request.installments;
         const session = plan
           ? await stripe.checkout.sessions.create(
