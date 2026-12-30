@@ -51,3 +51,19 @@ Automated: `apps/web/e2e/settings-brand.spec.ts`, `page-themes.spec.ts`, and the
 
 - (1) No "Marka i wygląd" in the settings and no "Motyw" in Strony; the address says the page does not exist.
 - (2) The brand settings open with an empty colour. Without one, the pages keep the theme's own colour and the task stays; after choosing one, it is done.
+
+## TC-4-BRAND-06 — The catalogue's header
+
+**Mockup:** `Storefront`
+
+**Steps:**
+
+1. In the card "Katalog" upload a portrait photo, fill in "Nagłówek" and "Podpis" and save.
+2. Open `/courses` on the platform's address on a desktop, on a phone and in dark mode; share its link in a messenger.
+3. Remove the photo, empty both fields, save, and reload `/courses`.
+
+**Expected result:**
+
+- (1) The photo is saved at once and shown round; the texts with "Zapisz zmiany".
+- (2) The photo, the headline and the line under it open the page; on a phone the photo is above them. The browser tab still says "Kursy i produkty". The link's preview has the photo and both texts.
+- (3) The page has its usual title "Kursy i produkty" and no photo.

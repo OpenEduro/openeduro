@@ -18,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Mockup `SettingsBrand` (PLAN 4): the platform's name, logo, colour, public theme (ADR 0040) and default language, for
+ * Mockup `SettingsBrand` (PLAN 4): the platform's name, logo, colour, public theme (ADR 0040), the header of
+ * its catalogue (ADR 0041) and default language, for
  * owners and admins. Its address is shown only: an own domain comes with the hosted edition.
  */
 export default async function BrandSettingsPage() {
@@ -47,8 +48,11 @@ export default async function BrandSettingsPage() {
           color: profile.brandColor ?? '',
           theme,
           locale: profile.locale ?? '',
+          headline: profile.catalogueHeadline ?? '',
+          tagline: profile.catalogueTagline ?? '',
         }}
         logo={logo}
+        photo={{ fileId: profile.cataloguePhotoFileId, mediaBase: `/media/${tenantId}` }}
         themes={installedThemes.map(({ id, name, colors }) => ({ id, name, colors }))}
         address={await platformOrigin(tenantId)}
       />

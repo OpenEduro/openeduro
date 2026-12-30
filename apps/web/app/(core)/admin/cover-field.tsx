@@ -19,19 +19,21 @@ const ACCEPT = TYPES.map((type) => `.${type}`).join(',');
 
 /**
  * "Okładka" of a product or course (ADR 0035): picked from the computer, saved at once (not with the form), shown in
- * the list and the editor; removing it brings back the kind's icon.
+ * the list and the editor; removing it brings back the kind's icon. The photo of the catalogue's header (ADR 0041) is
+ * the same field with its own texts, shown round.
  */
 export function CoverField({
   item,
   mediaBase,
   initial,
 }: {
-  item: { kind: 'course' | 'product'; id: string };
+  item: { kind: 'course' | 'product'; id: string } | { kind: 'catalogue' };
   /** Where the platform's images are served (`/media/<tenant>`). */
   mediaBase: string;
   initial: string | null;
 }) {
-  const t = useTranslations('web.cover');
+  const photo = item.kind === 'catalogue';
+  const t = useTranslations(photo ? 'web.settings.brand.photo' : 'web.cover');
   const tMedia = useTranslations('web.media');
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -90,7 +92,7 @@ export function CoverField({
           src={fileId ? `${mediaBase}/${fileId}` : null}
           alt=""
           fallback={<ImageIcon />}
-          className="w-32"
+          className={photo ? 'aspect-square w-24 rounded-full' : 'w-32'}
         />
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">

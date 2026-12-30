@@ -561,6 +561,22 @@
       "name": "Platform name",
       "nameHint": "Students see it in their area, on your pages and in emails.",
       "theme": "Page theme",
+      "catalogue": "Catalogue",
+      "catalogueHint": "The top of the page with your courses and products. Left empty, it has its usual title, “Courses and products”.",
+      "photo": {
+        "label": "Photo",
+        "hint": "{types}, up to {max}. Shown in a circle, cropped to the middle. The photo is public and saved at once.",
+        "choose": "Choose a photo",
+        "replace": "Change the photo",
+        "remove": "Remove the photo",
+        "uploading": "Uploading… {percent}%",
+        "uploaded": "Photo added.",
+        "removed": "Photo removed."
+      },
+      "headline": "Headline",
+      "headlineHint": "E.g. Confidence at work: courses and coaching.",
+      "tagline": "Tagline",
+      "taglineHint": "The line under the headline, e.g. Anna Smith · communication coach.",
       "address": "Platform address",
       "addressText": "Students find your pages, shop and courses at this address:",
       "language": "Language",
@@ -570,7 +586,7 @@
       "save": "Save changes",
       "saved": "✓ Changes saved",
       "errors": {
-        "nameNotSaved": "We saved the colour, theme and language, but not the platform name. Save again.",
+        "nameNotSaved": "We saved everything except the platform name. Save again.",
         "unexpected": "Saving failed. Check your connection and try again."
       },
       "themeHint": "The theme changes the look of all your pages, published ones too, as soon as you save it. The main colour is your brand colour. The panel, courses and shop stay as they are.",
