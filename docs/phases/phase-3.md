@@ -424,3 +424,15 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** no automated test (the bash scripts have no test setup; the developer approved the exception). The full suite ran on its own port and e2e databases. Manual: TC-0-09.
 - **Deviations:** none.
 - **Follow-ups:** the e2e bucket (`openeduro-e2e`) is still shared by every run on the machine.
+
+## 2026-12-30 — Fix: Stripe refused every checkout
+
+- **Item:** a fix in Phase 3, "Payments module" (ADR 0030), approved by the developer. Every paid checkout, at once or in installments, ended with "Ten kurs nie przyjmuje teraz płatności" against Stripe itself.
+- **Cause:** Stripe removed `payment_method_types` from new Checkout Sessions in API version 2026-09-30.endive; the `stripe` package uses a newer one. The type check missed it, because the parameters were spread into the call, and the e2e stub still took the old parameter.
+- **Change:** PR #52 (`fix/3-stripe-allowed-methods`).
+- **Built:**
+  - checkouts limit the methods with `allowed_payment_method_types`; the parameters are now checked against Stripe's types;
+  - a refused request logs Stripe's error type, code, parameter and request id, never its message, which may quote personal data.
+- **Tests:** `modules/payments/test/stripe-client.test.ts` (new), written first and seen failing. The e2e Stripe stub refuses the old parameter like Stripe does, so the existing purchase specs cover the change. Manual: TC-3-PAY-05.
+- **Deviations:** none.
+- **Follow-ups:** the stub takes only what we wrote into it: run TC-3-PAY-05 … 08 against Stripe's test mode after each update of the `stripe` package.
