@@ -140,6 +140,8 @@ test('one cart pays a course and a file product; the file downloads from "Twoje 
   await buyer.goto(access.link);
   const products = buyer.getByRole('region', { name: 'Twoje produkty' });
   await expect(products).toContainText(ebook);
+  // The new account has the name typed at the checkout.
+  await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Dzień dobry, Ala');
   const downloading = buyer.waitForEvent('download');
   await products.getByRole('link', { name: `Pobierz plik ${ebookSlug}.pdf` }).click();
   expect((await downloading).suggestedFilename()).toBe(`${ebookSlug}.pdf`);
@@ -223,6 +225,8 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
   await confirmButton.click();
   await expect(visitor.getByRole('heading', { name: 'Gotowe!' })).toBeVisible();
   await emailWithSubject(request, student.email, new RegExp(`^Masz dostęp: ${freebie}$`));
+  await page.goto(`/admin/students?q=${encodeURIComponent(student.email)}`);
+  await expect(page.getByRole('link', { name: 'Ola Darmowa' })).toBeVisible();
   // Used once.
   await visitor.goto(confirm.link);
   await hydrated(visitor.getByRole('button', { name: 'Potwierdzam' }));

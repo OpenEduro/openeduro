@@ -3,6 +3,7 @@ import { followPurchase } from '@openeduro/enrolments';
 import {
   PaymentError,
   accessChanged,
+  getOrder,
   orderCanceled,
   orderPaid,
   orderRefunded,
@@ -46,7 +47,7 @@ export function purchaseAccessModule({
   auth,
 }: {
   events: () => Promise<EventBus>;
-  auth: () => Pick<Auth, 'memberRole'>;
+  auth: () => Pick<Auth, 'memberRole' | 'nameNewStudent'>;
 }): ModuleDefinition {
   const follow = async ({ orderId }: { orderId: string }, context: TenantContext) => {
     const items = await purchasedItems(context, orderId).catch((error: unknown) => {
@@ -85,7 +86,19 @@ export function purchaseAccessModule({
     version: '1.0.0',
     dependsOn: ['enrolments', 'payments', 'products'],
     listens: [
-      on(orderPaid, 'job', follow),
+      on(orderPaid, 'job', async (payload, context) => {
+        // Before the access: its email greets the buyer by this name. An order for nothing proves nothing about who
+        // typed the address.
+        const order = await getOrder(context, payload.orderId);
+        if (
+          order &&
+          order.total > 0 &&
+          (await auth().memberRole(context.tenantId, order.buyer.userId))
+        ) {
+          await auth().nameNewStudent(order.buyer.userId, order.buyer.name);
+        }
+        await follow(payload, context);
+      }),
       on(orderRefunded, 'job', follow),
       on(orderCanceled, 'job', follow),
       // An installment unpaid for too long, or paid after all (ADR 0039).

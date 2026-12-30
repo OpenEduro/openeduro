@@ -178,6 +178,33 @@ describe('students of a platform', () => {
     expect(await nameOf(bob.id, userId)).toBe('Łucja Żak');
   });
 
+  it('names an account made from an email alone, and keeps a name it already has', async () => {
+    const anna = await platform();
+    const email = `zoja-${randomUUID()}@example.com`;
+    const nameOf = async (userId: string) => (await auth.studentOf(anna.id, userId))?.name;
+    const { userId } = await auth.ensureStudent(anna.id, email);
+    const other = await auth.ensureStudent(anna.id, `other-${randomUUID()}@example.com`);
+    const otherName = await nameOf(other.userId);
+
+    await auth.nameNewStudent(userId, 'Z');
+    expect(await nameOf(userId)).toBe(email.split('@')[0]);
+    // The checkout takes longer names than an account.
+    await auth.nameNewStudent(userId, ` Zoja ${'Z'.repeat(100)} `);
+    expect(await nameOf(userId)).toBe(`Zoja ${'Z'.repeat(75)}`);
+    await auth.nameNewStudent(userId, 'Ktoś Inny');
+    expect(await nameOf(userId)).toBe(`Zoja ${'Z'.repeat(75)}`);
+    expect(await nameOf(other.userId)).toBe(otherName);
+
+    // Someone who registered chose their name, whatever it is; and a failure is no reason to stop.
+    const { user } = await auth.api.signUpEmail({
+      body: { name: 'anna', email: 'anna@name.example.com', password: 'Correct horse 42' },
+    });
+    await auth.ensureStudent(anna.id, user.email);
+    await auth.nameNewStudent(user.id, 'Ktoś Inny');
+    expect(await nameOf(user.id)).toBe('anna');
+    await expect(auth.nameNewStudent('nie-uuid', 'Ktoś Inny')).resolves.toBeUndefined();
+  });
+
   it('answers one student of the platform, never its team or another platform (ADR 0038)', async () => {
     const [anna, bob] = [await platform(), await platform()];
     const email = `ewa-${randomUUID()}@example.com`;
