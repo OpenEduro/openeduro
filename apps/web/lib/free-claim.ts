@@ -98,7 +98,7 @@ export async function claimFree(
       await withTenant(orm, tenantId, async (em) => {
         await grantFreeProduct({ em, tenantId }, bus, { productId: item.refId, userId });
         // Once for the cart, however many products open at once.
-        if (!recorded) await recordConsents({ em, tenantId }, { ...given, userId });
+        if (!recorded) await recordConsents({ em, tenantId }, bus, { ...given, userId });
       });
       recorded = true;
     }

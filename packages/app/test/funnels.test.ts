@@ -14,6 +14,7 @@ import {
   type FunnelDefinition,
   type FunnelStep,
 } from '@openeduro/funnels';
+import { mailingModule, type MailingDeps } from '@openeduro/mailing';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule, publishPage } from '@openeduro/pages';
 import { paymentsModule, type PaymentDeps } from '@openeduro/payments';
@@ -37,6 +38,7 @@ import {
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { funnelEntryModule, funnelServices } from '../src/funnels';
+import { mailingServices } from '../src/mailing';
 import { createPlatformPage } from '../src/sales-pages';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
@@ -66,6 +68,11 @@ beforeAll(async () => {
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     funnelsModule({ services }),
     funnelEntryModule({ services }),
+    mailingModule({
+      deps: () => ({}) as MailingDeps,
+      services: () =>
+        Promise.resolve(mailingServices(bus, { studentOf: () => Promise.resolve(null) })),
+    }),
   ]);
   bus = await createEventBus({ registry: db.registry, databaseUrl: db.appUrl });
   worker = await startWorker({ registry: db.registry, databaseUrl: db.appUrl });
@@ -146,7 +153,7 @@ describe('funnels on a platform (ADR 0046)', () => {
     });
     const userId = randomUUID();
     await inTenant(tenantId, async (ctx) => {
-      await recordConsents(ctx, {
+      await recordConsents(ctx, bus, {
         userId,
         locale: 'pl',
         source: 'free-claim',

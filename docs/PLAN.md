@@ -251,7 +251,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - a settings panel for the selected step;
   - stats mode and zoom;
   - "Publish" validates every step and points to the incomplete ones.
-- [ ] **Mailing integration.** Adapter with MailerLite and ActiveCampaign. Funnel events add tags at the provider. Webhooks.
+- [x] **Mailing integration.** Adapter with MailerLite and ActiveCampaign. Funnel events add tags at the provider. Webhooks.
+  - Developer's decisions (ADR 0048): everyone with a marketing consent goes to the service, with the email and name only; unsubscribing works both ways; a deleted account is deleted there too; a funnel can ask whether a person has a tag. Not yet checked on live accounts.
 - [ ] **Analytics and A/B.**
   - Conversion per step. A/B tests: traffic split, minimum 100 visits per variant, automatic winner.
   - Open item: cookie consent / ePrivacy for A/B and step tracking, to check with a lawyer.

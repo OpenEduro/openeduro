@@ -12,7 +12,7 @@ import {
 } from '@openeduro/consents';
 import { getPublishedPage } from '@openeduro/pages';
 import { getOrder } from '@openeduro/payments';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 
 // The creator's legal links and the buyers' consents (ADR 0042), composed over consents, pages and payments.
 
@@ -70,6 +70,7 @@ export const consentsOf = (texts: TickedTexts, links: readonly LegalLink[]) =>
  */
 export async function recordCheckoutConsents(
   context: TenantContext,
+  events: EventBus,
   {
     userId,
     orderId,
@@ -86,9 +87,9 @@ export async function recordCheckoutConsents(
 ): Promise<void> {
   const lasting = (await marketingConsents(context, [userId])).get(userId);
   if (lasting?.orderId && !(await getOrder(context, lasting.orderId))?.paidAt) {
-    await withdrawMarketing(context, userId);
+    await withdrawMarketing(context, events, userId);
   }
-  await recordConsents(context, {
+  await recordConsents(context, events, {
     userId,
     orderId,
     locale,

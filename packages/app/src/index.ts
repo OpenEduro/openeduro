@@ -148,4 +148,5 @@ export {
   saveLegalSettings,
   type TickedTexts,
 } from './consents';
+export { mailingFeedModule, mailingServices } from './mailing';
 export { funnelEntryModule, funnelServices } from './funnels';

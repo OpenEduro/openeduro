@@ -177,3 +177,18 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); no critical or high findings. Fixed: a person whose account was deleted while they entered would have stayed in the funnel; entering was tried again for a minute only; a student added again to a course did not enter; the export did not name a person's version. Known limits are in ADR 0046.
 - **Follow-ups:** `addTag` with the mailing integration; `FunnelsList` and the canvas editor, with panel search.
 - **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`.
+
+## 2026-12-31 — Mailing integration (Phase 4b)
+
+- **Item:** Phase 4b, "Mailing integration". Developer's decisions D1–D8 in ADR 0048.
+- **Built:**
+  - `modules/mailing`: adapters for MailerLite and ActiveCampaign, the sealed connection, `mailing_connection` and `mailing_contact` (migration `MailingInit`), one sending job at a time per platform, signed webhooks, in-memory services for tests (`@openeduro/mailing/testing`).
+  - `@openeduro/consents`: the event `consents.marketing-changed`; giving, confirming and withdrawing a consent take the event bus.
+  - `@openeduro/funnels`: tags really go out, the condition "has the tag", and a person who waits for the service's answer.
+  - `@openeduro/app`: `mailingServices`, `mailingFeedModule`; a student's data and account deletion include the mailing.
+  - `apps/web`: the settings screen "Integracje" with "Mailing", `/api/webhooks/mailing/<platform>`.
+- **Tests:** `modules/mailing/test` (both adapters, the synchronisation on PostgreSQL), the cases in `consents.test.ts`, `funnels.test.ts` and `student-account.test.ts`, `packages/app/test/mailing.test.ts` (real modules, queue and worker), `mailing-forms.test.ts`; e2e `mailing.spec.ts` on the stub `e2e/stubs/mailing.ts`; manual `docs/test-cases/4b-mailing.md` TC-4B-MAIL-01 … 05.
+- **Deviations from the mockup:** "Brak" shows only while nothing is connected, and a connected service is left with "Rozłącz"; the test names the subscribers, not the groups; calendars and webhooks are later phases, so their sections are not shown.
+- **Review** (`security-reviewer`); two high findings, fixed: a person subscribed just before a failure, or withdrawing while the service was disconnected, would have stayed subscribed. Also fixed: a change of the ActiveCampaign list left the old subscription; a refused deletion was not repeated; two transactions could have waited for each other; a new consent could have been withdrawn by an older answer.
+- **Not checked yet:** live accounts of either service (list in ADR 0048).
+- **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`. Local e2e runs need `MAILERLITE_API_URL` and `ACTIVECAMPAIGN_API_URL` (localhost); `local.sh` sets them.

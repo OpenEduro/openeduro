@@ -12,6 +12,7 @@ export {
   type GivenConsents,
 } from './consents';
 export { Consent, LegalLinks } from './entity';
+export { marketingChanged } from './events';
 export { getLegalLinks, saveLegalLinks } from './links';
 export { consentsModule } from './module';
 export * from './rules';

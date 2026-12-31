@@ -24,6 +24,8 @@ import {
   saveFunnelDraft,
 } from '@openeduro/funnels';
 import { invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
+import { MailingContact, contactChanged, connectMailing, mailingModule } from '@openeduro/mailing';
+import { FAKE_KEYS, createFakeMailing } from '@openeduro/mailing/testing';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule } from '@openeduro/pages';
 import {
@@ -59,6 +61,7 @@ import {
   storefrontPaths,
   storefrontProduct,
 } from '../src/storefront';
+import { mailingServices } from '../src/mailing';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // ADR 0041: the public catalogue, and the student's own purchases, data and deletion of the account.
@@ -73,6 +76,7 @@ const deps: PaymentDeps = {
   box: createSecretBox(randomBytes(32)),
   connect: true,
 };
+const mailingDeps = { box: deps.box, clients: createFakeMailing().clients };
 const bus: EventBus = { emit: () => Promise.resolve(), close: () => Promise.resolve() };
 
 beforeAll(async () => {
@@ -90,6 +94,10 @@ beforeAll(async () => {
     consentsModule,
     pagesModule,
     funnelsModule({ services: () => Promise.resolve(funnelServices(bus)) }),
+    mailingModule({
+      deps: () => mailingDeps,
+      services: () => Promise.resolve(mailingServices(bus, auth)),
+    }),
   ]);
   auth = createAuth({
     databaseUrl: withDatabase(testAppUrl(), db.dbName),
@@ -110,7 +118,7 @@ afterAll(async () => {
   await db?.drop();
 });
 
-const services = () => ({ auth, orm: db.orm });
+const services = () => ({ auth, orm: db.orm, events: bus });
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
   withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
 const mail = (name: string) => `${name}-${randomUUID()}@example.com`;
@@ -284,7 +292,7 @@ describe("the student's purchases and data", () => {
       }
       await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
       for (const { userId } of [ola, jan]) {
-        await recordConsents(ctx, {
+        await recordConsents(ctx, bus, {
           userId,
           locale: 'pl',
           source: 'account',
@@ -329,7 +337,7 @@ describe('deleting the account', () => {
     );
     const orderId = await order(tenant, ola.userId, {});
     await inTenant(tenant, (ctx) =>
-      recordConsents(ctx, {
+      recordConsents(ctx, bus, {
         userId: ola.userId,
         orderId,
         locale: 'pl',
@@ -369,6 +377,20 @@ describe('deleting the account', () => {
       expect((await studentData(ctx, ola.userId)).funnels).toMatchObject([{ funnel: 'Lejek' }]);
     });
 
+    await connectMailing((work) => inTenant(tenant, work), mailingDeps, bus, {
+      ...FAKE_KEYS.mailerlite,
+      webhookUrl: 'https://app.example.com/x',
+    });
+    await inTenant(tenant, async (ctx) => {
+      for (const { userId } of [ola, jan]) await contactChanged(ctx, bus, userId);
+      await ctx.em.nativeUpdate(MailingContact, { userId: ola.userId }, { remoteId: '7' });
+      expect((await studentData(ctx, ola.userId)).mailing).toEqual({
+        provider: 'mailerlite',
+        state: 'new',
+      });
+      expect((await studentData(ctx, jan.userId)).mailing).toBeNull();
+    });
+
     expect(await requestAccountDeletion(services(), tenant, ola.userId)).toBeNull();
     const token = tokenFor(ola.email);
     expect(token).not.toBe('');
@@ -393,6 +415,12 @@ describe('deleting the account', () => {
       expect((await listOrders(context, { buyerUserId: ola.userId })).total).toBe(1);
       expect(await exportStudentFunnels(context, ola.userId)).toEqual([]);
       expect(await exportStudentFunnels(context, jan.userId)).toHaveLength(1);
+      // Left without the person, for the job that deletes them at the mailing service.
+      const contacts = await context.em.find(MailingContact, {}, { orderBy: { userId: 'asc' } });
+      expect(contacts.map(({ userId, remoteId }) => [userId, remoteId])).toEqual([
+        [jan.userId, null],
+        [null, '7'],
+      ]);
       // What proves the order's contract stays with the order.
       expect((await exportConsents(context)).map((row) => row.kind)).toEqual(['terms']);
     });

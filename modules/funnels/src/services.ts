@@ -12,8 +12,16 @@ export interface FunnelServices {
   pageItem(context: TenantContext, pageId: string): Promise<FunnelItem | null>;
   timeZone(context: TenantContext): Promise<string>;
   /**
-   * Tags the person at the creator's mailing service; without one, funnels with tags cannot be published. It runs in the
-   * step's transaction, so it only queues the call.
+   * The creator's mailing service (ADR 0048); without one, funnels with tags cannot be published. Called in the step's
+   * transaction, so it only queues what the service is asked.
    */
-  addTag?(context: TenantContext, request: { userId: string; tag: string }): Promise<void>;
+  mailing: {
+    connected(context: TenantContext): Promise<boolean>;
+    addTag(context: TenantContext, request: { userId: string; tag: string }): Promise<void>;
+    /** Whether the person has the tag at `since` or later; null until the service answers (`tagsAnswered`). */
+    hasTag(
+      context: TenantContext,
+      request: { userId: string; tag: string; since: Date },
+    ): Promise<boolean | null>;
+  };
 }

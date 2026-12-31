@@ -12,6 +12,8 @@ export const TAG_MAX_LENGTH = 100;
 export const FUNNEL_VERSIONS_KEPT = 20;
 /** After this many steps a person is let go: only a funnel that loops gets there. */
 export const RUN_STEPS_MAX = 200;
+/** How long a person waits for the mailing service to tell their tags; after that they have none. */
+export const TAG_ANSWER_HOURS = 24;
 
 /** Text PostgreSQL can keep: it refuses a NUL. */
 export const withoutNul = (text: string): boolean => !text.includes('\u0000');
@@ -30,9 +32,19 @@ const stepId = z
 const next = stepId.nullable();
 const waitDays = z.int().min(1).max(WAIT_DAYS_MAX);
 
+const TAG_SCHEMA = z
+  .string()
+  .trim()
+  .min(1)
+  .max(TAG_MAX_LENGTH)
+  // What every mailing service takes (ADR 0048); a NUL is a control character too.
+  .regex(/^[^,\p{Cc}]+$/u);
+
 const RULE_SCHEMA = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('has-item'), item: ITEM_SCHEMA }),
   z.object({ kind: z.literal('marketing-consent') }),
+  /** At the creator's mailing service, e.g. one it gives to whoever clicked a link. */
+  z.object({ kind: z.literal('has-tag'), tag: TAG_SCHEMA }),
 ]);
 export type FunnelRule = z.infer<typeof RULE_SCHEMA>;
 
@@ -52,7 +64,7 @@ const STEP_SCHEMA = z.discriminatedUnion('type', [
     action: z
       .object({
         kind: z.literal('add-tag'),
-        tag: z.string().trim().min(1).max(TAG_MAX_LENGTH).refine(withoutNul),
+        tag: TAG_SCHEMA,
       })
       .nullable(),
     next,

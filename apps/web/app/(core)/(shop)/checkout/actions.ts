@@ -329,10 +329,13 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
       // a company where only bills are issued now is refused (`person-only`), and the order with it.
       if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
       // The proof of what the buyer agreed to stands or falls with the order (ADR 0042).
-      await recordCheckoutConsents(
-        { em, tenantId },
-        { userId, orderId: order.orderId, locale, texts, links },
-      );
+      await recordCheckoutConsents({ em, tenantId }, events, {
+        userId,
+        orderId: order.orderId,
+        locale,
+        texts,
+        links,
+      });
       return order;
     });
     if (started.paid) return { ok: true, paid: paidThankYouPath(started.checkoutSessionId) };
@@ -407,7 +410,7 @@ export async function confirmFreeClaimAction(token: unknown): Promise<'granted' 
     const bus = await getBus();
     await withTenant(orm, tenantId, async (em) => {
       await grantFreeProduct({ em, tenantId }, bus, { productId: claim.productId, userId });
-      await confirmHeldConsents({ em, tenantId }, { token: value.data, userId });
+      await confirmHeldConsents({ em, tenantId }, bus, { token: value.data, userId });
     });
     return 'granted';
   } catch (error) {

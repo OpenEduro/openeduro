@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { InferEntity } from '@mikro-orm/core';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { Consent } from './entity';
+import { marketingChanged } from './events';
 import {
   CONSENT_KINDS,
   CONSENT_SOURCES,
@@ -110,6 +111,7 @@ function addRows(
 /** Records what the person agreed to. A marketing consent that lasts already is kept as it is. */
 export async function recordConsents(
   context: TenantContext,
+  events: EventBus,
   { userId, ...input }: GivenConsents & { userId: string },
   now: Date = new Date(),
 ): Promise<void> {
@@ -122,6 +124,9 @@ export async function recordConsents(
   const consents = given.consents.filter(({ kind }) => kind !== 'marketing' || !lasting);
   addRows(context, { ...given, consents }, { userId: person, heldFor: null }, now);
   await context.em.flush();
+  if (consents.some(({ kind }) => kind === 'marketing')) {
+    await events.emit(context, marketingChanged, { userId: person });
+  }
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -146,12 +151,14 @@ export async function holdConsents(
  */
 export async function confirmHeldConsents(
   context: TenantContext,
+  events: EventBus,
   { token, userId }: { token: string; userId: string },
   now: Date = new Date(),
 ): Promise<void> {
   const person = z.uuid().parse(userId);
   await lockPerson(context, person);
   const rows = await context.em.find(Consent, { heldFor: hashOf(token) });
+  let changed = false;
   for (const row of rows) {
     if (row.kind === 'marketing') {
       const withdrawnSince = await context.em.count(Consent, {
@@ -163,27 +170,31 @@ export async function confirmHeldConsents(
         context.em.remove(row);
         continue;
       }
+      changed = true;
     }
     row.userId = person;
     row.heldFor = null;
     row.confirmedAt = now;
   }
   await context.em.flush();
+  if (changed) await events.emit(context, marketingChanged, { userId: person });
 }
 
 /** Withdraws the marketing consent, if one lasts. */
 export async function withdrawMarketing(
   context: TenantContext,
+  events: EventBus,
   userId: string,
   now: Date = new Date(),
 ): Promise<void> {
   const person = z.uuid().parse(userId);
   await lockPerson(context, person);
-  await context.em.nativeUpdate(
+  const withdrawn = await context.em.nativeUpdate(
     Consent,
     { ...ACTIVE_MARKETING, userId: person },
     { withdrawnAt: now },
   );
+  if (withdrawn > 0) await events.emit(context, marketingChanged, { userId: person });
 }
 
 /** The marketing consents that last now, by person; those without one are left out. */

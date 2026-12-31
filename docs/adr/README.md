@@ -51,6 +51,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0045](0045-refunds-that-fail-and-stripe-test-mode.md)   | Refunds that fail, and tests on Stripe itself                         | Accepted                                              |
 | [0046](0046-funnels-module.md)                           | Funnels module                                                        | Accepted                                              |
 | [0047](0047-sign-up-closes-with-the-platform.md)         | Sign-up closes once the installation has its platform                 | Accepted                                              |
+| [0048](0048-mailing-integration.md)                      | Mailing integration: MailerLite and ActiveCampaign                    | Accepted                                              |
 
 ## Writing a new ADR
 

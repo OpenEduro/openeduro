@@ -13,6 +13,12 @@ import {
 import { funnelsModule, type FunnelServices } from '@openeduro/funnels';
 import { i18nModule } from '@openeduro/i18n';
 import { invoicingClientsFromEnv, invoicingModule, type InvoicingDeps } from '@openeduro/invoicing';
+import {
+  mailingClientsFromEnv,
+  mailingModule,
+  type MailingDeps,
+  type MailingServices,
+} from '@openeduro/mailing';
 import { organizationModule } from '@openeduro/organization';
 import { pagesModule } from '@openeduro/pages';
 import { paymentsModule, stripeGatewayFromEnv, type PaymentDeps } from '@openeduro/payments';
@@ -31,6 +37,7 @@ import { couponUsesModule } from './coupon-uses';
 import { funnelEntryModule, funnelServices } from './funnels';
 import { invoiceIssuingModule } from './invoices';
 import { installmentNoticeModule } from './installment-notice';
+import { mailingFeedModule, mailingServices } from './mailing';
 import { orderConfirmationModule } from './order-confirmation';
 import { platformDeletionModule } from './platform-deletion';
 import { refundNoticeModule } from './refund-notice';
@@ -62,6 +69,11 @@ const eventBus = () => {
 let invoicing: InvoicingDeps | undefined;
 const invoicingDeps = () =>
   (invoicing ??= { box: secretBoxFromEnv(), clients: invoicingClientsFromEnv() });
+let mailing: MailingDeps | undefined;
+const mailingDeps = () =>
+  (mailing ??= { box: secretBoxFromEnv(), clients: mailingClientsFromEnv() });
+const mailingAsks = async (): Promise<MailingServices> =>
+  mailingServices(await eventBus(), authInstance());
 const funnelDeps = async (): Promise<FunnelServices> => funnelServices(await eventBus());
 const videoDeps = () =>
   (video ??= { storage: fileStorage(), box: secretBoxFromEnv(), bunny: bunnyClientFromEnv() });
@@ -97,6 +109,8 @@ export const installedModules: ModuleDefinition[] = [
   installmentNoticeModule({ auth: authInstance, payments: paymentDeps }),
   funnelsModule({ services: funnelDeps }),
   funnelEntryModule({ services: funnelDeps }),
+  mailingModule({ deps: mailingDeps, services: mailingAsks }),
+  mailingFeedModule({ events: eventBus, funnels: funnelDeps }),
   platformDeletionModule({
     registry: () => (registry ??= createRegistry(installedModules)),
     auth: authInstance,

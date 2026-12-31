@@ -87,7 +87,7 @@ describe('consents at the checkout', () => {
         overdueSince: null,
       });
       await ctx.em.flush();
-      await recordCheckoutConsents(ctx, {
+      await recordCheckoutConsents(ctx, bus, {
         userId,
         orderId: order.id,
         locale: 'pl',
