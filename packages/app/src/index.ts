@@ -1,6 +1,7 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
 export { noticesFor, unsubscribeByNotice, type StudentNotice } from './funnel-notices';
+export { createCourseWithQuizzes, publishCourseWithQuizzes } from './quizzes';
 export { studentBrand } from './student-brand';
 export { studentCoupons, type StudentCoupon, type StudentCouponItem } from './student-coupons';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';

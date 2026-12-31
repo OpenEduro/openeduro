@@ -5,6 +5,7 @@ import {
   type CourseProgress,
   type LessonProgressSummary,
 } from '@openeduro/enrolments';
+import { questionCounts } from '@openeduro/quizzes';
 import { cn, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -50,6 +51,8 @@ interface OpenCourse {
   completedAt: Date | null;
   progress: CourseProgress;
   durations: Record<string, number>;
+  /** How many questions each quiz asks, by lesson. */
+  questions: ReadonlyMap<string, number>;
   prerequisite: PrerequisiteView | null;
 }
 
@@ -77,6 +80,10 @@ const loadCourse = cache(async (slug: string): Promise<CoursePageData> => {
       context,
       course.modules.flatMap((module) => module.lessons),
     );
+    const questions = await questionCounts(
+      context,
+      course.modules.flatMap((module) => module.lessons.map(({ id }) => id)),
+    );
     const progress = enrolment
       ? await courseProgress(context, {
           userId: learner.user.id,
@@ -98,6 +105,7 @@ const loadCourse = cache(async (slug: string): Promise<CoursePageData> => {
       completedAt: enrolment?.completedAt ?? null,
       progress,
       durations,
+      questions,
       prerequisite,
     };
   });
@@ -111,8 +119,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * Mockup `StudentCourse` (PLAN 2.3b): the course's program with the student's progress, what opens when, and the way
- * on. Without the "Społeczność" and "Certyfikat" tabs (their phases), the creator's name and the quizzes and
- * assignments of later phases. A course that is not the student's shows the no-access card; the platform's owners and
+ * on. Without the "Społeczność" and "Certyfikat" tabs (their phases), the creator's name and the
+ * assignments of a later phase. A course that is not the student's shows the no-access card; the platform's owners and
  * admins preview any course.
  */
 export default async function StudentCoursePage({ params }: { params: Params }) {
@@ -161,6 +169,7 @@ export default async function StudentCoursePage({ params }: { params: Params }) 
               slug={course.slug}
               byLesson={byLesson}
               durations={data.durations}
+              questions={data.questions}
             />
           ))}
         </div>
@@ -286,6 +295,7 @@ async function ModuleSection({
   slug,
   byLesson,
   durations,
+  questions,
 }: {
   number: number;
   title: string;
@@ -294,6 +304,7 @@ async function ModuleSection({
   slug: string;
   byLesson: ReadonlyMap<string, LessonProgressSummary>;
   durations: Record<string, number>;
+  questions: ReadonlyMap<string, number>;
 }) {
   const t = await getTranslations('web.learn.course');
   const format = await getFormatter();
@@ -320,7 +331,13 @@ async function ModuleSection({
       <ul>
         {lessons.map((lesson) => (
           <li key={lesson.id} className="border-t border-border first:border-t-0">
-            <LessonRow lesson={lesson} slug={slug} byLesson={byLesson} durations={durations} />
+            <LessonRow
+              lesson={lesson}
+              slug={slug}
+              byLesson={byLesson}
+              durations={durations}
+              questions={questions}
+            />
           </li>
         ))}
       </ul>
@@ -328,17 +345,19 @@ async function ModuleSection({
   );
 }
 
-/** A lesson of the program: its mark, title and kind (with the video's length), or when it opens. */
+/** A lesson of the program: its mark, title and kind (with the video's length or the quiz's questions), or when it opens. */
 async function LessonRow({
   lesson,
   slug,
   byLesson,
   durations,
+  questions,
 }: {
   lesson: LessonSummary;
   slug: string;
   byLesson: ReadonlyMap<string, LessonProgressSummary>;
   durations: Record<string, number>;
+  questions: ReadonlyMap<string, number>;
 }) {
   const t = await getTranslations('web.learn.course');
   const format = await getFormatter();
@@ -355,6 +374,9 @@ async function LessonRow({
         timeZone: 'UTC',
       }),
     });
+  } else if (lesson.kind === 'quiz') {
+    const count = questions.get(lesson.id);
+    if (count) meta = t('questions', { kind, count });
   } else if (lesson.kind === 'video' && duration) {
     meta =
       mark === 'in-progress' && progress && progress.positionSeconds > 0

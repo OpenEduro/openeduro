@@ -76,6 +76,18 @@
     "invoice": "{service} will send the corrected invoice in a separate email.",
     "bill": "{service} will send the corrected bill in a separate email."
   },
+  "quiz": {
+    "passedSubject": "Quiz “{quiz}”: passed",
+    "failedSubject": "Quiz “{quiz}”: not passed",
+    "preheader": "Your result: {percent}%.",
+    "commented": "Your result: {percent}%. There are comments on your answers inside.",
+    "body": "your answers in the quiz “{quiz}” have been graded: {result}. You need {pass}% to pass.",
+    "passed": "passed",
+    "failed": "not passed",
+    "again": "You can try again.",
+    "tryAgain": "Try again",
+    "show": "See your result"
+  },
   "installments": {
     "overdueSubject": "Your installment did not go through — order #{number}",
     "overduePreheader": "Pay {amount} to keep your access.",

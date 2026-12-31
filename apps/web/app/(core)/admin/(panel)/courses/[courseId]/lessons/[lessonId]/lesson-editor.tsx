@@ -3,9 +3,9 @@
 import type { LessonDetail } from '@openeduro/courses';
 import {
   LESSON_KINDS,
-  LESSON_RELEASES,
   LESSON_TITLE_MAX_LENGTH,
   completionsFor,
+  mayBecome,
   type LessonCompletion,
 } from '@openeduro/courses/rules';
 import {
@@ -43,6 +43,7 @@ import { useCourseErrorText, withoutField } from '../../../form-errors';
 import { AudioSection } from './audio-section';
 import { ContentSection, type LessonContentState } from './content-section';
 import { FilesSection } from './files-section';
+import { ReleaseDetail, ReleaseSelect } from './release-fields';
 import { VideoSection } from './video-section';
 
 /**
@@ -93,8 +94,6 @@ export function LessonEditor({
   const kindLocked = uploading.size > 0;
   const errors: FieldErrors = { ...(submitted ? lessonErrors(values) : {}), ...serverErrors };
   const titleError = errorText(errors.title);
-  const daysError = errorText(errors.days);
-  const dateError = errorText(errors.date);
 
   function change(next: Partial<LessonValues>) {
     setValues((current) => ({ ...current, ...next }));
@@ -215,12 +214,14 @@ export function LessonEditor({
                   setValues((current) => withKind(current, chosen));
                   setSaved(false);
                 }}
-                options={LESSON_KINDS.map((kind) => ({
-                  value: kind,
-                  title: t(`kinds.${kind}.title`),
-                  description: t(`kinds.${kind}.description`),
-                  disabled: kindLocked && kind !== values.kind,
-                }))}
+                options={LESSON_KINDS.filter((kind) => mayBecome(lesson.kind, kind)).map(
+                  (kind) => ({
+                    value: kind,
+                    title: t(`kinds.${kind}.title`),
+                    description: t(`kinds.${kind}.description`),
+                    disabled: kindLocked && kind !== values.kind,
+                  }),
+                )}
                 className="sm:grid-cols-3"
               />
             </fieldset>
@@ -250,27 +251,7 @@ export function LessonEditor({
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                id={`${ids}-release`}
-                label={<RequiredLabel>{t('release')}</RequiredLabel>}
-              >
-                {(field) => (
-                  <Select
-                    {...field}
-                    value={values.release}
-                    onChange={(event) => {
-                      const release = LESSON_RELEASES.find((item) => item === event.target.value);
-                      if (release) change({ release });
-                    }}
-                  >
-                    {LESSON_RELEASES.map((release) => (
-                      <option key={release} value={release}>
-                        {t(`releases.${release}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </FormField>
+              <ReleaseSelect value={values.release} onChange={change} />
               <FormField
                 id={`${ids}-completion`}
                 label={<RequiredLabel>{t('completion')}</RequiredLabel>}
@@ -295,48 +276,7 @@ export function LessonEditor({
                 )}
               </FormField>
             </div>
-            {values.release === 'days' ? (
-              <FormField
-                id={`${ids}-days`}
-                label={<RequiredLabel>{t('days')}</RequiredLabel>}
-                hint={daysError ? undefined : t('daysHint')}
-                error={daysError}
-              >
-                {(field) => (
-                  <span className="flex items-center gap-2">
-                    <Input
-                      {...field}
-                      required
-                      inputMode="numeric"
-                      className="w-24"
-                      value={values.days}
-                      onChange={(event) => change({ days: event.target.value })}
-                    />
-                    <span aria-hidden="true" className="text-sm text-text-secondary">
-                      {t('daysUnit')}
-                    </span>
-                  </span>
-                )}
-              </FormField>
-            ) : null}
-            {values.release === 'date' ? (
-              <FormField
-                id={`${ids}-date`}
-                label={<RequiredLabel>{t('date')}</RequiredLabel>}
-                error={dateError}
-              >
-                {(field) => (
-                  <Input
-                    {...field}
-                    required
-                    type="date"
-                    className="sm:max-w-xs"
-                    value={values.date}
-                    onChange={(event) => change({ date: event.target.value })}
-                  />
-                )}
-              </FormField>
-            ) : null}
+            <ReleaseDetail values={values} errors={errors} onChange={change} />
             <div className="flex items-start gap-3">
               <Checkbox
                 id={`${ids}-preview`}
@@ -364,9 +304,18 @@ export function LessonEditor({
   );
 }
 
-/** "Usuń lekcję" with its confirmation; afterwards the program opens with a snackbar. */
-function DeleteLesson({ lesson, programPath }: { lesson: LessonDetail; programPath: string }) {
-  const t = useTranslations('web.courses.lesson');
+/** "Usuń lekcję" (or "Usuń quiz") with its confirmation; afterwards the program opens with a snackbar. */
+export function DeleteLesson({
+  lesson,
+  programPath,
+}: {
+  lesson: LessonDetail;
+  programPath: string;
+}) {
+  const tLesson = useTranslations('web.courses.lesson');
+  const tQuiz = useTranslations('web.quizEditor');
+  const quiz = lesson.kind === 'quiz';
+  const remove = quiz ? tQuiz('delete') : tLesson('delete');
   const tCourses = useTranslations('web.courses');
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -374,13 +323,13 @@ function DeleteLesson({ lesson, programPath }: { lesson: LessonDetail; programPa
   const [notice, setNotice] = useState<CourseNotice>();
   const [pending, setPending] = useState(false);
 
-  async function remove() {
+  async function confirm() {
     if (pending) return;
     setPending(true);
     setNotice(undefined);
     const result = await deleteLessonAction(lesson.id).catch(() => null);
     if (result?.ok) {
-      snackbar.show(t('deleted'));
+      snackbar.show(quiz ? tQuiz('deleted') : tLesson('deleted'));
       router.push(programPath);
       return;
     }
@@ -394,19 +343,23 @@ function DeleteLesson({ lesson, programPath }: { lesson: LessonDetail; programPa
 
   return (
     <Dialog
-      trigger={<Button variant="outline">{t('delete')}</Button>}
+      trigger={<Button variant="outline">{remove}</Button>}
       open={open}
       onOpenChange={setOpen}
-      title={t('deleteTitle')}
-      description={t('deleteDescription', { title: lesson.title })}
+      title={quiz ? tQuiz('deleteTitle') : tLesson('deleteTitle')}
+      description={
+        quiz
+          ? tQuiz('deleteDescription', { title: lesson.title })
+          : tLesson('deleteDescription', { title: lesson.title })
+      }
       closeLabel={tCourses('close')}
       footer={
         <>
           <Button variant="ghost" onClick={() => setOpen(false)}>
             {tCourses('cancel')}
           </Button>
-          <Button variant="destructive" onClick={remove} aria-busy={pending || undefined}>
-            {t('delete')}
+          <Button variant="destructive" onClick={confirm} aria-busy={pending || undefined}>
+            {remove}
           </Button>
         </>
       }

@@ -114,7 +114,14 @@ const SILENT: Announcements = {
  * invariant 12). A move is shown and announced at once and saved in order, one after another; after a failure the
  * moves still waiting are dropped, the saved order is shown again and a snackbar says so.
  */
-export function ProgramEditor({ course }: { course: CourseDetail }) {
+export function ProgramEditor({
+  course,
+  quizQuestions,
+}: {
+  course: CourseDetail;
+  /** How many questions each quiz asks, by lesson. */
+  quizQuestions: Readonly<Record<string, number>>;
+}) {
   const t = useTranslations('web.courses.program');
   const snackbar = useSnackbar();
   const router = useRouter();
@@ -328,6 +335,7 @@ export function ProgramEditor({ course }: { course: CourseDetail }) {
                     courseId={course.id}
                     module={module}
                     modules={modules}
+                    quizQuestions={quizQuestions}
                     onMove={commit}
                     fallbackFocus={addModuleRef}
                   />

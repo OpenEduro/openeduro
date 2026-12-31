@@ -315,7 +315,7 @@ describe('media changes run one after another per platform', () => {
 });
 
 describe('the "Kurs wideo" template (mockup NewCourse)', () => {
-  it('starts a course with three modules of video lessons, titled in the course language', async () => {
+  it('starts a course with three modules of video lessons and a quiz, titled in the course language', async () => {
     const tenantId = randomUUID();
 
     const [pl, en] = await inTenant(tenantId, async (ctx) => {
@@ -347,7 +347,10 @@ describe('the "Kurs wideo" template (mockup NewCourse)', () => {
       'Lekcja 2',
       'Lekcja 3',
       'Podsumowanie i dalsze kroki',
+      'Sprawdź się',
     ]);
+    const quiz = lessons.pop();
+    expect(quiz).toMatchObject({ kind: 'quiz', completion: 'pass' });
     expect(lessons.every((each) => each.kind === 'video' && each.completion === 'watch')).toBe(
       true,
     );

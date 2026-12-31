@@ -40,7 +40,7 @@ const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** The move of a sortable item, without dnd-kit's utilities package. */
-function sortableStyle(
+export function sortableStyle(
   transform: { x: number; y: number } | null,
   transition: string | undefined,
 ): CSSProperties {
@@ -56,7 +56,7 @@ function sortableStyle(
  * The ⋮⋮ handle: pointer and touch only, hidden from assistive technology, because ↑ ↓ do the same by keyboard
  * (CLAUDE.md invariant 12).
  */
-function DragHandle({
+export function DragHandle({
   handleRef,
   listeners,
 }: {
@@ -78,7 +78,7 @@ function DragHandle({
   );
 }
 
-function MoveButtons({
+export function MoveButtons({
   id,
   title,
   canMove,
@@ -115,12 +115,15 @@ export function ModuleSection({
   courseId,
   module,
   modules,
+  quizQuestions,
   onMove,
   fallbackFocus,
 }: {
   courseId: string;
   module: ModuleDetail;
   modules: readonly ModuleDetail[];
+  /** How many questions each quiz asks, by lesson; none for a quiz without questions. */
+  quizQuestions: Readonly<Record<string, number>>;
   onMove: Commit;
   /** Takes the focus when this module is deleted from its dialog. */
   fallbackFocus: RefObject<HTMLElement | null>;
@@ -198,6 +201,7 @@ export function ModuleSection({
                   courseId={courseId}
                   moduleId={module.id}
                   lesson={lesson}
+                  questions={quizQuestions[lesson.id] ?? 0}
                   modules={modules}
                   onMove={onMove}
                 />
@@ -231,12 +235,15 @@ function LessonRow({
   courseId,
   moduleId,
   lesson,
+  questions,
   modules,
   onMove,
 }: {
   courseId: string;
   moduleId: string;
   lesson: LessonSummary;
+  /** Of a quiz. */
+  questions: number;
   modules: readonly ModuleDetail[];
   onMove: Commit;
 }) {
@@ -247,7 +254,8 @@ function LessonRow({
     data: { type: 'lesson', lessonId: lesson.id, moduleId } satisfies DragData,
   });
   const marker = releaseMarker(lesson);
-  const kind = t(`kinds.${lesson.kind}`);
+  const name = t(`kinds.${lesson.kind}`);
+  const kind = lesson.kind === 'quiz' ? t('quizMeta', { kind: name, count: questions }) : name;
   const release =
     marker?.kind === 'days'
       ? t('releaseDays', { days: marker.days })

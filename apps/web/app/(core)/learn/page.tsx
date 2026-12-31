@@ -11,7 +11,7 @@ import {
 } from '@openeduro/enrolments';
 import type { TenantContext } from '@openeduro/platform';
 import { Button, cn, EmptyState, Link, Progress } from '@openeduro/ui';
-import { BookOpen, FileText, Headphones, Play } from 'lucide-react';
+import { BookOpen, FileText, Headphones, ListChecks, Play } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
@@ -233,7 +233,7 @@ const stretchedLink =
 const cardFocus =
   'relative has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring';
 
-const KIND_ICONS = { video: Play, text: FileText, audio: Headphones } as const;
+const KIND_ICONS = { video: Play, text: FileText, audio: Headphones, quiz: ListChecks } as const;
 
 /** "Kontynuuj · kurs · Moduł N", the lesson and, for a video, how much of it was watched (mockup StudentHome). */
 async function ResumeCard({ resume }: { resume: ResumeLesson }) {

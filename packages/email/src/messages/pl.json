@@ -76,6 +76,18 @@
     "invoice": "Korektę faktury wyśle {service} osobnym e-mailem.",
     "bill": "Korektę rachunku wyśle {service} osobnym e-mailem."
   },
+  "quiz": {
+    "passedSubject": "Quiz „{quiz}”: zaliczony",
+    "failedSubject": "Quiz „{quiz}”: niezaliczony",
+    "preheader": "Twój wynik: {percent}%.",
+    "commented": "Twój wynik: {percent}%. W środku komentarz do Twoich odpowiedzi.",
+    "body": "Twoje odpowiedzi w quizie „{quiz}” są już ocenione: {result}. Próg zaliczenia: {pass}%.",
+    "passed": "zaliczony",
+    "failed": "niezaliczony",
+    "again": "Możesz spróbować jeszcze raz.",
+    "tryAgain": "Spróbuj ponownie",
+    "show": "Zobacz wynik"
+  },
   "installments": {
     "overdueSubject": "Nie udało się pobrać raty — zamówienie #{number}",
     "overduePreheader": "Opłać {amount}, aby zachować dostęp.",

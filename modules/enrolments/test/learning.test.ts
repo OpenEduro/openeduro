@@ -7,6 +7,7 @@ import {
   CourseModule,
   addLesson,
   addModule,
+  completionsFor,
   createCourse,
   deleteLesson,
   publishCourse,
@@ -34,11 +35,13 @@ import {
   enrolStudent,
   getEnrolment,
   learnedIn,
+  passLesson,
   lessonAvailability,
   lessonCompleted,
   recordWatch,
   studentCourses,
   uncompleteLesson,
+  workOnLesson,
 } from '../src/index';
 
 let db: TestDatabase;
@@ -143,7 +146,7 @@ async function courseWith(
         const fields = {
           title,
           kind,
-          completion: lesson.completion ?? (kind === 'video' ? 'watch' : 'button'),
+          completion: lesson.completion ?? completionsFor(kind)[0] ?? 'button',
           freePreview: false,
         } as const;
         await updateLesson(
@@ -666,6 +669,63 @@ describe('completing a lesson with the button ("Ukończ")', () => {
     await Promise.all(s.lessons.map((lessonId) => complete(s, lessonId)));
 
     expect(await enrolmentOf(s)).toMatchObject({ completedAt: NOW });
+  });
+});
+
+describe('a quiz of the program (ADR 0055)', () => {
+  const pass = (s: Student, lessonId: string, now: Date = NOW, tenant = s.tenant) =>
+    inTenant(tenant, (ctx) =>
+      passLesson(ctx, bus, { userId: s.userId, courseId: s.courseId, lessonId, now }),
+    );
+  const twoLessons: ModuleSpec[] = [{ lessons: [{ completion: 'button' }, { kind: 'quiz' }] }];
+
+  it('is completed by passing it, never with the button, and is told once', async () => {
+    const s = await student(twoLessons);
+    const [first = '', quiz = ''] = s.lessons;
+    expect(await refusal(complete(s, quiz))).toMatchObject({ code: 'not-manual' });
+    await complete(s, first);
+    await pass(s, quiz, seconds(60));
+    await pass(s, quiz, seconds(90));
+    expect((await progressOf(s)).percent).toBe(100);
+    expect((await enrolmentOf(s))?.completedAt).toEqual(seconds(60));
+    expect(completionsOf(s)).toEqual([first, quiz]);
+  });
+
+  it('counts when it is graded after the access ended, without making the student active', async () => {
+    const s = await student(twoLessons, { accessUntil: days(1) });
+    const quiz = s.lessons[1] ?? '';
+    await pass(s, quiz, days(3));
+    expect((await progressRows(s)).map(({ completedAt }) => completedAt)).toEqual([days(3)]);
+    expect((await enrolmentOf(s))?.lastActivityAt).toBeNull();
+  });
+
+  it('changes nothing for another lesson, a stranger or another platform', async () => {
+    const s = await student(twoLessons);
+    const [first = '', quiz = ''] = s.lessons;
+    await pass(s, first);
+    await pass({ ...s, userId: randomUUID() }, quiz);
+    await pass(s, quiz, NOW, randomUUID());
+    await pass(s, randomUUID());
+    expect(await progressRows(s)).toEqual([]);
+  });
+
+  it('is what "Kontynuuj" leads to once it was started, if it is open', async () => {
+    const s = await student([{ lessons: [{}, { kind: 'quiz' }, { kind: 'quiz', days: 5 }] }]);
+    const [, open = '', locked = ''] = s.lessons;
+    const work = (lessonId: string) =>
+      inTenant(s.tenant, (ctx) =>
+        workOnLesson(ctx, {
+          userId: s.userId,
+          courseId: s.courseId,
+          lessonId,
+          timeZone: WARSAW,
+          now: NOW,
+        }),
+      );
+    await work(open);
+    expect((await progressOf(s)).resumeLessonId).toBe(open);
+    expect((await enrolmentOf(s))?.startedAt).toEqual(NOW);
+    expect(await refusal(work(locked))).toMatchObject({ code: 'not-available' });
   });
 });
 

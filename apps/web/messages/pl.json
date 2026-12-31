@@ -526,7 +526,8 @@
     "todo": {
       "title": "Do zrobienia",
       "empty": "Nic do zrobienia",
-      "emptyDescription": "Tu pojawią się zadania do oceny, zgłoszenia i spotkania."
+      "emptyDescription": "Tu pojawią się zadania do oceny, zgłoszenia i spotkania.",
+      "quizzes": "{count, plural, one {# quiz do oceny} few {# quizy do oceny} many {# quizów do oceny} other {# quizu do oceny}}"
     },
     "orders": {
       "title": "Ostatnie zamówienia",
@@ -1131,7 +1132,10 @@
       "published": "Kurs jest opublikowany.",
       "unpublished": "Kurs wrócił do szkiców.",
       "fillContent": "Uzupełnij treść: {title}",
-      "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści."
+      "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści.",
+      "grading": "Oceny",
+      "emptyQuizzes": "Nie można opublikować kursu, dopóki quizy nie mają pytań.",
+      "fillQuiz": "Dodaj pytania: {title}"
     },
     "program": {
       "addModule": "+ Moduł",
@@ -1152,19 +1156,22 @@
       "kinds": {
         "video": "Wideo",
         "text": "Tekst",
-        "audio": "Audio"
+        "audio": "Audio",
+        "quiz": "Quiz"
       },
       "kindLetters": {
         "video": "W",
         "text": "T",
-        "audio": "A"
+        "audio": "A",
+        "quiz": "Q"
       },
       "lessonMeta": "{kind} · {release}",
       "releaseDays": "od {days}. dnia",
       "releaseDate": "od {date}",
       "orderFailed": "Nie udało się zapisać kolejności. Pokazujemy zapisaną.",
       "moved": "{title}: pozycja {position} z {count} w module {module}",
-      "movedModule": "{title}: pozycja {position} z {count}"
+      "movedModule": "{title}: pozycja {position} z {count}",
+      "quizMeta": "{kind} · {count, plural, =0 {bez pytań} one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}"
     },
     "module": {
       "createTitle": "Nowy moduł",
@@ -1235,6 +1242,10 @@
         "audio": {
           "title": "Audio",
           "description": "nagranie MP3"
+        },
+        "quiz": {
+          "title": "Quiz",
+          "description": "pytania z wynikiem"
         }
       },
       "kindLocked": "Typ lekcji zmienisz po zakończeniu wysyłania pliku.",
@@ -1248,7 +1259,8 @@
       "completion": "Kiedy ukończona",
       "completions": {
         "watch": "Obejrzenie 90% wideo",
-        "button": "Kliknięcie „Ukończ”"
+        "button": "Kliknięcie „Ukończ”",
+        "pass": "Zaliczenie quizu"
       },
       "days": "Liczba dni po zapisie",
       "daysUnit": "dni",
@@ -2464,7 +2476,8 @@
       "kinds": {
         "video": "Wideo",
         "text": "Tekst",
-        "audio": "Audio"
+        "audio": "Audio",
+        "quiz": "Quiz"
       },
       "duration": "{kind} · {duration}",
       "position": "{kind} · {position} z {duration}",
@@ -2475,7 +2488,8 @@
         "text": "Lekcje tego kursu otworzą się, gdy ukończysz wymagany kurs.",
         "cta": "Przejdź do kursu „{course}”"
       },
-      "noAccessTitle": "Nie masz dostępu do tego kursu"
+      "noAccessTitle": "Nie masz dostępu do tego kursu",
+      "questions": "{kind} · {count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}"
     },
     "lesson": {
       "back": "Wróć: {course}",
@@ -3148,7 +3162,8 @@
         "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
         "limit": "Osiągnięto limit planu ({used}/{limit}).",
         "inBundle": "Ten produkt jest w pakiecie. Usuń go z pakietu albo zarchiwizuj.",
-        "slugTaken": "Ten adres właśnie ktoś zajął. Spróbuj jeszcze raz."
+        "slugTaken": "Ten adres właśnie ktoś zajął. Spróbuj jeszcze raz.",
+        "emptyQuizzes": "Nie można opublikować kursu z quizem bez pytań."
       },
       "archivedBadge": "Archiwum",
       "archivedTitle": "Archiwum",
@@ -4084,7 +4099,8 @@
     "lessonKinds": {
       "video": "Wideo",
       "text": "Tekst",
-      "audio": "Audio"
+      "audio": "Audio",
+      "quiz": "Quiz"
     },
     "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
     "free": "Bezpłatnie",
@@ -4588,6 +4604,198 @@
         "unset": "Wybierz lejek",
         "title": "Do lejka: {funnel}"
       }
+    }
+  },
+  "quiz": {
+    "question": "Pytanie {number} z {total}",
+    "yes": "Prawda",
+    "no": "Fałsz",
+    "choose": "Wybierz odpowiedź.",
+    "chooseMany": "Zaznacz wszystkie poprawne odpowiedzi.",
+    "openLabel": "Twoja odpowiedź",
+    "openHint": "Min. {min} znaków. Ocenia autor kursu.",
+    "openShort": "Napisz co najmniej {min} znaków.",
+    "passed": "Zaliczone: {percent}%",
+    "failed": "Niezaliczone: {percent}%",
+    "waiting": "Czeka na ocenę",
+    "passedText": "Wymagany próg to {pass}%.",
+    "failedText": "Wymagany próg to {pass}%.",
+    "waitingText": "Autor kursu oceni odpowiedzi otwarte. Na razie masz {percent}%, próg to {pass}%. Wynik przyślemy e-mailem.",
+    "pendingText": "{count, plural, one {# odpowiedź otwarta nie ma oceny, ale nie zmieni ona wyniku.} few {# odpowiedzi otwarte nie mają oceny, ale nie zmienią one wyniku.} many {# odpowiedzi otwartych nie ma oceny, ale nie zmienią one wyniku.} other {# odpowiedzi otwartej nie ma oceny, ale nie zmieni ona wyniku.}}",
+    "hiddenText": "Poprawne odpowiedzi pokażemy po zaliczeniu albo po ostatnim podejściu.",
+    "hiddenUnlimited": "Poprawne odpowiedzi pokażemy po zaliczeniu.",
+    "answersTitle": "Twoje odpowiedzi",
+    "marks": {
+      "right": "Dobrze",
+      "wrong": "Źle",
+      "full": "Zaliczone",
+      "half": "Częściowo",
+      "none": "Niezaliczone",
+      "pending": "Czeka na ocenę",
+      "ungraded": "Bez oceny",
+      "empty": "Brak odpowiedzi"
+    },
+    "given": "Twoja odpowiedź",
+    "givenBy": "Odpowiedź kursanta",
+    "correct": "Poprawna odpowiedź",
+    "explanation": "Wyjaśnienie",
+    "comment": "Komentarz autora",
+    "intro": {
+      "questions": "{count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}",
+      "pass": "Próg zaliczenia: {pass}%",
+      "minutes": "{count, plural, one {# minuta} few {# minuty} many {# minut} other {# minuty}} na odpowiedzi",
+      "noTime": "Bez limitu czasu",
+      "attempts": "{count, plural, one {# podejście} few {# podejścia} many {# podejść} other {# podejścia}}",
+      "left": "{count, plural, one {Zostało # podejście} few {Zostały # podejścia} many {Zostało # podejść} other {Zostało # podejścia}}",
+      "noLimit": "Podejścia bez limitu",
+      "label": "Zasady quizu"
+    },
+    "timeNote": "Po rozpoczęciu czas biegnie także po zamknięciu strony. Gdy się skończy, wyślemy to, co masz.",
+    "start": "Rozpocznij quiz",
+    "again": "Spróbuj ponownie",
+    "attempt": "Podejście {number}",
+    "attemptOf": "Podejście {number} z {total}",
+    "timeLeft": "Pozostało {time}",
+    "timeSoon": "{count, plural, one {Została # minuta.} few {Zostały # minuty.} many {Zostało # minut.} other {Zostało # minuty.}}",
+    "timeUp": "Czas minął. Wysyłamy Twoje odpowiedzi.",
+    "saving": "Zapisywanie…",
+    "saved": "Odpowiedzi zapisane",
+    "saveFailed": "Nie zapisano. Sprawdź połączenie.",
+    "send": "Wyślij odpowiedzi",
+    "back": "Wróć do programu",
+    "empty": "Quiz nie jest jeszcze gotowy. Zajrzyj później.",
+    "preview": "Oglądasz kurs jako jego twórca. Quiz wypróbujesz w edytorze, przyciskiem „Podgląd jako kursant”.",
+    "refusals": {
+      "too-many": "Za dużo podejść w krótkim czasie. Spróbuj za godzinę.",
+      "no-attempts": "Nie masz już podejść. W razie potrzeby napisz do autora kursu.",
+      "unexpected": "Nie udało się. Sprawdź połączenie i spróbuj ponownie.",
+      "not-available": "Quiz nie jest teraz dostępny. Odśwież stronę."
+    }
+  },
+  "quizEditor": {
+    "context": "{course} · {module} · Quiz · {count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}",
+    "preview": "Podgląd jako kursant",
+    "backToEdit": "Wróć do edycji",
+    "previewNote": "Tak zobaczy to kursant. Wynik nie jest nigdzie zapisywany.",
+    "previewCheck": "Sprawdź wynik",
+    "previewAgain": "Od nowa",
+    "save": "Zapisz quiz",
+    "saved": "✓ Zapisano",
+    "unsaved": "Niezapisane zmiany",
+    "questions": "Pytania ({count})",
+    "listLabel": "Pytania quizu",
+    "add": "+ Dodaj pytanie",
+    "untitled": "Pytanie bez treści",
+    "full": "Quiz ma już {max} pytań.",
+    "noQuestions": "Dodaj co najmniej jedno pytanie.",
+    "emptyTitle": "Dodaj pierwsze pytanie",
+    "emptyText": "Pytanie może mieć jedną albo kilka poprawnych odpowiedzi, być zdaniem prawda/fałsz albo pytaniem otwartym, które oceniasz samodzielnie.",
+    "hasErrors": "do poprawy",
+    "moved": "{title}: pozycja {position} z {count}",
+    "removed": "Usunięto pytanie: {title}",
+    "dragHelp": "Przeciągnij za ⋮⋮ albo użyj strzałek ↑ ↓.",
+    "settings": "Ustawienia quizu",
+    "pass": "Próg zaliczenia",
+    "passHint": "0–100.",
+    "minutes": "Limit czasu",
+    "minutesHint": "0 = bez limitu, maks. 180.",
+    "minutesUnit": "min",
+    "attempts": "Liczba podejść",
+    "attemptsHint": "1–10 lub 0 = bez limitu.",
+    "draw": "Losuj pytań z banku",
+    "drawHint": "Puste = wszystkie ({count}).",
+    "shuffle": "Losowa kolejność pytań i odpowiedzi",
+    "lesson": "Quiz w programie",
+    "name": "Tytuł quizu",
+    "question": "Pytanie {number}",
+    "text": "Treść pytania",
+    "textHint": "Nie pytaj o zdrowie.",
+    "type": "Typ pytania",
+    "types": {
+      "single": "Jednokrotny wybór",
+      "multi": "Wielokrotny wybór",
+      "boolean": "Prawda / fałsz",
+      "open": "Otwarte (ocena ręczna)"
+    },
+    "answersSingle": "Odpowiedzi — zaznacz poprawną",
+    "answersMulti": "Odpowiedzi — zaznacz wszystkie poprawne",
+    "answersMultiHint": "Punkt jest tylko za komplet dobrych odpowiedzi.",
+    "answer": "Odpowiedź {letter}",
+    "correctAnswer": "Poprawna odpowiedź {letter}",
+    "addAnswer": "+ Dodaj odpowiedź",
+    "removeAnswer": "Usuń odpowiedź {letter}",
+    "booleanTitle": "Poprawna odpowiedź",
+    "openNote": "Kursant napisze od {min} do {max} znaków. Ocenisz je w zakładce Oceny.",
+    "explanation": "Wyjaśnienie po odpowiedzi",
+    "explanationHint": "Kursant zobaczy je razem z poprawną odpowiedzią.",
+    "remove": "Usuń pytanie",
+    "delete": "Usuń quiz",
+    "deleteTitle": "Usunąć quiz?",
+    "deleteDescription": "Quiz „{title}” zniknie z programu kursu razem z pytaniami. Tej operacji nie można cofnąć.",
+    "deleted": "Usunięto quiz.",
+    "leaveTitle": "Wyjść bez zapisywania?",
+    "leaveText": "Zmiany w quizie przepadną.",
+    "leave": "Wyjdź bez zapisywania",
+    "stay": "Zostań",
+    "attemptsNote": "Zmiany działają od następnych podejść. Rozpoczęte podejścia i wyniki zostają bez zmian.",
+    "errors": {
+      "poolSize": "{max, plural, one {W banku jest tylko # pytanie.} few {W banku są tylko # pytania.} many {W banku jest tylko # pytań.} other {W banku jest tylko # pytania.}}",
+      "twoAnswers": "Pytanie musi mieć co najmniej 2 odpowiedzi.",
+      "markCorrect": "Zaznacz poprawną odpowiedź.",
+      "correctEmpty": "Poprawna odpowiedź nie może być pusta."
+    },
+    "notices": {
+      "conflict": "Ten quiz zmieniono w innej karcie. Odśwież stronę, aby zobaczyć nowszą wersję.",
+      "not-found": "Tego quizu już nie ma.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    }
+  },
+  "grading": {
+    "title": "Oceny",
+    "filter": "Które podejścia",
+    "filters": {
+      "waiting": "Czeka na ocenę ({count})",
+      "all": "Wszystkie"
+    },
+    "list": "Podejścia kursantów",
+    "emptyWaiting": "Nic nie czeka na ocenę",
+    "emptyWaitingText": "Tu pojawią się odpowiedzi otwarte, od których zależy wynik quizu.",
+    "emptyAll": "Nikt jeszcze nie wysłał quizu",
+    "emptyAllText": "Tu zobaczysz wyniki kursantów.",
+    "noQuizzes": "Ten kurs nie ma quizów",
+    "noQuizzesText": "Dodaj quiz w programie kursu.",
+    "toProgram": "Przejdź do programu",
+    "row": "{quiz} · {time}",
+    "gone": "Kursant bez konta",
+    "status": {
+      "passed": "Zaliczony · {percent}%",
+      "failed": "Niezaliczony · {percent}%",
+      "waiting": "Czeka na ocenę"
+    },
+    "detail": "{name} · „{quiz}”",
+    "sentAt": "Wysłano {date} · podejście {number}",
+    "resultNow": "Wynik teraz: {percent}%, próg {pass}%.",
+    "mark": "Ocena",
+    "marks": {
+      "full": "Zaliczona",
+      "half": "Częściowo (pół punktu)",
+      "none": "Niezaliczona"
+    },
+    "markRequired": "Wybierz ocenę.",
+    "comment": "Komentarz dla kursanta",
+    "commentHint": "Opcjonalny. Kursant zobaczy go przy odpowiedzi i w e-mailu.",
+    "save": "Zapisz ocenę i powiadom",
+    "saved": "Zapisano ocenę. Kursant dostanie e-mail.",
+    "allow": "Daj dodatkowe podejście",
+    "allowed": "Kursant ma jeszcze jedno podejście.",
+    "allowHint": "Kursant nie ma już podejść.",
+    "previous": "Poprzednia strona",
+    "next": "Następna strona",
+    "page": "Strona {current} z {total}",
+    "notices": {
+      "not-found": "Tego podejścia już nie ma. Odśwież stronę.",
+      "not-needed": "Kursant ma jeszcze podejście albo zaliczył quiz.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
     }
   }
 }

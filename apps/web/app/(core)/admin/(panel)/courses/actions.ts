@@ -1,16 +1,15 @@
 'use server';
 
+import { createCourseWithQuizzes, publishCourseWithQuizzes } from '@openeduro/app';
 import {
   CourseError,
   addLesson,
   addModule,
-  createCourse,
   deleteLesson,
   deleteModule,
   getCourse,
   moveLesson,
   moveModule,
-  publishCourse,
   setCoursePrice,
   unpublishCourse,
   updateCourseSettings,
@@ -153,7 +152,7 @@ export async function createCourseAction(values: unknown): Promise<CourseActionR
   const invalid = refused(newCourseErrors(input.data));
   if (invalid) return invalid;
   return inCourses(tenantId, (context) =>
-    createCourse(context, usageGate(registry), newCoursePayload(input.data)),
+    createCourseWithQuizzes(context, usageGate(registry), newCoursePayload(input.data)),
   );
 }
 
@@ -181,7 +180,8 @@ export async function saveCourseSettingsAction(
   });
 }
 
-/** "Opublikuj" and "Cofnij publikację"; a course without lessons is refused (`noLessons`). */
+/** "Opublikuj" and "Cofnij publikację"; a course without lessons is refused (`noLessons`), as is one with
+ * empty text lessons or quizzes. */
 export async function setCoursePublishedAction(
   courseId: unknown,
   published: unknown,
@@ -191,7 +191,7 @@ export async function setCoursePublishedAction(
   const publish = z.boolean().safeParse(published);
   if (!tenantId || !id.success || !publish.success) return UNEXPECTED;
   return inCourses(tenantId, async (context) => {
-    if (publish.data) await publishCourse(context, id.data);
+    if (publish.data) await publishCourseWithQuizzes(context, id.data);
     else await unpublishCourse(context, id.data);
     return null;
   });

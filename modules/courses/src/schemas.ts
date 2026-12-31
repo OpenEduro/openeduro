@@ -122,6 +122,14 @@ export const LESSON_SCHEMA = z
         message: 'Not a way to complete this kind of lesson',
       });
     }
+    // Nobody could take it without an account, and it would show the questions.
+    if (lesson.kind === 'quiz' && lesson.freePreview) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['freePreview'],
+        message: 'A quiz has no free preview',
+      });
+    }
   });
 export type LessonInput = z.input<typeof LESSON_SCHEMA>;
 

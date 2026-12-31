@@ -23,9 +23,11 @@ import {
 import {
   COURSE_PROGRESS_SCHEMA,
   LESSON_STEP_SCHEMA,
+  PASS_LESSON_SCHEMA,
   WATCH_SCHEMA,
   type CourseProgressInput,
   type LessonStepInput,
+  type PassLessonInput,
   type WatchInput,
 } from './schemas';
 
@@ -251,6 +253,28 @@ interface Step {
   now: Date;
 }
 
+/** Every progress row of the enrolment with the lesson's own, new when it has none (saved with the next flush). */
+async function progressRow(
+  { em, tenantId }: TenantContext,
+  enrolment: EnrolmentRow,
+  lessonId: string,
+  now: Date,
+): Promise<Pick<Step, 'rows' | 'row' | 'isNew'>> {
+  const rows = await em.find(LessonProgress, { enrolment: enrolment.id });
+  const existing = rows.find((row) => row.lessonId === lessonId);
+  if (existing) return { rows, row: existing, isNew: false };
+  const row = em.create(LessonProgress, {
+    tenantId,
+    enrolment,
+    lessonId,
+    watchedSeconds: 0,
+    positionSeconds: 0,
+    completedAt: null,
+    updatedAt: now,
+  });
+  return { rows: [...rows, row], row, isNew: true };
+}
+
 /**
  * Starts a student's step in a lesson they may open now, with the enrolment locked and the lesson's progress row
  * (new rows are saved by {@link finishStep}). `check` refuses the lesson before anything is locked.
@@ -267,29 +291,23 @@ async function startStep(
   const refusal = await courseRefusal(context, course, enrolment, now);
   const state = lessonState(refusal, enrolment, placed, timeZone, now);
   if (!enrolment || state.state !== 'available') throw new EnrolmentError('not-available');
-  const { em, tenantId } = context;
-  const rows = await em.find(LessonProgress, { enrolment: enrolment.id });
-  const existing = rows.find((row) => row.lessonId === placed.lesson.id);
-  const row =
-    existing ??
-    em.create(LessonProgress, {
-      tenantId,
-      enrolment,
-      lessonId: placed.lesson.id,
-      watchedSeconds: 0,
-      positionSeconds: 0,
-      completedAt: null,
-      updatedAt: now,
-    });
   return {
     course,
     placed,
     enrolment,
-    rows: existing ? rows : [...rows, row],
-    row,
-    isNew: !existing,
     now,
+    ...(await progressRow(context, enrolment, lessonId, now)),
   };
+}
+
+/** Saves the rows with whether the course is completed by them. */
+async function saveCompletion(
+  { em }: TenantContext,
+  { course, enrolment, rows }: Pick<Step, 'course' | 'enrolment' | 'rows'>,
+): Promise<void> {
+  const lessonIds = programOf(course).map(({ lesson }) => lesson.id);
+  enrolment.completedAt = programCompletion(lessonIds, completionDates(rows)).completedAt;
+  await em.flush();
 }
 
 /**
@@ -297,18 +315,20 @@ async function startStep(
  * (see `programCompletion`) and the active month.
  */
 async function finishStep(context: TenantContext, step: Step): Promise<void> {
-  const { course, enrolment, rows, row, now } = step;
+  const { enrolment, row, now } = step;
   row.updatedAt = now;
   enrolment.startedAt ??= now;
   enrolment.lastActivityAt = now;
-  const lessonIds = programOf(course).map(({ lesson }) => lesson.id);
-  enrolment.completedAt = programCompletion(lessonIds, completionDates(rows)).completedAt;
-  await context.em.flush();
+  await saveCompletion(context, step);
   await recordActivity(context, enrolment.userId, now);
 }
 
 /** Completes the step's lesson, unless it is completed already; {@link finishStep} saves it. */
-async function complete(context: TenantContext, events: EventBus, step: Step): Promise<void> {
+async function complete(
+  context: TenantContext,
+  events: EventBus,
+  step: Pick<Step, 'row' | 'enrolment' | 'placed' | 'now'>,
+): Promise<void> {
   if (step.row.completedAt) return;
   step.row.completedAt = step.now;
   await events.emit(context, lessonCompleted, {
@@ -391,4 +411,32 @@ export async function uncompleteLesson(
   const step = await startStep(context, { ...lesson, now }, manualOnly);
   step.row.completedAt = null;
   await finishStep(context, step);
+}
+
+/** The student works on a lesson they may open now, e.g. starts its quiz: "Kontynuuj" leads back to it. */
+export async function workOnLesson(context: TenantContext, input: LessonStepInput): Promise<void> {
+  const { now = new Date(), ...lesson } = LESSON_STEP_SCHEMA.parse(input);
+  await finishStep(context, await startStep(context, { ...lesson, now }));
+}
+
+/**
+ * Completes a quiz of the program that the student passed (ADR 0055). Whether they may open it now is not asked: an
+ * answer can be graded after their access ended, and what they passed is theirs. It is not their activity either.
+ * Without an enrolment, or once the quiz left the program, nothing happens.
+ */
+export async function passLesson(
+  context: TenantContext,
+  events: EventBus,
+  input: PassLessonInput,
+): Promise<void> {
+  const { userId, courseId, lessonId, now = new Date() } = PASS_LESSON_SCHEMA.parse(input);
+  const course = await getCourse(context, courseId);
+  if (!course) return;
+  const placed = programOf(course).find(({ lesson }) => lesson.id === lessonId);
+  if (placed?.lesson.completion !== 'pass') return;
+  const enrolment = await enrolmentIn(context, userId, courseId, true);
+  if (!enrolment) return;
+  const progress = await progressRow(context, enrolment, lessonId, now);
+  await complete(context, events, { ...progress, enrolment, placed, now });
+  await saveCompletion(context, { ...progress, course, enrolment });
 }

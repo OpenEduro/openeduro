@@ -265,7 +265,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 ## Phase 5 — Quizzes, certificates, bookings (weeks 51–57)
 
-- [ ] **Quizzes.** Question types single, multi, true/false and open. Question pool, attempts, time limit, pass threshold. Open answers are graded by hand.
+- [x] **Quizzes.** Question types single, multi, true/false and open. Question pool, attempts, time limit, pass threshold. Open answers are graded by hand.
+  - Developer's decisions (ADR 0055): a quiz is an item of the program, completed only by passing; correct answers show after passing or after the last attempt; an open answer is passed, partly passed or failed, and holds the result back only while it can change it; the creator can give one more attempt. `QuizEditor`, `StudentQuiz`, `Grading` and `EmailGraded` are done for quizzes.
 - [ ] **Assignments.** File, recording or text submissions. Grading with points and feedback, "needs changes" with attempts.
 - [ ] **Certificates.** Templates, numbering `PREFIX-YYYY-NNNNNN`, QR code, a public verification page (valid / revoked / expired / not found) and revocation.
 - [ ] **Bookings.**

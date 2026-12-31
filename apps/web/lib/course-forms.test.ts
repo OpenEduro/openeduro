@@ -7,6 +7,7 @@ import {
   DELETE_MODULE_SCHEMA,
 } from '@openeduro/courses';
 import { UsageLimitReached } from '@openeduro/platform';
+import { EmptyQuizzesError } from '@openeduro/quizzes';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -534,6 +535,14 @@ describe('courseFailure (refusals of the courses module)', () => {
     ];
     expect(courseFailure(new CourseError('empty-text-lessons', { lessons }))).toEqual({
       kind: 'emptyTextLessons',
+      lessons,
+    });
+  });
+
+  it('names the quizzes without questions (ADR 0055)', () => {
+    const lessons = [{ id: 'a', title: 'Egzamin' }];
+    expect(courseFailure(new EmptyQuizzesError(lessons))).toEqual({
+      kind: 'emptyQuizzes',
       lessons,
     });
   });

@@ -80,7 +80,7 @@ async function openLesson(page: Page, moduleTitle: string, lessonTitle: string):
   await hydrated(page.getByRole('button', { name: 'Zapisz lekcję' }));
 }
 
-test('the "Kurs wideo" start: three modules of video lessons', async ({ page }) => {
+test('the "Kurs wideo" start: three modules of video lessons and a quiz', async ({ page }) => {
   await page.goto('/admin/courses/new');
   await expect(page.getByRole('radio', { name: /^Kurs wideo/ })).toHaveAccessibleName(
     /Kurs wideo\s*3 moduły, lekcje wideo/,
@@ -96,6 +96,9 @@ test('the "Kurs wideo" start: three modules of video lessons', async ({ page }) 
     /Lekcja 2.*Wideo/,
     /Lekcja 3.*Wideo/,
   ]);
+  await expect(lessonList(page, 'Podsumowanie').getByRole('listitem').last()).toHaveText(
+    /Sprawdź się.*Quiz/,
+  );
 });
 
 test('a lesson video from storage: refused type, upload, player, replacing and reload', async ({

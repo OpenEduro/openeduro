@@ -394,8 +394,8 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await secondTab.getByRole('link', { name: 'Otwórz kurs' }).click();
   await expect(secondTab).toHaveURL(/\/admin\/courses\/[0-9a-f-]{36}$/);
   await expect(heading(secondTab)).toHaveText('Asertywna komunikacja');
-  // The template's three modules and six lessons, as a draft; one course, created once.
-  await expect(secondTab.getByText(/^Kurs online · szkic · 3 moduły · 6 lekcji$/)).toBeVisible();
+  // The template's three modules, six lessons and a quiz, as a draft; one course, created once.
+  await expect(secondTab.getByText(/^Kurs online · szkic · 3 moduły · 7 lekcji$/)).toBeVisible();
   await secondTab.goto('/admin/courses');
   await expect(
     secondTab.getByRole('main').getByRole('link', { name: 'Asertywna komunikacja' }),

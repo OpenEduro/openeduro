@@ -94,7 +94,7 @@ test('the creator adds a student with the welcome email, whose link signs them i
   const courseId = await newCourse(page, title, `kursanci-${run}`, 'video');
   await publishCourse(page);
   const tabs = page.getByRole('navigation', { name: 'Sekcje kursu' });
-  await expect(tabs.getByRole('link')).toHaveText(['Program', 'Kursanci', 'Ustawienia']);
+  await expect(tabs.getByRole('link')).toHaveText(['Program', 'Kursanci', 'Oceny', 'Ustawienia']);
   await tabs.getByRole('link', { name: 'Kursanci' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/admin/courses/${courseId}/students$`));

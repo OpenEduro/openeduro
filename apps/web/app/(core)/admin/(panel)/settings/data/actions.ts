@@ -21,6 +21,7 @@ import {
   exportOrganizationData,
   scheduleDeletion,
 } from '@openeduro/organization';
+import { exportAttempts, exportQuizzes } from '@openeduro/quizzes';
 import { exportStudentProfiles } from '@openeduro/students';
 import { exportVideos } from '@openeduro/video';
 import { revalidatePath } from 'next/cache';
@@ -204,6 +205,9 @@ export async function exportData(): Promise<ExportResult> {
       videos: await exportVideos(context),
       enrolments: await exportEnrolments(context),
       comments: await exportComments(context),
+      // Quizzes with their right answers, and every student's attempts (ADR 0055).
+      quizzes: await exportQuizzes(context),
+      quizAttempts: await exportAttempts(context),
       studentProfiles: await exportStudentProfiles(context),
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
       products: await exportProducts(context),

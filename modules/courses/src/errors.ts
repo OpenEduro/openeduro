@@ -6,6 +6,7 @@ import { z } from 'zod';
  * - `slug-taken`: another course of the platform has the address;
  * - `no-lessons`: a course without lessons cannot be published;
  * - `invalid-target`: a lesson or module may only move within its own course;
+ * - `invalid-kind`: a quiz stays a quiz, and another lesson does not become one;
  * - `invalid-media`: no such ready video or file of the right kind on this platform;
  * - `too-many-files`: the lesson already has the most files to download;
  * - `invalid-prerequisite`: the prerequisite is not another course of this platform, or it would close a cycle;
@@ -20,6 +21,7 @@ export type CourseErrorCode =
   | 'slug-taken'
   | 'no-lessons'
   | 'invalid-target'
+  | 'invalid-kind'
   | 'invalid-media'
   | 'too-many-files'
   | 'invalid-prerequisite'
