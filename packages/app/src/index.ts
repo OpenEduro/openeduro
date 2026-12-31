@@ -149,4 +149,4 @@ export {
   type TickedTexts,
 } from './consents';
 export { mailingFeedModule, mailingServices } from './mailing';
-export { funnelEntryModule, funnelServices } from './funnels';
+export { funnelChoices, funnelEntryModule, funnelServices, type FunnelChoices } from './funnels';

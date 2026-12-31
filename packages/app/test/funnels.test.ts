@@ -37,7 +37,7 @@ import {
 } from '@openeduro/products';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { funnelEntryModule, funnelServices } from '../src/funnels';
+import { funnelChoices, funnelEntryModule, funnelServices } from '../src/funnels';
 import { mailingServices } from '../src/mailing';
 import { createPlatformPage } from '../src/sales-pages';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
@@ -203,6 +203,37 @@ describe('funnels on a platform (ADR 0046)', () => {
     // Both reports were queued together: the product's had its turn by now.
     await new Promise((resolve) => setTimeout(resolve, 2500));
     expect(await runs(tenantId, userId)).toHaveLength(1);
+  });
+
+  it('offers the editor what the platform has: items, pages that sell something, the mailing', async () => {
+    const { tenantId, course, ebook, page } = await platform();
+    const draft = await inTenant(tenantId, async (ctx) => {
+      await createPlatformPage(ctx, usage, {
+        name: 'O mnie',
+        path: '/o-mnie',
+        template: 'about',
+        language: 'pl',
+        item: null,
+      });
+      return createPlatformPage(ctx, usage, {
+        name: 'Zapis',
+        path: '/zapis',
+        template: 'sales',
+        language: 'pl',
+        item: { kind: 'product', id: ebook },
+      });
+    });
+    expect(await inTenant(tenantId, funnelChoices)).toEqual({
+      items: [
+        { kind: 'product', id: ebook, title: 'Ebook' },
+        { kind: 'course', id: course, title: 'Nawyki' },
+      ],
+      pages: [
+        { id: page, name: 'Oferta', published: true },
+        { id: draft, name: 'Zapis', published: false },
+      ],
+      mailing: false,
+    });
   });
 
   it('cannot publish what the platform does not have, nor tags before the mailing integration', async () => {

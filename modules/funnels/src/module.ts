@@ -1,6 +1,7 @@
 import { defineModule, on, type ModuleDefinition } from '@openeduro/platform';
 import { Funnel, FunnelRun, FunnelVersion } from './entity';
 import { funnelResumed, runDue } from './events';
+import { searchFunnels } from './funnels';
 import { Migration20261230224514FunnelsInit } from './migrations/Migration20261230224514FunnelsInit';
 import { advanceRun, wakeRuns } from './runs';
 import type { FunnelServices } from './services';
@@ -26,6 +27,7 @@ export function funnelsModule({
     migrations: [
       { name: 'Migration20261230224514FunnelsInit', class: Migration20261230224514FunnelsInit },
     ],
+    search: searchFunnels,
     emits: [runDue, funnelResumed],
     listens: [
       on(

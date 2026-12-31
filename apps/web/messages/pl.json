@@ -548,11 +548,12 @@
     "noQuery": "Wpisz, czego szukasz",
     "noQueryDescription": "Użyj pola wyszukiwania u góry. Skrót: /",
     "empty": "Brak wyników",
-    "emptyDescription": "Wyszukiwanie obejmuje kursy, strony i kursantów. Zamówienia i posty społeczności dojdą, gdy pojawią się w wyszukiwarce.",
+    "emptyDescription": "Wyszukiwanie obejmuje kursy, strony, lejki i kursantów. Zamówienia i posty społeczności dojdą, gdy pojawią się w wyszukiwarce.",
     "modules": {
       "courses": "Kursy",
       "pages": "Strony",
-      "people": "Kursanci"
+      "people": "Kursanci",
+      "funnels": "Lejki"
     }
   },
   "settings": {
@@ -4100,5 +4101,281 @@
       "privacy": "Akceptuję <privacy>politykę prywatności</privacy>"
     },
     "marketing": "Chcę dostawać e-mailem nowości i oferty od {platform}. Zgodę mogę wycofać w każdej chwili w ustawieniach konta."
+  },
+  "funnels": {
+    "title": "Lejki",
+    "description": "Lejek prowadzi osobę krok po kroku: od darmowego materiału albo zakupu do kolejnej oferty.",
+    "newFunnel": "+ Nowy lejek",
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "counter": "{count}/{max}",
+    "actions": "Akcje: {name}",
+    "neverPublished": "—",
+    "fields": {
+      "name": "Nazwa lejka",
+      "template": "Zacznij od"
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "maxLength": "Maksymalnie {max} znaków."
+    },
+    "templates": {
+      "material-to-course": {
+        "title": "Darmowy materiał → kurs",
+        "description": "Tag w mailingu, 2 dni przerwy, strona sprzedażowa i przypomnienie dla osób, które nie kupiły."
+      },
+      "blank": {
+        "title": "Pusty lejek",
+        "description": "Dodajesz kroki od zera."
+      }
+    },
+    "create": {
+      "title": "Nowy lejek",
+      "submit": "Utwórz lejek",
+      "created": "Utworzono lejek."
+    },
+    "rename": {
+      "open": "Zmień nazwę",
+      "title": "Zmień nazwę lejka",
+      "save": "Zapisz",
+      "saved": "Zmieniono nazwę lejka."
+    },
+    "duplicate": {
+      "open": "Duplikuj",
+      "name": "Kopia: {name}",
+      "done": "Utworzono kopię lejka jako szkic."
+    },
+    "pause": {
+      "pause": "Wstrzymaj",
+      "resume": "Wznów",
+      "paused": "Lejek jest wstrzymany. Nikt nie wchodzi ani nie idzie dalej.",
+      "resumed": "Lejek znów działa."
+    },
+    "delete": {
+      "open": "Usuń",
+      "title": "Usunąć lejek {name}?",
+      "description": "Lejek i jego historia znikną na zawsze.",
+      "peopleDescription": "{count, plural, one {W lejku jest # osoba. Nie pójdzie} few {W lejku są # osoby. Nie pójdą} many {W lejku jest # osób. Nie pójdą} other {W lejku jest # osoby. Nie pójdą}} dalej, a lejek i jego historia znikną na zawsze.",
+      "confirm": "Usuń lejek",
+      "deleted": "Usunięto lejek {name}."
+    },
+    "columns": {
+      "steps": "Kroki",
+      "people": "Osoby w lejku",
+      "published": "Publikacja"
+    },
+    "status": {
+      "draft": "Szkic",
+      "active": "Aktywny",
+      "changed": "Aktywny · zmiany w szkicu",
+      "paused": "Wstrzymany"
+    },
+    "notices": {
+      "conflict": "Lejek zmienił się w innym miejscu. Wczytaj go ponownie.",
+      "notFound": "Nie ma już tego lejka.",
+      "invalidDefinition": "Lejek ma nieprawidłową budowę i nie został zapisany.",
+      "notPublished": "Ten lejek nie był jeszcze opublikowany.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+      "limit": "Osiągnięto limit lejków w planie."
+    },
+    "list": {
+      "search": "Szukaj lejka…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię nazwy.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Utwórz pierwszy lejek",
+      "emptyDescription": "Lejek sam prowadzi osobę dalej: dodaje tag w mailingu, czeka, pokazuje stronę i sprawdza, czy kupiła.",
+      "create": "Utwórz lejek",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}",
+      "limit": "Osiągnięto limit planu.",
+      "limitDescription": "Twój plan pozwala na {limit, plural, one {# lejek} few {# lejki} many {# lejków} other {# lejka}} (masz {used}/{limit}). Istniejące elementy działają bez zmian."
+    },
+    "editor": {
+      "canvas": "Kroki lejka",
+      "close": "Zamknij edytor",
+      "closePanel": "Zamknij ustawienia kroku",
+      "undo": "Cofnij",
+      "redo": "Ponów",
+      "undone": "Cofnięto zmianę.",
+      "redone": "Ponowiono zmianę.",
+      "saveNow": "Zapisz",
+      "savedNow": "Zapisano lejek.",
+      "publish": "Opublikuj",
+      "published": "Opublikowano lejek. Nowe osoby wchodzą do nowej wersji, a osoby w środku kończą poprzednią.",
+      "publishedPaused": "Opublikowano nową wersję. Lejek jest nadal wstrzymany.",
+      "incomplete": "{count, plural, one {Nie można opublikować: # miejsce wymaga} few {Nie można opublikować: # miejsca wymagają} many {Nie można opublikować: # miejsc wymaga} other {Nie można opublikować: # miejsca wymaga}} poprawy. Są oznaczone na czerwono.",
+      "closeFailed": "Zmiany nie są zapisane, więc edytor zostaje otwarty. Spróbuj zapisać ponownie.",
+      "save": {
+        "auto": "Zmiany zapisują się same",
+        "saved": "Zapisano {when}",
+        "saving": "Zapisywanie…",
+        "failed": "Nie udało się zapisać zmian. Kliknij „Zapisz”.",
+        "refused": "Tej zmiany nie da się zapisać. Cofnij ją.",
+        "conflict": "Zmieniony gdzie indziej"
+      },
+      "leave": {
+        "title": "Wyjść bez ostatniej zmiany?",
+        "description": "Ostatniej zmiany nie da się zapisać. Po wyjściu zniknie.",
+        "stay": "Zostań",
+        "leave": "Wyjdź"
+      },
+      "conflict": {
+        "title": "Lejek zmienił się w innym miejscu",
+        "description": "Ktoś (albo Ty w innej karcie) zapisał ten lejek po jego otwarciu tutaj. Wczytaj go ponownie, żeby nie nadpisać tamtych zmian.",
+        "reload": "Wczytaj ponownie"
+      },
+      "zoom": {
+        "label": "Powiększenie",
+        "in": "Powiększ",
+        "out": "Pomniejsz",
+        "fit": "Dopasuj do ekranu",
+        "value": "{percent}%"
+      },
+      "end": "Koniec",
+      "unfinished": "Wymaga uzupełnienia",
+      "full": "Lejek ma już {max} kroków, więcej się nie zmieści.",
+      "gone": "Niedostępne",
+      "choose": "Wybierz…",
+      "noGoal": "Bez celu",
+      "range": "Wpisz liczbę całkowitą od 1 do {max}.",
+      "branches": {
+        "yes": "Tak",
+        "no": "Nie"
+      },
+      "places": {
+        "next": "po kroku: {step}",
+        "yes": "na gałęzi „Tak” kroku: {step}",
+        "no": "na gałęzi „Nie” kroku: {step}"
+      },
+      "types": {
+        "entry": "Wejście",
+        "page": "Strona",
+        "action": "Dodaj tag",
+        "wait": "Czekaj",
+        "condition": "Warunek Tak / Nie",
+        "goto": "Przejdź do"
+      },
+      "add": {
+        "open": "Dodaj krok {place}",
+        "menu": "Rodzaj kroku {place}",
+        "done": "Dodano krok: {type}."
+      },
+      "move": {
+        "open": "Przenieś",
+        "here": "Przenieś tutaj, {place}",
+        "hint": "Wybierz „+”, w którym ma stanąć krok: {step}.",
+        "done": "Przeniesiono krok: {step}."
+      },
+      "remove": {
+        "open": "Usuń krok",
+        "title": "Usunąć warunek?",
+        "description": "Wybierz, które kroki zostaną w lejku. Pozostałe zostaną usunięte razem z warunkiem.",
+        "keepYes": "Zostaw gałąź „Tak” ({count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}})",
+        "keepNo": "Zostaw gałąź „Nie” ({count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}})",
+        "keepNone": "Usuń obie gałęzie",
+        "confirm": "Usuń warunek",
+        "done": "Usunięto krok: {step}."
+      },
+      "mailing": {
+        "missing": "Tagi wymagają połączonego mailingu.",
+        "connect": "Połącz MailerLite albo ActiveCampaign"
+      },
+      "openPage": "Zobacz stronę",
+      "entry": {
+        "title": "Dostaje: {item}",
+        "unset": "Wybierz początek",
+        "own": "kupuje albo odbiera za darmo",
+        "everyone": "także dodani ręcznie"
+      },
+      "page": {
+        "unset": "Wybierz stronę",
+        "detail": "czeka na zakup do {days, plural, one {# dnia} other {# dni}}"
+      },
+      "action": {
+        "unset": "Wpisz tag",
+        "title": "Tag: {tag}",
+        "detail": "tylko osoby ze zgodą marketingową"
+      },
+      "wait": {
+        "unset": "Ustaw czas",
+        "workdays": "tylko w dni robocze",
+        "title": {
+          "hours": "Czekaj {count, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}}",
+          "days": "Czekaj {count, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}"
+        }
+      },
+      "condition": {
+        "unset": "Wybierz warunek",
+        "title": {
+          "has-item": "Ma: {item}?",
+          "has-tag": "Ma tag „{tag}”?",
+          "marketing-consent": "Ma zgodę marketingową?"
+        }
+      },
+      "goto": {
+        "unset": "Wybierz krok docelowy",
+        "title": "Do: {step}"
+      },
+      "units": {
+        "hours": "godziny",
+        "days": "dni"
+      },
+      "rules": {
+        "has-item": "Ma kurs lub produkt",
+        "marketing-consent": "Ma zgodę marketingową",
+        "has-tag": "Ma tag w mailingu"
+      },
+      "fields": {
+        "entry": "Kurs lub produkt na wejściu",
+        "entryHint": "Do lejka wchodzi każdy, kto go kupi albo odbierze za darmo, od chwili publikacji.",
+        "includeAdded": "Także osoby dodane ręcznie",
+        "includeAddedHint": "Dodane przez Ciebie albo zaimportowane z CSV.",
+        "goal": "Cel lejka",
+        "goalHint": "Kto ma ten kurs lub produkt, od razu wychodzi z lejka.",
+        "page": "Strona",
+        "pageHint": "Tylko strony, które coś sprzedają albo dają. Osoba idzie dalej, gdy to dostanie.",
+        "noPages": "Nie masz jeszcze strony z kursem lub produktem. Utwórz ją w „Strony”.",
+        "pageDraft": "{name} (szkic)",
+        "timeout": "Czekaj najwyżej (dni)",
+        "timeoutHint": "Po tym czasie osoba idzie dalej, nawet jeśli nie kupiła.",
+        "tag": "Tag",
+        "tagHint": "W MailerLite to grupa, w ActiveCampaign tag. Ustaw na nim swoją automatyzację e-maili.",
+        "ruleTagHint": "Tag, który osoba dostała w Twoim mailingu, np. po kliknięciu linku.",
+        "wait": "Czekaj",
+        "unit": "Jednostka",
+        "workdays": "Tylko w dni robocze",
+        "workdaysHint": "Od poniedziałku do piątku. Święta liczą się jak zwykłe dni.",
+        "rule": "Warunek",
+        "item": "Kurs lub produkt",
+        "target": "Krok docelowy",
+        "targetHint": "Osoba wraca do tego kroku albo przeskakuje do niego."
+      },
+      "problems": {
+        "entry-missing": "Wybierz kurs lub produkt.",
+        "no-steps": "Dodaj co najmniej jeden krok.",
+        "goal-is-entry": "Cel musi być inny niż wejście.",
+        "page-missing": "Wybierz stronę.",
+        "timeout-missing": "Podaj liczbę dni.",
+        "action-missing": "Wpisz tag.",
+        "wait-missing": "Podaj czas.",
+        "condition-missing": "Uzupełnij warunek.",
+        "target-missing": "Wybierz krok.",
+        "endless-loop": "Ten skok wraca bez przerwy. Dodaj po drodze krok „Czekaj”.",
+        "entry-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
+        "goal-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
+        "page-unavailable": "Ta strona nie jest opublikowana albo niczego nie sprzedaje.",
+        "item-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
+        "mailing-missing": "Najpierw połącz mailing w ustawieniach integracji."
+      },
+      "tagFormat": "Tag nie może zawierać przecinka.",
+      "numbered": "{number}. {step}"
+    }
   }
 }

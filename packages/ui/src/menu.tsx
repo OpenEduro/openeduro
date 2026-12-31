@@ -24,6 +24,8 @@ export interface MenuProps {
   /** Replaces the default "⋯" icon button. */
   trigger?: ReactNode;
   align?: 'start' | 'end';
+  /** Runs before the focus returns to the trigger; `event.preventDefault()` lets the caller move it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface MenuProps {
  * trigger. Disabled items stay visible so the creator sees the action exists. Not modal: the page behind is not
  * hidden from screen readers, so nothing focusable sits under `aria-hidden`; a click outside closes it.
  */
-export function Menu({ label, items, trigger, align = 'end' }: MenuProps) {
+export function Menu({ label, items, trigger, align = 'end', onCloseAutoFocus }: MenuProps) {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
@@ -45,6 +47,7 @@ export function Menu({ label, items, trigger, align = 'end' }: MenuProps) {
         <DropdownMenu.Content
           align={align}
           sideOffset={4}
+          {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
           className="z-50 min-w-48 rounded-lg border border-border bg-surface-elevated p-1 text-sm text-text-primary shadow-lg"
         >
           {items.map((item, index) =>
