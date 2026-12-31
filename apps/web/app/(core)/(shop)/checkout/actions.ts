@@ -5,7 +5,6 @@ import {
   checkoutBillingOffer,
   recordCheckoutConsents,
   saleItems,
-  saveCheckoutBilling,
   startCartCheckout,
   type CartSale,
   type CatalogRef,
@@ -323,11 +322,11 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
         buyer: { userId, email, name: input.data.name.trim() },
         installments,
         returnUrl: thankYouUrl(auth.studentAreaOrigin(area.platform)),
+        // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid. Where
+        // the offer changed meanwhile, invoicing keeps nothing (`skipped`) and the order goes on without a document;
+        // a company where only bills are issued now is refused (`person-only`), and the order with it.
+        billing,
       });
-      // Kept with the order it belongs to, in the same transaction: invoicing reads it once the order is paid. Where
-      // the offer changed meanwhile, invoicing keeps nothing (`skipped`) and the order goes on without a document;
-      // a company where only bills are issued now is refused (`person-only`), and the order with it.
-      if (billing) await saveCheckoutBilling({ em, tenantId }, order.orderId, billing);
       // The proof of what the buyer agreed to stands or falls with the order (ADR 0042).
       await recordCheckoutConsents({ em, tenantId }, events, {
         userId,

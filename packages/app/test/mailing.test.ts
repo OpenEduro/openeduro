@@ -45,7 +45,7 @@ import { funnelEntryModule, funnelServices } from '../src/funnels';
 import { mailingFeedModule, mailingServices } from '../src/mailing';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
-// ADR 0048: consents, orders and funnels reach the mailing service through the real job queue and a worker.
+// ADR 0049: consents, orders and funnels reach the mailing service through the real job queue and a worker.
 
 let db: PlatformTestDatabase;
 let bus: EventBus;
@@ -124,7 +124,7 @@ async function platform(): Promise<string> {
   return tenant;
 }
 
-describe('the mailing service on a platform (ADR 0048)', () => {
+describe('the mailing service on a platform (ADR 0049)', () => {
   it('follows the consent both ways; one given with an order counts once it is paid', async () => {
     const tenant = await platform();
     const [ola, jan] = [student('Ola Nowak'), student('Jan')];

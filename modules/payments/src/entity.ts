@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
-import type { RefundView } from './gateway';
+import type { DisputeView, RefundView } from './gateway';
 
 const id = () =>
   p
@@ -79,6 +79,8 @@ export const PaymentOrder = defineEntity({
      * of everything closes it through the status.
      */
     accessClosed: p.boolean().default(false),
+    /** Since when a payment of the order is lost to a dispute at the buyer's bank (ADR 0048): it gives no access. */
+    disputeLostAt: p.datetime().nullable(),
     /** Since when an installment is unpaid (ADR 0039): access is suspended 14 days later. Null when none is. */
     overdueSince: p.datetime().nullable(),
     /** When the student was told of the unpaid installment, and reminded before access is suspended. */
@@ -119,6 +121,9 @@ export const PaymentOrderItem = defineEntity({
   },
 });
 
+/** A dispute of a payment as it is kept with the payment (ADR 0048); `createdAt` as an ISO string. */
+export type StoredDispute = Pick<DisputeView, 'id' | 'amount' | 'state'> & { createdAt: string };
+
 /** A payment Stripe took for an order (the whole price, or one installment), and how much of it was refunded. */
 export const PaymentCharge = defineEntity({
   name: 'PaymentCharge',
@@ -132,6 +137,9 @@ export const PaymentCharge = defineEntity({
     paymentIntentId: p.string().length(255),
     amount: p.integer(),
     refunded: p.integer(),
+    /** Stripe's disputes of it, and how much of it they lost for good (at most `amount`, ADR 0048). */
+    disputes: p.json<StoredDispute[]>().defaultRaw("'[]'"),
+    disputeLost: p.integer().default(0),
     createdAt: createdAt(),
   },
 });

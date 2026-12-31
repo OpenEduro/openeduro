@@ -1,6 +1,6 @@
 import type { MailingList, MailingProvider } from './rules';
 
-/** A connection's credentials, opened from their seal (ADR 0048). Never logged, never shown. */
+/** A connection's credentials, opened from their seal (ADR 0049). Never logged, never shown. */
 export type Credentials =
   | { provider: 'mailerlite'; apiKey: string }
   | {
@@ -34,7 +34,7 @@ export class ProviderError extends Error {
   }
 }
 
-/** All a mailing service is told about a person (ADR 0048, D2). */
+/** All a mailing service is told about a person (ADR 0049, D2). */
 export interface MailingPerson {
   email: string;
   firstName: string;

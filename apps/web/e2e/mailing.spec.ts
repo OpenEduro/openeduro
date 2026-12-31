@@ -13,7 +13,7 @@ import {
   signInWithLink,
 } from './support';
 
-// PLAN 4b mailing (ADR 0048) on the demo platform: "Integracje" with the mailing service, and a student's consent that
+// PLAN 4b mailing (ADR 0049) on the demo platform: "Integracje" with the mailing service, and a student's consent that
 // follows it both ways. Both services are the stub e2e/stubs/mailing.ts; the worker sends in the background.
 test.describe.configure({ mode: 'serial' });
 test.use({ locale: 'pl-PL' });

@@ -9,7 +9,7 @@ import { TAG_SCHEMA } from './rules';
 import type { MailingServices } from './services';
 import { webhookContacts } from './webhook-body';
 
-// What the platform tells the mailing (ADR 0048). Nothing here asks the service: people are marked as due in the
+// What the platform tells the mailing (ADR 0049). Nothing here asks the service: people are marked as due in the
 // caller's transaction, and `sendChanges` sends them later.
 
 type ContactRow = InferEntity<typeof MailingContact>;

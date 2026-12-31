@@ -8,7 +8,7 @@ const id = () =>
     .primary()
     .onCreate(() => randomUUID());
 
-/** The platform's mailing service (ADR 0048), one per tenant. Replaced as a whole, so its id names one connection. */
+/** The platform's mailing service (ADR 0049), one per tenant. Replaced as a whole, so its id names one connection. */
 export const MailingConnection = defineEntity({
   name: 'MailingConnection',
   tableName: 'mailing_connection',
@@ -42,7 +42,7 @@ export interface TagQuestion {
   has: boolean | null;
 }
 
-/** A person as the mailing service last knew them, and what it still has to be told (ADR 0048). */
+/** A person as the mailing service last knew them, and what it still has to be told (ADR 0049). */
 export const MailingContact = defineEntity({
   name: 'MailingContact',
   tableName: 'mailing_contact',

@@ -345,6 +345,24 @@ test('a coupon that takes the whole price skips Stripe to the ThankYou page', as
   await expect(buyer.getByRole('status').first()).toContainText('opłacone');
 });
 
+test('an unpaid order never keeps a code from its owner: the next order takes its place', async ({
+  browser,
+  baseURL,
+}) => {
+  // Someone starts an order with this person's email and the code (once per person), and does not pay.
+  const person = newStudent(run, 'zablokowana');
+  const stranger = await buyerWith(browser, baseURL, main.slug);
+  await applied(stranger, code.amount);
+  await fillDetails(stranger, person);
+  await stranger.getByRole('button', { name: 'Dalej' }).click();
+  await expect(stranger.getByRole('heading', { level: 2, name: 'Płatność' })).toBeFocused();
+
+  const owner = await buyerWith(browser, baseURL, main.slug);
+  await applied(owner, code.amount);
+  await fillDetails(owner, person);
+  await pay(owner, /^Zapłać 447,00\szł$/);
+});
+
 test('"Dalej" refuses a coupon not for this email, used by this person, or used up', async ({
   browser,
   baseURL,

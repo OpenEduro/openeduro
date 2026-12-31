@@ -1,4 +1,4 @@
-# 0048 — Mailing integration
+# 0049 — Mailing integration
 
 - Status: Accepted
 - Date: 2026-12-31

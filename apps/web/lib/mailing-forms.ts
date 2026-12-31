@@ -2,7 +2,7 @@
 import type { MailingInput } from '@openeduro/mailing';
 import { ACCOUNT_SCHEMA, API_KEY_MAX_LENGTH, type MailingProvider } from '@openeduro/mailing/rules';
 
-// "Mailing" on the settings screen "Integracje" (PLAN 4b, ADR 0048). Messages: `web.settings.integrations.mailing`.
+// "Mailing" on the settings screen "Integracje" (PLAN 4b, ADR 0049). Messages: `web.settings.integrations.mailing`.
 
 export interface MailingValues {
   provider: MailingProvider | '';

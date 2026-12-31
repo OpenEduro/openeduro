@@ -4,7 +4,7 @@ import { createMailerLiteClient } from './mailerlite';
 import type { Credentials, CredentialsOf, MailingClients } from './provider';
 
 /**
- * In-memory mailing services for tests and the e2e stubs (ADR 0048): they answer as the services' documentation
+ * In-memory mailing services for tests and the e2e stubs (ADR 0049): they answer as the services' documentation
  * describes and keep the people, tags and webhooks they are sent.
  */
 

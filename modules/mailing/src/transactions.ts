@@ -4,7 +4,7 @@ import type { TenantContext } from '@openeduro/platform';
 /**
  * Opens a new short transaction of the platform each time it is called, e.g. `withTenant(orm, tenantId, …)`. Module
  * functions that call a mailing service take it instead of a context, so no transaction is open while the service
- * answers (ADR 0048).
+ * answers (ADR 0049).
  */
 export type TenantTransactions = <T>(work: (context: TenantContext) => Promise<T>) => Promise<T>;
 

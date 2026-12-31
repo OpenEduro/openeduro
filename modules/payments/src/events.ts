@@ -22,8 +22,8 @@ export const orderCanceled = defineEvent('payments.order-canceled', order);
 export const installmentOverdue = defineEvent('payments.installment-overdue', order);
 
 /**
- * What the order gives access to may have changed without a payment or a refund: an overdue installment was paid, or
- * its 14 days are over (queued for then). Listeners read the order again.
+ * What the order gives access to may have changed without a payment or a refund: an overdue installment was paid, its 14
+ * days are over (queued for then), or a disputed payment was lost or won back (ADR 0048). Listeners read the order again.
  */
 export const accessChanged = defineEvent('payments.access-changed', order);
 

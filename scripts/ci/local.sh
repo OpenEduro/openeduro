@@ -92,7 +92,7 @@ export STRIPE_WEBHOOK_SECRET="whsec_e2e"
 export FAKTUROWNIA_API_URL="http://localhost:${E2E_FAKTUROWNIA_PORT:-3104}"
 export INFAKT_API_URL="http://localhost:${E2E_INFAKT_PORT:-3105}"
 export WFIRMA_API_URL="http://localhost:${E2E_WFIRMA_PORT:-3106}"
-# One stub answers for both mailing services (apps/web/e2e/stubs/mailing.ts, ADR 0048).
+# One stub answers for both mailing services (apps/web/e2e/stubs/mailing.ts, ADR 0049).
 export MAILERLITE_API_URL="http://localhost:${E2E_MAILING_PORT:-3107}"
 export ACTIVECAMPAIGN_API_URL="http://localhost:${E2E_MAILING_PORT:-3107}"
 # Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.

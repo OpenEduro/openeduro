@@ -427,3 +427,61 @@ test('a checkout that runs out of time leaves the lists, a failed payment shows 
   await expect(region(page, 'Historia').getByRole('listitem')).toContainText(['płatność nieudana']);
   await expect(page.getByRole('button', { name: 'Zwróć środki' })).toHaveCount(0);
 });
+
+test('a payment disputed at the bank is shown; a lost dispute closes the access, a won one leaves it', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const person = newStudent(run, 'spor');
+  const placed = await pay(
+    await toPayment(browser, baseURL, { email: person.email, name: 'Iga Sporna' }),
+  );
+  await signInAsAnna(page, baseURL);
+  await page.goto(ORDERS);
+  await hydrated(search(page));
+  await searchOrders(page, 'Wszystkie', person.email);
+  await orderLink(page, placed).click();
+  const details = region(page, 'Szczegóły');
+  const history = region(page, 'Historia');
+  const payment = await details.getByText(/^pi_/).textContent();
+  const dispute = async (status: string) => {
+    const answer = await request.post(`${STRIPE}/test/payment_intents/${payment}/dispute`, {
+      form: { status },
+    });
+    expect(answer.ok()).toBe(true);
+  };
+  const reloadedUntil = (check: () => Promise<void>) =>
+    expect(async () => {
+      await page.reload();
+      await check();
+    }).toPass({ timeout: 60_000, intervals: [1_000, 2_000] });
+  await reloadedUntil(() =>
+    expect(history).toContainText(`nadano dostęp: ${course.title}`, { timeout: 1_000 }),
+  );
+
+  await dispute('needs_response');
+  const open = page.getByText(/^Kupujący zakwestionował w banku płatność 497,00\szł\./);
+  await reloadedUntil(() => expect(open).toBeVisible({ timeout: 1_000 }));
+  await expect(history).toContainText(/spór o 497,00\szł .* · czeka na decyzję banku/);
+  // Stripe holds the money: there is nothing to refund now.
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toHaveCount(0);
+  await expect(history).not.toContainText('zamknięto dostęp');
+
+  await dispute('won');
+  await reloadedUntil(() => expect(open).toHaveCount(0, { timeout: 1_000 }));
+  await expect(history).toContainText('zakończony bez straty');
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toBeVisible();
+  await expect(history).not.toContainText('zamknięto dostęp');
+
+  await dispute('lost');
+  await reloadedUntil(() =>
+    expect(history).toContainText(`zamknięto dostęp: ${course.title}`, { timeout: 1_000 }),
+  );
+  await expect(page.getByText(/^Spór o 497,00\szł przegrany\./)).toBeVisible();
+  await expect(details.getByText('Dostęp zamknięty po przegranym sporze')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toHaveCount(0);
+  await expectAccessible(page, 'an order with a lost dispute');
+});

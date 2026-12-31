@@ -26,7 +26,7 @@ import {
 } from '../src/index';
 import { FAKE_KEYS, createFakeMailing, type FakeMailing } from '../src/testing';
 
-// ADR 0048: the platform's people at its mailing service; the database is real, the service a fake, the queue a list.
+// ADR 0049: the platform's people at its mailing service; the database is real, the service a fake, the queue a list.
 
 let db: TestDatabase;
 let fake: FakeMailing;

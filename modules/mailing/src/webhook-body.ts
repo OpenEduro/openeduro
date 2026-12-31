@@ -41,7 +41,7 @@ function activeCampaignIds(body: string): string[] {
 
 /**
  * The people a signed call is about, by the service's ids; null when the signature is not right. What happened to them
- * is not read from it: the job asks the service (ADR 0048), so a late or repeated call does no harm.
+ * is not read from it: the job asks the service (ADR 0049), so a late or repeated call does no harm.
  */
 export function webhookContacts(
   provider: MailingProvider,

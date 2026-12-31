@@ -14,7 +14,7 @@ import {
 import type { MailingDeps, MailingServices } from './services';
 import { ownTransactions, type TenantTransactions } from './transactions';
 
-// Sends people's changes to the mailing service (ADR 0048). One job at a time per platform, so the service's limit is
+// Sends people's changes to the mailing service (ADR 0049). One job at a time per platform, so the service's limit is
 // kept; each person is read, sent with no transaction open, and recorded. Everything may be repeated without harm.
 
 /**

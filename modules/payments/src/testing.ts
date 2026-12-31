@@ -4,6 +4,7 @@ import {
   type ChargeView,
   type CheckoutRequest,
   type CheckoutView,
+  type DisputeView,
   type EventView,
   type InvoiceView,
   type RefundRequest,
@@ -61,6 +62,9 @@ export interface FakeStripe extends StripeGateway {
    * longer in the charge's refunded amount. Gives its id, as `refund.updated` and `refund.failed` name it.
    */
   setRefund(index: number, status: RefundView['status']): string;
+  /** Disputes by their ids; `dispute` opens one or moves the payment's last one. Gives its id, as Stripe's events do. */
+  disputes: Map<string, DisputeView>;
+  dispute(paymentIntentId: string, state: DisputeView['state'], amount?: number): string;
   /** Stripe ended a subscription (its plan, or unpaid installments). */
   endSubscription(subscriptionId: string): void;
   /** An event Stripe would send about an object. */
@@ -93,6 +97,7 @@ export function fakeStripe(): FakeStripe {
   const events: FakeStripe['events'] = new Map();
   const refunds: string[] = [];
   const refundsMade: FakeStripe['refundsMade'] = new Map();
+  const disputes: FakeStripe['disputes'] = new Map();
   const refundsByKey = new Map<string, RefundView>();
   const refundRequests: RefundRequest[] = [];
 
@@ -146,6 +151,7 @@ export function fakeStripe(): FakeStripe {
     events,
     refunds,
     refundsMade,
+    disputes,
     refundRequests,
     setAccount,
     refundCharge,
@@ -163,6 +169,21 @@ export function fakeStripe(): FakeStripe {
         });
       }
       return refund.id;
+    },
+    dispute(paymentIntentId, state, amount) {
+      const charge = [...charges.values()].find((item) => item.paymentIntentId === paymentIntentId);
+      if (!charge) throw new StripeRefused('No such payment');
+      const last = [...disputes.values()].findLast(
+        (item) => item.paymentIntentId === paymentIntentId,
+      );
+      const dispute = last ?? {
+        id: newId('dp'),
+        paymentIntentId,
+        amount: amount ?? charge.amount,
+        createdAt: new Date(),
+      };
+      disputes.set(dispute.id, { ...dispute, state });
+      return dispute.id;
     },
     endSubscription,
     expire(checkoutId) {
@@ -289,6 +310,12 @@ export function fakeStripe(): FakeStripe {
     async retrieveCheckout(_scope, id) {
       return found(checkouts, id).view;
     },
+    async expireCheckout(_scope, id) {
+      const checkout = found(checkouts, id);
+      if (checkout.view.status !== 'open') throw new StripeRefused('The session is not open');
+      const view: CheckoutView = { ...checkout.view, clientSecret: null, status: 'expired' };
+      checkouts.set(id, { ...checkout, view });
+    },
     async limitInstallments(_scope, subscriptionId, count) {
       const subscription = found(subscriptions, subscriptionId);
       subscriptions.set(subscriptionId, { ...subscription, limit: count });
@@ -320,6 +347,12 @@ export function fakeStripe(): FakeStripe {
     },
     async listRefunds(_scope, paymentIntentId) {
       return [...refundsMade.values()].filter((item) => item.paymentIntentId === paymentIntentId);
+    },
+    async retrieveDispute(_scope, id) {
+      return found(disputes, id);
+    },
+    async listDisputes(_scope, paymentIntentId) {
+      return [...disputes.values()].filter((item) => item.paymentIntentId === paymentIntentId);
     },
     async cancelSubscription(_scope, subscriptionId) {
       endSubscription(subscriptionId);

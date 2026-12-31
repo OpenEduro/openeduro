@@ -49,7 +49,7 @@ interface People {
 
 const NONE = 'none';
 
-/** "Mailing" (mockup SettingsIntegrations, ADR 0048): the creator's mailing service, one at a time. */
+/** "Mailing" (mockup SettingsIntegrations, ADR 0049): the creator's mailing service, one at a time. */
 export function MailingService({
   connection,
   people,

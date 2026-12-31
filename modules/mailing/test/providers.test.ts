@@ -4,7 +4,7 @@ import { mailingClientsFromEnv, openApi, webhookContacts, type MailingApi } from
 import { ACCOUNT_SCHEMA } from '../src/rules';
 import { FAKE_KEYS, createFakeMailing, type FakeMailing } from '../src/testing';
 
-// ADR 0048: both services behind one interface, against fakes that answer as their documentation describes.
+// ADR 0049: both services behind one interface, against fakes that answer as their documentation describes.
 
 const PERSON = { email: 'ola@test.pl', firstName: 'Ola', lastName: 'Nowak' };
 const WEBHOOK = 'https://app.example.com/api/webhooks/mailing/x';

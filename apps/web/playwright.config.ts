@@ -13,7 +13,7 @@ const invoicingPorts = {
   infakt: Number(process.env.E2E_INFAKT_PORT ?? 3105),
   wfirma: Number(process.env.E2E_WFIRMA_PORT ?? 3106),
 };
-// Both mailing services' APIs (e2e/stubs/mailing.ts, ADR 0048); local.sh points MAILERLITE_API_URL and
+// Both mailing services' APIs (e2e/stubs/mailing.ts, ADR 0049); local.sh points MAILERLITE_API_URL and
 // ACTIVECAMPAIGN_API_URL at it.
 const mailingPort = Number(process.env.E2E_MAILING_PORT ?? 3107);
 // Set by scripts/ci/local.sh: an empty database for the specs in e2e/fresh-install (ADR 0014).

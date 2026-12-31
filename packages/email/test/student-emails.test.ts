@@ -147,7 +147,6 @@ describe('emails to students in the branded layout (ADR 0036)', () => {
       locale: 'pl',
       to: 'm@example.com',
       brand: BRAND,
-      name: 'Marta',
       items: [
         { title: 'Checklista', url: 'https://a.example.com/checkout/confirm?token=1' },
         { title: 'Ebook', url: 'https://a.example.com/checkout/confirm?token=2' },
@@ -160,6 +159,8 @@ describe('emails to students in the branded layout (ADR 0036)', () => {
       'Potwierdź odbiór: https://a.example.com/checkout/confirm?token=2',
     );
     expect(email.text).toContain('Linki działają 24 godziny.');
+    // Nobody proved the address yet, so no typed name goes to it (ADR 0048).
+    expect(email.text).toContain('Cześć,\n');
   });
 });
 

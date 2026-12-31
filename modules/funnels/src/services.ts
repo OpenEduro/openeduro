@@ -12,7 +12,7 @@ export interface FunnelServices {
   pageItem(context: TenantContext, pageId: string): Promise<FunnelItem | null>;
   timeZone(context: TenantContext): Promise<string>;
   /**
-   * The creator's mailing service (ADR 0048); without one, funnels with tags cannot be published. Called in the step's
+   * The creator's mailing service (ADR 0049); without one, funnels with tags cannot be published. Called in the step's
    * transaction, so it only queues what the service is asked.
    */
   mailing: {

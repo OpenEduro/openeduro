@@ -35,6 +35,7 @@
     "productButton": "Pobierz pliki"
   },
   "freeClaim": {
+    "greeting": "Cześć,",
     "subject": "Potwierdź odbiór: {platform}",
     "preheader": "Linki działają 24 godziny.",
     "body": "ktoś (mamy nadzieję, że Ty) chce odebrać darmowe materiały na platformie {platform}. Potwierdź odbiór:",

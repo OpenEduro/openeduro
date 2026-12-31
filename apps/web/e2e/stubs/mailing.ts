@@ -1,4 +1,4 @@
-// The mailing services' APIs for e2e (ADR 0048): the mailing module's in-memory fake (`@openeduro/mailing/testing`)
+// The mailing services' APIs for e2e (ADR 0049): the mailing module's in-memory fake (`@openeduro/mailing/testing`)
 // behind a small HTTP server that the app and the worker reach through MAILERLITE_API_URL and ACTIVECAMPAIGN_API_URL
 // (accepted on this machine only). It takes the fake's test keys and never sees a real one. The paths under /test/
 // stand in for what a spec cannot do through the app: look at a person there, and unsubscribe them as they would.

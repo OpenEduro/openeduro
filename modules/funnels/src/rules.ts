@@ -37,7 +37,7 @@ const TAG_SCHEMA = z
   .trim()
   .min(1)
   .max(TAG_MAX_LENGTH)
-  // What every mailing service takes (ADR 0048); a NUL is a control character too.
+  // What every mailing service takes (ADR 0049); a NUL is a control character too.
   .regex(/^[^,\p{Cc}]+$/u);
 
 const RULE_SCHEMA = z.discriminatedUnion('kind', [

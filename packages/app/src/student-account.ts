@@ -102,7 +102,7 @@ export interface StudentData {
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
-  /** The creator's mailing service the student was sent to (ADR 0048). */
+  /** The creator's mailing service the student was sent to (ADR 0049). */
   mailing: { provider: string; state: string } | null;
 }
 

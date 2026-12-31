@@ -10,7 +10,7 @@ import { cappedText } from '../../../../../lib/request-body';
 const MAX_BODY_BYTES = 512 * 1024;
 
 /**
- * Calls of a platform's mailing service: somebody unsubscribed or their address bounced (ADR 0048). A platform without
+ * Calls of a platform's mailing service: somebody unsubscribed or their address bounced (ADR 0049). A platform without
  * a service answers like a wrong signature: the address does not tell who has one.
  */
 export async function POST(

@@ -113,7 +113,6 @@ export async function claimFree(
           locale: locale === 'en' ? 'en' : 'pl',
           to: email,
           brand: { platform: area.platform.name, ...brand },
-          name,
           items: links,
         }),
       );

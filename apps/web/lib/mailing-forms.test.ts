@@ -7,7 +7,7 @@ import {
   mailingWebhookUrl,
 } from './mailing-forms';
 
-// ADR 0048: the settings' mailing form; the module validates everything again.
+// ADR 0049: the settings' mailing form; the module validates everything again.
 
 const values = (over = {}) => ({ ...emptyMailing(), ...over });
 

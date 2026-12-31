@@ -16,7 +16,7 @@ import {
   type TenantContext,
 } from '@openeduro/platform';
 
-// The mailing service (ADR 0048) composed over the modules it asks: consents, payments and the students' accounts.
+// The mailing service (ADR 0049) composed over the modules it asks: consents, payments and the students' accounts.
 
 /** When the person gave the marketing consent that holds now; one given with an order counts once it is paid (ADR 0042). */
 export async function marketingConsentAt(

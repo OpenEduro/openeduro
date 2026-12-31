@@ -25,7 +25,7 @@ import {
 import { managedPlatform } from '../../../../../../lib/platform';
 import { INTEGRATIONS_SETTINGS_PATH } from '../../../../../../lib/settings-paths';
 
-// "Mailing" on "Integracje" (ADR 0048), for owners and admins. Server actions are public endpoints: anything of another
+// "Mailing" on "Integracje" (ADR 0049), for owners and admins. Server actions are public endpoints: anything of another
 // shape gets the generic failure.
 const VALUES = z.object({
   provider: z.enum(MAILING_PROVIDERS),

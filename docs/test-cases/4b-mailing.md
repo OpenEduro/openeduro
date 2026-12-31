@@ -1,4 +1,4 @@
-# Mailing integration (PLAN Phase 4b, ADR 0048)
+# Mailing integration (PLAN Phase 4b, ADR 0049)
 
 Automated counterpart: `apps/web/e2e/mailing.spec.ts`. The cases below need a real test account at the service. Webhooks need a public HTTPS address; without one, the settings screen says that unsubscriptions are noticed later.
 

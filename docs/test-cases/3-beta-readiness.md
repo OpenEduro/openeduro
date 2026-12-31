@@ -67,11 +67,45 @@ What must be true before the first real buyers (PLAN Phase 3 "Done when", ADR 00
 - (1) Under the heading: "Stripe nie zdołał zwrócić …" with what to do; the screen reader reads it as an alert. The history entry says "Stripe nie zwrócił …". The buyer has access again.
 - (2) While the new refund is on its way and after it, the message is gone; the failed one stays in the history.
 
+## TC-3-BETA-05 — A payment disputed at the bank (ADR 0048)
+
+**Preconditions:** Stripe in test mode with the webhook of the checklist below; a course for sale. Mockup: `OrderDetail.dc.html` (no dispute in it).
+
+**Steps:**
+
+1. Buy the course with the test card `4000 0000 0000 0259` (Stripe opens a dispute at once). Open the order in Polish and in English; use a screen reader.
+2. In Stripe's dashboard open the dispute and submit the evidence text `losing_evidence`. Reload the order after a moment, and sign in as the buyer.
+3. Repeat step 1 with another email and submit `winning_evidence`.
+
+**Expected result:**
+
+- (1) Under the heading: "Kupujący zakwestionował w banku płatność …" with what to do, read as an alert; the same in English. "Zwróć środki" is gone, the history has the dispute, and the buyer still has access.
+- (2) "Spór o … przegrany" with the note about the invoice; "Dostęp zamknięty po przegranym sporze" next to the status. The buyer no longer opens the course. The revenue at the top of "Zamówienia" is lower by the amount.
+- (3) The message is gone, the history says "zakończony bez straty", and the buyer keeps the access.
+
+## TC-3-BETA-06 — A code is not blocked by an unpaid order (ADR 0048)
+
+**Preconditions:** a coupon for one use per person.
+
+**Steps:**
+
+1. In a private window go to the payment step with the code and `qa+blok@example.com`, and leave it unpaid.
+2. In another private window buy with the same code and email.
+3. Try to pay in the first window.
+
+**Expected result:** (2) the code works and the order is paid; the first order is not in "Wszystkie". (3) Stripe refuses the payment; nobody is charged.
+
+## TC-3-BETA-07 — The email for a free product has no name
+
+**Steps:** claim a free product that asks for a confirmation, from the cart and from a page's form, in Polish and in English, with any name; open the emails in Mailpit.
+
+**Expected result:** "Cześć," or "Hi," without the name; after confirming, Kursanci shows the typed name.
+
 ## Checklist before the beta
 
 **Stripe (production)**
 
-- [ ] The webhook of the installation (or of each platform with its own keys) sends: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `charge.refunded`, `refund.updated`, `refund.failed`, `customer.subscription.deleted`, `account.updated`.
+- [ ] The webhook of the installation (or of each platform with its own keys) sends: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `charge.refunded`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `customer.subscription.deleted`, `account.updated`.
 - [ ] One real purchase of a few złoty with a card and one with BLIK, both refunded.
 
 **Installation**
@@ -90,4 +124,4 @@ What must be true before the first real buyers (PLAN Phase 3 "Done when", ADR 00
 
 **By hand, until built**
 
-- [ ] The creator knows that a payment disputed at the bank (chargeback) does not close the access: it has to be refunded or closed by hand.
+- [ ] The creator knows that a dispute at the buyer's bank (chargeback) is answered in Stripe's dashboard, and that a lost one closes the access but does not correct the invoice (ADR 0048).

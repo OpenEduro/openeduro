@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-/** Mockup `SettingsIntegrations`, its "Mailing" (PLAN 4b, ADR 0048); calendars and webhooks are later phases. */
+/** Mockup `SettingsIntegrations`, its "Mailing" (PLAN 4b, ADR 0049); calendars and webhooks are later phases. */
 export default async function IntegrationsSettingsPage() {
   const tenantId = await managedPlatform();
   if (!tenantId) notFound();

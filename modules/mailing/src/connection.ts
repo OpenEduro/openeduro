@@ -128,7 +128,7 @@ function ignoreProviderError(error: unknown): null {
 }
 
 /**
- * Connects the platform's mailing service (ADR 0048): its key is checked, then sealed and saved, and everyone who
+ * Connects the platform's mailing service (ADR 0049): its key is checked, then sealed and saved, and everyone who
  * agreed is queued. The service is asked with no transaction open. Owners and admins only (the caller checks).
  */
 export async function connectMailing(

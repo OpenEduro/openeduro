@@ -64,6 +64,18 @@ export interface RefundView {
   status: 'pending' | 'succeeded' | 'failed';
 }
 
+/**
+ * A payment the buyer disputed at their bank (ADR 0048). `inquiry`: the bank only asks, the money stays; `open`: Stripe
+ * took the money until the bank decides; `lost`: it went back to the buyer; `closed`: won, or it ended without a loss.
+ */
+export interface DisputeView {
+  id: string;
+  paymentIntentId: string | null;
+  amount: number;
+  state: 'inquiry' | 'open' | 'lost' | 'closed';
+  createdAt: Date;
+}
+
 export interface SubscriptionView {
   id: string;
   status: string;
@@ -102,12 +114,17 @@ export interface StripeGateway {
   retrieveAccount(scope: StripeScope): Promise<StripeAccountView>;
   createCheckout(scope: StripeScope, request: CheckoutRequest): Promise<CheckoutView>;
   retrieveCheckout(scope: StripeScope, id: string): Promise<CheckoutView>;
+  /** Nobody can pay the open checkout any more; refused when it is no longer open. */
+  expireCheckout(scope: StripeScope, id: string): Promise<void>;
   /** Ends a subscription after `count` monthly payments (an installment plan). */
   limitInstallments(scope: StripeScope, subscriptionId: string, count: number): Promise<void>;
   refund(scope: StripeScope, request: RefundRequest): Promise<RefundView>;
   retrieveRefund(scope: StripeScope, id: string): Promise<RefundView>;
   /** Every refund of a payment, the earliest first. */
   listRefunds(scope: StripeScope, paymentIntentId: string): Promise<RefundView[]>;
+  retrieveDispute(scope: StripeScope, id: string): Promise<DisputeView>;
+  /** Every dispute of a payment. */
+  listDisputes(scope: StripeScope, paymentIntentId: string): Promise<DisputeView[]>;
   cancelSubscription(scope: StripeScope, subscriptionId: string): Promise<void>;
   retrieveEvent(scope: StripeScope, id: string): Promise<EventView>;
   retrieveCharge(scope: StripeScope, id: string): Promise<ChargeView>;

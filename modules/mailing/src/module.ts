@@ -8,7 +8,7 @@ import type { MailingDeps, MailingServices } from './services';
 import { sendChanges } from './sync';
 
 /**
- * The creator's mailing service (PLAN 4b, ADR 0048): MailerLite or ActiveCampaign, told who agreed to news and offers,
+ * The creator's mailing service (PLAN 4b, ADR 0049): MailerLite or ActiveCampaign, told who agreed to news and offers,
  * and asked for tags. `deps` and `services` are created on first use, so processes that only read the module list need
  * neither.
  */
