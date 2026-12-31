@@ -2,7 +2,7 @@
 
 import { Button, Dialog } from '@openeduro/ui';
 import { X } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { validateDocument } from '@openeduro/page-document/document';
@@ -17,7 +17,8 @@ import {
   lessonMediaBase,
   type CourseFailure,
 } from '../../../../../../../../lib/course-forms';
-import { sameJson, savedAgo } from '../../../../../../../../lib/page-forms';
+import { sameJson } from '../../../../../../../../lib/page-forms';
+import { useSavedText } from '../../../../../../../../lib/use-saved-text';
 import { BUILDER_IMAGE_RULES } from '../../../../../../../../lib/builder-images';
 import { sendFile } from '../../../../../../../../lib/upload';
 import type { BuilderData } from '@openeduro/theme-sdk/builder/blocks';
@@ -32,36 +33,12 @@ import {
   startLessonImageAction,
 } from './actions';
 
-/** How often "Zapisano … temu" is brought up to date. */
-const CLOCK_MS = 10_000;
-
 /** What the autosave makes of a save action's failure. */
 function saveAnswer(failure: CourseFailure): SaveAnswer {
   return {
     ok: false,
     reason: failure.kind === 'refused' ? failure.refusal : 'failed',
   };
-}
-
-/**
- * "Zapisano 12 s temu", kept up to date; null before the content's first save. Also null until the editor runs in the
- * browser: the server's clock is not the browser's, so the page as the server rendered it shows no time.
- */
-function useSavedText(savedAt: Date | null): string | null {
-  const locale = useLocale();
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    tick();
-    const clock = setInterval(tick, CLOCK_MS);
-    return () => clearInterval(clock);
-  }, []);
-  if (!savedAt || !now) return null;
-  const { value, unit } = savedAgo(savedAt, now > savedAt ? now : savedAt);
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' }).format(
-    value,
-    unit,
-  );
 }
 
 /** The content's save state and the editor's X in the top bar (CLAUDE.md, full-screen editors). */

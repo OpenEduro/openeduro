@@ -548,11 +548,12 @@
     "noQuery": "Type what you are looking for",
     "noQueryDescription": "Use the search field at the top. Shortcut: /",
     "empty": "No results",
-    "emptyDescription": "Search covers courses, pages and students. Orders and community posts will join when they can be searched.",
+    "emptyDescription": "Search covers courses, pages, funnels and students. Orders and community posts will join when they can be searched.",
     "modules": {
       "courses": "Courses",
       "pages": "Pages",
-      "people": "Students"
+      "people": "Students",
+      "funnels": "Funnels"
     }
   },
   "settings": {
@@ -4098,5 +4099,281 @@
       "privacy": "I accept the <privacy>privacy policy</privacy>"
     },
     "marketing": "I want to get news and offers from {platform} by email. I can withdraw this consent at any time in my account settings."
+  },
+  "funnels": {
+    "title": "Funnels",
+    "description": "A funnel leads a person step by step: from a free material or a purchase to the next offer.",
+    "newFunnel": "+ New funnel",
+    "close": "Close",
+    "cancel": "Cancel",
+    "counter": "{count}/{max}",
+    "actions": "Actions: {name}",
+    "neverPublished": "—",
+    "fields": {
+      "name": "Funnel name",
+      "template": "Start with"
+    },
+    "errors": {
+      "required": "This field is required.",
+      "maxLength": "At most {max} characters."
+    },
+    "templates": {
+      "material-to-course": {
+        "title": "Free material → course",
+        "description": "A mailing tag, a 2-day break, the sales page and a reminder for those who did not buy."
+      },
+      "blank": {
+        "title": "Empty funnel",
+        "description": "You add the steps from scratch."
+      }
+    },
+    "create": {
+      "title": "New funnel",
+      "submit": "Create funnel",
+      "created": "Funnel created."
+    },
+    "rename": {
+      "open": "Rename",
+      "title": "Rename the funnel",
+      "save": "Save",
+      "saved": "Funnel renamed."
+    },
+    "duplicate": {
+      "open": "Duplicate",
+      "name": "Copy: {name}",
+      "done": "A copy of the funnel was created as a draft."
+    },
+    "pause": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "paused": "The funnel is paused. Nobody enters or moves on.",
+      "resumed": "The funnel is running again."
+    },
+    "delete": {
+      "open": "Delete",
+      "title": "Delete the funnel {name}?",
+      "description": "The funnel and its history will be gone for good.",
+      "peopleDescription": "{count, plural, one {# person is in the funnel. They go} other {# people are in the funnel. They go}} no further, and the funnel and its history will be gone for good.",
+      "confirm": "Delete funnel",
+      "deleted": "Deleted the funnel {name}."
+    },
+    "columns": {
+      "steps": "Steps",
+      "people": "People inside",
+      "published": "Published"
+    },
+    "status": {
+      "draft": "Draft",
+      "active": "Active",
+      "changed": "Active · changes in draft",
+      "paused": "Paused"
+    },
+    "notices": {
+      "conflict": "The funnel was changed elsewhere. Load it again.",
+      "notFound": "This funnel no longer exists.",
+      "invalidDefinition": "The funnel's structure is invalid and it was not saved.",
+      "notPublished": "This funnel has not been published yet.",
+      "unexpected": "Something went wrong. Try again.",
+      "limit": "You have reached your plan's funnel limit."
+    },
+    "list": {
+      "search": "Search funnels…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling of the name.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "Create your first funnel",
+      "emptyDescription": "A funnel leads a person on by itself: it adds a mailing tag, waits, shows a page and checks whether they bought.",
+      "create": "Create funnel",
+      "error": "The data could not be loaded.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}",
+      "limit": "You have reached your plan's limit.",
+      "limitDescription": "Your plan allows {limit, plural, one {# funnel} other {# funnels}} (you have {used}/{limit}). What you already have keeps working."
+    },
+    "editor": {
+      "canvas": "Funnel steps",
+      "close": "Close the editor",
+      "closePanel": "Close the step's settings",
+      "undo": "Undo",
+      "redo": "Redo",
+      "undone": "Change undone.",
+      "redone": "Change redone.",
+      "saveNow": "Save",
+      "savedNow": "Funnel saved.",
+      "publish": "Publish",
+      "published": "Funnel published. New people enter the new version, and those inside finish the previous one.",
+      "publishedPaused": "New version published. The funnel is still paused.",
+      "incomplete": "{count, plural, one {Cannot publish: # place needs} other {Cannot publish: # places need}} fixing. They are marked in red.",
+      "closeFailed": "Your changes are not saved, so the editor stays open. Try saving again.",
+      "save": {
+        "auto": "Changes are saved automatically",
+        "saved": "Saved {when}",
+        "saving": "Saving…",
+        "failed": "Your changes could not be saved. Press “Save”.",
+        "refused": "This change cannot be saved. Undo it.",
+        "conflict": "Changed elsewhere"
+      },
+      "leave": {
+        "title": "Leave without the last change?",
+        "description": "The last change cannot be saved. It will be lost when you leave.",
+        "stay": "Stay",
+        "leave": "Leave"
+      },
+      "conflict": {
+        "title": "The funnel was changed elsewhere",
+        "description": "Somebody (or you, in another tab) saved this funnel after you opened it here. Load it again so those changes are not overwritten.",
+        "reload": "Load again"
+      },
+      "zoom": {
+        "label": "Zoom",
+        "in": "Zoom in",
+        "out": "Zoom out",
+        "fit": "Fit to screen",
+        "value": "{percent}%"
+      },
+      "end": "End",
+      "unfinished": "Needs finishing",
+      "full": "The funnel already has {max} steps, no more will fit.",
+      "gone": "Unavailable",
+      "choose": "Choose…",
+      "noGoal": "No goal",
+      "range": "Enter a whole number from 1 to {max}.",
+      "branches": {
+        "yes": "Yes",
+        "no": "No"
+      },
+      "places": {
+        "next": "after the step: {step}",
+        "yes": "on the “Yes” branch of the step: {step}",
+        "no": "on the “No” branch of the step: {step}"
+      },
+      "types": {
+        "entry": "Entry",
+        "page": "Page",
+        "action": "Add a tag",
+        "wait": "Wait",
+        "condition": "Yes / No condition",
+        "goto": "Go to"
+      },
+      "add": {
+        "open": "Add a step {place}",
+        "menu": "Kind of step {place}",
+        "done": "Step added: {type}."
+      },
+      "move": {
+        "open": "Move",
+        "here": "Move here, {place}",
+        "hint": "Choose the “+” where this step should go: {step}.",
+        "done": "Step moved: {step}."
+      },
+      "remove": {
+        "open": "Delete step",
+        "title": "Delete the condition?",
+        "description": "Choose which steps stay in the funnel. The others are deleted with the condition.",
+        "keepYes": "Keep the “Yes” branch ({count, plural, one {# step} other {# steps}})",
+        "keepNo": "Keep the “No” branch ({count, plural, one {# step} other {# steps}})",
+        "keepNone": "Delete both branches",
+        "confirm": "Delete condition",
+        "done": "Step deleted: {step}."
+      },
+      "mailing": {
+        "missing": "Tags need a connected mailing service.",
+        "connect": "Connect MailerLite or ActiveCampaign"
+      },
+      "openPage": "See the page",
+      "entry": {
+        "title": "Gets: {item}",
+        "unset": "Choose the start",
+        "own": "buys it or claims it for free",
+        "everyone": "also those added by hand"
+      },
+      "page": {
+        "unset": "Choose a page",
+        "detail": "waits for the purchase up to {days, plural, one {# day} other {# days}}"
+      },
+      "action": {
+        "unset": "Enter a tag",
+        "title": "Tag: {tag}",
+        "detail": "only people with a marketing consent"
+      },
+      "wait": {
+        "unset": "Set the time",
+        "workdays": "working days only",
+        "title": {
+          "hours": "Wait {count, plural, one {# hour} other {# hours}}",
+          "days": "Wait {count, plural, one {# day} other {# days}}"
+        }
+      },
+      "condition": {
+        "unset": "Choose a condition",
+        "title": {
+          "has-item": "Has: {item}?",
+          "has-tag": "Has the tag “{tag}”?",
+          "marketing-consent": "Has a marketing consent?"
+        }
+      },
+      "goto": {
+        "unset": "Choose the target step",
+        "title": "To: {step}"
+      },
+      "units": {
+        "hours": "hours",
+        "days": "days"
+      },
+      "rules": {
+        "has-item": "Has a course or product",
+        "marketing-consent": "Has a marketing consent",
+        "has-tag": "Has a mailing tag"
+      },
+      "fields": {
+        "entry": "Course or product at the entry",
+        "entryHint": "Everyone who buys it or claims it for free enters the funnel, from the moment you publish.",
+        "includeAdded": "Also people added by hand",
+        "includeAddedHint": "Added by you or imported from a CSV file.",
+        "goal": "The funnel's goal",
+        "goalHint": "Whoever has this course or product leaves the funnel at once.",
+        "page": "Page",
+        "pageHint": "Only pages that sell or give something. The person goes on once they get it.",
+        "noPages": "You have no page with a course or product yet. Create one in “Pages”.",
+        "pageDraft": "{name} (draft)",
+        "timeout": "Wait at most (days)",
+        "timeoutHint": "After that the person goes on, even if they did not buy.",
+        "tag": "Tag",
+        "tagHint": "A group in MailerLite, a tag in ActiveCampaign. Set your email automation on it.",
+        "ruleTagHint": "A tag the person got at your mailing service, e.g. by clicking a link.",
+        "wait": "Wait",
+        "unit": "Unit",
+        "workdays": "Working days only",
+        "workdaysHint": "Monday to Friday. Public holidays count as ordinary days.",
+        "rule": "Condition",
+        "item": "Course or product",
+        "target": "Target step",
+        "targetHint": "The person goes back or skips ahead to this step."
+      },
+      "problems": {
+        "entry-missing": "Choose a course or product.",
+        "no-steps": "Add at least one step.",
+        "goal-is-entry": "The goal must differ from the entry.",
+        "page-missing": "Choose a page.",
+        "timeout-missing": "Enter the number of days.",
+        "action-missing": "Enter a tag.",
+        "wait-missing": "Enter the time.",
+        "condition-missing": "Finish the condition.",
+        "target-missing": "Choose a step.",
+        "endless-loop": "This jump comes back without a break. Add a “Wait” step on the way.",
+        "entry-gone": "This course or product no longer exists. Choose another.",
+        "goal-gone": "This course or product no longer exists. Choose another.",
+        "page-unavailable": "This page is not published or sells nothing.",
+        "item-gone": "This course or product no longer exists. Choose another.",
+        "mailing-missing": "Connect a mailing service in the integration settings first."
+      },
+      "tagFormat": "A tag cannot contain a comma.",
+      "numbered": "{number}. {step}"
+    }
   }
 }

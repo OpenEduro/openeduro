@@ -192,3 +192,16 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); two high findings, fixed: a person subscribed just before a failure, or withdrawing while the service was disconnected, would have stayed subscribed. Also fixed: a change of the ActiveCampaign list left the old subscription; a refused deletion was not repeated; two transactions could have waited for each other; a new consent could have been withdrawn by an older answer.
 - **Not checked yet:** live accounts of either service (list in ADR 0049).
 - **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`. Local e2e runs need `MAILERLITE_API_URL` and `ACTIVECAMPAIGN_API_URL` (localhost); `local.sh` sets them.
+
+## 2026-12-31 — Funnel list and canvas editor (Phase 4b)
+
+- **Item:** Phase 4b, "Canvas editor" and "Screens". Developer's decisions D1–D9 in ADR 0050.
+- **Built:**
+  - `@openeduro/funnels/edit`: the editor's changes to a funnel's tree and the templates, without the database; `duplicateFunnel`, the number of steps and people in `listFunnels`, funnels in the panel search. No migration.
+  - `@openeduro/app`: `funnelChoices`, the items and pages a funnel can name.
+  - `apps/web`: `/admin/funnels` and the full-screen editor `/admin/funnels/<id>/edit`, on `@xyflow/react` (new dependency, MIT); "Zapisano … temu" is now shared with the lesson editor (`lib/use-saved-text.ts`).
+- **Tests:** `edit.test.ts`, the cases in `modules/funnels/test/funnels.test.ts` and `packages/app/test/funnels.test.ts`, `funnel-forms.test.ts`, `funnel-layout.test.ts`, `edit-history.test.ts`; e2e `funnels.spec.ts`; manual `docs/test-cases/4b-funnels.md` TC-4B-FUN-01 … 05.
+- **Deviations from the mockups:** no statistics, conversion, traffic source or A/B test (with "Analytics and A/B"); no webinar, "clicked a link" or checkout settings, which the engine does not have; a step has no name of its own, its settings name it.
+- **Review:** one high finding, fixed: a tag with a comma stopped saving, and "Opublikuj" would then have published the older draft. Also fixed: publishing a draft saved in another tab, a number left on screen after changing the unit, equal names of "+" buttons.
+- **Follow-ups:** the statistics view; entries and conversion in the list.
+- **After merging:** `pnpm install` (new dependency), then restart `pnpm dev`.
