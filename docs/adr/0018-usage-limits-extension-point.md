@@ -1,6 +1,6 @@
 # 0018 — Usage limits extension point, for the hosted edition only
 
-- **Status:** Accepted. Replaces the sentence of [ADR 0012](0012-creator-panel-routes-and-session-checks.md) that the usage slot's extension mechanism comes with PLAN 1.8.
+- **Status:** Accepted. Replaces the sentence of [ADR 0012](0012-creator-panel-routes-and-session-checks.md) that the usage slot's extension mechanism comes with PLAN 1.8. How the sidebar's usage slot is filled is superseded by [ADR 0052](0052-panel-extension-points.md).
 - **Date:** 2026-12-03
 
 ## Context
