@@ -665,8 +665,10 @@
         "not-connected": "Nie połączono",
         "verifying": "Weryfikacja w Stripe",
         "connected": "Połączono · wypłaty aktywne",
+        "test": "Połączono · tryb testowy",
         "needs-action": "Wymaga działania w Stripe"
       },
+      "testHint": "Zapisane klucze są testowe: kupić można tylko kartą testową, a pieniądze nie wpłyną. Połączony program do faktur i tak wystawi dokumenty, więc na czas prób go odłącz. Aby sprzedawać naprawdę, wpisz klucze produkcyjne.",
       "noFee": "Pieniądze od kursantów trafiają bezpośrednio na Twoje konto Stripe. OpenEduro nie pobiera prowizji (0%). Opłaty Stripe płacisz Stripe.",
       "connect": {
         "not-connected": "Połącz Stripe",

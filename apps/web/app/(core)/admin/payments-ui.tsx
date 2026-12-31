@@ -13,6 +13,8 @@ export interface StripeStatusView {
   state: AccountState;
   accountId: string | null;
   methods: PaymentMethod[];
+  /** The platform's own keys are test keys: no real money. */
+  testMode: boolean;
 }
 
 /** A platform without a Stripe account yet. */
@@ -21,6 +23,7 @@ export const NO_STRIPE_ACCOUNT: Omit<StripeStatusView, 'connect'> = {
   state: 'not-connected',
   accountId: null,
   methods: [],
+  testMode: false,
 };
 
 const BADGES: Record<AccountState, 'neutral' | 'info' | 'success' | 'warning'> = {
@@ -59,15 +62,19 @@ export function StripeStatus({
   connectForm: string;
 }) {
   const t = useTranslations('web.settings.payments');
+  const testing = view.testMode && view.state === 'connected';
   const linking = view.connect && view.mode !== 'keys';
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-center gap-2">
-        <Badge variant={BADGES[view.state]}>{t(`states.${view.state}`)}</Badge>
+        <Badge variant={testing ? 'warning' : BADGES[view.state]}>
+          {t(`states.${testing ? 'test' : view.state}`)}
+        </Badge>
         {view.accountId ? (
           <span className="font-mono text-sm text-text-secondary">{view.accountId}</span>
         ) : null}
       </p>
+      {testing ? <p className="text-sm">{t('testHint')}</p> : null}
       <p className="text-sm">{t('noFee')}</p>
       {linking && view.state !== 'connected' ? (
         <div className="flex flex-col items-start gap-2">

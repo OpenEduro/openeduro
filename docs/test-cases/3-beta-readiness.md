@@ -4,7 +4,7 @@ What must be true before the first real buyers (PLAN Phase 3 "Done when", ADR 00
 
 ## TC-3-BETA-01 — The sale on Stripe itself (`pnpm test:stripe`)
 
-**Preconditions:** a Stripe account in test mode (or a sandbox) that is **not** used for anything else, the Stripe CLI, `docker compose up -d --wait`.
+**Preconditions:** a Stripe account in test mode (or a sandbox with its business details filled in: "Copy live account to sandbox" does it) that is **not** used for anything else, the Stripe CLI, `docker compose up -d --wait`.
 
 **Steps:**
 
