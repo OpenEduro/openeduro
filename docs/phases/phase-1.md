@@ -831,7 +831,7 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
 ## 2026-12-31 — Panel extension points
 
 - **Item:** outside the plan (approved by the developer). It extends the creator shell (1.5c) and the extension points (1.8).
-- **Change:** PR (this branch, `feat/panel-extension-points`).
+- **Change:** PR #74 (`feat/panel-extension-points`).
 - **Built:**
   - `apps/web/lib/panel-extensions.tsx`, the one file a build based on this app replaces: `SidebarUsage` (a block under the panel's menu) and `settingsSections` (entries at the end of the settings menu). Both are empty here, so the panel does not change.
   - `apps/web/lib/settings-sections.ts`: the `SettingsSection` type, the app's own settings sections and `settingsMenu()`. The settings layout translates the entries, and `SettingsNav` only renders them.
