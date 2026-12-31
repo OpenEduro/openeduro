@@ -21,4 +21,5 @@ A platform sells once Stripe reports its account as active (`charges_enabled`, a
 ## Consequences
 
 - On a platform with test keys anyone can "buy" with a test card and get access. This was already so with an activated account's test keys; the panel now warns.
+- A test sale issues a document like any sale. The panel tells the creator to disconnect the invoicing service while testing.
 - A method that Stripe refuses in a test shows as active until the sale; the checkout then fails.

@@ -121,6 +121,7 @@ export function asTestAccount(account: StripeAccountView): StripeAccountView {
   return {
     ...account,
     chargesEnabled: true,
+    pastDue: [],
     capabilities: Object.fromEntries(
       Object.entries(account.capabilities).map(([name, status]) => [
         name,

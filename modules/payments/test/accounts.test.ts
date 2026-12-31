@@ -182,6 +182,10 @@ describe('payment accounts (PLAN 3, ADR 0030)', () => {
       methods: [],
       testMode: false,
     });
+    // What Stripe waits for long is no reason either: test payments still work.
+    stripe.setAccount('acct_own', { ...sandbox, pastDue: ['external_account'] });
+    expect(await save(KEYS)).toMatchObject({ state: 'connected' });
+    expect(await save(live)).toMatchObject({ state: 'needs-action' });
     // An activated account's report is right, also in test mode.
     stripe.setAccount('acct_own', { ...sandbox, chargesEnabled: true });
     expect(await save(KEYS)).toMatchObject({ state: 'connected', methods: [] });
