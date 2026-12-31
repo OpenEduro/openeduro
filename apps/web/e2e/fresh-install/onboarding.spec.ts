@@ -795,8 +795,13 @@ test('buyers accept the creator’s documents, and a student withdraws the conse
   expect(confirmation.text).toContain(`Polityka prywatności: ${privacy}`);
 
   const agreed = `/admin/students?tab=marketing&q=${encodeURIComponent(email)}`;
-  await page.goto(agreed);
-  await expect(page.getByRole('link', { name: 'Zoja Zgodna', exact: true })).toBeVisible();
+  // The job that opens the access also saves the buyer's name, and it may finish after the confirmation is sent.
+  await expect(async () => {
+    await page.goto(agreed);
+    await expect(page.getByRole('link', { name: 'Zoja Zgodna', exact: true })).toBeVisible({
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 30_000 });
 
   // Withdrawn as easily as it was given.
   await signInWithLink(buyer, request, area, email);

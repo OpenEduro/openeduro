@@ -102,6 +102,8 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
   // The pointer leaves whatever it clicked last: a save that scrolled the page to its first error moves the button
   // from under it, and the button's hover colour would still be fading out while the colours are measured.
   await page.mouse.move(0, 0);
+  // While a navigation inside the app finishes, the page has no title for a moment.
+  await expect(page).toHaveTitle(/\S/);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     // Switching the scheme on a loaded page starts colour transitions; measure the final colours. Two frames first,
