@@ -192,3 +192,10 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); two high findings, fixed: a person subscribed just before a failure, or withdrawing while the service was disconnected, would have stayed subscribed. Also fixed: a change of the ActiveCampaign list left the old subscription; a refused deletion was not repeated; two transactions could have waited for each other; a new consent could have been withdrawn by an older answer.
 - **Not checked yet:** live accounts of either service (list in ADR 0049).
 - **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`. Local e2e runs need `MAILERLITE_API_URL` and `ACTIVECAMPAIGN_API_URL` (localhost); `local.sh` sets them.
+
+## 2026-12-31 — Lint in four parts (tooling)
+
+- **Why:** after the mailing module, the second part of `pnpm lint` needed more than its 8 GB of heap, so lint, and with it CI, failed on `main` without any lint error.
+- **Changed:** `pnpm lint` runs `lint:apps`, `lint:modules`, `lint:packages` and `lint:rest` one after another, each in its own process. The files and the rules are the same; one part can be run on its own.
+- **Measured:** the highest heap after a full garbage collection is 5.2 GB for the modules, 3.2 GB for the packages, 0.8 GB for the apps.
+- **Follow-ups:** the modules' part grows with every module; split it again when it comes near 8 GB.
