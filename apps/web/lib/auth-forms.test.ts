@@ -71,6 +71,10 @@ describe('failureNotice (Better Auth answers shown above the form)', () => {
       { tone: 'error', key: 'tooManyAttempts', values: { minutes: 2 } },
     ],
     [{ status: 429 }, { tone: 'error', key: 'tooManyAttempts', values: { minutes: 1 } }],
+    [
+      { status: 403, code: 'SIGN_UP_CLOSED' },
+      { tone: 'error', key: 'signUpClosed' },
+    ],
     [{ status: 500 }, { tone: 'error', key: 'unexpected' }],
     [{ status: 0 }, { tone: 'error', key: 'unexpected' }],
   ])('maps %j', (failure, notice) => {
@@ -117,6 +121,19 @@ describe('loginNotice (where the verification link and Google send people back)'
     expect(loginNotice({ error: 'account_not_linked' })).toEqual({
       tone: 'error',
       key: 'googleAccountExists',
+    });
+  });
+
+  it('explains that Google made no account because sign-up is closed (ADR 0047)', () => {
+    const error = 'unable_to_create_user';
+    expect(loginNotice({ error, signUpOpen: false })).toEqual({
+      tone: 'error',
+      key: 'googleSignUpClosed',
+    });
+    // While sign-up is open the same code means that saving the account failed.
+    expect(loginNotice({ error, signUpOpen: true })).toEqual({
+      tone: 'error',
+      key: 'signInFailed',
     });
   });
 

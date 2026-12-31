@@ -112,6 +112,8 @@ export interface AuthConfig {
   google?: { clientId: string; clientSecret: string };
   /** Who may create an organization (platform); the open-source default allows one per installation. */
   organizationPolicy?: OrganizationPolicy;
+  /** Whether strangers may create an account; by default only until the installation has a platform (ADR 0047). */
+  signUpPolicy?: SignUpPolicy;
   /**
    * PLATFORM_DOMAIN: student areas are served at `<address>.<platformDomain>` (ADR 0028). Without it, the app's own
    * address serves the installation's only platform.
@@ -147,6 +149,19 @@ export type OrganizationPolicy = (input: {
 export const onePlatformPerInstallation: OrganizationPolicy = ({ organizations }) =>
   organizations === 0;
 
+/**
+ * Decides whether people may create an account themselves, with a password or with Google. An extension point (ADR
+ * 0047): a hosted edition, where every creator signs up, passes its own. Accounts the server makes (a student's after
+ * a purchase or an import, seeds) do not ask it.
+ */
+export type SignUpPolicy = (input: {
+  /** Organizations that already exist in the installation. */
+  organizations: number;
+}) => boolean | Promise<boolean>;
+
+/** Open source: sign-up is for whoever sets the installation up, so it closes once there is a platform. */
+export const signUpUntilPlatformExists: SignUpPolicy = ({ organizations }) => organizations === 0;
+
 async function countOrganizations(pool: Pool): Promise<number> {
   const result = await pool.query<{ count: number }>(
     'select count(*)::int as count from organization',
@@ -175,6 +190,8 @@ async function rejectExistingAccount(
 }
 
 const SIGN_UP_EMAIL = '/sign-up/email';
+/** Where a person comes back from Google, `/callback/:id`. */
+const OAUTH_CALLBACK = '/callback/';
 const NEW_PASSWORD_PATHS = new Set(['/reset-password', '/change-password', '/set-password']);
 
 const REDIRECT_FIELDS = ['callbackURL', 'redirectTo', 'newUserCallbackURL', 'errorCallbackURL'];
@@ -280,8 +297,15 @@ function rejectOtherOrigins(request: Request | undefined, base: URL): void {
   }
 }
 
+/**
+ * Requests coming back from Google that may create an account. Decided before Better Auth opens the transaction that
+ * saves it: the rule reads the database, and a second connection taken while a transaction holds one can leave every
+ * request waiting for the pool.
+ */
+const mayCreateFromOAuth = new WeakSet<Request>();
+
 /** Enforces the redirect rule on every endpoint and the account rules of the mockups where names or passwords are set. */
-const accountRules = (fallbackBase: URL, pool: Pool) =>
+const accountRules = (fallbackBase: URL, pool: Pool, canSignUp: () => Promise<boolean>) =>
   createAuthMiddleware(async (ctx) => {
     // Values are narrowed with String() / === true / typeof below, so untyped records are safe here.
     const body = (ctx.body ?? {}) as Record<string, unknown>;
@@ -295,7 +319,15 @@ const accountRules = (fallbackBase: URL, pool: Pool) =>
     if (ctx.path === '/sign-in/social' && 'idToken' in body) {
       reject('ID_TOKEN_SIGN_IN_DISABLED');
     }
+    if (ctx.path?.startsWith(OAUTH_CALLBACK) && ctx.request && (await canSignUp())) {
+      mayCreateFromOAuth.add(ctx.request);
+    }
     if (ctx.path === SIGN_UP_EMAIL) {
+      // Before anything about the input, so the answer never tells whether an address has an account (ADR 0047).
+      // A call without a request comes from the server itself (seeds).
+      if (ctx.request && !(await canSignUp())) {
+        throw new APIError('FORBIDDEN', { code: 'SIGN_UP_CLOSED', message: 'SIGN_UP_CLOSED' });
+      }
       reject(nameProblem(String(body.name ?? '')));
       reject(passwordProblem(String(body.password ?? '')));
       await rejectExistingAccount(ctx, String(body.email ?? ''));
@@ -391,12 +423,14 @@ export function createAuth(config: AuthConfig) {
   const policy = config.organizationPolicy ?? onePlatformPerInstallation;
   const mayCreate = async (userId: string) =>
     policy({ userId, organizations: await countOrganizations(pool) });
+  const signUpPolicy = config.signUpPolicy ?? signUpUntilPlatformExists;
+  const canSignUp = async () => signUpPolicy({ organizations: await countOrganizations(pool) });
   const hosts: StudentHosts = {
     appOrigin: new URL(config.baseURL).origin,
     platformDomain: config.platformDomain?.toLowerCase(),
   };
   try {
-    const auth = buildAuth(config, pool, hosts, mayCreate);
+    const auth = buildAuth(config, pool, hosts, mayCreate, canSignUp);
     const mayOnOrganization =
       (action: 'update' | 'delete') =>
       async (headers: Headers): Promise<boolean> => {
@@ -415,6 +449,8 @@ export function createAuth(config: AuthConfig) {
       close: () => pool.end(),
       /** The organization policy for this user, e.g. to explain on screen why they cannot create one. */
       canCreateOrganization: mayCreate,
+      /** Whether people may create an account themselves now, for the sign-up and login screens (ADR 0047). */
+      canSignUp,
       /**
        * Whether the signed-in user may change their active organization's settings: a current member with the
        * `organization:update` permission (owner or admin).
@@ -673,6 +709,7 @@ function buildAuth(
   pool: Pool,
   hosts: StudentHosts,
   mayCreateOrganization: (userId: string) => Promise<boolean>,
+  canSignUp: () => Promise<boolean>,
 ) {
   const locale = config.locale ?? 'pl';
   const schema = schemaOptions(pool);
@@ -831,7 +868,7 @@ function buildAuth(
       accountLinking: { disableImplicitLinking: true },
     },
     hooks: {
-      before: accountRules(new URL(config.baseURL), pool),
+      before: accountRules(new URL(config.baseURL), pool, canSignUp),
       after: createAuthMiddleware(async (ctx) => {
         await requireSecondFactorAfterSocialSignIn(ctx);
         // Someone with the session asked to move the account to another address: tell the current one, so a
@@ -863,6 +900,16 @@ function buildAuth(
       }),
     },
     databaseHooks: {
+      user: {
+        create: {
+          // "Continue with Google" makes no new account while sign-up is closed (ADR 0047); Better Auth then sends the
+          // person back with `error=unable_to_create_user`.
+          before: async (_user, context) => {
+            if (!context?.path?.startsWith(OAUTH_CALLBACK)) return undefined;
+            return context.request && mayCreateFromOAuth.has(context.request) ? undefined : false;
+          },
+        },
+      },
       session: {
         create: {
           // A new session starts in the user's organization (= tenant), so tenant data is available right away.

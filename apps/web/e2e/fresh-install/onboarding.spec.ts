@@ -34,6 +34,8 @@ const PLATFORM = { name: 'Akademia Testowa', address: 'akademia-testowa' };
 
 /** The platform's owner from the first test; the account tests change her password and email address. */
 const owner = { email: '', password: PASSWORD };
+/** Someone else who signed up before the platform existed, which closed sign-up (ADR 0047). */
+const second = { email: '', password: PASSWORD };
 
 /** Signs up, confirms the email and signs in through the auth API, in the page's browser context. */
 async function newCreator(page: Page, baseURL: string, name: string): Promise<string> {
@@ -53,14 +55,21 @@ async function newCreator(page: Page, baseURL: string, name: string): Promise<st
   return email;
 }
 
-/** Signs the owner in through the auth API, in the page's browser context. */
-async function signInAsOwner(page: Page, baseURL: string | undefined): Promise<void> {
+/** Signs in through the auth API, in the page's browser context. */
+async function signInAs(
+  page: Page,
+  baseURL: string | undefined,
+  account: { email: string; password: string },
+): Promise<void> {
   const response = await page.request.post('/api/auth/sign-in/email', {
-    data: owner,
+    data: account,
     headers: { origin: baseURL ?? '', 'x-forwarded-for': clientIp() },
   });
   expect(response.status(), await response.text()).toBe(200);
 }
+
+/** Signs the owner in through the auth API. */
+const signInAsOwner = (page: Page, baseURL: string | undefined) => signInAs(page, baseURL, owner);
 
 /** Signs in on the login screen; with two-step verification on, it stops at the code screen. */
 async function signInOnScreen(page: Page): Promise<void> {
@@ -84,6 +93,7 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   // The wizard runs once per installation, so the skips and the first course share this journey.
   test.setTimeout(120_000);
   const host = new URL(baseURL ?? '').host;
+  second.email = await newCreator(page, baseURL ?? '', 'Olga Druga');
   owner.email = await newCreator(page, baseURL ?? '', 'Ewa Testowa');
 
   // Without a platform the panel sends the creator to the wizard.
@@ -526,7 +536,7 @@ test('a second creator cannot create another platform on this installation', asy
   page,
   baseURL,
 }) => {
-  await newCreator(page, baseURL ?? '', 'Olga Druga');
+  await signInAs(page, baseURL, second);
 
   await page.goto('/admin');
 
@@ -543,6 +553,11 @@ test('a second creator cannot create another platform on this installation', asy
 
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
+
+  // The platform closed sign-up (ADR 0047).
+  await expect(page.getByRole('link', { name: 'Załóż konto' })).toHaveCount(0);
+  await page.goto('/register');
+  await expect(heading(page)).toHaveText('Rejestracja jest zamknięta');
 });
 
 test('the first coupon: a dialog opened while the list still loads stays open, with what was typed', async ({

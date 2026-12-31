@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /** Specs that need an installation of their own live here (see `freshInstall`). */
 const FRESH_INSTALL_SPECS = '**/fresh-install/**';
+/** Of those, what must finish before the other specs create the installation's platform: it closes sign-up (ADR 0047). */
+const BEFORE_PLATFORM_SPECS = '**/fresh-install/sign-up.spec.ts';
 
 /**
  * The environment without unset variables, as Playwright's `webServer.env` expects.
@@ -76,8 +78,15 @@ export function definePlaywrightConfig({
       ...(freshInstall && freshURL
         ? [
             {
+              name: 'fresh-install-sign-up',
+              testMatch: BEFORE_PLATFORM_SPECS,
+              use: { ...chrome, baseURL: freshURL },
+            },
+            {
               name: 'fresh-install',
               testMatch: FRESH_INSTALL_SPECS,
+              testIgnore: BEFORE_PLATFORM_SPECS,
+              dependencies: ['fresh-install-sign-up'],
               use: { ...chrome, baseURL: freshURL },
             },
           ]

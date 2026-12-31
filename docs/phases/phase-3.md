@@ -537,3 +537,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
   - After merging: run `pnpm db:migrate`, restart the app and the worker, and add `refund.updated` and `refund.failed` to the Stripe webhooks.
   - A lost dispute (chargeback) does not close the access.
   - The student's copy of their data has no billing data, coupon uses or free claims.
+
+## 2026-12-31 — Sign-up closes once the installation has its platform
+
+- **Item:** a change in Phase 3 before the private beta, approved by the developer (ADR 0047).
+- **Change:** `fix/3-close-sign-up`.
+- **Built:** with a platform in place, sign-up refuses everybody with the same answer, "Kontynuuj z Google" makes no new accounts, `/register` says that sign-up is closed and the login screen has no link to it. `signUpPolicy` in `@openeduro/auth` is the extension point for a hosted edition.
+- **Tests:** `packages/auth/test/sign-up-policy.test.ts`, `packages/auth/test/google-two-factor.test.ts`, `apps/web/lib/auth-forms.test.ts`; e2e: `fresh-install/sign-up.spec.ts` (moved from `auth.spec.ts` and `auth-screens.spec.ts`; runs before `onboarding.spec.ts` creates the platform), `auth.spec.ts`, `auth-screens.spec.ts`, `fresh-install/onboarding.spec.ts`. Manual: TC-1.2b-12.
+- **Deviations:** none.
+- **Follow-ups:** a hosted edition must set `signUpPolicy` when it takes this version. Team invitations, when they arrive, must let an invited person create an account.

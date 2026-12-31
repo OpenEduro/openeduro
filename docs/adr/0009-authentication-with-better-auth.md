@@ -1,6 +1,6 @@
 # 0009 — Authentication with Better Auth
 
-- **Status:** Accepted. The terms rule and the Google linking follow-up are superseded by [ADR 0013](0013-creator-sign-up-terms-and-google-linking.md).
+- **Status:** Accepted. The terms rule and the Google linking follow-up are superseded by [ADR 0013](0013-creator-sign-up-terms-and-google-linking.md); sign-up on an installation that has its platform by [ADR 0047](0047-sign-up-closes-with-the-platform.md).
 - **Date:** 2026-12-02
 
 ## Context

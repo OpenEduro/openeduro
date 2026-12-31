@@ -170,7 +170,11 @@
       "submit": "Załóż konto",
       "created": "Konto utworzone. Wysłaliśmy link potwierdzający na podany e-mail.",
       "hasAccount": "Masz konto?",
-      "login": "Zaloguj się"
+      "login": "Zaloguj się",
+      "closed": {
+        "title": "Rejestracja jest zamknięta",
+        "text": "Ta instalacja ma już platformę, więc nie zakłada nowych kont twórców. Jeśli masz konto, zaloguj się."
+      }
     },
     "forgot": {
       "title": "Nie pamiętasz hasła?",
@@ -209,7 +213,9 @@
       "googleAccountExists": "Konto z tym adresem już istnieje. Zaloguj się e-mailem i hasłem.",
       "signInFailed": "Nie udało się zalogować. Spróbuj ponownie.",
       "linkExpired": "Link wygasł albo został już użyty. Wyślij nowy.",
-      "useSignInLink": "Ten adres e-mail nie jest jeszcze potwierdzony. Zaloguj się linkiem na e-mail, który go potwierdzi."
+      "useSignInLink": "Ten adres e-mail nie jest jeszcze potwierdzony. Zaloguj się linkiem na e-mail, który go potwierdzi.",
+      "signUpClosed": "Rejestracja jest zamknięta. Jeśli masz konto, zaloguj się.",
+      "googleSignUpClosed": "Z tym kontem Google nie jest połączone żadne konto, a rejestracja jest zamknięta."
     }
   },
   "onboarding": {

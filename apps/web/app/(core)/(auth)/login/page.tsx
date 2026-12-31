@@ -2,7 +2,7 @@ import { Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
-import { googleSignInEnabled } from '../../../../lib/auth';
+import { getAuth, googleSignInEnabled } from '../../../../lib/auth';
 import { loginNotice } from '../../../../lib/auth-forms';
 import { loginCallback } from '../../../../lib/login-callback';
 import { currentSession } from '../../../../lib/session';
@@ -21,7 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const callbackURL = loginCallback(params.callbackURL);
+  const signUpOpen = await getAuth().canSignUp();
   const notice = loginNotice({
+    signUpOpen,
     verified: firstParam(params.verified),
     error: firstParam(params.error),
   });
@@ -36,12 +38,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           initialNotice={notice}
         />
       </AuthCard>
-      <p className="text-sm text-text-secondary">
-        {t('login.noAccount')}{' '}
-        <Link href="/register" className={TEXT_LINK}>
-          {t('login.register')}
-        </Link>
-      </p>
+      {signUpOpen ? (
+        <p className="text-sm text-text-secondary">
+          {t('login.noAccount')}{' '}
+          <Link href="/register" className={TEXT_LINK}>
+            {t('login.register')}
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }

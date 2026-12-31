@@ -93,6 +93,7 @@ beforeAll(async () => {
     email: { send: async (message) => void outbox.push(message) },
     // Many tests here create organizations; the open-source one-per-installation rule has its own file.
     organizationPolicy: () => true,
+    signUpPolicy: () => true,
   });
 });
 

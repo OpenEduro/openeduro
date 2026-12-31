@@ -112,7 +112,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | File                                                | Data to use                                                                                                                                            |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0-setup.md`, `1.1-db-tenancy.md`, `1.3-modules.md` | the repository; not the QA database                                                                                                                    |
-| `1.2a-auth-backend.md`, `1.2b-auth-screens.md`      | new addresses for sign-up (`qa+1@example.com`, …); anna@example.com for sign-in                                                                        |
+| `1.2a-auth-backend.md`, `1.2b-auth-screens.md`      | anna@example.com for sign-in; the sign-up cases need an empty database (ADR 0047)                                                                      |
 | `1.4-i18n.md`, `1.5a`–`1.5c`, `1.9`, `1.10`         | anna@example.com; `ENABLE_UI_SHOWCASE=1` where the file asks                                                                                           |
 | `2.1-courses.md`                                    | Nawyki w 30 dni (program, lesson editor), Szkic kursu (publishing); TC-2.1-01's empty state needs a database without the QA seed                       |
 | `2.2-video-files.md`                                | "Jak działa nawyk" for a video, "Medytacja na start" and "Materiały do pobrania" for audio and files                                                   |
