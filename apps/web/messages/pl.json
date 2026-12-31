@@ -701,7 +701,7 @@
         "webhookSecret": "Sekret webhooka",
         "webhookSecretHint": "Zaczyna się od whsec_. Pokaże go Stripe po dodaniu webhooka z adresem poniżej.",
         "webhook": "Adres webhooka",
-        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji. Dla zaległych rat dodaj też invoice.payment_failed i invoice.voided, a dla zwrotów, które trwają dłużej albo się nie udadzą (BLIK, Przelewy24), refund.updated i refund.failed.",
+        "webhookHint": "Dodaj go w Stripe (Programiści → Webhooki) dla zdarzeń checkout, płatności, zwrotów i subskrypcji. Dla zaległych rat dodaj też invoice.payment_failed i invoice.voided, a dla zwrotów, które trwają dłużej albo się nie udadzą (BLIK, Przelewy24), refund.updated i refund.failed. Dla sporów w banku kupującego dodaj charge.dispute.created, charge.dispute.updated i charge.dispute.closed.",
         "copy": "Kopiuj",
         "copied": "Skopiowano adres",
         "copyFailed": "Nie udało się skopiować. Zaznacz adres i skopiuj go ręcznie.",
@@ -3622,8 +3622,21 @@
         "documentFailed": "nie udało się wystawić: {document}",
         "documentEmailed": "wysłano e-mailem",
         "accessOpened": "nadano dostęp: {title}",
-        "accessClosed": "zamknięto dostęp: {title}"
-      }
+        "accessClosed": "zamknięto dostęp: {title}",
+        "dispute": "spór o {amount} w banku kupującego"
+      },
+      "disputes": {
+        "inquiry": "Bank kupującego pyta o płatność {amount}. Odpowiedz w panelu Stripe albo zwróć środki, zanim zmieni się to w spór.",
+        "open": "Kupujący zakwestionował w banku płatność {amount}. Odpowiedz na spór w panelu Stripe w podanym tam terminie. Do decyzji banku dostęp zostaje.",
+        "lost": "Spór o {amount} przegrany. Pieniądze wróciły do kupującego, a to zamówienie nie daje już dostępu. Faktura nie zmienia się sama: ustal z księgową, czy potrzebna jest korekta."
+      },
+      "disputeStates": {
+        "inquiry": "bank czeka na odpowiedź",
+        "open": "czeka na decyzję banku",
+        "lost": "przegrany",
+        "closed": "zakończony bez straty"
+      },
+      "disputeLost": "Dostęp zamknięty po przegranym sporze"
     },
     "refund": {
       "title": "Zwrócić środki?",

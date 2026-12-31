@@ -56,6 +56,15 @@ interface Refund {
   status: 'succeeded' | 'failed';
 }
 
+interface Dispute {
+  id: string;
+  account: string | null;
+  paymentIntent: string;
+  amount: number;
+  status: string;
+  created: number;
+}
+
 interface Subscription {
   id: string;
   account: string | null;
@@ -94,6 +103,7 @@ const subscriptions = new Map<string, Subscription>();
 const invoices = new Map<string, Invoice>();
 const events = new Map<string, StoredEvent>();
 const refunds = new Map<string, Refund>();
+const disputes = new Map<string, Dispute>();
 /** Refunds by their idempotency key: Stripe answers a repeated request with the first refund. */
 const refundsByKey = new Map<string, Refund>();
 
@@ -178,6 +188,15 @@ const refundJson = (refund: Refund) => ({
   amount: refund.amount,
   payment_intent: refund.paymentIntent,
   status: refund.status,
+});
+
+const disputeJson = (dispute: Dispute) => ({
+  id: dispute.id,
+  object: 'dispute',
+  amount: dispute.amount,
+  payment_intent: dispute.paymentIntent,
+  status: dispute.status,
+  created: dispute.created,
 });
 
 /** Gives part of a charge back, as Stripe does for a card: at once. */
@@ -478,6 +497,33 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     return ok({ status: refund.status });
   }
 
+  // e2e only: the buyer disputes the payment at their bank, or the bank decides (`status`, as Stripe names it); Stripe
+  // announces it (ADR 0048).
+  if (
+    method === 'POST' &&
+    first === 'test' &&
+    second === 'payment_intents' &&
+    path[3] === 'dispute'
+  ) {
+    const charge = [...charges.values()].find((item) => item.paymentIntent === third);
+    if (!charge) throw new Refusal(404, 'No such payment.');
+    const known = [...disputes.values()].findLast((item) => item.paymentIntent === third);
+    const dispute: Dispute = known ?? {
+      id: newId('dp'),
+      account: charge.account,
+      paymentIntent: charge.paymentIntent,
+      amount: charge.amount,
+      status: '',
+      created: seconds(),
+    };
+    dispute.status = required(params, 'status');
+    disputes.set(dispute.id, dispute);
+    const ended = dispute.status === 'won' || dispute.status === 'lost';
+    const type = !known ? 'created' : ended ? 'closed' : 'updated';
+    await deliver(`charge.dispute.${type}`, dispute.id, charge.account, charge.appOrigin);
+    return ok(disputeJson(dispute));
+  }
+
   // e2e only: Stripe cannot charge the plan's next installment (`amount` in minor units); the answer names its invoice.
   if (
     method === 'POST' &&
@@ -586,6 +632,16 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
     }
     return ok(sessionJson(session));
   }
+  if (method === 'POST' && second === 'checkout' && path[4] === 'expire') {
+    const session = found(sessions, fourth ?? '', scope);
+    if (session.paymentIntent || session.subscription || session.ended) {
+      throw new Refusal(400, 'Only Checkout Sessions with a status of open can be expired.');
+    }
+    session.ended = 'expired';
+    const { id: sessionId, account } = session;
+    await deliver('checkout.session.expired', sessionId, account, originOf(session.returnUrl));
+    return ok(sessionJson(session));
+  }
   if (method === 'GET' && second === 'checkout' && path.length === 4) {
     const expand = [...url.searchParams]
       .filter(([key]) => key.startsWith('expand['))
@@ -653,6 +709,15 @@ async function route(request: IncomingMessage, url: URL, body: string): Promise<
       (refund) => refund.account === scope && refund.paymentIntent === params.get('payment_intent'),
     );
     return ok({ object: 'list', has_more: false, data: data.reverse().map(refundJson) });
+  }
+  if (method === 'GET' && resource === 'disputes') {
+    const data = [...disputes.values()].filter(
+      (item) => item.account === scope && item.paymentIntent === params.get('payment_intent'),
+    );
+    return ok({ object: 'list', has_more: false, data: data.reverse().map(disputeJson) });
+  }
+  if (method === 'GET' && second === 'disputes' && path.length === 3) {
+    return ok(disputeJson(found(disputes, id, scope)));
   }
   if (method === 'GET' && second === 'refunds' && path.length === 3) {
     return ok(refundJson(found(refunds, id, scope)));

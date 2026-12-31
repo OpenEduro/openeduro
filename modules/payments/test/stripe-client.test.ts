@@ -135,3 +135,49 @@ describe('the Stripe gateway’s refunds (ADR 0045)', () => {
     expect(refunds.map(({ id }) => id)).toEqual(['re_1', 're_2']);
   });
 });
+
+describe('the Stripe gateway’s disputes (ADR 0048)', () => {
+  const gateway = () => createStripeGateway({ platformSecretKey: null, apiUrl });
+  const dispute = (status: string) => ({
+    id: 'dp_1',
+    object: 'dispute',
+    amount: 4_900,
+    created: 1_767_225_600,
+    payment_intent: 'pi_1',
+    status,
+  });
+
+  it.each([
+    ['warning_needs_response', 'inquiry'],
+    ['warning_under_review', 'inquiry'],
+    ['warning_closed', 'closed'],
+    ['needs_response', 'open'],
+    ['under_review', 'open'],
+    ['won', 'closed'],
+    ['prevented', 'closed'],
+    ['lost', 'lost'],
+    // The money is with the buyer until an appeal is won.
+    ['appeal_under_review', 'lost'],
+    // Unknown to this version: shown, and no access closes.
+    ['something_new', 'open'],
+  ])('reads %s as %s', async (status, state) => {
+    answer = { status: 200, body: dispute(status) };
+    expect(await gateway().retrieveDispute(SCOPE, 'dp_1')).toEqual({
+      id: 'dp_1',
+      paymentIntentId: 'pi_1',
+      amount: 4_900,
+      state,
+      createdAt: new Date(1_767_225_600_000),
+    });
+  });
+
+  it('lists the disputes of a payment', async () => {
+    answer = {
+      status: 200,
+      body: { object: 'list', has_more: false, url: '/v1/disputes', data: [dispute('lost')] },
+    };
+    expect(await gateway().listDisputes(SCOPE, 'pi_1')).toMatchObject([
+      { id: 'dp_1', state: 'lost' },
+    ]);
+  });
+});

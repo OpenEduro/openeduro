@@ -3,6 +3,7 @@ import {
   StripeRefused,
   StripeUnreachable,
   type CheckoutView,
+  type DisputeView,
   type InvoiceView,
   type RefundView,
   type StripeGateway,
@@ -14,6 +15,25 @@ import { installmentsEnd, type StripeAccountView } from './rules';
 const INVOICES_MAX = 100;
 /** More refunds of one payment than any order has. */
 const REFUNDS_MAX = 1_000;
+/** More disputes of one payment than any payment has. */
+const DISPUTES_MAX = 100;
+
+/**
+ * Stripe's dispute statuses (ADR 0048). The merchant appeals a dispute after losing it, so until an appeal is won the
+ * money is with the buyer. A status Stripe adds later counts as open: shown, and no access closes.
+ */
+const DISPUTE_STATES: Record<string, DisputeView['state']> = {
+  warning_needs_response: 'inquiry',
+  warning_under_review: 'inquiry',
+  needs_response: 'open',
+  under_review: 'open',
+  lost: 'lost',
+  appeal_needs_response: 'lost',
+  appeal_under_review: 'lost',
+  won: 'closed',
+  warning_closed: 'closed',
+  prevented: 'closed',
+};
 /**
  * For calls made while an order is locked (refunds and stopping a plan): Stripe's client waits 80 seconds and tries
  * three times by default, and everything else about the order would wait with it (ADR 0045).
@@ -123,6 +143,14 @@ export function createStripeGateway({
         : refund.status === 'failed' || refund.status === 'canceled'
           ? 'failed'
           : 'pending',
+  });
+
+  const disputeView = (dispute: Stripe.Dispute): DisputeView => ({
+    id: dispute.id,
+    paymentIntentId: idOf(dispute.payment_intent),
+    amount: dispute.amount,
+    state: DISPUTE_STATES[dispute.status] ?? 'open',
+    createdAt: new Date(dispute.created * 1000),
   });
 
   const invoiceView = (invoice: Stripe.Invoice, id: string): InvoiceView => ({
@@ -305,6 +333,11 @@ export function createStripeGateway({
           ),
         );
       }),
+    expireCheckout: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        await stripe.checkout.sessions.expire(id, {}, { ...options, ...WHILE_LOCKED });
+      }),
     limitInstallments: (scope, subscriptionId, count) =>
       call(async () => {
         const [stripe, options] = of(scope);
@@ -341,6 +374,20 @@ export function createStripeGateway({
           .autoPagingToArray({ limit: REFUNDS_MAX });
         // Stripe lists the newest first.
         return refunds.map(refundView).reverse();
+      }),
+    retrieveDispute: (scope, id) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        return disputeView(await stripe.disputes.retrieve(id, {}, options));
+      }),
+    listDisputes: (scope, paymentIntentId) =>
+      call(async () => {
+        const [stripe, options] = of(scope);
+        const { data } = await stripe.disputes.list(
+          { payment_intent: paymentIntentId, limit: DISPUTES_MAX },
+          { ...options, ...WHILE_LOCKED },
+        );
+        return data.map(disputeView);
       }),
     cancelSubscription: (scope, subscriptionId) =>
       call(async () => {

@@ -131,6 +131,25 @@ export async function redeemCoupon(
   return quote;
 }
 
+/**
+ * The person's orders that hold a use of the code without being paid yet (ADR 0048), the earliest first: whoever
+ * starts another checkout with the code gives these up, so a checkout nobody pays never keeps the code from them.
+ */
+export async function pendingUses(
+  { em }: TenantContext,
+  { code, buyer }: { code: string; buyer: CouponBuyer },
+): Promise<string[]> {
+  const normalized = normalizeCode(code);
+  const person = personOf(buyer);
+  if (!isCouponCode(normalized) || person.length === 0) return [];
+  const uses = await em.find(
+    CouponUse,
+    { coupon: { code: normalized }, status: PENDING, $or: person },
+    { orderBy: { createdAt: 'asc' } },
+  );
+  return uses.map((use) => use.orderId);
+}
+
 /** The order of a pending use was paid: the use counts for good. Nothing for an order without a coupon. */
 export async function couponUsePaid(context: TenantContext, orderId: string): Promise<void> {
   if (!isId(orderId)) return;

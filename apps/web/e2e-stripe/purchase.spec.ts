@@ -38,6 +38,9 @@ const EVENTS = [
   'charge.refunded',
   'refund.updated',
   'refund.failed',
+  'charge.dispute.created',
+  'charge.dispute.updated',
+  'charge.dispute.closed',
   'customer.subscription.deleted',
   'account.updated',
 ];

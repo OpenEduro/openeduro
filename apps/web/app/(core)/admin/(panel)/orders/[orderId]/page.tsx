@@ -127,6 +127,14 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
       .reduce((total, { failed }) => total + failed, 0),
   );
 
+  // Disputes at the buyer's bank that need the creator: what to answer, or what a lost one left to do (ADR 0048).
+  const disputed = (['inquiry', 'open', 'lost'] as const).flatMap((state) => {
+    const amount = payments.disputes
+      .filter((dispute) => dispute.state === state)
+      .reduce((total, dispute) => total + dispute.amount, 0);
+    return amount > 0 ? [{ state, amount }] : [];
+  });
+
   const historyText = (entry: OrderHistoryEntry): string => {
     switch (entry.kind) {
       case 'placed':
@@ -169,6 +177,10 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
         ]
           .filter(Boolean)
           .join(' · ');
+      }
+      case 'dispute': {
+        const { amount, state } = entry.dispute;
+        return `${t('detail.entries.dispute', { amount: money(amount) })} · ${t(`detail.disputeStates.${state}`)}`;
       }
       case 'ended':
         return t(`detail.entries.${entry.status}`);
@@ -244,6 +256,11 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
       {failedRefund > 0 ? (
         <Alert tone="error">{t('detail.refundFailed', { amount: money(failedRefund) })}</Alert>
       ) : null}
+      {disputed.map(({ state, amount }) => (
+        <Alert key={state} tone="error">
+          {t(`detail.disputes.${state}`, { amount: money(amount) })}
+        </Alert>
+      ))}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-6">
           <Card aria-labelledby="order-details">
@@ -320,6 +337,9 @@ export default async function OrderDetailPage({ params }: { params: Params }) {
                     <Badge variant={STATUS_BADGES[order.status]}>
                       {t(`status.${order.status}`)}
                     </Badge>
+                    {order.disputeLostAt ? (
+                      <span className="text-text-secondary">{t('detail.disputeLost')}</span>
+                    ) : null}
                     {order.accessClosed ? (
                       <span className="text-text-secondary">{t('detail.accessClosed')}</span>
                     ) : null}

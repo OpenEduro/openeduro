@@ -35,6 +35,7 @@
     "productButton": "Download the files"
   },
   "freeClaim": {
+    "greeting": "Hi,",
     "subject": "Confirm your request: {platform}",
     "preheader": "The links work for 24 hours.",
     "body": "someone (hopefully you) wants to get free materials on {platform}. Confirm your request:",

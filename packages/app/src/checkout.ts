@@ -5,8 +5,10 @@ import {
   createCoupon,
   offersFor,
   offersOf,
+  pendingUses,
   quoteCoupon,
   redeemCoupon,
+  returnCouponUse,
   setOffers,
   type CouponBuyer,
   type CouponDetail,
@@ -15,6 +17,7 @@ import {
   type NewCouponInput,
 } from '@openeduro/coupons';
 import {
+  abandonCheckout,
   startCheckout,
   type Buyer,
   type PaymentDeps,
@@ -262,9 +265,28 @@ export interface CartCheckoutInput extends CartRequest {
 }
 
 /**
+ * Gives up the buyer's earlier orders with the code that nobody paid (ADR 0048): otherwise anyone who knows a code and
+ * an email could keep that person from using it for a day. Whether a use was freed; a payment on its way keeps its own.
+ */
+async function giveUpUnpaid(
+  context: TenantContext,
+  deps: PaymentDeps,
+  code: string,
+  buyer: Buyer,
+): Promise<boolean> {
+  let freed = false;
+  for (const orderId of await pendingUses(context, { code, buyer })) {
+    if (!(await abandonCheckout(context, deps, orderId))) continue;
+    await returnCouponUse(context, orderId);
+    freed = true;
+  }
+  return freed;
+}
+
+/**
  * "Dalej" on mockup Checkout (ADR 0030, 0032, 0034): the cart is priced again here, the coupon checked against the
  * buyer, and payments start the order with the discounted items (a cart discounted to nothing is paid at once, D3);
- * then the coupon's use is taken under its lock. Run it in one transaction: a refused coupon rolls the order back.
+ * then the coupon's use is taken under its lock. The buyer's earlier unpaid orders with the code are given up first. Run it in one transaction: a refused coupon rolls the order back.
  * Throws `CartChangedError` when the cart changed, `CouponError` when the code gives nothing, and payments' errors.
  */
 export async function startCartCheckout(
@@ -274,8 +296,11 @@ export async function startCartCheckout(
   input: CartCheckoutInput,
 ): Promise<StartedCheckout & { sale: CartSale }> {
   const now = input.now ?? new Date();
-  const sale = await saleFor(context, { ...input, now });
+  let sale = await saleFor(context, { ...input, now });
   if (sale.unavailable.length > 0) throw new CartChangedError();
+  if (input.couponCode && (await giveUpUnpaid(context, deps, input.couponCode, input.buyer))) {
+    sale = await saleFor(context, { ...input, now });
+  }
   if (sale.couponError) throw new CouponError(sale.couponError);
   const started = await startCheckout(
     context,

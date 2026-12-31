@@ -51,6 +51,7 @@ export {
 } from './gateway';
 export {
   cancelPlatformSubscriptions,
+  abandonCheckout,
   checkoutOrder,
   exportOrders,
   type ExportedOrder,
@@ -87,7 +88,9 @@ export {
   orderPayments,
   REFUND_SCHEMA,
   refundOrder,
+  STOPPED_BY_DISPUTE,
   STOPPED_BY_REFUND,
+  type DisputeRecord,
   refundsToNotify,
   type OrderPayments,
   type RefundInput,

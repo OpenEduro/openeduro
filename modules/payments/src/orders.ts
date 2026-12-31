@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { InferEntity } from '@mikro-orm/core';
+import { LockMode, type InferEntity } from '@mikro-orm/core';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
@@ -111,6 +111,8 @@ export interface OrderDetail {
   method: string | null;
   /** A refund in part closed the buyer's access (ADR 0037). */
   accessClosed: boolean;
+  /** Since when a payment is lost to a dispute, which closed the access (ADR 0048); null when none is. */
+  disputeLostAt: Date | null;
   /** Since when an installment is unpaid (ADR 0039); null when none is. */
   overdueSince: Date | null;
   /** Who cancelled the installment plan in the panel; null when nobody did. */
@@ -258,6 +260,46 @@ export async function startCheckout(
   };
 }
 
+/**
+ * Gives up an unpaid order whose buyer starts another (ADR 0048): Stripe expires its session, so nobody can pay it any
+ * more, and the order is expired. False when it is paid or its payment is on its way.
+ */
+export async function abandonCheckout(
+  context: TenantContext,
+  deps: PaymentDeps,
+  orderId: string,
+): Promise<boolean> {
+  const { em } = context;
+  const found = await requireOrder(context, orderId);
+  if (found.status === 'expired' || found.status === 'failed') return true;
+  const sessionId = found.checkoutSessionId;
+  if (found.status !== 'pending' || !sessionId) return false;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return false;
+  const { status } = await askStripe(() => deps.gateway.retrieveCheckout(scope, sessionId));
+  if (status === 'complete') return false;
+  const order = await em.findOneOrFail(
+    PaymentOrder,
+    { id: found.id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  if (order.status !== 'pending') return order.status === 'expired' || order.status === 'failed';
+  if (status === 'open') {
+    try {
+      await deps.gateway.expireCheckout(scope, sessionId);
+    } catch (error) {
+      // Paid (or expired) meanwhile: Stripe's event tells which.
+      if (error instanceof StripeRefused) return false;
+      if (error instanceof StripeUnreachable) throw new PaymentError('stripe-unreachable');
+      throw error;
+    }
+  }
+  order.status = 'expired';
+  order.endedAt = new Date();
+  await em.flush();
+  return true;
+}
+
 /** A new order of the platform with its items, numbered next. */
 async function createOrder(
   context: TenantContext,
@@ -402,6 +444,7 @@ function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
     couponCode: order.couponCode ?? null,
     method: order.method ?? null,
     accessClosed: order.accessClosed,
+    disputeLostAt: order.disputeLostAt ?? null,
     overdueSince: order.overdueSince ?? null,
     canceledBy: order.canceledBy ?? null,
     paidAt: order.paidAt ?? null,
@@ -424,18 +467,22 @@ export interface PurchasedItem {
 /** Orders that pay for what they bought. */
 export const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
 /**
- * Whether an order gives access to what it bought: no refund in part or cancelled plan closed it (ADR 0037, 0039), and
+ * Whether an order gives access to what it bought: no refund in part, cancelled plan or lost dispute closed it (ADR 0037, 0039, 0048), and
  * it pays, with no installment unpaid for longer than the grace period, or it is a plan the creator cancelled but left
  * the access of.
  */
 function givesAccess(order: OrderRow, now: Date): boolean {
-  if (order.accessClosed) return false;
+  if (order.accessClosed || order.disputeLostAt) return false;
   if (order.status === 'canceled') return order.canceledBy != null;
   if (!PAYING.some((status) => status === order.status)) return false;
   return !order.overdueSince || accessSuspendedAt(order.overdueSince) > now;
 }
 /** Orders that may give access; `givesAccess` decides. */
-const MAY_GIVE_ACCESS = { status: { $in: [...PAYING, 'canceled'] }, accessClosed: false };
+const MAY_GIVE_ACCESS = {
+  status: { $in: [...PAYING, 'canceled'] },
+  accessClosed: false,
+  disputeLostAt: null,
+};
 
 /**
  * The items of an order with what pays for them now, read again on each of the order's events: whatever order the

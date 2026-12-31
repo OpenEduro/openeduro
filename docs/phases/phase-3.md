@@ -546,3 +546,15 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `packages/auth/test/sign-up-policy.test.ts`, `packages/auth/test/google-two-factor.test.ts`, `apps/web/lib/auth-forms.test.ts`; e2e: `fresh-install/sign-up.spec.ts` (moved from `auth.spec.ts` and `auth-screens.spec.ts`; runs before `onboarding.spec.ts` creates the platform), `auth.spec.ts`, `auth-screens.spec.ts`, `fresh-install/onboarding.spec.ts`. Manual: TC-1.2b-12.
 - **Deviations:** none.
 - **Follow-ups:** a hosted edition must set `signUpPolicy` when it takes this version. Team invitations, when they arrive, must let an invited person create an account.
+
+## 2026-12-31 — Disputes, unpaid coupon uses and names in unconfirmed emails
+
+- **Item:** three follow-ups of the review before the private beta, approved by the developer (ADR 0048, D1–D3).
+- **Change:** `fix/3-before-beta`.
+- **Built:**
+  - **`payments`:** disputes read from Stripe; a lost one closes the order's access, stops an unfinished plan and lowers the revenue; `abandonCheckout` expires an unpaid order. Migration `Disputes`.
+  - **`coupons`, app:** a new checkout gives up the same person's unpaid orders with the code.
+  - **Web, email:** messages and history entries on the order's page; the webhook hint names the new events; the free product's confirmation greets without a name.
+- **Tests:** `modules/payments/test/disputes.test.ts`, `stripe-client.test.ts`; `packages/app/test/checkout.test.ts`; `packages/email/test/student-emails.test.ts`; e2e: `orders.spec.ts`, `coupons.spec.ts`, `products-purchase.spec.ts`. Manual: TC-3-BETA-05 … 07.
+- **Deviations:** none.
+- **Follow-ups:** after merging run `pnpm db:migrate`, restart the app and the worker, and add `charge.dispute.created`, `charge.dispute.updated` and `charge.dispute.closed` to the Stripe webhooks.

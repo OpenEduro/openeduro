@@ -146,7 +146,7 @@ export function studentAccessEmail(
 
 /** The double opt-in of free products (ADR 0032): one confirmation button per item. */
 export function freeClaimEmail(
-  input: StudentEmailBase & { name: string; items: readonly { title: string; url: string }[] },
+  input: StudentEmailBase & { items: readonly { title: string; url: string }[] },
 ): StudentEmail {
   const t = translator(input.locale);
   const platform = input.brand.platform;
@@ -158,7 +158,8 @@ export function freeClaimEmail(
     subject: t('freeClaim.subject', { platform }),
     preheader: t('freeClaim.preheader'),
     blocks: [
-      paragraph(t('layout.greeting', { name: input.name })),
+      // No name: anyone may type one, and nobody proved the address is theirs yet (ADR 0048).
+      paragraph(t('freeClaim.greeting')),
       paragraph(t('freeClaim.body', { platform })),
       ...items,
       paragraph(t('freeClaim.note')),

@@ -15,7 +15,7 @@ import {
 import { StripeRefused, type StripeScope } from './gateway';
 import { CHECKOUT_SESSION_ID, askStripe } from './orders';
 import { clearOverdue, installmentFailed, installmentVoided, overduePaid } from './installments';
-import { reconcileRefunds, stopRefundedPlan, voidOpenInvoices } from './refunds';
+import { reconcileRefunds, stopDisputedPlan, stopRefundedPlan, voidOpenInvoices } from './refunds';
 import type { OrderStatus } from './rules';
 
 type OrderRow = InferEntity<typeof PaymentOrder>;
@@ -301,6 +301,51 @@ async function refundsChanged(
   }
 }
 
+/**
+ * The buyer disputed a payment at their bank, or the bank decided (ADR 0048): the payment keeps Stripe's disputes, and
+ * the order gives no access while one of its payments is lost. A lost payment also stops an unfinished plan. An open
+ * dispute closes nothing: the bank may take months to decide.
+ */
+async function disputesChanged(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  paymentIntentId: string | null,
+): Promise<void> {
+  if (!paymentIntentId) return;
+  const { em } = context;
+  const found = await em.findOne(PaymentCharge, { paymentIntentId });
+  if (!found) return;
+  const order = await em.findOneOrFail(
+    PaymentOrder,
+    { id: found.order.id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  const row = await em.findOneOrFail(PaymentCharge, { id: found.id }, { refresh: true });
+  // Read once the order is locked, so a late job never brings back an older answer.
+  const disputes = await askStripe(() => deps.gateway.listDisputes(scope, paymentIntentId));
+  row.disputes = disputes.map(({ id, amount, state, createdAt }) => ({
+    id,
+    amount,
+    state,
+    createdAt: createdAt.toISOString(),
+  }));
+  row.disputeLost = Math.min(
+    row.amount,
+    disputes
+      .filter(({ state }) => state === 'lost')
+      .reduce((total, { amount }) => total + amount, 0),
+  );
+  await em.flush();
+  const lost = (await em.count(PaymentCharge, { order: order.id, disputeLost: { $gt: 0 } })) > 0;
+  const changed = lost !== Boolean(order.disputeLostAt);
+  if (changed) order.disputeLostAt = lost ? new Date() : null;
+  await em.flush();
+  if (lost) await stopDisputedPlan(context, deps, order, scope);
+  if (changed) await events.emit(context, accessChanged, { orderId: order.id });
+}
+
 /** An installment plan ended: complete, or given up unpaid (its courses close). */
 async function subscriptionEnded(
   context: TenantContext,
@@ -388,6 +433,17 @@ export async function handleStripeEvent(
           events,
           scope,
           (await askStripe(() => deps.gateway.retrieveRefund(scope, id))).paymentIntentId,
+        );
+        break;
+      case 'charge.dispute.created':
+      case 'charge.dispute.updated':
+      case 'charge.dispute.closed':
+        await disputesChanged(
+          context,
+          deps,
+          events,
+          scope,
+          (await askStripe(() => deps.gateway.retrieveDispute(scope, id))).paymentIntentId,
         );
         break;
       case 'customer.subscription.deleted':

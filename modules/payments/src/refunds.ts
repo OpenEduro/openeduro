@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
 import { PaymentCharge, PaymentOrder, PaymentRefund, type RefundPart } from './entity';
 import { PaymentError, assertId } from './errors';
-import type { RefundRequest, RefundView, StripeScope } from './gateway';
+import type { DisputeView, RefundRequest, RefundView, StripeScope } from './gateway';
 import { askStripe, requireOrder } from './orders';
 import {
   AMOUNT_MAX,
@@ -65,11 +65,16 @@ export interface RefundRecord {
   notifiedAt: Date | null;
 }
 
+/** A payment the buyer disputed at their bank, for the order's page (ADR 0048). */
+export type DisputeRecord = Pick<DisputeView, 'id' | 'amount' | 'state' | 'createdAt'>;
+
 /** An order's payments and refunds (mockup OrderDetail), and what is left to refund. */
 export interface OrderPayments {
   /** Stripe's payments, the earliest first: the payment, or each installment. */
   charges: { paymentIntentId: string; amount: number; refunded: number; createdAt: Date }[];
   refunds: RefundRecord[];
+  /** The payments' disputes at the buyer's bank (ADR 0048), the earliest first. */
+  disputes: DisputeRecord[];
   /** What a refund may still take: 0 when the order cannot be refunded. */
   refundable: number;
   /** When it expired, failed or its installment plan was given up. */
@@ -110,6 +115,17 @@ const unassigned = (row: RefundRow) =>
   sum(row.parts.map((part) => part.amount)) -
   (row.parts.length > 0 ? 0 : row.confirmed);
 
+/** What can still be given back of a payment: not refunded, and not taken by a dispute, open or lost (ADR 0048). */
+const refundableOf = ({ amount, refunded, disputes }: ChargeRow) =>
+  Math.max(
+    0,
+    amount -
+      refunded -
+      sum(
+        disputes.filter(({ state }) => state === 'open' || state === 'lost').map((d) => d.amount),
+      ),
+  );
+
 /** The order's payments, the newest first, and what its refunds not confirmed yet hold of them. */
 async function refundState({ em }: TenantContext, order: OrderRow) {
   const charges = await em.find(
@@ -119,7 +135,7 @@ async function refundState({ em }: TenantContext, order: OrderRow) {
   );
   const refunds = await em.find(PaymentRefund, { order: order.id });
   const held = sum(refunds.map((row) => row.amount - row.confirmed - row.failed));
-  const left = sum(charges.map((charge) => charge.amount - charge.refunded)) - held;
+  const left = sum(charges.map(refundableOf)) - held;
   return {
     charges,
     parts: refunds.flatMap((row) => row.parts),
@@ -152,7 +168,7 @@ function partsOf(
     const own = earlier.filter((part) => part.paymentIntentId === charge.paymentIntentId);
     const held = sum(own.filter((part) => part.status === 'pending').map((part) => part.amount));
     const failures = own.filter((part) => part.status === 'failed').length;
-    const free = Math.max(0, charge.amount - charge.refunded - held);
+    const free = Math.max(0, refundableOf(charge) - held);
     const skipped = Math.min(skip, free);
     skip -= skipped;
     const taken = Math.min(rest, free - skipped);
@@ -221,10 +237,34 @@ export async function stopRefundedPlan(
   order: OrderRow,
   scope: StripeScope,
 ): Promise<void> {
+  await stopMarked(context, deps, order, scope, STOPPED_BY_REFUND);
+}
+
+/** Who cancelled a plan that a lost dispute stopped, instead of a user's id. */
+export const STOPPED_BY_DISPUTE = 'dispute';
+
+/**
+ * Stops a running plan because one of its payments was lost to a dispute (ADR 0048): the buyer has no access, so
+ * nothing more is charged. Marked, so what they paid for opens again if the dispute is won after all.
+ */
+export const stopDisputedPlan = (
+  context: TenantContext,
+  deps: PaymentDeps,
+  order: OrderRow,
+  scope: StripeScope,
+): Promise<void> => stopMarked(context, deps, order, scope, STOPPED_BY_DISPUTE);
+
+async function stopMarked(
+  context: TenantContext,
+  deps: PaymentDeps,
+  order: OrderRow,
+  scope: StripeScope,
+  by: string,
+): Promise<void> {
   await stopPlan(context, deps, order, scope);
   const running = order.status === 'paid' || order.status === 'partially-refunded';
   if (!running || order.paidInstallments >= order.installments) return;
-  order.canceledBy ??= STOPPED_BY_REFUND;
+  order.canceledBy ??= by;
   await context.em.flush();
 }
 
@@ -403,6 +443,10 @@ export async function orderPayments(
       createdAt,
     })),
     refunds: refunds.map(recordOf),
+    disputes: charges
+      .flatMap((charge) => charge.disputes)
+      .map(({ createdAt, ...dispute }) => ({ ...dispute, createdAt: new Date(createdAt) }))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     refundable: left,
     endedAt: order.endedAt ?? null,
   };
