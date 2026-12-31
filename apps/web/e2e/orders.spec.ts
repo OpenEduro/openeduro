@@ -120,6 +120,8 @@ test('the owner finds an order by its buyer, opens it and downloads the list as 
 
   // The buyer's e-mail finds the order; it is paid by card.
   await search(page).fill(buyer.email);
+  // The order was on the list before the search too, so only the address tells that the results are in.
+  await expect(page).toHaveURL(new RegExp(`q=${encodeURIComponent(buyer.email)}`));
   await expect(orderLink(page, order)).toBeVisible();
   const row = page.getByRole('listitem').filter({ has: orderLink(page, order) });
   await expect(row).toContainText('Ewa Zwrotna');
