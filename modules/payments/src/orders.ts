@@ -261,43 +261,60 @@ export async function startCheckout(
 }
 
 /**
- * Gives up an unpaid order whose buyer starts another (ADR 0048): Stripe expires its session, so nobody can pay it any
- * more, and the order is expired. False when it is paid or its payment is on its way.
+ * Gives up an unpaid order whose buyer starts another (ADR 0048): the order is expired here, and the returned `close`
+ * makes Stripe expire its session, so nobody can pay it any more. Call `close` last in the same transaction: Stripe does
+ * not roll back with it. When `close` gives false, the session was paid meanwhile: roll everything back. Null when the
+ * order cannot be given up: paid, its payment on its way, or a session Stripe does not know (other keys since then).
  */
 export async function abandonCheckout(
   context: TenantContext,
   deps: PaymentDeps,
   orderId: string,
-): Promise<boolean> {
+): Promise<{ close: () => Promise<boolean> } | null> {
   const { em } = context;
+  const gone = { close: () => Promise.resolve(true) };
+  const isGone = ({ status }: OrderRow) => status === 'expired' || status === 'failed';
   const found = await requireOrder(context, orderId);
-  if (found.status === 'expired' || found.status === 'failed') return true;
+  if (isGone(found)) return gone;
   const sessionId = found.checkoutSessionId;
-  if (found.status !== 'pending' || !sessionId) return false;
+  if (found.status !== 'pending' || !sessionId) return null;
   const scope = await stripeScope(context, deps);
-  if (!scope) return false;
-  const { status } = await askStripe(() => deps.gateway.retrieveCheckout(scope, sessionId));
-  if (status === 'complete') return false;
+  if (!scope) return null;
+  const statusNow = () =>
+    unlessRefused(async () => (await deps.gateway.retrieveCheckout(scope, sessionId)).status);
+  const status = await statusNow();
+  if (status !== 'open' && status !== 'expired') return null;
   const order = await em.findOneOrFail(
     PaymentOrder,
     { id: found.id },
     { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
   );
-  if (order.status !== 'pending') return order.status === 'expired' || order.status === 'failed';
-  if (status === 'open') {
-    try {
-      await deps.gateway.expireCheckout(scope, sessionId);
-    } catch (error) {
-      // Paid (or expired) meanwhile: Stripe's event tells which.
-      if (error instanceof StripeRefused) return false;
-      if (error instanceof StripeUnreachable) throw new PaymentError('stripe-unreachable');
-      throw error;
-    }
-  }
+  if (order.status !== 'pending') return isGone(order) ? gone : null;
   order.status = 'expired';
   order.endedAt = new Date();
   await em.flush();
-  return true;
+  if (status === 'expired') return gone;
+  return {
+    close: async () => {
+      const closed = await unlessRefused(async () => {
+        await deps.gateway.expireCheckout(scope, sessionId);
+        return true;
+      });
+      // Refused: paid, or expired, meanwhile.
+      return closed ?? (await statusNow()) === 'expired';
+    },
+  };
+}
+
+/** Stripe's answer, or null when it refuses the call. */
+async function unlessRefused<T>(call: () => Promise<T>): Promise<T | null> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof StripeRefused) return null;
+    if (error instanceof StripeUnreachable) throw new PaymentError('stripe-unreachable');
+    throw error;
+  }
 }
 
 /** A new order of the platform with its items, numbered next. */

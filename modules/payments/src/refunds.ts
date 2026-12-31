@@ -300,6 +300,10 @@ export async function refundOrder(
   if (!scope) throw new PaymentError('not-ready');
 
   const whole = amount === left;
+  // With money under a dispute, the order does not become refunded whole, so its status alone would leave the access open.
+  const closing =
+    closeAccess ||
+    (whole && charges.some(({ disputes }) => disputes.some(({ state }) => state === 'open')));
   const refund = em.create(PaymentRefund, {
     tenantId,
     order,
@@ -310,14 +314,14 @@ export async function refundOrder(
     reason,
     note,
     closeAccess: whole || closeAccess,
-    closedAccess: closeAccess && !order.accessClosed,
+    closedAccess: closing && !order.accessClosed,
     source: 'panel',
     requestedBy: requestedBy ?? null,
     confirmedAt: null,
     failedAt: null,
     notifiedAt: null,
   });
-  if (closeAccess) order.accessClosed = true;
+  if (closing) order.accessClosed = true;
   await em.flush();
   const made: RefundPart[] = [];
   for (const part of partsOf(charges, parts, heldAnywhere, amount)) {

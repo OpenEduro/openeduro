@@ -144,6 +144,7 @@ describe('the Stripe gateway’s disputes (ADR 0048)', () => {
     amount: 4_900,
     created: 1_767_225_600,
     payment_intent: 'pi_1',
+    balance_transactions: [] as { amount: number }[],
     status,
   });
 
@@ -169,6 +170,12 @@ describe('the Stripe gateway’s disputes (ADR 0048)', () => {
       state,
       createdAt: new Date(1_767_225_600_000),
     });
+  });
+
+  it('counts a prevented dispute as lost when its money left the account', async () => {
+    const taken = { ...dispute('prevented'), balance_transactions: [{ amount: -4_900 }] };
+    answer = { status: 200, body: taken };
+    expect((await gateway().retrieveDispute(SCOPE, 'dp_1')).state).toBe('lost');
   });
 
   it('lists the disputes of a payment', async () => {

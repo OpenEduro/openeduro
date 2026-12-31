@@ -21,6 +21,7 @@ const DISPUTES_MAX = 100;
 /**
  * Stripe's dispute statuses (ADR 0048). The merchant appeals a dispute after losing it, so until an appeal is won the
  * money is with the buyer. A status Stripe adds later counts as open: shown, and no access closes.
+ * `prevented` is not here: whether it cost the creator money is read from the dispute (`disputeState`).
  */
 const DISPUTE_STATES: Record<string, DisputeView['state']> = {
   warning_needs_response: 'inquiry',
@@ -32,8 +33,20 @@ const DISPUTE_STATES: Record<string, DisputeView['state']> = {
   appeal_under_review: 'lost',
   won: 'closed',
   warning_closed: 'closed',
-  prevented: 'closed',
 };
+
+/**
+ * Stripe settled a `prevented` dispute before the bank opened it, and does not document whether the money went back as a
+ * refund (then `charge.refunded` tells) or with the dispute itself: the dispute's own balance transactions say.
+ */
+function disputeState({
+  status,
+  balance_transactions: moves,
+}: Stripe.Dispute): DisputeView['state'] {
+  if (status !== 'prevented') return DISPUTE_STATES[status] ?? 'open';
+  return moves.reduce((sum, { amount }) => sum + amount, 0) < 0 ? 'lost' : 'closed';
+}
+
 /**
  * For calls made while an order is locked (refunds and stopping a plan): Stripe's client waits 80 seconds and tries
  * three times by default, and everything else about the order would wait with it (ADR 0045).
@@ -149,7 +162,7 @@ export function createStripeGateway({
     id: dispute.id,
     paymentIntentId: idOf(dispute.payment_intent),
     amount: dispute.amount,
-    state: DISPUTE_STATES[dispute.status] ?? 'open',
+    state: disputeState(dispute),
     createdAt: new Date(dispute.created * 1000),
   });
 

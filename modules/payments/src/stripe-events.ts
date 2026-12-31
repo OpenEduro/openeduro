@@ -83,6 +83,9 @@ export async function receiveStripeEvent(
   return row.id;
 }
 
+/** Longer than a payment's own event can wait for its job's retries. */
+const EARLY_DISPUTE_MS = 7 * 24 * 60 * 60_000;
+
 async function recordCharge(
   { em, tenantId }: TenantContext,
   order: OrderRow,
@@ -92,6 +95,24 @@ async function recordCharge(
   if ((await em.count(PaymentCharge, { paymentIntentId })) > 0) return false;
   em.create(PaymentCharge, { tenantId, order, paymentIntentId, amount, refunded: 0 });
   return true;
+}
+
+/**
+ * A dispute's job that ran before its payment was recorded found nothing to change (ADR 0048): the payment's disputes
+ * are read once it is. Stripe is asked only when a dispute's event came lately.
+ */
+async function earlyDispute(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  scope: StripeScope,
+  paymentIntentId: string | null,
+): Promise<void> {
+  const came = await context.em.count(PaymentEvent, {
+    type: { $like: 'charge.dispute.%' },
+    createdAt: { $gt: new Date(Date.now() - EARLY_DISPUTE_MS) },
+  });
+  if (came > 0) await disputesChanged(context, deps, events, scope, paymentIntentId);
 }
 
 /** The checkout was paid (at once, or its first installment): the order is paid, once. */
@@ -122,6 +143,7 @@ async function checkoutPaid(
   await context.em.flush();
   // The order's own job limits an installment plan (`limitOrderInstallments`), after this commits.
   await events.emit(context, orderPaid, { orderId: order.id });
+  await earlyDispute(context, deps, events, scope, view.paymentIntentId);
 }
 
 /**
@@ -222,6 +244,7 @@ async function invoicePaid(
   if (revived) await events.emit(context, accessChanged, { orderId: order.id });
   await overduePaid(context, deps, events, scope, order);
   if (complete) await endPaidPlan(deps, scope, subscriptionId);
+  await earlyDispute(context, deps, events, scope, paymentIntentId);
 }
 
 /** Whether every payment of the order is refunded and nothing more will be paid: the order is refunded whole. */

@@ -26,7 +26,9 @@ import {
 } from '@openeduro/payments';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { productSale } from '@openeduro/products';
+import type { BillingInput } from '@openeduro/invoicing';
 import { saleItems, type CatalogKind, type CatalogRef } from './catalog';
+import { saveCheckoutBilling } from './checkout-billing';
 
 /**
  * The cart changed since the buyer saw it (an item is no longer for sale, or an offer lost its item): the checkout shows
@@ -261,32 +263,37 @@ export interface CartCheckoutInput extends CartRequest {
   buyer: Buyer;
   installments: number;
   returnUrl: string;
+  /** The buyer's billing data, kept with the order (ADR 0033): `person-only` refuses the order with it. */
+  billing?: BillingInput | null;
   now?: Date;
 }
 
 /**
  * Gives up the buyer's earlier orders with the code that nobody paid (ADR 0048): otherwise anyone who knows a code and
- * an email could keep that person from using it for a day. Whether a use was freed; a payment on its way keeps its own.
+ * an email could keep that person from using it for a day. A payment on its way keeps its use. Gives what closes the
+ * orders' sessions at Stripe, for when nothing can refuse the new order any more.
  */
 async function giveUpUnpaid(
   context: TenantContext,
   deps: PaymentDeps,
-  code: string,
-  buyer: Buyer,
-): Promise<boolean> {
-  let freed = false;
-  for (const orderId of await pendingUses(context, { code, buyer })) {
-    if (!(await abandonCheckout(context, deps, orderId))) continue;
+  request: { code: string; buyer: Buyer; now: Date },
+): Promise<(() => Promise<boolean>)[]> {
+  const closings: (() => Promise<boolean>)[] = [];
+  for (const orderId of await pendingUses(context, request)) {
+    const given = await abandonCheckout(context, deps, orderId);
+    if (!given) continue;
     await returnCouponUse(context, orderId);
-    freed = true;
+    closings.push(given.close);
   }
-  return freed;
+  return closings;
 }
 
 /**
  * "Dalej" on mockup Checkout (ADR 0030, 0032, 0034): the cart is priced again here, the coupon checked against the
  * buyer, and payments start the order with the discounted items (a cart discounted to nothing is paid at once, D3);
- * then the coupon's use is taken under its lock. The buyer's earlier unpaid orders with the code are given up first. Run it in one transaction: a refused coupon rolls the order back.
+ * then the coupon's use is taken under its lock.
+ * The buyer's earlier unpaid orders with the code are given up first, and their sessions closed at Stripe last, once
+ * the billing data is kept too. Run it in one transaction: a refused coupon rolls the order back.
  * Throws `CartChangedError` when the cart changed, `CouponError` when the code gives nothing, and payments' errors.
  */
 export async function startCartCheckout(
@@ -298,7 +305,10 @@ export async function startCartCheckout(
   const now = input.now ?? new Date();
   let sale = await saleFor(context, { ...input, now });
   if (sale.unavailable.length > 0) throw new CartChangedError();
-  if (input.couponCode && (await giveUpUnpaid(context, deps, input.couponCode, input.buyer))) {
+  const closings = input.couponCode
+    ? await giveUpUnpaid(context, deps, { code: input.couponCode, buyer: input.buyer, now })
+    : [];
+  if (closings.length > 0) {
     sale = await saleFor(context, { ...input, now });
   }
   if (sale.couponError) throw new CouponError(sale.couponError);
@@ -329,6 +339,11 @@ export async function startCartCheckout(
     ) {
       throw new CouponError('not-applicable');
     }
+  }
+  if (input.billing) await saveCheckoutBilling(context, started.orderId, input.billing);
+  for (const close of closings) {
+    // Paid meanwhile: its use stands, and everything here rolls back.
+    if (!(await close())) throw new CouponError('used-by-you');
   }
   return { ...started, sale };
 }

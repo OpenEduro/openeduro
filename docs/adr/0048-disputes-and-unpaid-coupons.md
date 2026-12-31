@@ -13,14 +13,14 @@ Three things left open before the private beta:
 
 ## Decision
 
-**Disputes follow Stripe.** The events `charge.dispute.created`, `.updated` and `.closed` make the module read the payment's disputes from Stripe, under the order's lock, as with refunds (ADR 0045). A payment keeps them (`disputes`) with how much was lost (`dispute_lost`). A dispute is in one of four states: `inquiry` (the bank only asks), `open`, `lost`, `closed` (won, or ended without a loss). A lost dispute under appeal stays `lost`; a status this version does not know counts as `open`.
+**Disputes follow Stripe.** The events `charge.dispute.created`, `.updated` and `.closed` make the module read the payment's disputes from Stripe, under the order's lock, as with refunds (ADR 0045). A payment keeps them (`disputes`) with how much was lost (`dispute_lost`). A dispute is in one of four states: `inquiry` (the bank only asks), `open`, `lost`, `closed` (won, or ended without a loss). A lost dispute under appeal stays `lost`; a status this version does not know counts as `open`. Stripe does not document whether a `prevented` dispute takes the money, so its own balance transactions decide: `lost` when they do, `closed` otherwise. A dispute that arrives before its payment is recorded is read once the payment is.
 
 - **Access closes when a dispute is lost, not when it is opened (D1).** The order gets `dispute_lost_at` and gives no access; another paid order with the same item still does. An unfinished installment plan stops. If the dispute is won after all, the access opens again; a stopped plan does not start again.
-- **Money.** A lost amount is taken off the revenue and what a buyer spent. What a dispute took, open or lost, cannot be refunded here, as Stripe refuses it; during an inquiry a refund is still possible.
+- **Money.** A lost amount is taken off the revenue and what a buyer spent. What a dispute took, open or lost, cannot be refunded here, as Stripe refuses it; during an inquiry a refund is still possible. Refunding everything a dispute leaves closes the access and stops the plan, like a refund of everything.
 - **The order's page** says what to do for an inquiry, an open and a lost dispute, and its history keeps each. Disputes are answered in Stripe's dashboard.
 - **No automatic correction of the invoice (D2).** Whether a lost dispute needs one is the accountant's decision; the page says so. The order's status and refunded amount stay, so invoicing, the coupon's use and the refund email do nothing.
 
-**A new order takes the place of the unpaid one.** Starting a checkout with a code gives up the same person's earlier unpaid orders with that code: Stripe expires the session, the order is expired and the use is given back. The per-person limit still holds, because the earlier session can no longer be paid. A payment on its way (e.g. Przelewy24) keeps its use.
+**A new order takes the place of the unpaid one.** Starting a checkout with a code gives up the same person's earlier unpaid orders with that code: Stripe expires the session, the order is expired and the use is given back. The per-person limit still holds, because the earlier session can no longer be paid. A payment on its way (e.g. Przelewy24) keeps its use. The session is expired last, once nothing can refuse the new order, because Stripe does not roll back with the database; if it was paid in that moment, the new order is refused instead.
 
 **No typed name before the address is proved.** The email that confirms a free product, from the cart or a page's form, greets without a name. The name reaches the account once the link is confirmed, as before.
 
@@ -36,4 +36,5 @@ Three things left open before the private beta:
 - Migration `Disputes`, and three more events in the Stripe webhooks. Without them disputes are not seen.
 - Someone who knows a code and an email can end that person's unpaid checkout. They start again; before, they waited a day.
 - A coupon with a total limit still counts unpaid orders for 24 hours, whoever started them (ADR 0034).
+- An installment plan stopped by a lost dispute that is won after all gives the access back for what was paid, though the rest is never charged.
 - The access closes for the whole order, also when only part of a payment was disputed.

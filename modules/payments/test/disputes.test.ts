@@ -138,6 +138,26 @@ describe('a disputed payment', () => {
     });
   });
 
+  it('is seen when its event came before the payment was recorded', async () => {
+    const tenant = await h.sellingPlatform();
+    const started = await h.checkout(tenant);
+    const paid = h.stripe.pay(started.checkoutSessionId);
+    const early = h.stripe.dispute(paid.paymentIntentId ?? '', 'open');
+    await h.deliver(tenant, 'charge.dispute.created', early);
+    await h.deliver(tenant, 'checkout.session.completed', started.checkoutSessionId);
+
+    const payments = await h.inTenant(tenant, (ctx) => orderPayments(ctx, started.orderId));
+    expect(payments).toMatchObject({ refundable: 0, disputes: [{ state: 'open' }] });
+  });
+
+  it('closes the access with a refund of everything a dispute leaves', async () => {
+    const { tenant, orderId, dispute, read } = await disputedOrder();
+    await dispute('open', 'charge.dispute.created', 20_000);
+    await h.inTenant(tenant, (ctx) => refundOrder(ctx, h.deps, orderId));
+
+    expect(await read()).toMatchObject({ opened: false, order: { accessClosed: true } });
+  });
+
   it('ignores a dispute of a payment the platform does not know', async () => {
     const { tenant, read } = await disputedOrder();
     const other = await h.sellingPlatform();
@@ -154,7 +174,10 @@ describe('a disputed payment', () => {
 
 describe('giving up an unpaid checkout', () => {
   const abandon = (tenant: string, orderId: string) =>
-    h.inTenant(tenant, (ctx) => abandonCheckout(ctx, h.deps, orderId));
+    h.inTenant(tenant, async (ctx) => {
+      const given = await abandonCheckout(ctx, h.deps, orderId);
+      return given ? given.close() : null;
+    });
   const statusOf = (tenant: string, orderId: string) =>
     h.inTenant(tenant, async ({ em }) => (await em.findOneOrFail(PaymentOrder, orderId)).status);
 
@@ -172,16 +195,35 @@ describe('giving up an unpaid checkout', () => {
   it('leaves a paid order and a payment on its way alone', async () => {
     const tenant = await h.sellingPlatform();
     const paid = await h.paidOrder(tenant);
-    expect(await abandon(tenant, paid.orderId)).toBe(false);
+    expect(await abandon(tenant, paid.orderId)).toBeNull();
 
     // Paid, but Stripe's event has not arrived yet.
     const early = await h.checkout(tenant);
     h.stripe.pay(early.checkoutSessionId);
-    expect(await abandon(tenant, early.orderId)).toBe(false);
+    expect(await abandon(tenant, early.orderId)).toBeNull();
     // A delayed payment (Przelewy24): complete, not paid yet.
     const delayed = await h.checkout(tenant);
     h.stripe.fail(delayed.checkoutSessionId);
-    expect(await abandon(tenant, delayed.orderId)).toBe(false);
+    expect(await abandon(tenant, delayed.orderId)).toBeNull();
     expect(await statusOf(tenant, delayed.orderId)).toBe('pending');
+  });
+
+  it('says so when the order is paid before its session is closed', async () => {
+    const tenant = await h.sellingPlatform();
+    const started = await h.checkout(tenant);
+    const closed = await h.inTenant(tenant, async (ctx) => {
+      const given = await abandonCheckout(ctx, h.deps, started.orderId);
+      h.stripe.pay(started.checkoutSessionId);
+      return given?.close();
+    });
+    expect(closed).toBe(false);
+  });
+
+  it('leaves an order alone whose session Stripe does not know', async () => {
+    const tenant = await h.sellingPlatform();
+    const started = await h.checkout(tenant);
+    h.stripe.checkouts.delete(started.checkoutSessionId);
+    expect(await abandon(tenant, started.orderId)).toBeNull();
+    expect(await statusOf(tenant, started.orderId)).toBe('pending');
   });
 });

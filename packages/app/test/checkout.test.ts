@@ -23,6 +23,7 @@ import {
   receiveStripeEvent,
   refreshPaymentAccount,
   type PaymentDeps,
+  StripeUnreachable,
 } from '@openeduro/payments';
 import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
 import {
@@ -284,6 +285,14 @@ describe('a cart with a coupon (PLAN 3, ADR 0034)', () => {
     const first = await start();
     const second = await start();
     expect(stripe.checkouts.get(first.checkoutSessionId)?.view.status).toBe('expired');
+    expect(await statuses()).toEqual(['expired', 'pending']);
+
+    // A checkout that fails leaves the earlier one payable: Stripe does not roll back with the database.
+    const { createCheckout } = stripe;
+    stripe.createCheckout = () => Promise.reject(new StripeUnreachable('down'));
+    await expect(start()).rejects.toMatchObject({ code: 'stripe-unreachable' });
+    stripe.createCheckout = createCheckout;
+    expect(stripe.checkouts.get(second.checkoutSessionId)?.view.status).toBe('open');
     expect(await statuses()).toEqual(['expired', 'pending']);
 
     // On its way (paid, Stripe's event not in yet): the use stays taken, and so does the order.
