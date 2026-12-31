@@ -6,11 +6,15 @@ import {
   orderCanceled,
   overdueNotice,
   type PaymentDeps,
+  STOPPED_BY_DISPUTE,
   STOPPED_BY_REFUND,
 } from '@openeduro/payments';
 import { defineModule, on, type ModuleDefinition } from '@openeduro/platform';
 import type { ConfirmationAuth } from './order-confirmation';
 import { studentBrand } from './student-brand';
+
+/** Plans stopped with a refund or a lost dispute, not by a person of the team. */
+const STOPPED_BY_PAYMENTS = new Set([STOPPED_BY_REFUND, STOPPED_BY_DISPUTE]);
 
 /**
  * The emails about installments (ADR 0039): an unpaid one, when it fails and again before access is suspended, and a
@@ -59,8 +63,8 @@ export function installmentNoticeModule({
       on(orderCanceled, 'job', async ({ orderId }, context) => {
         const order = await getOrder(context, orderId);
         // A plan Stripe gave up on ends without an email of ours: the student was told of the unpaid installment.
-        // A plan stopped with a refund: the refund email tells of it.
-        if (!order?.canceledBy || order.canceledBy === STOPPED_BY_REFUND) return;
+        // A plan stopped with a refund: the refund email tells of it. With a lost dispute (ADR 0048): the bank did.
+        if (!order?.canceledBy || STOPPED_BY_PAYMENTS.has(order.canceledBy)) return;
         await auth().sendToStudent({
           organizationId: context.tenantId,
           userId: order.buyer.userId,

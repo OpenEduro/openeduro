@@ -190,6 +190,8 @@ test('a free product is claimed with an emailed confirmation, and a changed pric
     student.email,
     /^Potwierdź odbiór: Akademia Anny$/,
   );
+  // Nobody proved the address yet, so the typed name is not in the email (ADR 0048).
+  expect(confirm.text).toMatch(/Cześć,\r?\n/);
   await visitor.goto(confirm.link);
   const confirmButton = visitor.getByRole('button', { name: 'Potwierdzam' });
   await hydrated(confirmButton);

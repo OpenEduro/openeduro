@@ -196,6 +196,7 @@ describe('order payments (ADR 0037)', () => {
           createdAt: expect.any(Date),
         },
       ],
+      disputes: [],
       refunds: [],
       refundable: 33_134,
       endedAt: null,

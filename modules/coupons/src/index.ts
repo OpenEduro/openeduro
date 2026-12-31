@@ -14,6 +14,7 @@ export * from './rules';
 export * from './schemas';
 export {
   couponUsePaid,
+  pendingUses,
   quoteCoupon,
   redeemCoupon,
   returnCouponUse,

@@ -23,6 +23,7 @@ import {
   receiveStripeEvent,
   refreshPaymentAccount,
   type PaymentDeps,
+  StripeUnreachable,
 } from '@openeduro/payments';
 import { fakeStripe, type FakeStripe } from '@openeduro/payments/testing';
 import {
@@ -232,12 +233,12 @@ describe('a cart with a coupon (PLAN 3, ADR 0034)', () => {
   it('starts the order with the discounted items and the code, taking a use of the coupon', async () => {
     const { tenantId, main } = await shop();
     await coupon(tenantId, { usesMax: 1 });
-    const start = () =>
+    const start = (buyer = MARTA) =>
       inTenant(tenantId, (ctx) =>
         startCartCheckout(ctx, deps, bus, {
           refs: [{ kind: 'course', id: main }],
           couponCode: 'WIOSNA20',
-          buyer: MARTA,
+          buyer,
           installments: 3,
           returnUrl: RETURN,
         }),
@@ -258,8 +259,49 @@ describe('a cart with a coupon (PLAN 3, ADR 0034)', () => {
     ]);
 
     // The only use is taken: the next checkout is refused, and starts no order.
-    await expect(start()).rejects.toMatchObject({ name: 'CouponError', code: 'used-up' });
+    await expect(
+      start({ userId: randomUUID(), email: 'jan@example.com', name: 'Jan' }),
+    ).rejects.toMatchObject({ name: 'CouponError', code: 'used-up' });
     expect(await inTenant(tenantId, ({ em }) => em.count(PaymentOrder, {}))).toBe(1);
+  });
+
+  it('gives up the same person’s unpaid order with the code, so nobody blocks it for them (ADR 0048)', async () => {
+    const { tenantId, main } = await shop();
+    await coupon(tenantId);
+    const start = () =>
+      inTenant(tenantId, (ctx) =>
+        startCartCheckout(ctx, deps, bus, {
+          refs: [{ kind: 'course', id: main }],
+          couponCode: ' wiosna20 ',
+          buyer: MARTA,
+          installments: 1,
+          returnUrl: RETURN,
+        }),
+      );
+    const statuses = () =>
+      inTenant(tenantId, async ({ em }) =>
+        (await em.find(PaymentOrder, {}, { orderBy: { number: 'asc' } })).map((row) => row.status),
+      );
+    const first = await start();
+    const second = await start();
+    expect(stripe.checkouts.get(first.checkoutSessionId)?.view.status).toBe('expired');
+    expect(await statuses()).toEqual(['expired', 'pending']);
+
+    // A checkout that fails leaves the earlier one payable: Stripe does not roll back with the database.
+    const { createCheckout } = stripe;
+    stripe.createCheckout = () => Promise.reject(new StripeUnreachable('down'));
+    await expect(start()).rejects.toMatchObject({ code: 'stripe-unreachable' });
+    stripe.createCheckout = createCheckout;
+    expect(stripe.checkouts.get(second.checkoutSessionId)?.view.status).toBe('open');
+    expect(await statuses()).toEqual(['expired', 'pending']);
+
+    // On its way (paid, Stripe's event not in yet): the use stays taken, and so does the order.
+    stripe.pay(second.checkoutSessionId);
+    await expect(start()).rejects.toMatchObject({ name: 'CouponError', code: 'used-by-you' });
+    expect(await statuses()).toEqual(['expired', 'pending']);
+    const uses = await usesOf(tenantId);
+    expect(uses.find((use) => use.orderId === first.orderId)?.status).toBe('returned');
+    expect(uses.find((use) => use.orderId === second.orderId)?.status).toBe('pending');
   });
 
   it('checks the buyer’s email against the coupon’s list when the checkout starts', async () => {

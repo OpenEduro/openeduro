@@ -3,6 +3,7 @@ import { orderDocuments, type DocumentSummary } from '@openeduro/invoicing';
 import {
   getOrder,
   orderPayments,
+  type DisputeRecord,
   type OrderDetail,
   type OrderPayments,
   type RefundRecord,
@@ -17,6 +18,7 @@ export type OrderHistoryEntry =
   /** A later installment: `number` is 2 for the second. */
   | { kind: 'installment'; at: Date; number: number; amount: number }
   | { kind: 'refund'; at: Date; refund: RefundRecord }
+  | { kind: 'dispute'; at: Date; dispute: DisputeRecord }
   | { kind: 'ended'; at: Date; status: 'failed' | 'expired' | 'canceled' }
   | { kind: 'document'; at: Date; document: DocumentSummary }
   | { kind: 'access-opened' | 'access-closed'; at: Date; title: string };
@@ -59,6 +61,11 @@ function paymentEntries(order: OrderDetail, payments: OrderPayments): OrderHisto
       kind: 'refund' as const,
       at: refund.createdAt,
       refund,
+    })),
+    ...payments.disputes.map((dispute) => ({
+      kind: 'dispute' as const,
+      at: dispute.createdAt,
+      dispute,
     })),
     ...(status && payments.endedAt
       ? [{ kind: 'ended' as const, at: payments.endedAt, status }]

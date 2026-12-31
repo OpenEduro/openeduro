@@ -23,11 +23,14 @@ async function correctedDocument(context: TenantContext, orderId: string) {
 }
 
 /**
- * Whether the buyer's access closed with the refund: asked for, closed by an earlier refund, or refunded whole. A refund
+ * Whether the buyer's access closed with the refund: asked for, closed by an earlier refund or a lost dispute, or refunded whole. A refund
  * of everything that failed in part was not whole, so the order says it.
  */
 const accessClosed = (order: OrderDetail, refund: RefundRecord) =>
-  (refund.closeAccess && refund.failed === 0) || order.accessClosed || order.status === 'refunded';
+  (refund.closeAccess && refund.failed === 0) ||
+  order.accessClosed ||
+  order.disputeLostAt !== null ||
+  order.status === 'refunded';
 
 /**
  * The refund email (ADR 0037): once per refund Stripe confirmed, asked in the panel or made in Stripe's dashboard,

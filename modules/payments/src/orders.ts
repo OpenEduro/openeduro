@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { InferEntity } from '@mikro-orm/core';
+import { LockMode, type InferEntity } from '@mikro-orm/core';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { stripeScope, type PaymentDeps } from './accounts';
@@ -111,6 +111,8 @@ export interface OrderDetail {
   method: string | null;
   /** A refund in part closed the buyer's access (ADR 0037). */
   accessClosed: boolean;
+  /** Since when a payment is lost to a dispute, which closed the access (ADR 0048); null when none is. */
+  disputeLostAt: Date | null;
   /** Since when an installment is unpaid (ADR 0039); null when none is. */
   overdueSince: Date | null;
   /** Who cancelled the installment plan in the panel; null when nobody did. */
@@ -258,6 +260,63 @@ export async function startCheckout(
   };
 }
 
+/**
+ * Gives up an unpaid order whose buyer starts another (ADR 0048): the order is expired here, and the returned `close`
+ * makes Stripe expire its session, so nobody can pay it any more. Call `close` last in the same transaction: Stripe does
+ * not roll back with it. When `close` gives false, the session was paid meanwhile: roll everything back. Null when the
+ * order cannot be given up: paid, its payment on its way, or a session Stripe does not know (other keys since then).
+ */
+export async function abandonCheckout(
+  context: TenantContext,
+  deps: PaymentDeps,
+  orderId: string,
+): Promise<{ close: () => Promise<boolean> } | null> {
+  const { em } = context;
+  const gone = { close: () => Promise.resolve(true) };
+  const isGone = ({ status }: OrderRow) => status === 'expired' || status === 'failed';
+  const found = await requireOrder(context, orderId);
+  if (isGone(found)) return gone;
+  const sessionId = found.checkoutSessionId;
+  if (found.status !== 'pending' || !sessionId) return null;
+  const scope = await stripeScope(context, deps);
+  if (!scope) return null;
+  const statusNow = () =>
+    unlessRefused(async () => (await deps.gateway.retrieveCheckout(scope, sessionId)).status);
+  const status = await statusNow();
+  if (status !== 'open' && status !== 'expired') return null;
+  const order = await em.findOneOrFail(
+    PaymentOrder,
+    { id: found.id },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  if (order.status !== 'pending') return isGone(order) ? gone : null;
+  order.status = 'expired';
+  order.endedAt = new Date();
+  await em.flush();
+  if (status === 'expired') return gone;
+  return {
+    close: async () => {
+      const closed = await unlessRefused(async () => {
+        await deps.gateway.expireCheckout(scope, sessionId);
+        return true;
+      });
+      // Refused: paid, or expired, meanwhile.
+      return closed ?? (await statusNow()) === 'expired';
+    },
+  };
+}
+
+/** Stripe's answer, or null when it refuses the call. */
+async function unlessRefused<T>(call: () => Promise<T>): Promise<T | null> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof StripeRefused) return null;
+    if (error instanceof StripeUnreachable) throw new PaymentError('stripe-unreachable');
+    throw error;
+  }
+}
+
 /** A new order of the platform with its items, numbered next. */
 async function createOrder(
   context: TenantContext,
@@ -402,6 +461,7 @@ function detailOf(order: OrderRow): Omit<OrderDetail, 'items'> {
     couponCode: order.couponCode ?? null,
     method: order.method ?? null,
     accessClosed: order.accessClosed,
+    disputeLostAt: order.disputeLostAt ?? null,
     overdueSince: order.overdueSince ?? null,
     canceledBy: order.canceledBy ?? null,
     paidAt: order.paidAt ?? null,
@@ -424,18 +484,22 @@ export interface PurchasedItem {
 /** Orders that pay for what they bought. */
 export const PAYING: OrderStatus[] = ['paid', 'partially-refunded'];
 /**
- * Whether an order gives access to what it bought: no refund in part or cancelled plan closed it (ADR 0037, 0039), and
+ * Whether an order gives access to what it bought: no refund in part, cancelled plan or lost dispute closed it (ADR 0037, 0039, 0048), and
  * it pays, with no installment unpaid for longer than the grace period, or it is a plan the creator cancelled but left
  * the access of.
  */
 function givesAccess(order: OrderRow, now: Date): boolean {
-  if (order.accessClosed) return false;
+  if (order.accessClosed || order.disputeLostAt) return false;
   if (order.status === 'canceled') return order.canceledBy != null;
   if (!PAYING.some((status) => status === order.status)) return false;
   return !order.overdueSince || accessSuspendedAt(order.overdueSince) > now;
 }
 /** Orders that may give access; `givesAccess` decides. */
-const MAY_GIVE_ACCESS = { status: { $in: [...PAYING, 'canceled'] }, accessClosed: false };
+const MAY_GIVE_ACCESS = {
+  status: { $in: [...PAYING, 'canceled'] },
+  accessClosed: false,
+  disputeLostAt: null,
+};
 
 /**
  * The items of an order with what pays for them now, read again on each of the order's events: whatever order the

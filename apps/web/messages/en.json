@@ -701,7 +701,7 @@
         "webhookSecret": "Webhook signing secret",
         "webhookSecretHint": "Starts with whsec_. Stripe shows it after you add a webhook with the address below.",
         "webhook": "Webhook address",
-        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events. For overdue installments also add invoice.payment_failed and invoice.voided, and for refunds that take longer or fail (BLIK, Przelewy24) refund.updated and refund.failed.",
+        "webhookHint": "Add it in Stripe (Developers → Webhooks) for checkout, payment, refund and subscription events. For overdue installments also add invoice.payment_failed and invoice.voided, and for refunds that take longer or fail (BLIK, Przelewy24) refund.updated and refund.failed. For disputes at the buyer's bank add charge.dispute.created, charge.dispute.updated and charge.dispute.closed.",
         "copy": "Copy",
         "copied": "Address copied",
         "copyFailed": "Could not copy. Select the address and copy it yourself.",
@@ -3622,8 +3622,21 @@
         "documentFailed": "could not be issued: {document}",
         "documentEmailed": "sent by email",
         "accessOpened": "access given: {title}",
-        "accessClosed": "access ended: {title}"
-      }
+        "accessClosed": "access ended: {title}",
+        "dispute": "dispute over {amount} at the buyer's bank"
+      },
+      "disputes": {
+        "inquiry": "The buyer's bank asks about the payment of {amount}. Answer in the Stripe dashboard, or refund it before it becomes a dispute.",
+        "open": "The buyer disputed the payment of {amount} at their bank. Answer the dispute in the Stripe dashboard before its deadline. Access stays open until the bank decides.",
+        "lost": "The dispute over {amount} was lost. The money went back to the buyer, and this order no longer gives access. The invoice does not change by itself: ask your accountant whether it needs a correction."
+      },
+      "disputeStates": {
+        "inquiry": "the bank waits for an answer",
+        "open": "waiting for the bank's decision",
+        "lost": "lost",
+        "closed": "ended without a loss"
+      },
+      "disputeLost": "Access closed after a lost dispute"
     },
     "refund": {
       "title": "Refund the payment?",

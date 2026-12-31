@@ -86,15 +86,19 @@ export interface Revenue {
   amount: number;
 }
 
+/** Payments less what was refunded of them or lost to disputes (ADR 0048). */
+const NET =
+  'sum(greatest(charge.amount - charge.refunded - charge.dispute_lost, 0))::bigint as amount';
+
 /**
- * What the platform was paid since `since`, less what was refunded of it, per currency (the header of mockup
+ * What the platform was paid since `since`, less refunds and lost disputes, per currency (the header of mockup
  * Orders): Stripe's payments, so each installment counts when it is paid.
  */
 export async function revenueSince({ em }: TenantContext, since: Date): Promise<Revenue[]> {
   const rows = await em
     .createQueryBuilder(PaymentCharge, 'charge')
     .join('charge.order', 'o')
-    .select(['o.currency', raw('sum(charge.amount - charge.refunded)::bigint as amount')])
+    .select(['o.currency', raw(NET)])
     .where({ createdAt: { $gte: since } })
     .groupBy('o.currency')
     .orderBy({ 'o.currency': 'asc' })
@@ -108,7 +112,7 @@ const revenueOf = (row: { currency: string; amount: string | number }): Revenue 
 });
 
 /**
- * What each of these buyers paid the platform, less refunds, per currency (mockup Students "Wydał(a)", ADR 0038);
+ * What each of these buyers paid the platform, less refunds and lost disputes, per currency (mockup Students "Wydał(a)", ADR 0038);
  * buyers who never paid are left out.
  */
 export async function spentByBuyers(
@@ -119,11 +123,7 @@ export async function spentByBuyers(
   const rows = await em
     .createQueryBuilder(PaymentCharge, 'charge')
     .join('charge.order', 'o')
-    .select([
-      'o.buyerUserId as buyer',
-      'o.currency',
-      raw('sum(charge.amount - charge.refunded)::bigint as amount'),
-    ])
+    .select(['o.buyerUserId as buyer', 'o.currency', raw(NET)])
     .where({ 'o.buyerUserId': { $in: [...userIds] } })
     .groupBy(['o.buyerUserId', 'o.currency'])
     .orderBy({ 'o.currency': 'asc' })
