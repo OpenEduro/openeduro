@@ -13,7 +13,14 @@ import {
   exportEnrolments,
   type ExportedEnrolment,
 } from '@openeduro/enrolments';
-import { deleteStudentFunnels, exportStudentFunnels, type ExportedRun } from '@openeduro/funnels';
+import {
+  deleteStudentFunnels,
+  exportAlerts,
+  exportNotices,
+  exportStudentFunnels,
+  type ExportedRun,
+  type Notice,
+} from '@openeduro/funnels';
 import { orderDocuments, type DocumentSummary } from '@openeduro/invoicing';
 import { deleteStudentMailing, exportStudentMailing } from '@openeduro/mailing';
 import { hasRunningPlan, listOrders, type OrderDetail } from '@openeduro/payments';
@@ -107,6 +114,10 @@ export interface StudentData {
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
+  /** What the funnels told the student (ADR 0054). */
+  notices: Omit<Notice, 'userId'>[];
+  /** What the funnels told the platform's team about the student, until the next such email. */
+  alerts: Omit<Awaited<ReturnType<typeof exportAlerts>>[number], 'userId'>[];
   /** The codes funnels gave the student (ADR 0053). */
   coupons: ExportedPersonalCoupon[];
   /** The creator's mailing service the student was sent to (ADR 0049). */
@@ -136,6 +147,8 @@ export async function studentData(context: TenantContext, userId: string): Promi
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
+    notices: (await exportNotices(context, { userId })).map(withoutUserId),
+    alerts: (await exportAlerts(context, { userId })).map(withoutUserId),
     coupons: await exportPersonalCoupons(context, userId),
     mailing: await exportStudentMailing(context, userId),
   };

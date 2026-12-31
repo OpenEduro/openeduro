@@ -52,6 +52,7 @@ function draw(definition: FunnelDefinition, id = definition.start): string {
   const step = definition.steps.find((each) => each.id === id);
   if (!step) return '-';
   if (step.type === 'goto') return `${step.id}->${step.target ?? '?'}`;
+  if (step.type === 'move') return `${step.id}=>${step.funnelId ?? '?'}`;
   if (isFork(step)) {
     return `${step.id}(${draw(definition, step.yes)} | ${draw(definition, step.no)})`;
   }
@@ -102,7 +103,17 @@ describe('inserting a step', () => {
   });
 
   it('starts every kind of step so that the draft can be saved', () => {
-    for (const type of ['untag', 'access', 'coupon', 'until', 'page', 'action'] as const) {
+    const types = [
+      'untag',
+      'access',
+      'coupon',
+      'until',
+      'page',
+      'action',
+      'date',
+      'alert',
+    ] as const;
+    for (const type of [...types, 'notice', 'move'] as const) {
       valid(insertStep(EMPTY_FUNNEL, at(null), newStep(type, 'n')));
     }
   });
@@ -110,6 +121,10 @@ describe('inserting a step', () => {
   it('puts a jump only at the end of a branch, as nothing follows it', () => {
     expect(canInsert(BRANCHED, at('a'), 'goto')).toBe(false);
     expect(canInsert(BRANCHED, at('b'), 'goto')).toBe(true);
+    expect(canInsert(BRANCHED, at('a'), 'move')).toBe(false);
+    expect(draw(valid(insertStep(BRANCHED, at('b'), newStep('move', 'm'))))).toBe(
+      'a > c(b > m=>? | n->a)',
+    );
     expect(insertStep(BRANCHED, at('a'), newStep('goto', 'x'))).toBe(BRANCHED);
   });
 
@@ -231,7 +246,11 @@ describe('templates', () => {
     expect(
       FUNNEL_SCHEMA.safeParse({
         ...definition,
-        entry: { item: { kind: 'product', id: randomUUID() }, includeAdded: false },
+        entry: {
+          kind: 'items',
+          items: [{ kind: 'product', id: randomUUID() }],
+          includeAdded: false,
+        },
       }).success,
     ).toBe(true);
   });
@@ -243,6 +262,19 @@ describe('templates', () => {
       { type: 'coupon', appliesTo: 'items', item: null },
       { type: 'action', action: null },
       { type: 'page', pageId: null, item: null, next: null },
+    ]);
+  });
+});
+
+describe('the template for whoever stopped coming (ADR 0054)', () => {
+  it('reminds them, and tells the team when that did not help', () => {
+    const { steps } = valid(templateDefinition('come-back'));
+    expect(steps.map(({ type }) => type)).toEqual([
+      'until',
+      'notice',
+      'wait',
+      'condition',
+      'alert',
     ]);
   });
 });

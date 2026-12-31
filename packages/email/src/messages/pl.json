@@ -113,5 +113,15 @@
     "body": "otrzymaliśmy prośbę o usunięcie Twojego konta na platformie {platform}. Stracisz dostęp do kursów i produktów, a Twoje postępy i komentarze znikną. Tego nie da się cofnąć. Link działa 1 godzinę.",
     "button": "Przejdź do usunięcia konta",
     "note": "Jeśli to nie Ty, zignoruj tę wiadomość. Konto zostanie bez zmian."
+  },
+  "notice": {
+    "why": "Dostajesz tę wiadomość, bo zgadzasz się na nowości i oferty platformy {platform}.",
+    "unsubscribe": "Wypisz się"
+  },
+  "teamAlerts": {
+    "subject": "{person} — powiadomienie z lejka ({platform})",
+    "subjectMany": "{count, plural, one {# powiadomienie} few {# powiadomienia} many {# powiadomień} other {# powiadomienia}} z lejków ({platform})",
+    "intro": "Lejki platformy {platform} proszą o uwagę:",
+    "gone": "Osoba bez konta"
   }
 }

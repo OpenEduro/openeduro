@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 
 export * from './layout';
 export * from './student-emails';
+export * from './team-emails';
 
 export interface EmailMessage {
   to: string;
@@ -14,6 +15,8 @@ export interface EmailMessage {
    * installation's (EMAIL_FROM).
    */
   fromName?: string;
+  /** Where a mail client takes the person off with one click (RFC 8058); only for marketing. */
+  unsubscribeUrl?: string;
 }
 
 /** Sends transactional email. Adapters: SMTP (self-hosted, Mailpit in development); API providers later. */
@@ -35,11 +38,26 @@ export function senderAddress(from: string, fromName?: string): { name: string; 
   return { name, address };
 }
 
+/** The headers a mail client shows its own "unsubscribe" for. */
+export function unsubscribeHeaders(url: string): Record<string, string> {
+  return {
+    'List-Unsubscribe': `<${new URL(url).href}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}
+
 export function smtpSender({ url, from }: { url: string; from: string }): EmailSender {
   const transport = nodemailer.createTransport(url);
   return {
-    async send({ to, subject, text, html, fromName }) {
-      await transport.sendMail({ from: senderAddress(from, fromName), to, subject, text, html });
+    async send({ to, subject, text, html, fromName, unsubscribeUrl }) {
+      await transport.sendMail({
+        from: senderAddress(from, fromName),
+        to,
+        subject,
+        text,
+        html,
+        ...(unsubscribeUrl ? { headers: unsubscribeHeaders(unsubscribeUrl) } : {}),
+      });
     },
   };
 }

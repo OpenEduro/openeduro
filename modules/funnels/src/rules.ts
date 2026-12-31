@@ -8,6 +8,14 @@ export const STEP_ID_MAX_LENGTH = 40;
 export const WAIT_DAYS_MAX = 90;
 export const WAIT_HOURS_MAX = WAIT_DAYS_MAX * 24;
 export const TAG_MAX_LENGTH = 100;
+export const ENTRY_ITEMS_MAX = 10;
+/** How far ahead a funnel can wait for a date. */
+export const DATE_DAYS_MAX = 366;
+export const INACTIVE_DAYS_MAX = 60;
+export const NOTICE_TITLE_MAX_LENGTH = 120;
+export const NOTICE_TEXT_MAX_LENGTH = 1000;
+export const NOTICE_BUTTON_MAX_LENGTH = 40;
+export const ALERT_TEXT_MAX_LENGTH = 500;
 /** The newest published versions kept, next to those people are still in. */
 export const FUNNEL_VERSIONS_KEPT = 20;
 /** After this many steps a person is let go: only a funnel that loops gets there. */
@@ -42,6 +50,11 @@ const TAG_SCHEMA = z
 /** The tag as a funnel keeps it, or null when it cannot. */
 export const tagOf = (text: string): string | null => TAG_SCHEMA.safeParse(text).data ?? null;
 
+export const COUPON_CURRENCIES = ['PLN', 'EUR'] as const;
+export const COUPON_SCOPES = ['all', 'courses', 'products', 'items'] as const;
+/** The integer column's ceiling, in minor units (as the coupons' own). */
+export const COUPON_AMOUNT_MAX = 2_147_483_647;
+
 const HAS_ITEM_RULE = z.object({ kind: z.literal('has-item'), item: ITEM_SCHEMA });
 /** What of a course the person learned (ADR 0053); what is null is not filled in yet, as in a step. */
 const LEARNING_RULES = [
@@ -57,22 +70,39 @@ const LEARNING_RULES = [
     lessonId: z.uuid().nullable(),
   }),
 ] as const;
+/** The person did not open the student area for so many days (ADR 0054). */
+const INACTIVE_RULE = z.object({
+  kind: z.literal('inactive'),
+  days: z.int().min(1).max(INACTIVE_DAYS_MAX).nullable(),
+});
 const RULE_SCHEMA = z.discriminatedUnion('kind', [
   HAS_ITEM_RULE,
   ...LEARNING_RULES,
+  INACTIVE_RULE,
+  /** What they paid for all they bought, less refunds, in one currency; in minor units (ADR 0054). */
+  z.object({
+    kind: z.literal('spent'),
+    amount: z.int().min(1).max(COUPON_AMOUNT_MAX).nullable(),
+    currency: z.enum(COUPON_CURRENCIES),
+  }),
   z.object({ kind: z.literal('marketing-consent') }),
   /** At the creator's mailing service, e.g. one it gives to whoever clicked a link. */
   z.object({ kind: z.literal('has-tag'), tag: TAG_SCHEMA }),
 ]);
 export type FunnelRule = z.infer<typeof RULE_SCHEMA>;
-/** What a person can be waited for: the platform tells the funnels at once when it happens. */
-const AWAITED_SCHEMA = z.discriminatedUnion('kind', [HAS_ITEM_RULE, ...LEARNING_RULES]);
+/** What a person can be waited for: the platform tells the funnels at once, or the day it will hold is known. */
+const AWAITED_SCHEMA = z.discriminatedUnion('kind', [
+  HAS_ITEM_RULE,
+  ...LEARNING_RULES,
+  INACTIVE_RULE,
+]);
 export type AwaitedRule = z.infer<typeof AWAITED_SCHEMA>;
 
-export const COUPON_CURRENCIES = ['PLN', 'EUR'] as const;
-export const COUPON_SCOPES = ['all', 'courses', 'products', 'items'] as const;
-/** The integer column's ceiling, in minor units (as the coupons' own). */
-export const COUPON_AMOUNT_MAX = 2_147_483_647;
+/** Text the creator wrote for people; empty is not filled in yet. */
+const written = (max: number) => z.string().max(max).refine(withoutNul);
+const NOTICE_LINK_SCHEMA = z.object({ kind: z.enum(['course', 'product', 'page']), id: z.uuid() });
+/** Where a notice's button leads. */
+export type NoticeLink = z.infer<typeof NOTICE_LINK_SCHEMA>;
 
 /** What is null is not filled in yet: a draft may hold it, publishing refuses it. */
 const STEP_SCHEMA = z.discriminatedUnion('type', [
@@ -166,7 +196,39 @@ const STEP_SCHEMA = z.discriminatedUnion('type', [
     yes: next,
     no: next,
   }),
+  /** Waits for a moment of the platform's clock (ADR 0054): a date, or the nearest such day of the week. */
+  z.object({
+    id: stepId,
+    type: z.literal('date'),
+    mode: z.enum(['date', 'weekday']),
+    date: z.iso.date().nullable(),
+    /** 1 is Monday, 7 is Sunday. */
+    weekday: z.int().min(1).max(7),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    next,
+  }),
+  /** Emails the owner and the administrators about the person (ADR 0054). */
+  z.object({
+    id: stepId,
+    type: z.literal('alert'),
+    text: written(ALERT_TEXT_MAX_LENGTH),
+    next,
+  }),
+  /** Tells the person something: in the student area, and by email if they agreed to marketing (ADR 0054). */
+  z.object({
+    id: stepId,
+    type: z.literal('notice'),
+    title: written(NOTICE_TITLE_MAX_LENGTH),
+    text: written(NOTICE_TEXT_MAX_LENGTH),
+    link: NOTICE_LINK_SCHEMA.nullable(),
+    /** The button's own words, with `link`. */
+    button: written(NOTICE_BUTTON_MAX_LENGTH),
+    email: z.boolean(),
+    next,
+  }),
   z.object({ id: stepId, type: z.literal('goto'), target: next }),
+  /** Ends this funnel and starts another (ADR 0054). */
+  z.object({ id: stepId, type: z.literal('move'), funnelId: z.uuid().nullable() }),
 ]);
 export type FunnelStep = z.infer<typeof STEP_SCHEMA>;
 export type StepOf<T extends FunnelStep['type']> = Extract<FunnelStep, { type: T }>;
@@ -175,9 +237,13 @@ export type StepOf<T extends FunnelStep['type']> = Extract<FunnelStep, { type: T
 export const isFork = (step: FunnelStep): step is StepOf<'condition' | 'until'> =>
   step.type === 'condition' || step.type === 'until';
 
+/** Whether nothing can follow the step: the person goes on elsewhere. */
+export const isEnd = (step: FunnelStep): step is StepOf<'goto' | 'move'> =>
+  step.type === 'goto' || step.type === 'move';
+
 /** The steps below a step on the canvas; a jump has none. */
 export function stepsBelow(step: FunnelStep): string[] {
-  if (step.type === 'goto') return [];
+  if (isEnd(step)) return [];
   const below = isFork(step) ? [step.yes, step.no] : [step.next];
   return below.filter((id) => id !== null);
 }
@@ -203,10 +269,54 @@ function isTree({ start, steps }: { start: string | null; steps: FunnelStep[] })
   return seen.size === steps.length;
 }
 
+/** Who enters (ADR 0054); another funnel can move people into any. */
+const ENTRY_SCHEMA = z.discriminatedUnion('kind', [
+  /** People who get one of the items; those the creator added or imported only with `includeAdded`. */
+  z.object({
+    kind: z.literal('items'),
+    items: z
+      .array(ITEM_SCHEMA)
+      .max(ENTRY_ITEMS_MAX)
+      .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
+    includeAdded: z.boolean(),
+  }),
+  z.object({ kind: z.literal('completed'), courseId: z.uuid().nullable() }),
+  /** People who give the marketing consent. */
+  z.object({ kind: z.literal('consent') }),
+  /** Nobody else than those another funnel moves here. */
+  z.object({ kind: z.literal('moved') }),
+]);
+export type FunnelEntry = z.infer<typeof ENTRY_SCHEMA>;
+
+/** What happened to a person that opens funnels. */
+export type EntryEvent =
+  | { kind: 'item'; item: FunnelItem }
+  | { kind: 'completed'; courseId: string }
+  | { kind: 'consent' };
+
+/** An event as a published funnel keeps it, to be found by. */
+export function entryKey(event: EntryEvent): string {
+  if (event.kind === 'item') return `${event.item.kind}:${event.item.id}`;
+  return event.kind === 'completed' ? `completed:${event.courseId}` : 'consent';
+}
+
+/** The events that open a funnel with this entry. */
+export function entryKeys(entry: FunnelEntry): string[] {
+  switch (entry.kind) {
+    case 'items':
+      return entry.items.map((item) => entryKey({ kind: 'item', item }));
+    case 'completed':
+      return entry.courseId ? [entryKey({ kind: 'completed', courseId: entry.courseId })] : [];
+    case 'consent':
+      return [entryKey({ kind: 'consent' })];
+    case 'moved':
+      return [];
+  }
+}
+
 export const FUNNEL_SCHEMA = z
   .object({
-    /** Who enters: people who get this item; those the creator added or imported only with `includeAdded`. */
-    entry: z.object({ item: ITEM_SCHEMA.nullable(), includeAdded: z.boolean() }),
+    entry: ENTRY_SCHEMA,
     /** Whoever has it leaves the funnel at once. */
     goal: ITEM_SCHEMA.nullable(),
     start: next,
@@ -216,7 +326,7 @@ export const FUNNEL_SCHEMA = z
 export type FunnelDefinition = z.infer<typeof FUNNEL_SCHEMA>;
 
 export const EMPTY_FUNNEL: FunnelDefinition = {
-  entry: { item: null, includeAdded: false },
+  entry: { kind: 'items', items: [], includeAdded: false },
   goal: null,
   start: null,
   steps: [],
@@ -238,6 +348,11 @@ export type FunnelProblemCode =
   | 'coupon-item-missing'
   | 'validity-missing'
   | 'target-missing'
+  | 'date-missing'
+  | 'alert-missing'
+  | 'notice-missing'
+  | 'button-missing'
+  | 'funnel-missing'
   | 'endless-loop'
   // Found by asking the other modules (`publishFunnel`):
   | 'entry-gone'
@@ -245,6 +360,9 @@ export type FunnelProblemCode =
   | 'page-unavailable'
   | 'item-gone'
   | 'lesson-gone'
+  | 'funnel-gone'
+  | 'funnel-draft'
+  | 'date-too-far'
   | 'mailing-missing';
 export interface FunnelProblem {
   /** Null for the funnel itself. */
@@ -255,6 +373,8 @@ export interface FunnelProblem {
 /** Where a person can go on from the step in the same moment: someone let go by a wait's time is not one of them. */
 function nextAtOnce(step: FunnelStep): string[] {
   if (step.type === 'wait') return [];
+  // The next Monday always takes time; a date passed long ago takes none.
+  if (step.type === 'date' && step.mode === 'weekday') return [];
   if (step.type === 'goto') return step.target ? [step.target] : [];
   if (step.type === 'until') return step.yes ? [step.yes] : [];
   return stepsBelow(step);
@@ -278,6 +398,8 @@ function loopsAtOnce(jump: FunnelStep, byId: ReadonlyMap<string, FunnelStep>): b
 function isWhole(rule: FunnelRule | null): boolean {
   if (rule?.kind === 'course-progress') return Boolean(rule.courseId && rule.percent);
   if (rule?.kind === 'lesson-done') return Boolean(rule.courseId && rule.lessonId);
+  if (rule?.kind === 'inactive') return rule.days !== null;
+  if (rule?.kind === 'spent') return rule.amount !== null;
   return rule !== null;
 }
 
@@ -315,6 +437,17 @@ function stepProblems(
         ...(isWhole(step.rule) ? [] : (['condition-missing'] as const)),
         ...(step.timeoutDays ? [] : (['timeout-missing'] as const)),
       ];
+    case 'date':
+      return step.mode === 'weekday' || step.date ? [] : ['date-missing'];
+    case 'alert':
+      return step.text.trim() ? [] : ['alert-missing'];
+    case 'notice':
+      return [
+        ...(step.title.trim() && step.text.trim() ? [] : (['notice-missing'] as const)),
+        ...(!step.link || step.button.trim() ? [] : (['button-missing'] as const)),
+      ];
+    case 'move':
+      return step.funnelId ? [] : ['funnel-missing'];
     case 'goto':
       if (!step.target) return ['target-missing'];
       return loopsAtOnce(step, byId) ? ['endless-loop'] : [];
@@ -325,8 +458,10 @@ function stepProblems(
 export function funnelProblems({ entry, goal, steps }: FunnelDefinition): FunnelProblem[] {
   const byId = new Map(steps.map((step) => [step.id, step]));
   const own: FunnelProblemCode[] = [
-    ...(entry.item ? [] : (['entry-missing'] as const)),
-    ...(sameItem(entry.item, goal) ? (['goal-is-entry'] as const) : []),
+    ...(entry.kind === 'moved' || entryKeys(entry).length > 0 ? [] : (['entry-missing'] as const)),
+    ...(entry.kind === 'items' && entry.items.some((item) => sameItem(item, goal))
+      ? (['goal-is-entry'] as const)
+      : []),
     ...(steps.length > 0 ? [] : (['no-steps'] as const)),
   ];
   return [
@@ -395,6 +530,41 @@ export function waitUntil(
     if (!workdays || !isWeekend(wall)) left -= 1;
   }
   return momentOf(wall, timeZone);
+}
+
+/**
+ * When a step that waits for a date lets go, by the platform's clock. A date may have passed; a day of the week is
+ * always the next one after `from`, a week later when it is this very moment.
+ */
+export function dateUntil(
+  from: Date,
+  { mode, date, weekday, time }: Pick<StepOf<'date'>, 'mode' | 'date' | 'weekday' | 'time'>,
+  timeZone: string,
+): Date {
+  if (mode === 'date') return date ? momentOf(Date.parse(`${date}T${time}:00Z`), timeZone) : from;
+  const today = wallClock(from, timeZone);
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  const days = (weekday - new Date(today).getUTCDay() + 7) % 7;
+  const wall = today - (today % DAY_MS) + days * DAY_MS + hour * HOUR_MS + minute * 60_000;
+  const moment = momentOf(wall, timeZone);
+  return moment > from ? moment : momentOf(wall + 7 * DAY_MS, timeZone);
+}
+
+/** Whether the date is further away than a funnel waits. */
+export const isDateTooFar = (date: string, now: Date): boolean =>
+  Date.parse(`${date}T00:00:00Z`) > now.getTime() + DATE_DAYS_MAX * DAY_MS;
+
+// ---- Text ------------------------------------------------------------------------------------------------------
+
+/** What the creator writes where the person's first name goes, in either language of the panel. */
+const NAME_TOKEN = /\{(?:imię|imie|name)\}/giu;
+
+/** The creator's text for one person. Without a name the token goes, with the space before it. */
+export function personalText(text: string, name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  return first
+    ? text.replace(NAME_TOKEN, () => first)
+    : text.replace(new RegExp(`[ \\t]*${NAME_TOKEN.source}`, NAME_TOKEN.flags), '').trim();
 }
 
 // ---- Names -----------------------------------------------------------------------------------------------------

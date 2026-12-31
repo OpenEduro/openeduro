@@ -341,4 +341,23 @@ describe('sendDeletionNotice (owners hear about their platform deletion, ADR 001
     // An unknown time zone falls back to UTC instead of failing every retry.
     expect(delivered[0]?.text).toContain('UTC');
   });
+
+  it('tells the owners and the administrators what funnels want them to know (ADR 0054)', async () => {
+    const { organizationId, owner, coOwner, admin, member } = await platformWithTeam();
+    sentBefore = outbox.length;
+
+    await auth.sendToTeam({
+      organizationId,
+      build: ({ locale, to, platform, origin }) => ({
+        to,
+        subject: `${locale} ${platform}`,
+        text: origin,
+      }),
+    });
+
+    expect(mailTo(owner.email)).toMatchObject([{ subject: 'pl Akademia Anny', text: BASE_URL }]);
+    expect(mailTo(coOwner.email)).toMatchObject([{ subject: 'en Akademia Anny' }]);
+    expect(mailTo(admin.email)).toHaveLength(1);
+    expect(mailTo(member.email)).toEqual([]);
+  });
 });

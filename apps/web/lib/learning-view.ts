@@ -6,6 +6,9 @@ import { COMMENT_MAX, COMMENT_MIN } from '@openeduro/comments/rules';
 import type { CourseProgress, LessonProgressSummary } from '@openeduro/enrolments';
 import { calendarDay, previousDay } from './calendar';
 
+/** The title of the student's home, which takes the focus when the last message there goes. */
+export const HOME_TITLE_ID = 'student-home-title';
+
 // ---- People --------------------------------------------------------------------------------------------------------
 
 /** Roles of the people who run a platform: they preview every course and moderate comments (ADR 0029). */

@@ -200,7 +200,7 @@ describe('the mailing service on a platform (ADR 0049)', () => {
       await saveFunnelDraft(ctx, funnel, {
         revision: 0,
         definition: {
-          entry: { item: { kind: 'product', id }, includeAdded: false },
+          entry: { kind: 'items', items: [{ kind: 'product', id }], includeAdded: false },
           goal: null,
           start: 't',
           steps: [
@@ -255,7 +255,7 @@ describe('the mailing service on a platform (ADR 0049)', () => {
       await saveFunnelDraft(ctx, funnel, {
         revision: 0,
         definition: {
-          entry: { item: { kind: 'product', id }, includeAdded: false },
+          entry: { kind: 'items', items: [{ kind: 'product', id }], includeAdded: false },
           goal: item,
           start: 'try',
           steps: [

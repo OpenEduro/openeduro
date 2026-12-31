@@ -365,6 +365,16 @@ export interface StudentRecipient {
   origin: string;
 }
 
+/** One of the people who run a platform, as `sendToTeam` gives them to the email's builder. */
+export interface TeamRecipient {
+  locale: Locale;
+  to: string;
+  platform: string;
+  /** The app with the creator panel. */
+  origin: string;
+}
+const TEAM_ROLES = ['owner', 'admin'];
+
 /**
  * A failed send as a job's error: only the SMTP error code, as SMTP errors often quote the recipient and failed jobs
  * are stored (CLAUDE.md 11).
@@ -664,6 +674,46 @@ export function createAuth(config: AuthConfig) {
           throw sendFailure('an email to a student', error);
         }
         return true;
+      },
+
+      /**
+       * Emails the platform's owners and administrators a message built for each (ADR 0054, what funnels tell the
+       * team). Throws only when nobody got it, so the calling job is retried: one address that never works must not
+       * send the others the same message again and again.
+       */
+      sendToTeam: async ({
+        organizationId,
+        build,
+      }: {
+        organizationId: string;
+        build: (recipient: TeamRecipient) => EmailMessage;
+      }): Promise<void> => {
+        const platform = await platformById(pool, organizationId);
+        if (!platform) return;
+        const found = await pool.query<{ email: string; locale: string | null }>(
+          `select distinct u.id, u.email, u.locale from member m join "user" u on u.id = m."userId"
+           where m."organizationId" = $1 and string_to_array(m.role, ',') && $2::text[] order by u.id`,
+          [organizationId, TEAM_ROLES],
+        );
+        let failure: Error | null = null;
+        let told = 0;
+        for (const member of found.rows) {
+          try {
+            await config.email.send(
+              build({
+                locale: localeOf(member, config.locale),
+                to: member.email,
+                platform: platform.name,
+                origin: hosts.appOrigin,
+              }),
+            );
+            told += 1;
+          } catch (error) {
+            failure = sendFailure('an email to the team', error);
+            console.error(failure.message);
+          }
+        }
+        if (failure && told === 0) throw failure;
       },
     });
   } catch (error) {

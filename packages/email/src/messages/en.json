@@ -113,5 +113,15 @@
     "body": "you asked to delete your account on {platform}. You will lose access to your courses and products, and your progress and comments will be gone. This cannot be undone. The link works for 1 hour.",
     "button": "Continue to delete my account",
     "note": "If this was not you, ignore this message. Your account stays as it is."
+  },
+  "notice": {
+    "why": "You get this message because you agreed to news and offers from {platform}.",
+    "unsubscribe": "Unsubscribe"
+  },
+  "teamAlerts": {
+    "subject": "{person} — a funnel notification ({platform})",
+    "subjectMany": "{count, plural, one {# funnel notification} other {# funnel notifications}} ({platform})",
+    "intro": "The funnels of {platform} ask for your attention:",
+    "gone": "A person without an account"
   }
 }

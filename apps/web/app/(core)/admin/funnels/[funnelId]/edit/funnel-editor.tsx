@@ -56,7 +56,8 @@ import {
 import { useFailureText } from '../../../(panel)/funnels/funnel-dialogs';
 import { STATUS_VARIANTS } from '../../../(panel)/funnels/funnel-list';
 import { FunnelCanvas } from './funnel-canvas';
-import { EntryForm, StepForm, StepPanel } from './step-panel';
+import { EntryForm } from './entry-form';
+import { StepForm, StepPanel } from './step-panel';
 import { useStepText } from './step-text';
 
 export interface FunnelEditorProps {

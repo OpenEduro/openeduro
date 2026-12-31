@@ -233,3 +233,16 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (security and React); fixed: an amount above the coupons' limit stopped the editor's saving without an error at the field; a waiting code was lost with a free cart or a failed answer; a refused contact field dropped the person's tags.
 - **Not checked yet:** the contact fields and removing a tag on live MailerLite and ActiveCampaign accounts.
 - **After merging:** `pnpm install`, `pnpm db:migrate` (two migrations and a new job queue), then restart `pnpm dev`.
+
+## 2026-12-31 — Messages, alerts and more ways in (Phase 4b)
+
+- **Item:** Phase 4b, "Messages, alerts and more ways in". Developer's decisions D1–D8 in ADR 0054, which changes ADR 0046, D5 and D7.
+- **Built:**
+  - `@openeduro/funnels`: the steps `notice`, `alert`, `date` and `move`, the rules `spent` and `inactive`, four kinds of entry; the tables `funnel_notice` and `funnel_alert`; the template "went quiet → a reminder". The migration `EntriesAndNotices` converts existing funnels, drafts and versions.
+  - `@openeduro/email`: `noticeEmail`, `teamAlertsEmail`, a link in the footer and the `List-Unsubscribe` headers. `@openeduro/auth`: `sendToTeam`.
+  - `@openeduro/app`: `funnelNoticeModule` sends both emails; a student's data and account deletion include their messages.
+  - `apps/web`: the forms of the new steps and entries, messages on the student's home, `/learn/unsubscribe` and `/learn/api/unsubscribe`.
+- **Tests:** the cases in the funnels, email, auth and app tests, `funnels-migration.test.ts` (funnels saved before), `funnel-forms.test.ts`, `funnel-layout.test.ts`; e2e `funnels.spec.ts` (a message, the move, the email and its link); manual `docs/test-cases/4b-funnels.md` TC-4B-FUN-09 … 12.
+- **Review** (security and React); no critical or high security findings. Fixed: the unsubscribe page showed only "closed" while the platform waited for its deletion; a returning buyer was told at once that they had gone quiet; a funnel could move people to a draft, where they were lost; a very large batch of alerts was cut; closing a message lost the visible focus.
+- **Not checked yet:** the unsubscribe button of real mail clients.
+- **After merging:** `pnpm install`, `pnpm db:migrate` (a migration and new job queues), then restart `pnpm dev`.

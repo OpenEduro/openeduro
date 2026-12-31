@@ -8,6 +8,7 @@ import {
   type FunnelItem,
   type FunnelProblem,
   type FunnelStep,
+  type NoticeLink,
 } from '@openeduro/funnels/rules';
 import { parseMoney } from './price-forms';
 
@@ -56,6 +57,30 @@ export function offerOf(value: string): { pageId: string | null; item: FunnelIte
   const pageId = value.startsWith('page:') ? value.slice('page:'.length) : null;
   return { pageId: pageId || null, item: pageId === null ? funnelItemOf(value) : null };
 }
+
+/** Where a notice's button leads, as its select's value. */
+export const noticeLinkValue = (link: NoticeLink | null): string =>
+  link ? `${link.kind}:${link.id}` : '';
+
+export function noticeLinkOf(value: string): NoticeLink | null {
+  const id = value.startsWith('page:') ? value.slice('page:'.length) : '';
+  return id ? { kind: 'page', id } : funnelItemOf(value);
+}
+
+// ---- Days ------------------------------------------------------------------------------------------------------
+
+/** 1 is Monday, 7 is Sunday. */
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** The day's name; 1 January 2024 was a Monday. */
+export const weekdayName = (day: number, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2024, 0, day)),
+  );
+
+/** The day so many days from now, as a date field takes it. */
+export const dayFromNow = (days: number, now: Date = new Date()): string =>
+  new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 
 // ---- Numbers ---------------------------------------------------------------------------------------------------
 

@@ -1,5 +1,5 @@
 import { START_SLOT, stepIn, type Slot } from '@openeduro/funnels/edit';
-import { isFork, type FunnelDefinition, type FunnelStep } from '@openeduro/funnels/rules';
+import { isEnd, isFork, type FunnelDefinition, type FunnelStep } from '@openeduro/funnels/rules';
 
 // Where the funnel editor's canvas draws what (ADR 0050): the tree top-down, a fork's branches side by side.
 
@@ -50,7 +50,7 @@ export function funnelLayout(definition: FunnelDefinition): {
   /** How wide the slot's step is with all below it. */
   function width(slot: Slot): number {
     const step = stepOf(slot);
-    if (!step || step.type === 'goto') return NODE_WIDTH;
+    if (!step || isEnd(step)) return NODE_WIDTH;
     const known = widths.get(step.id);
     if (known !== undefined) return known;
     const [yes, no] = branches(step);
@@ -85,7 +85,7 @@ export function funnelLayout(definition: FunnelDefinition): {
     nodes.push({ kind: 'step', id, step, x: middle - NODE_WIDTH / 2, y });
     edges.push({ source: plus, target: id });
     const below = y + NODE_HEIGHT;
-    if (step.type === 'goto') return;
+    if (isEnd(step)) return;
     if (!isFork(step)) {
       place({ after: step.id, branch: 'next' }, id, left, below);
       return;

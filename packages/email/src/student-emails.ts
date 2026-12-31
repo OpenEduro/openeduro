@@ -367,3 +367,44 @@ export function installmentsCanceledEmail(
     ],
   });
 }
+
+/** The most of a notice's text shown by mail clients after the subject. */
+const PREHEADER_MAX_LENGTH = 110;
+
+/**
+ * What the creator's funnel tells a person who agreed to marketing (ADR 0054), in the creator's words. The link in the
+ * footer and the mail client's own button both withdraw that consent.
+ */
+export function noticeEmail(
+  input: StudentEmailBase & {
+    title: string;
+    text: string;
+    button: { label: string; url: string } | null;
+    /** The page that takes the person off. */
+    unsubscribePage: string;
+    /** The address a mail client posts to. */
+    unsubscribeUrl: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { platform } = input.brand;
+  const lines = input.text.split(/\n+/).filter((line) => line.trim() !== '');
+  const rendered = renderStudentEmail(input.brand, {
+    locale: input.locale,
+    // A subject is one line.
+    subject: input.title.replace(/\s+/g, ' ').trim(),
+    preheader: lines.join(' ').slice(0, PREHEADER_MAX_LENGTH),
+    blocks: [
+      ...lines.map((line) => paragraph(line)),
+      ...(input.button ? [{ kind: 'button' as const, ...input.button }] : []),
+    ],
+    transactional: t('notice.why', { platform }),
+    footerLink: { label: t('notice.unsubscribe'), url: input.unsubscribePage },
+  });
+  return {
+    to: input.to,
+    fromName: platform,
+    unsubscribeUrl: input.unsubscribeUrl,
+    ...rendered,
+  };
+}

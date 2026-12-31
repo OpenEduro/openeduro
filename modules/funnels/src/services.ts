@@ -12,10 +12,15 @@ export interface FunnelServices {
   events: EventBus;
   /** Whether the person has the course or product now; a course they only try is not theirs (ADR 0053). */
   hasItem(context: TenantContext, userId: string, item: FunnelItem): Promise<boolean>;
+  /** What the person paid the platform, less refunds, by currency; in minor units. */
+  spent(context: TenantContext, userId: string): Promise<ReadonlyMap<string, number>>;
+  /** When the person last used the student area; null if they never did. */
+  lastSeen(context: TenantContext, userId: string): Promise<Date | null>;
   itemExists(context: TenantContext, item: FunnelItem): Promise<boolean>;
   hasMarketingConsent(context: TenantContext, userId: string): Promise<boolean>;
   /** What the published page gives or sells; null for a page that is not published or gives nothing. */
   pageItem(context: TenantContext, pageId: string): Promise<FunnelItem | null>;
+  isPagePublished(context: TenantContext, pageId: string): Promise<boolean>;
   /** What the person learned in the course: percent of its lessons, and which. */
   learned(
     context: TenantContext,

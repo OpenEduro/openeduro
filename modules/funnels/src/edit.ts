@@ -2,6 +2,7 @@ import {
   EMPTY_FUNNEL,
   FUNNEL_STEPS_MAX,
   WAIT_DAYS_MAX,
+  isEnd,
   isFork,
   stepsBelow,
   type FunnelDefinition,
@@ -26,11 +27,11 @@ export const sameSlot = (a: Slot, b: Slot): boolean => a.after === b.after && a.
 const byIdOf = ({ steps }: FunnelDefinition) => new Map(steps.map((step) => [step.id, step]));
 
 const branchesOf = (step: FunnelStep): Branch[] =>
-  step.type === 'goto' ? [] : isFork(step) ? ['yes', 'no'] : ['next'];
+  isEnd(step) ? [] : isFork(step) ? ['yes', 'no'] : ['next'];
 
 /** The step on a branch: null at the funnel's end, undefined where the step has no such branch. */
 function below(step: FunnelStep, branch: Branch): string | null | undefined {
-  if (step.type === 'goto') return undefined;
+  if (isEnd(step)) return undefined;
   if (isFork(step)) return branch === 'next' ? undefined : step[branch];
   return branch === 'next' ? step.next : undefined;
 }
@@ -133,18 +134,26 @@ export function newStep(type: StepType, id: string): FunnelStep {
       return { id, type, rule: null, yes: null, no: null };
     case 'until':
       return { id, type, rule: null, timeoutDays: 7, yes: null, no: null };
+    case 'date':
+      return { id, type, mode: 'weekday', date: null, weekday: 1, time: '09:00', next: null };
+    case 'alert':
+      return { id, type, text: '', next: null };
+    case 'notice':
+      return { id, type, title: '', text: '', link: null, button: '', email: true, next: null };
     case 'goto':
       return { id, type, target: null };
+    case 'move':
+      return { id, type, funnelId: null };
   }
 }
 
-/** Whether a new step of this type can go there. Nothing follows a jump, so it only ends a branch. */
+/** Whether a new step of this type can go there. Nothing follows a jump or a move, so they only end a branch. */
 export function canInsert(definition: FunnelDefinition, slot: Slot, type: StepType): boolean {
   const there = stepIn(definition, slot);
   return (
     there !== undefined &&
     definition.steps.length < FUNNEL_STEPS_MAX &&
-    (type !== 'goto' || there === null)
+    ((type !== 'goto' && type !== 'move') || there === null)
   );
 }
 
@@ -156,12 +165,11 @@ export function insertStep(
 ): FunnelDefinition {
   if (!canInsert(definition, slot, step.type)) return definition;
   const there = stepIn(definition, slot) ?? null;
-  const placed: FunnelStep =
-    step.type === 'goto'
-      ? step
-      : isFork(step)
-        ? { ...step, yes: there, no: null }
-        : { ...step, next: there };
+  const placed: FunnelStep = isEnd(step)
+    ? step
+    : isFork(step)
+      ? { ...step, yes: there, no: null }
+      : { ...step, next: there };
   return tidy(link({ ...definition, steps: [...definition.steps, placed] }, slot, step.id));
 }
 
@@ -195,7 +203,7 @@ function moved(definition: FunnelDefinition, id: string, slot: Slot): FunnelDefi
   const there = stepIn(definition, slot);
   if (!step || !from || there === undefined) return undefined;
   if (slot.after === id || there === id) return undefined;
-  if (step.type === 'goto') {
+  if (isEnd(step)) {
     return there === null ? link(link(definition, from, null), slot, id) : undefined;
   }
   if (!isFork(step)) {
@@ -228,7 +236,7 @@ export function updateStep(definition: FunnelDefinition, changed: FunnelStep): F
     ...definition,
     steps: definition.steps.map((step): FunnelStep => {
       if (step.id !== changed.id || step.type !== changed.type) return step;
-      if (step.type === 'goto' || changed.type === 'goto') return changed;
+      if (isEnd(step) || isEnd(changed)) return changed;
       if (isFork(step)) {
         return { ...changed, yes: step.yes, no: step.no } as FunnelStep;
       }
@@ -239,7 +247,12 @@ export function updateStep(definition: FunnelDefinition, changed: FunnelStep): F
 
 // ---- Templates -------------------------------------------------------------------------------------------------
 
-export const FUNNEL_TEMPLATES = ['material-to-course', 'course-to-next', 'blank'] as const;
+export const FUNNEL_TEMPLATES = [
+  'material-to-course',
+  'course-to-next',
+  'come-back',
+  'blank',
+] as const;
 export type FunnelTemplate = (typeof FUNNEL_TEMPLATES)[number];
 
 /** What a new funnel starts with. The creator chooses the items, pages and tags. */
@@ -260,6 +273,29 @@ export function templateDefinition(template: FunnelTemplate): FunnelDefinition {
       { id: 'offer', type: 'page', pageId: null, item: null, timeoutDays: 3, next: null },
     ];
     return { ...EMPTY_FUNNEL, start: 'completed', steps };
+  }
+  if (template === 'come-back') {
+    const steps: FunnelStep[] = [
+      {
+        id: 'gone',
+        type: 'until',
+        rule: { kind: 'inactive', days: 14 },
+        timeoutDays: WAIT_DAYS_MAX,
+        yes: 'reminder',
+        no: null,
+      },
+      { ...(newStep('notice', 'reminder') as StepOf<'notice'>), next: 'wait' },
+      { id: 'wait', type: 'wait', amount: 7, unit: 'days', workdays: false, next: 'still' },
+      {
+        id: 'still',
+        type: 'condition',
+        rule: { kind: 'inactive', days: 14 },
+        yes: 'tell',
+        no: null,
+      },
+      { id: 'tell', type: 'alert', text: '', next: null },
+    ];
+    return { ...EMPTY_FUNNEL, start: 'gone', steps };
   }
   const steps: FunnelStep[] = [
     { id: 'tag', type: 'action', action: null, next: 'wait' },

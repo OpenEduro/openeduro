@@ -8,7 +8,7 @@ import type {
   UsageGate,
 } from '@openeduro/platform';
 import { z } from 'zod';
-import { Funnel, FunnelRun, FunnelVersion } from './entity';
+import { Funnel, FunnelAlert, FunnelNotice, FunnelRun, FunnelVersion } from './entity';
 import { templateDefinition, type FunnelTemplate } from './edit';
 import { FunnelError, isId } from './errors';
 import { funnelResumed } from './events';
@@ -17,11 +17,14 @@ import {
   FUNNEL_NAME_MAX_LENGTH,
   FUNNEL_SCHEMA,
   FUNNEL_VERSIONS_KEPT,
+  entryKeys,
   funnelProblems,
+  isDateTooFar,
   isFork,
   searchKey,
   withoutNul,
   type FunnelDefinition,
+  type FunnelEntry,
   type FunnelItem,
   type FunnelProblem,
   type FunnelRunStatus,
@@ -221,6 +224,11 @@ export async function saveFunnelDraft(
 /** The course or product a step names. */
 function itemOf(step: FunnelStep): FunnelItem | null {
   if (step.type === 'page' || step.type === 'access') return step.item;
+  if (step.type === 'notice') {
+    return step.link && step.link.kind !== 'page'
+      ? { kind: step.link.kind, id: step.link.id }
+      : null;
+  }
   if (step.type === 'coupon') return step.appliesTo === 'items' ? step.item : null;
   if (!isFork(step)) return null;
   if (step.rule?.kind === 'has-item') return step.rule.item;
@@ -234,10 +242,28 @@ function itemOf(step: FunnelStep): FunnelItem | null {
 async function missingFor(
   context: TenantContext,
   services: FunnelServices,
+  funnelId: string,
   step: FunnelStep,
 ): Promise<FunnelProblem | null> {
   if (step.type === 'page' && step.pageId && !(await services.pageItem(context, step.pageId))) {
     return { stepId: step.id, code: 'page-unavailable' };
+  }
+  if (
+    step.type === 'notice' &&
+    step.link?.kind === 'page' &&
+    !(await services.isPagePublished(context, step.link.id))
+  ) {
+    return { stepId: step.id, code: 'page-unavailable' };
+  }
+  if (step.type === 'date' && step.mode === 'date' && step.date) {
+    if (isDateTooFar(step.date, new Date())) return { stepId: step.id, code: 'date-too-far' };
+  }
+  if (step.type === 'move' && step.funnelId) {
+    // Nobody enters a funnel twice, so one that leads to itself would only end.
+    const target = step.funnelId !== funnelId && (await getFunnel(context, step.funnelId));
+    if (!target) return { stepId: step.id, code: 'funnel-gone' };
+    // Whoever got there would be lost: nobody enters a draft, and nobody is tried again.
+    if (target.status === 'draft') return { stepId: step.id, code: 'funnel-draft' };
   }
   const item = itemOf(step);
   if (item && !(await services.itemExists(context, item))) {
@@ -261,20 +287,31 @@ async function missingFor(
   return null;
 }
 
+/** The courses and products an entry names. */
+function entryItems(entry: FunnelEntry): FunnelItem[] {
+  if (entry.kind === 'items') return entry.items;
+  return entry.kind === 'completed' && entry.courseId
+    ? [{ kind: 'course', id: entry.courseId }]
+    : [];
+}
+
 /** Everything that keeps the draft from being published. */
 async function allProblems(
   context: TenantContext,
   services: FunnelServices,
+  funnelId: string,
   definition: FunnelDefinition,
 ): Promise<FunnelProblem[]> {
   const problems = funnelProblems(definition);
-  const gone = async (item: FunnelItem | null, code: 'entry-gone' | 'goal-gone') => {
-    if (item && !(await services.itemExists(context, item))) problems.push({ stepId: null, code });
+  const { entry, goal } = definition;
+  const exist = async (items: FunnelItem[]) => {
+    for (const item of items) if (!(await services.itemExists(context, item))) return false;
+    return true;
   };
-  await gone(definition.entry.item, 'entry-gone');
-  await gone(definition.goal, 'goal-gone');
+  if (!(await exist(entryItems(entry)))) problems.push({ stepId: null, code: 'entry-gone' });
+  if (goal && !(await exist([goal]))) problems.push({ stepId: null, code: 'goal-gone' });
   for (const step of definition.steps) {
-    const problem = await missingFor(context, services, step);
+    const problem = await missingFor(context, services, funnelId, step);
     if (problem) problems.push(problem);
   }
   return problems;
@@ -307,7 +344,7 @@ export async function publishFunnel(
     return { publishedAt: funnel.publishedAt, revision: funnel.revision };
   }
   const definition = FUNNEL_SCHEMA.parse(funnel.draft);
-  const problems = await allProblems(context, services, definition);
+  const problems = await allProblems(context, services, funnel.id, definition);
   if (problems.length > 0) throw new FunnelError('incomplete', problems);
   const last = await em.findOne(
     FunnelVersion,
@@ -329,8 +366,7 @@ export async function publishFunnel(
   funnel.publishedAt = publishedAt;
   funnel.firstPublishedAt ??= publishedAt;
   funnel.publishedRevision = funnel.revision;
-  funnel.entryItemKind = definition.entry.item?.kind ?? null;
-  funnel.entryItemId = definition.entry.item?.id ?? null;
+  funnel.entryKeys = entryKeys(definition.entry);
   await em.flush();
   await dropOldVersions(context, funnel.id, number);
   return { publishedAt, revision: funnel.revision };
@@ -431,10 +467,12 @@ export async function exportStudentFunnels(
   return runs.map((run) => ({ funnelId: run.funnel.id, funnel: run.funnel.name, ...runOf(run) }));
 }
 
-/** Takes a person out of every funnel, when they delete their account. */
+/** Takes a person out of every funnel, with what the funnels told them, when they delete their account. */
 export async function deleteStudentFunnels(context: TenantContext, userId: string): Promise<void> {
   const person = z.uuid().parse(userId);
   // A job that lets them in now is waited for; one that comes later finds that they have nothing.
   await lockPerson(context, person);
   await context.em.nativeDelete(FunnelRun, { userId: person });
+  await context.em.nativeDelete(FunnelNotice, { userId: person });
+  await context.em.nativeDelete(FunnelAlert, { userId: person });
 }

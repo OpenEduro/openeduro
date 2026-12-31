@@ -3,7 +3,9 @@ import { moveStep, templateDefinition, updateStep } from '@openeduro/funnels/edi
 import { FUNNEL_NAME_MAX_LENGTH, funnelProblems } from '@openeduro/funnels/rules';
 import { describe, expect, it } from 'vitest';
 import {
+  WEEKDAYS,
   couponAmount,
+  dayFromNow,
   fittingName,
   freshStepId,
   funnelFailure,
@@ -11,11 +13,14 @@ import {
   funnelItemValue,
   funnelNameError,
   mergeProblems,
+  noticeLinkOf,
+  noticeLinkValue,
   offerOf,
   offerValue,
   stillRefused,
   unfinishedCount,
   waitMax,
+  weekdayName,
   wholeNumber,
 } from './funnel-forms';
 
@@ -116,5 +121,30 @@ describe('a refused action', () => {
     });
     expect(funnelFailure(new Error('x'))).toEqual({ kind: 'notice', notice: 'unexpected' });
     expect(funnelFailure('x')).toEqual({ kind: 'notice', notice: 'unexpected' });
+  });
+});
+
+describe('the forms of ADR 0054', () => {
+  it('name where a button leads', () => {
+    const id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    for (const link of [{ kind: 'page', id } as const, { kind: 'course', id } as const]) {
+      expect(noticeLinkOf(noticeLinkValue(link))).toEqual(link);
+    }
+    expect(noticeLinkOf('')).toBeNull();
+    expect(noticeLinkOf('page:')).toBeNull();
+    expect(noticeLinkValue(null)).toBe('');
+  });
+
+  it('name the days from Monday, and count them for the calendar', () => {
+    expect(WEEKDAYS.map((day) => weekdayName(day, 'pl'))).toEqual([
+      'poniedziałek',
+      'wtorek',
+      'środa',
+      'czwartek',
+      'piątek',
+      'sobota',
+      'niedziela',
+    ]);
+    expect(dayFromNow(366, new Date('2026-12-31T12:00:00Z'))).toBe('2028-01-01');
   });
 });

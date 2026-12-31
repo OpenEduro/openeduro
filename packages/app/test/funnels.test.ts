@@ -1,15 +1,22 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { consentsModule, recordConsents } from '@openeduro/consents';
+import { consentsModule, marketingConsents, recordConsents } from '@openeduro/consents';
 import { couponsModule } from '@openeduro/coupons';
 import {
   addLesson,
   addModule,
   coursesModule,
   createCourse,
+  publishCourse,
   updateCourseSettings,
 } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import { enrolStudent, enrolmentsModule, followPurchase } from '@openeduro/enrolments';
+import type { EmailMessage } from '@openeduro/email';
+import {
+  enrolStudent,
+  enrolmentsModule,
+  followPurchase,
+  recordActivity,
+} from '@openeduro/enrolments';
 import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
 import {
@@ -45,6 +52,12 @@ import {
 } from '@openeduro/products';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  funnelNoticeModule,
+  noticesFor,
+  unsubscribeByNotice,
+  type NoticeAuth,
+} from '../src/funnel-notices';
 import { funnelChoices, funnelEntryModule, funnelServices } from '../src/funnels';
 import { mailingServices } from '../src/mailing';
 import { createPlatformPage } from '../src/sales-pages';
@@ -55,6 +68,35 @@ import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness
 let db: PlatformTestDatabase;
 let bus: EventBus;
 let worker: Worker;
+const outbox: EmailMessage[] = [];
+/** Everybody is Anna, on every platform. */
+const auth: NoticeAuth = {
+  sendToStudent: ({ brand, build }) => {
+    outbox.push(
+      build({
+        locale: 'pl',
+        to: 'anna@example.com',
+        name: 'Anna Nowak',
+        brand: { platform: 'Akademia', color: '#C2410C', seller: null, ...brand },
+        origin: 'http://akademia.localhost',
+      }),
+    );
+    return Promise.resolve(true);
+  },
+  sendToTeam: ({ build }) => {
+    outbox.push(
+      build({
+        locale: 'pl',
+        to: 'team@example.com',
+        platform: 'Akademia',
+        origin: 'http://app.localhost',
+      }),
+    );
+    return Promise.resolve();
+  },
+  studentsOf: (_tenantId, { userIds = [] }) =>
+    Promise.resolve(userIds.map((userId) => ({ userId, name: 'Anna Nowak', email: 'a@b.c' }))),
+};
 const usage = usageGate(createRegistry([]));
 
 beforeAll(async () => {
@@ -77,6 +119,7 @@ beforeAll(async () => {
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     funnelsModule({ services }),
     funnelEntryModule({ services }),
+    funnelNoticeModule({ auth: () => auth, events: () => Promise.resolve(bus) }),
     mailingModule({
       deps: () => ({}) as MailingDeps,
       services: () =>
@@ -145,7 +188,7 @@ describe('funnels on a platform (ADR 0046)', () => {
   it('lets a buyer in, and on once they buy what the page sells', async () => {
     const { tenantId, course, ebook, page } = await platform();
     await publish(tenantId, {
-      entry: { item: { kind: 'product', id: ebook }, includeAdded: false },
+      entry: { kind: 'items', items: [{ kind: 'product', id: ebook }], includeAdded: false },
       goal: null,
       start: 'offer',
       steps: [
@@ -188,7 +231,7 @@ describe('funnels on a platform (ADR 0046)', () => {
     const { tenantId, course, ebook } = await platform();
     const funnel = (item: { kind: 'course' | 'product'; id: string }, includeAdded: boolean) =>
       publish(tenantId, {
-        entry: { item, includeAdded },
+        entry: { kind: 'items', items: [item], includeAdded },
         goal: null,
         start: 'w',
         steps: [wait('w')],
@@ -216,24 +259,25 @@ describe('funnels on a platform (ADR 0046)', () => {
 
   it('offers the editor what the platform has: items, pages that sell something, the mailing', async () => {
     const { tenantId, course, ebook, page } = await platform();
-    const draft = await inTenant(tenantId, async (ctx) => {
+    const { about, draft } = await inTenant(tenantId, async (ctx) => {
       const module = await addModule(ctx, course, { title: 'Moduł', release: 'immediately' });
-      await addLesson(ctx, module, { title: 'Start', kind: 'text' });
+      await addLesson(ctx, module, { title: 'Start', kind: 'video' });
       await addLesson(ctx, module, { title: 'Dalej', kind: 'text' });
-      await createPlatformPage(ctx, usage, {
+      const about = await createPlatformPage(ctx, usage, {
         name: 'O mnie',
         path: '/o-mnie',
         template: 'about',
         language: 'pl',
         item: null,
       });
-      return createPlatformPage(ctx, usage, {
+      const draft = await createPlatformPage(ctx, usage, {
         name: 'Zapis',
         path: '/zapis',
         template: 'sales',
         language: 'pl',
         item: { kind: 'product', id: ebook },
       });
+      return { about, draft };
     });
     expect(await inTenant(tenantId, funnelChoices)).toEqual({
       items: [
@@ -245,9 +289,11 @@ describe('funnels on a platform (ADR 0046)', () => {
         { courseId: course, id: expect.any(String) as string, title: 'Dalej' },
       ],
       pages: [
-        { id: page, name: 'Oferta', published: true },
-        { id: draft, name: 'Zapis', published: false },
+        { id: about, name: 'O mnie', published: false, offers: false },
+        { id: page, name: 'Oferta', published: true, offers: true },
+        { id: draft, name: 'Zapis', published: false, offers: true },
       ],
+      funnels: [],
       mailing: false,
       currency: 'PLN',
     });
@@ -297,7 +343,7 @@ describe('funnels on a platform (ADR 0046)', () => {
     const { tenantId, ebook } = await platform();
     await expect(
       publish(tenantId, {
-        entry: { item: { kind: 'product', id: ebook }, includeAdded: false },
+        entry: { kind: 'items', items: [{ kind: 'product', id: ebook }], includeAdded: false },
         goal: { kind: 'course', id: randomUUID() },
         start: 'p',
         steps: [
@@ -312,6 +358,125 @@ describe('funnels on a platform (ADR 0046)', () => {
         { stepId: 'p', code: 'page-unavailable' },
         { stepId: 't', code: 'mailing-missing' },
       ],
+    });
+  });
+});
+
+describe('entries and notices (ADR 0054)', () => {
+  const soon = { timeout: 15_000, interval: 200 };
+  const consent = (tenantId: string, userId: string) =>
+    inTenant(tenantId, (ctx) =>
+      recordConsents(ctx, bus, {
+        userId,
+        locale: 'pl',
+        source: 'account',
+        consents: [{ kind: 'marketing', text: 'Chcę nowości' }],
+      }),
+    );
+
+  it('lets in whoever agrees to marketing, tells them and the team, and takes them off by the link', async () => {
+    const { tenantId, page } = await platform();
+    await publish(tenantId, {
+      entry: { kind: 'consent' },
+      goal: null,
+      start: 'n',
+      steps: [
+        {
+          id: 'n',
+          type: 'notice',
+          title: 'Dziękuję, {imię}',
+          text: 'Zobacz, co przygotowałam.',
+          link: { kind: 'page', id: page },
+          button: 'Zobacz',
+          email: true,
+          next: 'a',
+        },
+        { id: 'a', type: 'alert', text: 'Nowa osoba', next: null },
+      ],
+    });
+    const userId = randomUUID();
+    outbox.length = 0;
+    await consent(tenantId, userId);
+    await vi.waitFor(() => expect(outbox).toHaveLength(2), soon);
+
+    const mail = outbox.find(({ to }) => to === 'anna@example.com');
+    expect(mail).toMatchObject({ subject: 'Dziękuję, Anna' });
+    expect(mail?.text).toContain('Zobacz: http://akademia.localhost/oferta');
+    const [notice] = await inTenant(tenantId, (ctx) =>
+      noticesFor(ctx, { userId, name: 'Anna Nowak' }),
+    );
+    expect(notice).toMatchObject({
+      title: 'Dziękuję, Anna',
+      button: { label: 'Zobacz', path: '/oferta' },
+    });
+    const link = `/learn/unsubscribe?notice=${notice?.id}`;
+    expect(mail?.text).toContain(`Wypisz się: http://akademia.localhost${link}`);
+    expect(mail?.unsubscribeUrl).toBe(
+      `http://akademia.localhost/learn/api/unsubscribe?notice=${notice?.id}`,
+    );
+    const team = outbox.find(({ to }) => to === 'team@example.com');
+    expect(team?.text).toContain(`- Anna Nowak: http://app.localhost/admin/students/${userId}`);
+
+    const off = (tenant: string, id: string) =>
+      inTenant(tenant, (ctx) => unsubscribeByNotice(ctx, bus, id));
+    // Another platform's address does not know the notice.
+    expect(await off(randomUUID(), notice?.id ?? '')).toBe(false);
+    expect(await off(tenantId, 'x')).toBe(false);
+    expect(await off(tenantId, notice?.id ?? '')).toBe(true);
+    expect(await off(tenantId, notice?.id ?? '')).toBe(true);
+    const left = await inTenant(tenantId, (ctx) => marketingConsents(ctx, [userId]));
+    expect(left.size).toBe(0);
+  });
+
+  it('leads a notice’s button to the course a person has, or to nothing when it is not sold', async () => {
+    const { tenantId, course } = await platform();
+    const userId = randomUUID();
+    const button = (person: string) =>
+      inTenant(tenantId, async (ctx) => {
+        const notices = await noticesFor(ctx, { userId: person, name: 'Anna' });
+        return notices[0]?.button ?? null;
+      });
+    await publish(tenantId, {
+      entry: { kind: 'items', items: [{ kind: 'course', id: course }], includeAdded: true },
+      goal: null,
+      start: 'n',
+      steps: [
+        {
+          id: 'n',
+          type: 'notice',
+          title: 'Start',
+          text: 'Zacznij dziś.',
+          link: { kind: 'course', id: course },
+          button: 'Do kursu',
+          email: false,
+          next: null,
+        },
+      ],
+    });
+    await inTenant(tenantId, (ctx) =>
+      enrolStudent(ctx, bus, { courseId: course, userId, accessUntil: null, welcome: false }),
+    );
+    await vi.waitFor(async () => expect(await runs(tenantId, userId)).toHaveLength(1), soon);
+    // A draft is nowhere to be seen.
+    expect(await button(userId)).toBeNull();
+    await inTenant(tenantId, async (ctx) => {
+      const module = await addModule(ctx, course, { title: 'Moduł', release: 'immediately' });
+      await addLesson(ctx, module, { title: 'Start', kind: 'video' });
+      await publishCourse(ctx, course);
+    });
+    expect(await button(userId)).toEqual({ label: 'Do kursu', path: '/learn/courses/nawyki' });
+  });
+
+  it('knows what a person spent and when they were last seen', async () => {
+    const { tenantId } = await platform();
+    const userId = randomUUID();
+    const services = funnelServices(bus);
+    await inTenant(tenantId, async (ctx) => {
+      expect(await services.lastSeen(ctx, userId)).toBeNull();
+      expect([...(await services.spent(ctx, userId))]).toEqual([]);
+      const now = new Date('2027-01-05T10:00:00Z');
+      await recordActivity(ctx, userId, now);
+      expect(await services.lastSeen(ctx, userId)).toEqual(now);
     });
   });
 });

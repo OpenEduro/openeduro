@@ -1,8 +1,9 @@
 import { defineModule, on, type ModuleDefinition } from '@openeduro/platform';
-import { Funnel, FunnelRun, FunnelVersion } from './entity';
-import { funnelResumed, runDue } from './events';
+import { Funnel, FunnelAlert, FunnelNotice, FunnelRun, FunnelVersion } from './entity';
+import { alertsDue, funnelResumed, noticeEmailDue, runDue } from './events';
 import { searchFunnels } from './funnels';
 import { Migration20261230224514FunnelsInit } from './migrations/Migration20261230224514FunnelsInit';
+import { Migration20261231123913EntriesAndNotices } from './migrations/Migration20261231123913EntriesAndNotices';
 import { advanceRun, wakeRuns } from './runs';
 import type { FunnelServices } from './services';
 
@@ -23,12 +24,16 @@ export function funnelsModule({
   return defineModule({
     id: 'funnels',
     version: '1.0.0',
-    entities: [Funnel, FunnelVersion, FunnelRun],
+    entities: [Funnel, FunnelVersion, FunnelRun, FunnelNotice, FunnelAlert],
     migrations: [
       { name: 'Migration20261230224514FunnelsInit', class: Migration20261230224514FunnelsInit },
+      {
+        name: 'Migration20261231123913EntriesAndNotices',
+        class: Migration20261231123913EntriesAndNotices,
+      },
     ],
     search: searchFunnels,
-    emits: [runDue, funnelResumed],
+    emits: [runDue, funnelResumed, noticeEmailDue, alertsDue],
     listens: [
       on(
         runDue,

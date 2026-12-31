@@ -62,3 +62,36 @@ Automated counterpart: `apps/web/e2e/funnels.spec.ts`. Mockups: `FunnelsList`, `
 
 1. Let both go through a funnel with "Daj kupon" and "Usuń tag". → The first has the fields "OpenEduro coupon code" and "OpenEduro coupon valid until" filled in and the tag (group) removed; the second is not at the service.
 2. Use the code field in an email's link: `<platform>/checkout?coupon=<field>`. → The link opens the cart; with an empty cart it says that the code waits.
+
+## TC-4B-FUN-09 — A message to the student (ADR 0054)
+
+**Preconditions:** a published course and product; a student with the marketing consent and one without.
+
+1. Create a funnel that starts with either of the two (also for people added by hand) with "Powiadom klienta": a title with "{imię}", two lines of text, a button to the course, "w panelu i e-mailem". Publish it and add both students. → Within a minute both see the message at the top of their home, with their own first name; only the one with the consent gets the email, in the platform's look.
+2. Use the button in the email and on the home. → Both open the course.
+3. Close the message. → It is gone, also after a refresh, and the focus is not lost.
+4. Let the first student into a second funnel with such a message on the same day. → The message is on their home; no second email comes.
+5. Open the page of a real mail client (Gmail or Apple Mail). → "Unsubscribe" shows next to the sender, and "Wypisz się" is at the bottom of the message.
+6. Press "Wypisz się" without being signed in. → The page says that no more news or offers will come. In the student's account the checkbox is empty, and at the mailing service they are unsubscribed.
+
+## TC-4B-FUN-10 — An alert to the team
+
+**Preconditions:** a platform with an owner, an administrator and an editor.
+
+1. Publish a funnel with "Powiadom mnie" and let one student in. → Within a minute the owner and the administrator get an email with your text, the student's name and a link to their profile. The editor gets nothing.
+2. Let three more in within the next 10 minutes. → One email with all three comes 15 minutes after the first one.
+
+## TC-4B-FUN-11 — Dates, money and being away
+
+1. Set "Czekaj do daty" to the next weekday and hour, on a platform with another time zone than your computer's. → The person goes on at that hour of the platform's clock.
+2. Set a day more than a year away and publish. → The error is at the field.
+3. Set the condition "Wydał(a) co najmniej…" to 100 PLN. Let in a student who bought for 150 PLN, and one who bought for 150 PLN and got 100 PLN back. → The first goes to "Tak", the second to "Nie".
+4. Create a funnel from "Kursant zniknął → przypomnienie", set 1 day and publish. Let in two students; one opens the student area the next day. → Only the one who stayed away gets the message.
+
+## TC-4B-FUN-12 — Ways in, and moving on
+
+1. Create a funnel with the entry "Ukończy kurs", and complete the course as a student. → They enter with the last lesson, not before.
+2. Create one with the entry for the marketing consent, and give the consent in the student's account. → They enter.
+3. End a funnel with "Przenieś do innego lejka". → The person is in the other funnel; the list of the first no longer counts them.
+4. Pause the other funnel and let a new student into the first. → They are in neither, and nothing failed.
+5. Open a funnel made before this version. → Its entry and steps are as they were, and it still lets people in.

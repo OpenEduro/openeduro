@@ -1091,6 +1091,10 @@ test('the owner schedules the deletion, which closes the panel until it is cance
   await expect(heading(page)).toHaveText('Platforma jest niedostępna');
   await expect(page.getByRole('button', { name: 'Wyślij link do logowania' })).toHaveCount(0);
   await expectAccessible(page, 'closed student area');
+  // The link in an email still takes people off it (ADR 0054), or they would get more once the deletion is cancelled.
+  await page.goto(`${studentArea}/learn/unsubscribe?notice=${randomUUID()}`);
+  await expect(heading(page)).toHaveText('Rezygnacja z nowości i ofert');
+  await expect(page.getByText(/^Ten link nie działa/)).toBeVisible();
 
   // Until then the panel only offers the export, the cancellation and the account.
   await page.goto('/admin');

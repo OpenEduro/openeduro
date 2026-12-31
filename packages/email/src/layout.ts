@@ -41,6 +41,8 @@ export interface StudentEmailContent {
   blocks: readonly EmailBlock[];
   /** "Wiadomość transakcyjna — dostajesz ją, bo…", in the student's language. */
   transactional: string;
+  /** A link under it, e.g. to withdraw the consent a marketing email needs. */
+  footerLink?: { label: string; url: string };
 }
 
 export interface RenderedEmail {
@@ -152,6 +154,7 @@ export function renderStudentEmail(
   if (!HEX_COLOR.test(brand.color)) throw new Error('A brand colour must be #RRGGBB');
   const color = brand.color.toUpperCase();
   const footer = footerLine(brand);
+  const { footerLink } = content;
 
   const html =
     `<!doctype html><html lang="${escape(content.locale)}"><head><meta charset="utf-8">` +
@@ -172,7 +175,11 @@ export function renderStudentEmail(
     content.blocks.map((block) => blockHtml(block, color)).join('') +
     `</td></tr>` +
     `<tr><td style="padding:16px 24px;border-top:1px solid ${BORDER};font-size:12px;color:${MUTED}">` +
-    `${escape(footer)}<br>${escape(content.transactional)}</td></tr>` +
+    `${escape(footer)}<br>${escape(content.transactional)}` +
+    (footerLink
+      ? `<br><a href="${escape(checkedUrl(footerLink.url))}" style="color:${MUTED}">${escape(footerLink.label)}</a>`
+      : '') +
+    `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 
   const text = [
@@ -183,6 +190,7 @@ export function renderStudentEmail(
     '--',
     footer,
     content.transactional,
+    ...(footerLink ? [`${footerLink.label}: ${checkedUrl(footerLink.url)}`] : []),
   ].join('\n');
 
   return { subject: content.subject, html, text };

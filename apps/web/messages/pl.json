@@ -2641,6 +2641,20 @@
       "until": "Ważny do {date}",
       "use": "Użyj",
       "useCode": "Użyj kodu {code}"
+    },
+    "notices": {
+      "title": "Wiadomości",
+      "close": "Zamknij wiadomość: {title}"
+    },
+    "unsubscribe": {
+      "title": "Rezygnacja z nowości i ofert",
+      "working": "Zapisujemy Twoją rezygnację…",
+      "done": "Nie wyślemy Ci już nowości ani ofert.",
+      "doneHint": "E-maile o Twoich zakupach i kursach będą przychodzić dalej. Zgodę możesz wyrazić ponownie w ustawieniach konta.",
+      "failed": "Nie udało się zapisać rezygnacji.",
+      "retry": "Wypisz mnie",
+      "badLink": "Ten link nie działa. Zgodę możesz wycofać w ustawieniach konta.",
+      "account": "Ustawienia konta"
     }
   },
   "pages": {
@@ -4144,6 +4158,10 @@
         "title": "Ukończył kurs → oferta następnego z kuponem",
         "description": "Czeka, aż osoba ukończy kurs, daje jej własny kupon, dodaje tag w mailingu i czeka na zakup."
       },
+      "come-back": {
+        "title": "Kursant zniknął → przypomnienie",
+        "description": "Czeka, aż osoba nie zajrzy przez 14 dni, wysyła jej wiadomość, a gdy to nie pomoże, daje znać Tobie."
+      },
       "blank": {
         "title": "Pusty lejek",
         "description": "Dodajesz kroki od zera."
@@ -4284,7 +4302,11 @@
         "wait": "Czekaj",
         "until": "Czekaj aż…",
         "condition": "Warunek Tak / Nie",
-        "goto": "Przejdź do"
+        "goto": "Przejdź do",
+        "date": "Czekaj do daty",
+        "notice": "Powiadom klienta",
+        "alert": "Powiadom mnie",
+        "move": "Przenieś do innego lejka"
       },
       "add": {
         "open": "Dodaj krok {place}",
@@ -4321,7 +4343,15 @@
         "title": "Dostaje: {item}",
         "unset": "Wybierz początek",
         "own": "kupuje albo odbiera za darmo",
-        "everyone": "także dodani ręcznie"
+        "everyone": "także dodani ręcznie",
+        "titleAny": "Dostaje: {item} albo {count, plural, one {# inny} few {# inne} many {# innych} other {# innego}}",
+        "completed": "Ukończy kurs: {course}",
+        "kinds": {
+          "items": "Dostaje kurs lub produkt",
+          "completed": "Ukończy kurs",
+          "consent": "Wyrazi zgodę marketingową",
+          "moved": "Tylko przeniesieni z innego lejka"
+        }
       },
       "page": {
         "unset": "Wybierz stronę, kurs lub produkt",
@@ -4348,7 +4378,9 @@
           "course-progress": "Co najmniej {percent}% kursu: {course}?",
           "lesson-done": "Lekcja ukończona: {lesson}?",
           "has-tag": "Ma tag „{tag}”?",
-          "marketing-consent": "Ma zgodę marketingową?"
+          "marketing-consent": "Ma zgodę marketingową?",
+          "inactive": "Nie było jej/go {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}?",
+          "spent": "Wydał(a) co najmniej {amount}?"
         }
       },
       "goto": {
@@ -4364,11 +4396,13 @@
         "course-progress": "Postęp w kursie",
         "lesson-done": "Ukończona lekcja",
         "marketing-consent": "Ma zgodę marketingową",
-        "has-tag": "Ma tag w mailingu"
+        "has-tag": "Ma tag w mailingu",
+        "inactive": "Brak aktywności",
+        "spent": "Wydał(a) co najmniej…"
       },
       "fields": {
-        "entry": "Kurs lub produkt na wejściu",
-        "entryHint": "Do lejka wchodzi każdy, kto go kupi albo odbierze za darmo, od chwili publikacji.",
+        "entry": "Kursy i produkty na wejściu",
+        "entryHint": "Do lejka wchodzi każdy, kto kupi albo odbierze za darmo dowolny z nich, od chwili publikacji. Najwyżej {max}.",
         "includeAdded": "Także osoby dodane ręcznie",
         "includeAddedHint": "Dodane przez Ciebie albo zaimportowane z CSV.",
         "goal": "Cel lejka",
@@ -4409,10 +4443,39 @@
         "progress": "Co najmniej (%)",
         "progressHint": "100 to cały ukończony kurs.",
         "awaited": "Na co czekać",
-        "untilHint": "Gdy to się stanie, osoba od razu idzie gałęzią „Tak”. Po tym czasie idzie gałęzią „Nie”."
+        "untilHint": "Gdy to się stanie, osoba od razu idzie gałęzią „Tak”. Po tym czasie idzie gałęzią „Nie”.",
+        "entryKind": "Kto wchodzi",
+        "entryNone": "Nie masz jeszcze kursów ani produktów.",
+        "entryHints": {
+          "completed": "Wchodzi każdy, kto ukończy wszystkie lekcje, od chwili publikacji.",
+          "consent": "Wchodzi każdy, kto się zgodzi od chwili publikacji.",
+          "moved": "Do lejka prowadzi krok „Przenieś do innego lejka” w innym lejku."
+        },
+        "inactive": "Dni bez wejścia",
+        "inactiveHint": "Liczą się dni bez otwarcia panelu kursanta.",
+        "spent": "Kwota",
+        "spentHint": "Suma wszystkich zakupów po odjęciu zwrotów, w tej walucie.",
+        "dateMode": "Na co czekać",
+        "date": "Data",
+        "weekday": "Dzień",
+        "time": "Godzina",
+        "alertText": "Co mam Ci napisać",
+        "alertHint": "Dołączymy imię i nazwisko osoby oraz link do jej profilu. Kolejne powiadomienia zbieramy w jeden e-mail, najwyżej co 15 minut. Nie wpisuj danych o zdrowiu.",
+        "noticeTitle": "Tytuł",
+        "noticeText": "Treść",
+        "nameHint": "Wpisz '{imię}', a w tym miejscu pojawi się imię osoby. Nie pytaj o zdrowie.",
+        "noticeLink": "Przycisk prowadzi do",
+        "noticeButton": "Napis na przycisku",
+        "channel": "Gdzie pokazać",
+        "funnel": "Lejek",
+        "funnelHint": "Ten lejek się kończy, a zaczyna wybrany. Kto już w nim był, nie wchodzi drugi raz.",
+        "funnelNot": {
+          "draft": "{name} (szkic)",
+          "paused": "{name} (wstrzymany)"
+        }
       },
       "problems": {
-        "entry-missing": "Wybierz kurs lub produkt.",
+        "entry-missing": "Wybierz, co otwiera lejek.",
         "no-steps": "Dodaj co najmniej jeden krok.",
         "goal-is-entry": "Cel musi być inny niż wejście.",
         "page-missing": "Wybierz stronę, kurs lub produkt.",
@@ -4422,7 +4485,7 @@
         "condition-missing": "Uzupełnij warunek.",
         "target-missing": "Wybierz krok.",
         "endless-loop": "Ten skok wraca bez przerwy. Dodaj po drodze krok „Czekaj”.",
-        "entry-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
+        "entry-gone": "Części z tego już nie ma. Wybierz coś innego.",
         "goal-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
         "page-unavailable": "Ta strona nie jest opublikowana albo niczego nie sprzedaje.",
         "item-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
@@ -4432,7 +4495,15 @@
         "discount-missing": "Podaj wysokość rabatu.",
         "coupon-item-missing": "Wybierz kurs lub produkt.",
         "validity-missing": "Podaj, jak długo kupon jest ważny.",
-        "lesson-gone": "Nie ma już tej lekcji. Wybierz inną."
+        "lesson-gone": "Nie ma już tej lekcji. Wybierz inną.",
+        "date-missing": "Podaj datę.",
+        "date-too-far": "Wybierz datę najwyżej rok naprzód.",
+        "alert-missing": "Wpisz treść.",
+        "notice-missing": "To pole jest wymagane.",
+        "button-missing": "Wpisz napis na przycisku.",
+        "funnel-missing": "Wybierz lejek.",
+        "funnel-gone": "Nie ma już tego lejka. Wybierz inny.",
+        "funnel-draft": "Ten lejek jest szkicem. Najpierw go opublikuj."
       },
       "tagFormat": "Tag nie może zawierać przecinka.",
       "numbered": "{number}. {step}",
@@ -4470,7 +4541,8 @@
           "has-item": "Aż dostanie: {item}",
           "course-done": "Aż ukończy kurs: {course}",
           "course-progress": "Aż przejdzie {percent}% kursu: {course}",
-          "lesson-done": "Aż ukończy lekcję: {lesson}"
+          "lesson-done": "Aż ukończy lekcję: {lesson}",
+          "inactive": "Aż nie będzie jej/go {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}"
         }
       },
       "discounts": {
@@ -4483,7 +4555,39 @@
         "products": "Wszystkie produkty",
         "items": "Wybrany kurs lub produkt"
       },
-      "money": "Wpisz kwotę, np. 50 albo 49,99."
+      "money": "Wpisz kwotę, np. 50 albo 49,99.",
+      "date": {
+        "unset": "Wybierz datę",
+        "title": "Do: {day}, {time}",
+        "nearest": "najbliższy taki dzień",
+        "modes": {
+          "weekday": "Do najbliższego dnia tygodnia",
+          "date": "Do konkretnej daty"
+        },
+        "hints": {
+          "weekday": "Godzina według strefy czasowej platformy.",
+          "date": "Godzina według strefy czasowej platformy. Po tej dacie osoby idą dalej od razu."
+        }
+      },
+      "alert": {
+        "unset": "Napisz, o czym dać Ci znać",
+        "detail": "e-mail do Ciebie i administratorów"
+      },
+      "notice": {
+        "unset": "Napisz wiadomość",
+        "button": "Zobacz",
+        "noButton": "Bez przycisku",
+        "emailHint": "E-mail dostają tylko osoby ze zgodą marketingową, najwyżej jeden na dobę ze wszystkich lejków. W panelu wiadomość widzą wszyscy.",
+        "panelHint": "Wiadomość jest na górze strony głównej kursanta, aż ją zamknie, najwyżej 30 dni.",
+        "channels": {
+          "email": "w panelu i e-mailem",
+          "panel": "tylko w panelu"
+        }
+      },
+      "moveTo": {
+        "unset": "Wybierz lejek",
+        "title": "Do lejka: {funnel}"
+      }
     }
   }
 }

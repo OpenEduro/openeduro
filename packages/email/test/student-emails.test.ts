@@ -4,6 +4,7 @@ import en from '../src/messages/en.json' with { type: 'json' };
 import pl from '../src/messages/pl.json' with { type: 'json' };
 import {
   freeClaimEmail,
+  noticeEmail,
   orderConfirmationEmail,
   installmentOverdueEmail,
   installmentsCanceledEmail,
@@ -389,4 +390,34 @@ describe("the emails of the student's account (ADR 0041)", () => {
       for (const email of [change, remove]) expect(email.text).toContain(BRAND.platform);
     },
   );
+});
+
+describe('a notice of the creator’s funnel (ADR 0054)', () => {
+  const email = (over: object = {}) =>
+    noticeEmail({
+      locale: 'pl',
+      to: 'ola@example.com',
+      brand: BRAND,
+      title: 'Wróć,\nOla',
+      text: 'Czeka lekcja <b>3</b>.\n\nDo zobaczenia!',
+      button: { label: 'Wracam', url: 'https://anna.example.com/learn' },
+      unsubscribePage: 'https://anna.example.com/learn/unsubscribe?notice=1',
+      unsubscribeUrl: 'https://anna.example.com/learn/api/unsubscribe?notice=1',
+      ...over,
+    });
+
+  it('carries the creator’s words, escaped, and the way out in every version', () => {
+    const { subject, html, text, unsubscribeUrl } = email();
+    expect(subject).toBe('Wróć, Ola');
+    expect(html).toContain('Czeka lekcja &lt;b&gt;3&lt;/b&gt;.');
+    expect(html).toContain('href="https://anna.example.com/learn/unsubscribe?notice=1"');
+    expect(text).toContain('Wracam: https://anna.example.com/learn');
+    expect(text).toContain('Wypisz się: https://anna.example.com/learn/unsubscribe?notice=1');
+    expect(text).not.toContain('transakcyjna');
+    expect(unsubscribeUrl).toBe('https://anna.example.com/learn/api/unsubscribe?notice=1');
+  });
+
+  it('needs no button', () => {
+    expect(email({ button: null }).text).not.toContain('Wracam');
+  });
 });
