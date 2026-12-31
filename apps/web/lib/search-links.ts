@@ -5,6 +5,10 @@ type HitLink = (id: string) => string;
 
 const LINKS = new Map<string, ReadonlyMap<string, HitLink>>([
   ['courses', new Map([['course', (id: string) => `/admin/courses/${encodeURIComponent(id)}`]])],
+  [
+    'funnels',
+    new Map([['funnel', (id: string) => `/admin/funnels/${encodeURIComponent(id)}/edit`]]),
+  ],
   ['pages', new Map([['page', (id: string) => `/admin/pages/${encodeURIComponent(id)}/edit`]])],
 ]);
 

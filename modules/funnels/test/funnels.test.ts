@@ -12,6 +12,7 @@ import {
   createFunnel,
   deleteFunnel,
   deleteStudentFunnels,
+  duplicateFunnel,
   exportFunnels,
   exportStudentFunnels,
   getFunnel,
@@ -22,6 +23,7 @@ import {
   renameFunnel,
   resumeFunnel,
   saveFunnelDraft,
+  searchFunnels,
   tagsAnswered,
   wakeRuns,
   type FunnelDefinition,
@@ -182,6 +184,67 @@ describe('funnels of a platform', () => {
       ),
     ).rejects.toMatchObject({ code: 'invalid-definition' });
     expect((await inTenant(tenant, (ctx) => getFunnel(ctx, id)))?.name).toBe('Ebook');
+  });
+
+  it('are listed with their steps and the people inside, and found by the panel search', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    const id = await published(tenant, define(item, [wait('a', 'b'), wait('b', null)]));
+    await receive(tenant, randomUUID(), item);
+    const left = randomUUID();
+    await receive(tenant, left, item);
+    await inTenant(tenant, (ctx) => deleteStudentFunnels(ctx, left));
+    await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Pusty' }));
+    const { funnels } = await inTenant(tenant, (ctx) =>
+      listFunnels(ctx, { page: 1, pageSize: 10 }),
+    );
+    expect(funnels.map(({ name, steps, people }) => [name, steps, people])).toEqual([
+      ['Lejek', 2, 1],
+      ['Pusty', 0, 0],
+    ]);
+    const find = (from: string) => inTenant(from, (ctx) => searchFunnels(ctx, 'lej', { limit: 5 }));
+    expect(await find(tenant)).toEqual([{ kind: 'funnel', id, title: 'Lejek' }]);
+    expect(await find(randomUUID())).toEqual([]);
+  });
+
+  it('are copied as a draft without their people, and started from a template', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    const id = await published(tenant, define(item, [wait('a', null)]));
+    await receive(tenant, randomUUID(), item);
+    const copy = await inTenant(tenant, (ctx) => duplicateFunnel(ctx, usage, id, 'Kopia'));
+    const [first, second] = await inTenant(tenant, async (ctx) => [
+      await getFunnel(ctx, id),
+      await getFunnel(ctx, copy),
+    ]);
+    expect(second).toMatchObject({ name: 'Kopia', status: 'draft', draft: first?.draft });
+    const { funnels } = await inTenant(tenant, (ctx) =>
+      listFunnels(ctx, { query: 'kopia', page: 1, pageSize: 10 }),
+    );
+    expect(funnels[0]?.people).toBe(0);
+    await expect(
+      inTenant(randomUUID(), (ctx) => duplicateFunnel(ctx, usage, id, 'Obcy')),
+    ).rejects.toMatchObject({ code: 'not-found' });
+    await expect(
+      inTenant(tenant, (ctx) =>
+        duplicateFunnel(ctx, refusingUsageGate({ used: 20, limit: 20 }), id, 'x'),
+      ),
+    ).rejects.toMatchObject({ kind: 'funnel' });
+    const made = await inTenant(tenant, (ctx) =>
+      createFunnel(ctx, usage, { name: 'Z szablonu', template: 'material-to-course' }),
+    );
+    const steps = (await inTenant(tenant, (ctx) => getFunnel(ctx, made)))?.draft.steps;
+    expect(steps).toHaveLength(5);
+  });
+
+  it('are not published when the draft was saved elsewhere since', async () => {
+    const tenant = randomUUID();
+    const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Lejek' }));
+    await save(tenant, id, define(product(), [wait('a', null)]));
+    const publish = (seen: number) =>
+      inTenant(tenant, (ctx) => publishFunnel(ctx, services, id, seen));
+    await expect(publish(0)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await publish(1)).toMatchObject({ revision: 1 });
   });
 
   it('refuse text the database cannot keep', async () => {

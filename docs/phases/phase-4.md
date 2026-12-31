@@ -200,6 +200,19 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Measured:** the highest heap after a full garbage collection is 5.2 GB for the modules, 3.2 GB for the packages, 0.8 GB for the apps.
 - **Follow-ups:** the modules' part grows with every module; split it again when it comes near 8 GB.
 
+## 2026-12-31 — Funnel list and canvas editor (Phase 4b)
+
+- **Item:** Phase 4b, "Canvas editor" and "Screens". Developer's decisions D1–D9 in ADR 0050.
+- **Built:**
+  - `@openeduro/funnels/edit`: the editor's changes to a funnel's tree and the templates, without the database; `duplicateFunnel`, the number of steps and people in `listFunnels`, funnels in the panel search. No migration.
+  - `@openeduro/app`: `funnelChoices`, the items and pages a funnel can name.
+  - `apps/web`: `/admin/funnels` and the full-screen editor `/admin/funnels/<id>/edit`, on `@xyflow/react` (new dependency, MIT); "Zapisano … temu" is now shared with the lesson editor (`lib/use-saved-text.ts`).
+- **Tests:** `edit.test.ts`, the cases in `modules/funnels/test/funnels.test.ts` and `packages/app/test/funnels.test.ts`, `funnel-forms.test.ts`, `funnel-layout.test.ts`, `edit-history.test.ts`; e2e `funnels.spec.ts`; manual `docs/test-cases/4b-funnels.md` TC-4B-FUN-01 … 05.
+- **Deviations from the mockups:** no statistics, conversion, traffic source or A/B test (with "Analytics and A/B"); no webinar, "clicked a link" or checkout settings, which the engine does not have; a step has no name of its own, its settings name it.
+- **Review:** one high finding, fixed: a tag with a comma stopped saving, and "Opublikuj" would then have published the older draft. Also fixed: publishing a draft saved in another tab, a number left on screen after changing the unit, equal names of "+" buttons.
+- **Follow-ups:** the statistics view; entries and conversion in the list.
+- **After merging:** `pnpm install` (new dependency), then restart `pnpm dev`.
+
 ## 2026-12-31 — Fix: two people moving through one funnel at once (Phase 4b)
 
 - **Problem:** the lock on a person's place in a funnel also locked the funnel and its version, which every other person's step shares. Two steps at the same moment could end in a deadlock; the database stopped one, and its job ran again after 30 seconds. Nobody lost their place.

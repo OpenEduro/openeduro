@@ -39,6 +39,8 @@ const TAG_SCHEMA = z
   .max(TAG_MAX_LENGTH)
   // What every mailing service takes (ADR 0049); a NUL is a control character too.
   .regex(/^[^,\p{Cc}]+$/u);
+/** The tag as a funnel keeps it, or null when it cannot. */
+export const tagOf = (text: string): string | null => TAG_SCHEMA.safeParse(text).data ?? null;
 
 const RULE_SCHEMA = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('has-item'), item: ITEM_SCHEMA }),
