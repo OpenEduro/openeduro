@@ -1,4 +1,8 @@
-import { UniqueConstraintViolationException, type InferEntity } from '@mikro-orm/core';
+import {
+  UniqueConstraintViolationException,
+  type FilterQuery,
+  type InferEntity,
+} from '@mikro-orm/core';
 import type { TenantContext } from '@openeduro/platform';
 import { Coupon, CouponUse } from './entity';
 import { CouponError, isId } from './errors';
@@ -42,6 +46,8 @@ export interface CouponDetail {
   /** Uses counted against its limit now: paid orders, and pending ones younger than 24 hours (D4). */
   uses: number;
   createdAt: Date;
+  /** Whose personal coupon it is (ADR 0053); null for one the creator made. */
+  userId: string | null;
 }
 
 /** The uses that count against a coupon's limits at `now` (D4). */
@@ -82,6 +88,7 @@ export function detailOf(row: CouponRow, uses: number, now: Date): CouponDetail 
     status: couponStatus({ startsAt: row.startsAt, endsAt: row.endsAt ?? null }, now),
     uses,
     createdAt: row.createdAt,
+    userId: row.userId ?? null,
   };
 }
 
@@ -104,11 +111,13 @@ export async function createCoupon(
   context: TenantContext,
   input: NewCouponInput,
   now: Date = new Date(),
+  /** The one person it is for: see `issuePersonalCoupon`. */
+  userId: string | null = null,
 ): Promise<CouponDetail> {
   const coupon = COUPON_SCHEMA.parse(input);
   const { em, tenantId } = context;
   if ((await em.count(Coupon, { code: coupon.code })) > 0) throw new CouponError('code-taken');
-  const row = em.create(Coupon, { tenantId, ...coupon });
+  const row = em.create(Coupon, { tenantId, ...coupon, userId });
   try {
     await em.flush();
   } catch (error) {
@@ -131,34 +140,52 @@ export async function getCoupon(
   return detailOf(row, (await usesOf(context, [row.id], now)).get(row.id) ?? 0, now);
 }
 
+/** The coupons `couponStatus` calls `status` at `now`, as a query. */
+function withStatus(status: CouponStatus, now: Date): FilterQuery<CouponRow> {
+  if (status === 'expired') return { endsAt: { $lte: now } };
+  return {
+    $or: [{ endsAt: null }, { endsAt: { $gt: now } }],
+    startsAt: status === 'scheduled' ? { $gt: now } : { $lte: now },
+  };
+}
+
 /**
- * The Coupons list (mockup Coupons): newest first, by status and by a part of the code, a page at a time. A platform
- * has tens of coupons, so they are filtered in memory: the status depends on the moment.
+ * The Coupons list (mockup Coupons): newest first, by status and by a part of the code, a page at a time. The codes
+ * given to single people (ADR 0053), one for each, are a list of their own.
  */
 export async function listCoupons(
   context: TenantContext,
   options: CouponListOptions = {},
   now: Date = new Date(),
 ): Promise<{ coupons: CouponDetail[]; total: number }> {
-  const { status, query, page, pageSize } = COUPON_LIST_SCHEMA.parse(options);
-  const rows = await context.em.find(Coupon, {}, { orderBy: { createdAt: 'desc', code: 'asc' } });
-  const search = query?.toUpperCase() ?? '';
-  const matching = rows.filter(
-    (row) =>
-      row.code.includes(search) &&
-      (!status ||
-        couponStatus({ startsAt: row.startsAt, endsAt: row.endsAt ?? null }, now) === status),
+  const { status, query, personal, page, pageSize } = COUPON_LIST_SCHEMA.parse(options);
+  // Codes have no NUL, and PostgreSQL refuses one. Plain text for LIKE: `%`, `_` and `\` lose their meaning.
+  const search =
+    query
+      ?.toUpperCase()
+      .replaceAll('\u0000', ' ')
+      .replace(/[\\%_]/g, '\\$&') ?? '';
+  const [rows, total] = await context.em.findAndCount(
+    Coupon,
+    {
+      $and: [
+        { userId: personal ? { $ne: null } : null },
+        ...(search ? [{ code: { $like: `%${search}%` } }] : []),
+        ...(status ? [withStatus(status, now)] : []),
+      ],
+    },
+    {
+      orderBy: { createdAt: 'desc', code: 'asc' },
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    },
   );
-  const shown = matching.slice((page - 1) * pageSize, page * pageSize);
   const uses = await usesOf(
     context,
-    shown.map((row) => row.id),
+    rows.map((row) => row.id),
     now,
   );
-  return {
-    coupons: shown.map((row) => detailOf(row, uses.get(row.id) ?? 0, now)),
-    total: matching.length,
-  };
+  return { coupons: rows.map((row) => detailOf(row, uses.get(row.id) ?? 0, now)), total };
 }
 
 /** "Zakończ teraz": the coupon ends at this moment (an earlier end stays), and takes no more uses. */

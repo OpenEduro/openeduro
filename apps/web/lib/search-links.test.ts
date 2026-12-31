@@ -6,6 +6,10 @@ describe('searchHitHref (links of the panel search, ADR 0023)', () => {
     expect(searchHitHref('pages', { kind: 'page', id: 'abc' })).toBe('/admin/pages/abc/edit');
   });
 
+  it('opens a funnel in its editor', () => {
+    expect(searchHitHref('funnels', { kind: 'funnel', id: 'abc' })).toBe('/admin/funnels/abc/edit');
+  });
+
   it('opens a course in its editor', () => {
     expect(searchHitHref('courses', { kind: 'course', id: 'abc' })).toBe('/admin/courses/abc');
   });

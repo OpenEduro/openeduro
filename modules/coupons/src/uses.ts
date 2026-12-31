@@ -65,6 +65,9 @@ async function check(
   const started = coupon.startsAt.getTime() <= now.getTime();
   const ended = Boolean(coupon.endsAt && coupon.endsAt.getTime() <= now.getTime());
   if (!started || ended) throw new CouponError('not-active');
+  if (coupon.userId && buyer?.userId && buyer.userId !== coupon.userId) {
+    throw new CouponError('not-for-you');
+  }
   const email = buyer?.email?.toLowerCase();
   if (email && coupon.emails && !coupon.emails.includes(email)) {
     throw new CouponError('not-for-you');

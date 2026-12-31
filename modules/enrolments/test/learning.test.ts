@@ -33,7 +33,9 @@ import {
   courseProgress,
   enrolStudent,
   getEnrolment,
+  learnedIn,
   lessonAvailability,
+  lessonCompleted,
   recordWatch,
   studentCourses,
   uncompleteLesson,
@@ -70,7 +72,23 @@ const seconds = (count: number, from: Date = NOW) => new Date(from.getTime() + c
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
   withTenant(db.orm, tenantId, (em) => work({ em, tenantId }));
 
-const bus: EventBus = { emit: () => Promise.resolve(), close: () => Promise.resolve() };
+/** What was announced, all tests together: look only for a student's own. */
+const announced: { name: string; payload: unknown }[] = [];
+const bus: EventBus = {
+  emit: (_context, event, payload) => {
+    announced.push({ name: event.name, payload });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
+/** The lessons announced as completed by the student, in order. */
+const completionsOf = (s: { enrolmentId: string }) =>
+  announced.flatMap(({ name, payload }) => {
+    const told = payload as { enrolmentId: string; lessonId: string };
+    return name === lessonCompleted.name && told.enrolmentId === s.enrolmentId
+      ? [told.lessonId]
+      : [];
+  });
 
 const refusal = (work: Promise<unknown>) => work.catch((error: unknown) => error);
 
@@ -210,7 +228,7 @@ const watch = (
   }: { delta?: number; position?: number; duration?: number; now?: Date } = {},
 ) =>
   inTenant(s.tenant, (ctx) =>
-    recordWatch(ctx, {
+    recordWatch(ctx, bus, {
       userId: s.userId,
       courseId: s.courseId,
       lessonId,
@@ -224,7 +242,7 @@ const watch = (
 
 const complete = (s: Student, lessonId: string, now: Date = NOW) =>
   inTenant(s.tenant, (ctx) =>
-    completeLesson(ctx, {
+    completeLesson(ctx, bus, {
       userId: s.userId,
       courseId: s.courseId,
       lessonId,
@@ -648,6 +666,47 @@ describe('completing a lesson with the button ("Ukończ")', () => {
     await Promise.all(s.lessons.map((lessonId) => complete(s, lessonId)));
 
     expect(await enrolmentOf(s)).toMatchObject({ completedAt: NOW });
+  });
+});
+
+describe('what others learn about the progress (ADR 0053)', () => {
+  it('announces a lesson once each time it is completed, whichever way', async () => {
+    const s = await student([{ lessons: [{ completion: 'button' }, { completion: 'watch' }] }]);
+    const [button = '', video = ''] = s.lessons;
+
+    await complete(s, button);
+    await complete(s, button);
+    expect(completionsOf(s)).toEqual([button]);
+    await uncomplete(s, button);
+    expect(completionsOf(s)).toEqual([button]);
+    await complete(s, button);
+    expect(completionsOf(s)).toEqual([button, button]);
+
+    await watch(s, video, { delta: 30, duration: 60 });
+    expect(completionsOf(s)).toHaveLength(2);
+    await watch(s, video, { delta: 30, duration: 60, now: seconds(30) });
+    await watch(s, video, { delta: 30, duration: 60, now: seconds(60) });
+    expect(completionsOf(s)).toEqual([button, button, video]);
+  });
+
+  it('tells how much of the course and which lessons a student completed', async () => {
+    const lessons = [1, 2, 3].map(() => ({ completion: 'button' as const }));
+    const s = await student([{ lessons }]);
+    const [first = '', second = ''] = s.lessons;
+    const learned = (tenant: string, userId = s.userId) =>
+      inTenant(tenant, (ctx) => learnedIn(ctx, userId, s.courseId));
+
+    expect(await learned(s.tenant)).toEqual({ percent: 0, lessonIds: new Set() });
+    await complete(s, first);
+    await complete(s, second);
+
+    expect(await learned(s.tenant)).toEqual({
+      percent: 66,
+      lessonIds: new Set([first, second]),
+    });
+    for (const nobody of [learned(randomUUID()), learned(s.tenant, randomUUID())]) {
+      expect(await nobody).toEqual({ percent: 0, lessonIds: new Set() });
+    }
   });
 });
 

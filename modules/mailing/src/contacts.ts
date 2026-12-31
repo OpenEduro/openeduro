@@ -2,10 +2,10 @@ import { LockMode, type InferEntity } from '@mikro-orm/core';
 import type { EventBus, SecretBox, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { openSecrets } from './connection';
-import { MailingConnection, MailingContact } from './entity';
+import { MailingConnection, MailingContact, type FieldValue } from './entity';
 import { syncDue } from './events';
 import { accountKey } from './provider';
-import { TAG_SCHEMA } from './rules';
+import { COUPON_FIELDS, FIELD_VALUE_MAX_LENGTH, TAG_SCHEMA } from './rules';
 import type { MailingServices } from './services';
 import { webhookContacts } from './webhook-body';
 
@@ -43,8 +43,10 @@ async function markDue(
   for (let from = 0; from < ids.length; from += PEOPLE_AT_ONCE) {
     await em.execute(
       `insert into mailing_contact
-         (id, tenant_id, user_id, account, lists, state, due_at, revision, attempts, refused, tags_to_add, questions)
-       select gen_random_uuid(), ?, person::uuid, ?, '[]', 'new', now() - make_interval(secs => ?), 0, 0, false, '[]', '[]'
+         (id, tenant_id, user_id, account, lists, state, due_at, revision, attempts, refused,
+          tags_to_add, tags_to_remove, fields_to_set, questions)
+       select gen_random_uuid(), ?, person::uuid, ?, '[]', 'new', now() - make_interval(secs => ?), 0, 0, false,
+         '[]', '[]', '[]', '[]'
        from jsonb_array_elements_text(?::jsonb) as person
        on conflict (tenant_id, user_id) do update
        set due_at = excluded.due_at, revision = mailing_contact.revision + 1, attempts = 0, refused = false`,
@@ -92,6 +94,24 @@ export async function queueEveryone(
   await services.events.emit(context, syncDue, { connectionId });
 }
 
+/** Queues a change of the person at the service; without a service there is nobody to tell. */
+async function change(
+  context: TenantContext,
+  events: EventBus,
+  userId: string,
+  apply: (contact: ContactRow) => void,
+): Promise<void> {
+  const connection = await connected(context);
+  if (!connection) return;
+  apply(await dueContact(context, connection, userId));
+  await context.em.flush();
+  await events.emit(context, syncDue, { connectionId: connection.id });
+}
+
+/** `names` with `name` once, or without it. */
+const having = (names: readonly string[], name: string) => [...new Set([...names, name])];
+const without = (names: readonly string[], name: string) => names.filter((each) => each !== name);
+
 /** Has the person tagged; they are not when they have no marketing consent by the time it is sent. */
 export async function addTag(
   context: TenantContext,
@@ -99,12 +119,43 @@ export async function addTag(
   { userId, tag }: { userId: string; tag: string },
 ): Promise<void> {
   const name = TAG_SCHEMA.parse(tag);
-  const connection = await connected(context);
-  if (!connection) return;
-  const contact = await dueContact(context, connection, userId);
-  if (!contact.tagsToAdd.includes(name)) contact.tagsToAdd = [...contact.tagsToAdd, name];
-  await context.em.flush();
-  await events.emit(context, syncDue, { connectionId: connection.id });
+  await change(context, events, userId, (contact) => {
+    contact.tagsToAdd = having(contact.tagsToAdd, name);
+    contact.tagsToRemove = without(contact.tagsToRemove, name);
+  });
+}
+
+/** Takes the tag off the person (ADR 0053), with their consent as `addTag`; nothing for one they do not have. */
+export async function removeTag(
+  context: TenantContext,
+  events: EventBus,
+  { userId, tag }: { userId: string; tag: string },
+): Promise<void> {
+  const name = TAG_SCHEMA.parse(tag);
+  await change(context, events, userId, (contact) => {
+    contact.tagsToAdd = without(contact.tagsToAdd, name);
+    contact.tagsToRemove = having(contact.tagsToRemove, name);
+  });
+}
+
+const FIELDS_SCHEMA = z.array(
+  z.object({
+    name: z.enum(Object.values(COUPON_FIELDS)),
+    value: z.string().max(FIELD_VALUE_MAX_LENGTH),
+  }),
+);
+
+/** Writes into the person's contact fields (ADR 0053), with their consent as `addTag`; before any tag is added. */
+export async function setContactFields(
+  context: TenantContext,
+  events: EventBus,
+  { userId, fields }: { userId: string; fields: readonly FieldValue[] },
+): Promise<void> {
+  const given = FIELDS_SCHEMA.parse(fields);
+  const names = new Set(given.map(({ name }) => name));
+  await change(context, events, userId, (contact) => {
+    contact.fieldsToSet = [...contact.fieldsToSet.filter(({ name }) => !names.has(name)), ...given];
+  });
 }
 
 /**
@@ -160,6 +211,8 @@ export async function deleteStudentMailing(
   // Their id may be on its way: an answer of the service that was not recorded yet.
   contact.email = contact.remoteId ? null : email;
   contact.tagsToAdd = [];
+  contact.tagsToRemove = [];
+  contact.fieldsToSet = [];
   contact.questions = [];
   contact.dueAt = new Date(Date.now() - DUE_SECONDS_AGO * 1_000);
   contact.revision += 1;

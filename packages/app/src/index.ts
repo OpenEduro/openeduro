@@ -1,6 +1,7 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
 export { studentBrand } from './student-brand';
+export { studentCoupons, type StudentCoupon, type StudentCouponItem } from './student-coupons';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export {
   CartChangedError,
@@ -149,4 +150,4 @@ export {
   type TickedTexts,
 } from './consents';
 export { mailingFeedModule, mailingServices } from './mailing';
-export { funnelEntryModule, funnelServices } from './funnels';
+export { funnelChoices, funnelEntryModule, funnelServices, type FunnelChoices } from './funnels';

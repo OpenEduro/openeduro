@@ -156,42 +156,55 @@ export async function lockCourse({ em, tenantId }: TenantContext, courseId: stri
  *
  * Access that ended opens again on the same enrolment, with its progress and its start (lessons already released stay
  * open), and counts as given by hand from then on (ADR 0038).
+ *
+ * With the source `trial` the course opens to try until `accessUntil`, for someone who has no access to it. Adding a
+ * person who is trying the course by hand makes it theirs, on the seat they have (ADR 0053).
  */
 export async function enrolStudent(
   context: TenantContext,
   events: EventBus,
   input: EnrolInput,
 ): Promise<string> {
-  const { courseId, userId, accessUntil, welcome, now = new Date() } = ENROL_SCHEMA.parse(input);
-  if (!hasAccess(accessUntil, now)) throw new EnrolmentError('invalid-access');
+  const {
+    courseId,
+    userId,
+    accessUntil,
+    source,
+    welcome,
+    now = new Date(),
+  } = ENROL_SCHEMA.parse(input);
+  if (!hasAccess(accessUntil, now) || (source === 'trial' && accessUntil === null)) {
+    throw new EnrolmentError('invalid-access');
+  }
   // The lock first: a course deleted while this waited for it is then not found (ADR 0035).
   await lockCourse(context, courseId);
   const course = await getCourse(context, courseId);
   if (!course) throw new EnrolmentError('not-found');
   const { em, tenantId } = context;
-  const ended = await em.findOne(Enrolment, { courseId: course.id, userId });
-  if (ended && hasAccess(ended.accessUntil ?? null, now)) {
+  const earlier = await em.findOne(Enrolment, { courseId: course.id, userId });
+  const lasts = earlier !== null && hasAccess(earlier.accessUntil ?? null, now);
+  if (lasts && (source === 'trial' || earlier.source !== 'trial')) {
     throw new EnrolmentError('already-enrolled');
   }
-  if (course.capacity !== null) {
+  if (!lasts && course.capacity !== null) {
     const taken = await em.count(Enrolment, { $and: [{ courseId: course.id }, lasting(now)] });
     if (taken >= course.capacity) throw new EnrolmentError('course-full');
   }
   const enrolment =
-    ended ??
+    earlier ??
     em.create(Enrolment, {
       tenantId,
       courseId: course.id,
       userId,
       accessUntil,
-      source: 'manual',
+      source,
       enrolledAt: now,
       startedAt: null,
       completedAt: null,
       lastActivityAt: null,
     });
   enrolment.accessUntil = accessUntil;
-  enrolment.source = 'manual';
+  enrolment.source = source;
   try {
     await em.flush();
   } catch (error) {
@@ -338,6 +351,24 @@ export async function hasCourseAccess(
 ): Promise<boolean> {
   if (!isId(userId) || !isId(courseId)) return false;
   return (await em.count(Enrolment, { $and: [{ userId, courseId }, lasting(now)] })) > 0;
+}
+
+/**
+ * Whether the student has the course at `now`: access that lasts and is not a trial (ADR 0053). This is what offers
+ * and funnels ask; `hasCourseAccess` is what opens the lessons.
+ */
+export async function ownsCourse(
+  { em }: TenantContext,
+  userId: string,
+  courseId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!isId(userId) || !isId(courseId)) return false;
+  return (
+    (await em.count(Enrolment, {
+      $and: [{ userId, courseId, source: { $ne: 'trial' } }, lasting(now)],
+    })) > 0
+  );
 }
 
 /** The enrolment, or null when the platform has no such enrolment. */

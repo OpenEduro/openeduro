@@ -24,7 +24,10 @@ const MEMBERSHIPS = z.object({
 const LISTS = z.object({ lists: z.array(z.object({ id: ID, name: z.string() })) });
 const TAGS = z.object({ tags: z.array(z.object({ id: ID, tag: z.string() })) });
 const ONE_TAG = z.object({ tag: z.object({ id: ID }) });
-const CONTACT_TAGS = z.object({ contactTags: z.array(z.object({ tag: ID })) });
+const CONTACT_TAGS = z.object({ contactTags: z.array(z.object({ id: ID, tag: ID })) });
+const FIELD = z.object({ id: ID, title: z.string() });
+const FIELDS = z.object({ fields: z.array(FIELD) });
+const ONE_FIELD = z.object({ field: FIELD });
 const WEBHOOK = z.object({ webhook: z.object({ id: ID }) });
 
 const SUBSCRIBED = 1;
@@ -63,6 +66,25 @@ export function createActiveCampaignClient({
       const { tags } = found(await request(`/tags?${query}`, TAGS));
       const id = tags.find(({ tag }) => tag.toLowerCase() === name.toLowerCase())?.id ?? null;
       if (id) tagIds.set(name, id);
+      return id;
+    }
+
+    const fieldIds = new Map<string, string>();
+    /** The contact field of this title, made when there is none, and shown on every list. */
+    async function fieldId(title: string): Promise<string> {
+      const known = fieldIds.get(title);
+      if (known) return known;
+      const query = new URLSearchParams({ 'filters[title]': title, limit: '100' });
+      const { fields } = found(await request(`/fields?${query}`, FIELDS));
+      const same = fields.find((field) => field.title.toLowerCase() === title.toLowerCase());
+      const field = { type: 'text', title, visible: 1 };
+      const { id } =
+        same ??
+        found(await request('/fields', ONE_FIELD, { method: 'POST', body: { field } })).field;
+      // Again for a field that is there: it may have been made without an answer. `relid` 0 is every list.
+      const fieldRel = { field: id, relid: 0 };
+      found(await request('/fieldRels', z.object({}), { method: 'POST', body: { fieldRel } }));
+      fieldIds.set(title, id);
       return id;
     }
 
@@ -122,6 +144,20 @@ export function createActiveCampaignClient({
         }
         const body = { contactTag: { contact: id, tag } };
         found(await request('/contactTags', z.object({}), { method: 'POST', body }));
+      },
+      removeTag: async (id, name) => {
+        const tag = await tagId(name);
+        if (!tag) return;
+        const answer = await request(`${at(id)}/contactTags`, CONTACT_TAGS);
+        const link = answer?.contactTags.find((each) => each.tag === tag);
+        if (!link) return;
+        await request(`/contactTags/${encodeURIComponent(link.id)}`, ANY, { method: 'DELETE' });
+      },
+      setField: async (id, name, value) => {
+        // Writes over the value that is there.
+        const fieldValue = { contact: id, field: await fieldId(name), value };
+        const body = { fieldValue };
+        found(await request('/fieldValues', z.object({}), { method: 'POST', body }));
       },
       tagsOf: async (id, tags) => {
         const answer = await request(`${at(id)}/contactTags`, CONTACT_TAGS);

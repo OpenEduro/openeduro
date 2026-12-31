@@ -1,6 +1,6 @@
 import { defineModule } from '@openeduro/platform';
 import { Enrolment, LessonProgress, StudentActivity } from './entity';
-import { studentEnrolled } from './events';
+import { lessonCompleted, studentEnrolled } from './events';
 import { Migration20261204110148EnrolmentsInit } from './migrations/Migration20261204110148EnrolmentsInit';
 import { Migration20261204141826LessonProgress } from './migrations/Migration20261204141826LessonProgress';
 import { Migration20261225152733ActivityLastSeen } from './migrations/Migration20261225152733ActivityLastSeen';
@@ -23,5 +23,5 @@ export const enrolmentsModule = defineModule({
       class: Migration20261225152733ActivityLastSeen,
     },
   ],
-  emits: [studentEnrolled],
+  emits: [studentEnrolled, lessonCompleted],
 });

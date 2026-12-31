@@ -9,6 +9,7 @@ export {
   hasCourseAccess,
   lastingCourseCounts,
   lockCourse,
+  ownsCourse,
   studentCourses,
   type CourseStudent,
   type EnrolmentSummary,
@@ -16,6 +17,7 @@ export {
   type ExportedLessonProgress,
   type StudentCourse,
 } from './enrolments';
+export { learnedIn, type Learned } from './completion';
 export { Enrolment, LessonProgress, StudentActivity } from './entity';
 export {
   completeLesson,
@@ -29,7 +31,7 @@ export {
   type WatchResult,
 } from './learning';
 export { EnrolmentError, type EnrolmentErrorCode } from './errors';
-export { studentEnrolled } from './events';
+export { lessonCompleted, studentEnrolled } from './events';
 export { enrolmentsModule } from './module';
 export {
   courseAccessOf,

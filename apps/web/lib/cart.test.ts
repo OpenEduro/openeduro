@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CART_MAX, addToCart, parseAdd, readCart, removeFromCart, writeCart } from './cart';
+import {
+  CART_MAX,
+  addToCart,
+  checkoutHref,
+  parseAdd,
+  parseCoupon,
+  readCart,
+  readWaitingCode,
+  removeFromCart,
+  writeCart,
+  writeWaitingCode,
+} from './cart';
 
 const COURSE = { kind: 'course', id: '0b9f6c3e-5d8a-4c55-9a9e-3f2d1c0b7a61' } as const;
 const EBOOK = { kind: 'product', id: '6f1c2b8e-1d2a-4f0b-8c3e-2a9d7b6e5c41' } as const;
@@ -52,6 +63,26 @@ describe('the cart in the browser (PLAN 3, ADR 0032)', () => {
       expect(readCart(broken)).toEqual(saved.includes('price') ? [COURSE] : []);
     }
     expect(readCart(memoryStorage())).toEqual([]);
+  });
+
+  it('reads a code from the address, and keeps it while the cart is empty (ADR 0053)', () => {
+    expect(parseCoupon(' ab2cd3ef4g ')).toBe('AB2CD3EF4G');
+    for (const value of [null, '', 'x', 'dwa słowa', 'A'.repeat(21), '<b>']) {
+      expect(parseCoupon(value)).toBeNull();
+    }
+
+    expect(checkoutHref({ coupon: 'AB2CD3EF4G' })).toBe('/checkout?coupon=AB2CD3EF4G');
+    expect(checkoutHref({ coupon: 'AB2', add: { kind: 'course', slug: 'fala' } })).toBe(
+      '/checkout?add=course:fala&coupon=AB2',
+    );
+
+    const storage = memoryStorage();
+    expect(readWaitingCode(storage)).toBeNull();
+    writeWaitingCode(storage, 'AB2CD3EF4G');
+    expect(readWaitingCode(storage)).toBe('AB2CD3EF4G');
+    expect(readCart(storage)).toEqual([]);
+    writeWaitingCode(storage, null);
+    expect(readWaitingCode(storage)).toBeNull();
   });
 
   it('reads an item to add from the address: its kind and address', () => {

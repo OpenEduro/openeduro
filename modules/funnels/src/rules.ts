@@ -39,25 +39,58 @@ const TAG_SCHEMA = z
   .max(TAG_MAX_LENGTH)
   // What every mailing service takes (ADR 0049); a NUL is a control character too.
   .regex(/^[^,\p{Cc}]+$/u);
+/** The tag as a funnel keeps it, or null when it cannot. */
+export const tagOf = (text: string): string | null => TAG_SCHEMA.safeParse(text).data ?? null;
 
+const HAS_ITEM_RULE = z.object({ kind: z.literal('has-item'), item: ITEM_SCHEMA });
+/** What of a course the person learned (ADR 0053); what is null is not filled in yet, as in a step. */
+const LEARNING_RULES = [
+  /** At least this part of the course's lessons is completed; 100 is the whole course. */
+  z.object({
+    kind: z.literal('course-progress'),
+    courseId: z.uuid().nullable(),
+    percent: z.int().min(1).max(100).nullable(),
+  }),
+  z.object({
+    kind: z.literal('lesson-done'),
+    courseId: z.uuid().nullable(),
+    lessonId: z.uuid().nullable(),
+  }),
+] as const;
 const RULE_SCHEMA = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('has-item'), item: ITEM_SCHEMA }),
+  HAS_ITEM_RULE,
+  ...LEARNING_RULES,
   z.object({ kind: z.literal('marketing-consent') }),
   /** At the creator's mailing service, e.g. one it gives to whoever clicked a link. */
   z.object({ kind: z.literal('has-tag'), tag: TAG_SCHEMA }),
 ]);
 export type FunnelRule = z.infer<typeof RULE_SCHEMA>;
+/** What a person can be waited for: the platform tells the funnels at once when it happens. */
+const AWAITED_SCHEMA = z.discriminatedUnion('kind', [HAS_ITEM_RULE, ...LEARNING_RULES]);
+export type AwaitedRule = z.infer<typeof AWAITED_SCHEMA>;
+
+export const COUPON_CURRENCIES = ['PLN', 'EUR'] as const;
+export const COUPON_SCOPES = ['all', 'courses', 'products', 'items'] as const;
+/** The integer column's ceiling, in minor units (as the coupons' own). */
+export const COUPON_AMOUNT_MAX = 2_147_483_647;
 
 /** What is null is not filled in yet: a draft may hold it, publishing refuses it. */
 const STEP_SCHEMA = z.discriminatedUnion('type', [
-  /** Waits until the person has what the page gives or sells, up to `timeoutDays`. */
-  z.object({
-    id: stepId,
-    type: z.literal('page'),
-    pageId: z.uuid().nullable(),
-    timeoutDays: waitDays.nullable(),
-    next,
-  }),
+  /**
+   * An offer: waits until the person has what the page gives or sells, or the course or product itself (`item`), up to
+   * `timeoutDays`.
+   */
+  z
+    .object({
+      id: stepId,
+      type: z.literal('page'),
+      pageId: z.uuid().nullable(),
+      /** Instead of a page (ADR 0053); funnels saved before have none. */
+      item: ITEM_SCHEMA.nullable().default(null),
+      timeoutDays: waitDays.nullable(),
+      next,
+    })
+    .refine(({ pageId, item }) => !pageId || !item, { path: ['item'] }),
   z.object({
     id: stepId,
     type: z.literal('action'),
@@ -69,6 +102,41 @@ const STEP_SCHEMA = z.discriminatedUnion('type', [
       .nullable(),
     next,
   }),
+  /** Takes a tag off at the mailing service (ADR 0053). */
+  z.object({ id: stepId, type: z.literal('untag'), tag: TAG_SCHEMA.nullable(), next }),
+  /** Gives a course or product; whoever has access keeps theirs. Only a course can open for some days. */
+  z
+    .object({
+      id: stepId,
+      type: z.literal('access'),
+      item: ITEM_SCHEMA.nullable(),
+      forGood: z.boolean(),
+      days: waitDays.nullable(),
+      next,
+    })
+    .refine(({ item, forGood }) => forGood || item?.kind !== 'product', { path: ['forGood'] }),
+  /** Gives the person a code of their own, to be used once. */
+  z
+    .object({
+      id: stepId,
+      type: z.literal('coupon'),
+      discount: z.enum(['percent', 'amount']),
+      /** Whole percent, or an amount in minor units. */
+      value: z.int().min(1).max(COUPON_AMOUNT_MAX).nullable(),
+      currency: z.enum(COUPON_CURRENCIES),
+      appliesTo: z.enum(COUPON_SCOPES),
+      /** With `appliesTo` `items`. */
+      item: ITEM_SCHEMA.nullable(),
+      validFor: z.int().min(1).max(WAIT_HOURS_MAX).nullable(),
+      unit: z.enum(['hours', 'days']),
+      next,
+    })
+    .refine(({ discount, value }) => discount === 'amount' || (value ?? 1) <= 100, {
+      path: ['value'],
+    })
+    .refine(({ unit, validFor }) => unit === 'hours' || (validFor ?? 0) <= WAIT_DAYS_MAX, {
+      path: ['validFor'],
+    }),
   z
     .object({
       id: stepId,
@@ -89,14 +157,28 @@ const STEP_SCHEMA = z.discriminatedUnion('type', [
     yes: next,
     no: next,
   }),
+  /** Waits until the rule holds: "yes" at once then, "no" after `timeoutDays` without it. */
+  z.object({
+    id: stepId,
+    type: z.literal('until'),
+    rule: AWAITED_SCHEMA.nullable(),
+    timeoutDays: waitDays.nullable(),
+    yes: next,
+    no: next,
+  }),
   z.object({ id: stepId, type: z.literal('goto'), target: next }),
 ]);
 export type FunnelStep = z.infer<typeof STEP_SCHEMA>;
+export type StepOf<T extends FunnelStep['type']> = Extract<FunnelStep, { type: T }>;
+
+/** Whether the step splits the way into "yes" and "no". */
+export const isFork = (step: FunnelStep): step is StepOf<'condition' | 'until'> =>
+  step.type === 'condition' || step.type === 'until';
 
 /** The steps below a step on the canvas; a jump has none. */
 export function stepsBelow(step: FunnelStep): string[] {
   if (step.type === 'goto') return [];
-  const below = step.type === 'condition' ? [step.yes, step.no] : [step.next];
+  const below = isFork(step) ? [step.yes, step.no] : [step.next];
   return below.filter((id) => id !== null);
 }
 
@@ -150,6 +232,11 @@ export type FunnelProblemCode =
   | 'action-missing'
   | 'wait-missing'
   | 'condition-missing'
+  | 'access-missing'
+  | 'days-missing'
+  | 'discount-missing'
+  | 'coupon-item-missing'
+  | 'validity-missing'
   | 'target-missing'
   | 'endless-loop'
   // Found by asking the other modules (`publishFunnel`):
@@ -157,6 +244,7 @@ export type FunnelProblemCode =
   | 'goal-gone'
   | 'page-unavailable'
   | 'item-gone'
+  | 'lesson-gone'
   | 'mailing-missing';
 export interface FunnelProblem {
   /** Null for the funnel itself. */
@@ -164,18 +252,33 @@ export interface FunnelProblem {
   code: FunnelProblemCode;
 }
 
-/** Whether the jump comes back to itself without a wait on the way; only a wait surely takes time. */
+/** Where a person can go on from the step in the same moment: someone let go by a wait's time is not one of them. */
+function nextAtOnce(step: FunnelStep): string[] {
+  if (step.type === 'wait') return [];
+  if (step.type === 'goto') return step.target ? [step.target] : [];
+  if (step.type === 'until') return step.yes ? [step.yes] : [];
+  return stepsBelow(step);
+}
+
+/** Whether the jump comes back to itself without a wait on the way. */
 function loopsAtOnce(jump: FunnelStep, byId: ReadonlyMap<string, FunnelStep>): boolean {
   const seen = new Set<string>();
-  const waiting = jump.type === 'goto' && jump.target ? [jump.target] : [];
+  const waiting = nextAtOnce(jump);
   for (let id = waiting.pop(); id !== undefined; id = waiting.pop()) {
     if (id === jump.id) return true;
     const step = byId.get(id);
-    if (!step || step.type === 'wait' || seen.has(id)) continue;
+    if (!step || seen.has(id)) continue;
     seen.add(id);
-    waiting.push(...(step.type === 'goto' ? (step.target ? [step.target] : []) : stepsBelow(step)));
+    waiting.push(...nextAtOnce(step));
   }
   return false;
+}
+
+/** Whether the rule names all it asks for. */
+function isWhole(rule: FunnelRule | null): boolean {
+  if (rule?.kind === 'course-progress') return Boolean(rule.courseId && rule.percent);
+  if (rule?.kind === 'lesson-done') return Boolean(rule.courseId && rule.lessonId);
+  return rule !== null;
 }
 
 function stepProblems(
@@ -185,15 +288,33 @@ function stepProblems(
   switch (step.type) {
     case 'page':
       return [
-        ...(step.pageId ? [] : (['page-missing'] as const)),
+        ...(step.pageId || step.item ? [] : (['page-missing'] as const)),
         ...(step.timeoutDays ? [] : (['timeout-missing'] as const)),
       ];
     case 'action':
       return step.action ? [] : ['action-missing'];
+    case 'untag':
+      return step.tag ? [] : ['action-missing'];
+    case 'access':
+      return [
+        ...(step.item ? [] : (['access-missing'] as const)),
+        ...(step.forGood || step.days ? [] : (['days-missing'] as const)),
+      ];
+    case 'coupon':
+      return [
+        ...(step.value ? [] : (['discount-missing'] as const)),
+        ...(step.appliesTo !== 'items' || step.item ? [] : (['coupon-item-missing'] as const)),
+        ...(step.validFor ? [] : (['validity-missing'] as const)),
+      ];
     case 'wait':
       return step.amount ? [] : ['wait-missing'];
     case 'condition':
-      return step.rule ? [] : ['condition-missing'];
+      return isWhole(step.rule) ? [] : ['condition-missing'];
+    case 'until':
+      return [
+        ...(isWhole(step.rule) ? [] : (['condition-missing'] as const)),
+        ...(step.timeoutDays ? [] : (['timeout-missing'] as const)),
+      ];
     case 'goto':
       if (!step.target) return ['target-missing'];
       return loopsAtOnce(step, byId) ? ['endless-loop'] : [];

@@ -7,9 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addToCart,
   parseAdd,
+  parseCoupon,
   readCart,
+  readWaitingCode,
   removeFromCart,
   writeCart,
+  writeWaitingCode,
   type CartRef,
 } from '../../../../lib/cart';
 import type { CouponRefusal } from '../../../../lib/checkout-forms';
@@ -36,8 +39,12 @@ interface CartState {
 }
 
 const sameRef = (a: CartRef, b: CartRef) => a.kind === b.kind && a.id === b.id;
-/** What `quoteCartAction` is asked for the cart. */
-const requestOf = ({ refs, offers, code }: CartState) => ({ refs, offers, couponCode: code });
+/** What `quoteCartAction` is asked for the cart; an empty one has nothing to try the code on. */
+const requestOf = ({ refs, offers, code }: CartState) => ({
+  refs,
+  offers,
+  couponCode: refs.length > 0 ? code : null,
+});
 const without = (refs: readonly CartRef[], gone: readonly CartRef[]) =>
   refs.filter((ref) => !gone.some((item) => sameRef(item, ref)));
 
@@ -45,14 +52,17 @@ const without = (refs: readonly CartRef[], gone: readonly CartRef[]) =>
  * The cart of mockup Checkout (PLAN 3, ADR 0032, 0034): the browser keeps the items' kinds and ids; the server prices
  * them each time, with the offers the buyer added ("Dodaj do koszyka teraz") and the code of "Kod rabatowy". A "Kup"
  * link adds an item by its address (`?add=<kind>:<address>`); items no longer for sale and items in another currency
- * are left out with a message.
+ * are left out with a message. `?coupon=<code>` (a student's own code, ADR 0053) applies a code, which waits in the
+ * browser while there is nothing to pay.
  */
 export function CartCheckout({
   add,
+  coupon,
   ready,
   platformName,
 }: {
   add: string | null;
+  coupon: string | null;
   /** The platform takes payments now. */
   ready: boolean;
   platformName: string;
@@ -77,7 +87,10 @@ export function CartCheckout({
   // Raised after the coupon changed: the coupon field (its input, or "Usuń" of an applied code) takes the focus.
   const [couponFocus, setCouponFocus] = useState(0);
 
-  /** Prices `next` and shows it; a code the server refuses is dropped and its refusal shown at its field. */
+  /**
+   * Prices `next` and shows it; a code the server refuses is dropped and its refusal shown at its field. With nothing
+   * to pay the code waits, here and in the browser, for the first item with a price.
+   */
   async function show(next: CartState, found: CartNotice[]) {
     let quoted = await quoteCartAction(requestOf(next)).catch(() => null);
     if (!quoted) {
@@ -100,7 +113,12 @@ export function CartCheckout({
       quoted = (await quoteCartAction(requestOf(kept)).catch(() => null)) ?? quoted;
     }
     const refused = quoted.couponError;
-    if (next.code && (refused || !quoted.coupon)) {
+    const waits = quoted.subtotal === 0;
+    // A code not tried (too many tries) stays in the browser for the next visit.
+    if (next.code && refused !== 'tooMany') {
+      writeWaitingCode(window.localStorage, waits ? next.code : null);
+    }
+    if (next.code && !waits && (refused || !quoted.coupon)) {
       setCouponError(refused ? { code: refused, typed: next.code } : null);
       kept = { ...kept, code: null };
     } else setCouponError(null);
@@ -134,15 +152,18 @@ export function CartCheckout({
           } else refs = next;
         }
         if (cancelled) return;
-        window.history.replaceState(null, '', '/checkout');
       }
-      if (!cancelled) await show({ refs, offers: [], code: null }, found);
+      const code = parseCoupon(coupon) ?? readWaitingCode(window.localStorage);
+      if (add !== null || coupon !== null) window.history.replaceState(null, '', '/checkout');
+      // Kept until a quote has answered for it: a failed one loses nothing.
+      if (code) writeWaitingCode(window.localStorage, code);
+      await show({ refs, offers: [], code }, found);
     })();
     return () => {
       cancelled = true;
     };
     // Runs once per address: `show` only reads state it sets itself.
-  }, [add]);
+  }, [add, coupon]);
 
   /** Prices the latest cart changed by `next`, one change at a time; `unlocked` while the start answers. */
   async function change(
@@ -192,6 +213,7 @@ export function CartCheckout({
         <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-6">
           <h2 className="text-lg font-semibold">{t('cart.empty')}</h2>
           <p className="text-text-secondary">{t('cart.emptyHint')}</p>
+          {state.code ? <p>{t('cart.codeWaits', { code: state.code })}</p> : null}
           <Button asChild variant="outline" className="self-start">
             <Link href={STORE_PATH}>{t('cart.browse')}</Link>
           </Button>
@@ -287,6 +309,8 @@ export function CartCheckout({
                 onApply={(code) => void changeCoupon(code)}
                 onRemove={() => void changeCoupon(null)}
               />
+            ) : state.code ? (
+              <p className="text-sm">{t('cart.codeWaits', { code: state.code })}</p>
             ) : null}
             <dl className="flex flex-col gap-2 border-t border-border pt-4">
               {quote.coupon ? (

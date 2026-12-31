@@ -70,10 +70,27 @@ export type NewCoupon = z.output<typeof COUPON_SCHEMA>;
 
 export const COUPON_LIST_PAGE_SIZE_MAX = 100;
 
+/**
+ * A code for one person, used once (ADR 0053): what it takes off, for what, and until when. The code and its limits are
+ * the module's.
+ */
+export const PERSONAL_COUPON_SCHEMA = z.object({
+  userId: z.uuid(),
+  kind: z.enum(DISCOUNT_KINDS),
+  value: z.number().int(),
+  currency: z.enum(CURRENCIES).nullable().default(null),
+  appliesTo: z.enum(APPLIES_TO),
+  items: z.array(ITEM).default([]),
+  endsAt: z.date(),
+});
+export type PersonalCouponInput = z.input<typeof PERSONAL_COUPON_SCHEMA>;
+
 /** The Coupons list's tabs (Wszystkie · Aktywne · Zaplanowane · Wygasłe), search and pages. */
 export const COUPON_LIST_SCHEMA = z.object({
   status: z.enum(COUPON_STATUSES).optional(),
   query: z.string().trim().max(40).optional(),
+  /** Codes given to single people (ADR 0053) instead of the creator's own. */
+  personal: z.boolean().default(false),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(COUPON_LIST_PAGE_SIZE_MAX).default(20),
 });

@@ -247,6 +247,7 @@ describe('couponListParams and couponListHref', () => {
     const state = couponListParams({ status: 'active', q: ' wio ', page: '2' });
     expect(state).toEqual({ status: 'active', query: 'wio', page: 2 });
     expect(couponListHref(state)).toBe('/admin/coupons?status=active&q=wio&page=2');
+    expect(couponListParams({ status: 'personal' }).status).toBe('personal');
     expect(couponListParams({ status: 'other', page: '-1' })).toEqual({
       status: 'all',
       query: '',

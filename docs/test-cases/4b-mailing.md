@@ -32,7 +32,7 @@ Automated counterpart: `apps/web/e2e/mailing.spec.ts`. The cases below need a re
 
 ## TC-4B-MAIL-04 — Tags start the creator's automations
 
-**Preconditions:** a connected service with an automation that starts when somebody gets the tag (ActiveCampaign) or joins the group (MailerLite) "test-openeduro". Funnels have no screen yet, so a developer publishes one that adds the tag and then asks for the tag "test-klik".
+**Preconditions:** a connected service with an automation that starts when somebody gets the tag (ActiveCampaign) or joins the group (MailerLite) "test-openeduro". A published funnel (Lejki) adds the tag, waits an hour, and then asks for the tag "test-klik".
 
 1. As a student with the consent, get the item the funnel starts with. → The tag or group is there within a minute, and the automation starts.
 2. Give the student "test-klik" at the service before they reach the condition. → They take the "yes" branch.

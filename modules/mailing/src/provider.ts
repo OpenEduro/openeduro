@@ -1,4 +1,4 @@
-import type { MailingList, MailingProvider } from './rules';
+import type { ContactFieldName, MailingList, MailingProvider } from './rules';
 
 /** A connection's credentials, opened from their seal (ADR 0049). Never logged, never shown. */
 export type Credentials =
@@ -34,7 +34,7 @@ export class ProviderError extends Error {
   }
 }
 
-/** All a mailing service is told about a person (ADR 0049, D2). */
+/** Who a person is to a mailing service (ADR 0049, D2); a personal coupon goes into `setField` (ADR 0053). */
 export interface MailingPerson {
   email: string;
   firstName: string;
@@ -69,6 +69,10 @@ export interface MailingApi {
   remove(id: string): Promise<void>;
   /** A tag at ActiveCampaign, a group at MailerLite; made when there is none of that name. */
   addTag(id: string, tag: string): Promise<void>;
+  /** Nothing when the person has no such tag, or there is none. */
+  removeTag(id: string, tag: string): Promise<void>;
+  /** Writes a text into a contact field, made when there is none of that name. */
+  setField(id: string, name: ContactFieldName, value: string): Promise<void>;
   /** Those of `tags` the person has. */
   tagsOf(id: string, tags: readonly string[]): Promise<string[]>;
   createWebhook(url: string): Promise<{ id: string; secret: string }>;

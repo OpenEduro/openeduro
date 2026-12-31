@@ -24,6 +24,7 @@ export const Coupon = defineEntity({
   tableName: 'coupon',
   ...tenantScoped,
   uniques: [{ properties: ['tenantId', 'code'] }],
+  indexes: [{ properties: ['tenantId', 'userId'] }],
   properties: {
     id: id(),
     ...tenantProperties,
@@ -38,6 +39,8 @@ export const Coupon = defineEntity({
     items: p.json<{ kind: ItemKind; refId: string }[]>(),
     /** Lowercased; null for everyone. */
     emails: p.json<string[]>().nullable(),
+    /** The one person (a Better Auth user) a personal coupon is for (ADR 0053); null for the creator's own coupons. */
+    userId: p.uuid().nullable(),
     startsAt: p.datetime(),
     /** Null for no end; "Zakończ teraz" sets it to the moment. */
     endsAt: p.datetime().nullable(),

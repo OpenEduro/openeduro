@@ -30,6 +30,7 @@ import {
   lastingCourseCounts,
   lockCourse,
   studentCourses,
+  lessonCompleted,
   studentEnrolled,
   type StudentStatus,
 } from '../src/index';
@@ -611,7 +612,7 @@ describe('the enrolments module', () => {
       id: 'enrolments',
       dependsOn: ['courses'],
       entities: [Enrolment, StudentActivity, LessonProgress],
-      emits: [studentEnrolled],
+      emits: [studentEnrolled, lessonCompleted],
       listens: [],
     });
     expect(enrolmentsModule.migrations.length).toBeGreaterThan(0);

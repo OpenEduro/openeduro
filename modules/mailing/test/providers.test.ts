@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { mailingClientsFromEnv, openApi, webhookContacts, type MailingApi } from '../src/index';
-import { ACCOUNT_SCHEMA } from '../src/rules';
+import { ACCOUNT_SCHEMA, COUPON_FIELDS } from '../src/rules';
 import { FAKE_KEYS, createFakeMailing, type FakeMailing } from '../src/testing';
 
 // ADR 0049: both services behind one interface, against fakes that answer as their documentation describes.
@@ -64,6 +64,38 @@ describe.each(cases)('%s', (_name, open) => {
     await open(fake).addTag(id, 'kurs start');
     expect(fake.tags()).toEqual(['kurs start plus', 'kurs start']);
     expect(await open(fake).tagsOf(id, ['kurs start', 'kurs', 'inny'])).toEqual(['kurs start']);
+  });
+
+  it('takes a tag off; one the person or the service does not have is no error', async () => {
+    const fake = createFakeMailing();
+    const api = open(fake);
+    const id = await api.subscribe(PERSON, { again: false });
+    await api.addTag(id, 'start');
+    await api.addTag(id, 'plus');
+    await open(fake).removeTag(id, 'start');
+    await open(fake).removeTag(id, 'start');
+    await api.removeTag(id, 'inny');
+    await api.removeTag('404', 'plus');
+    expect(fake.person(PERSON.email)?.tags).toEqual(['plus']);
+    expect(fake.tags()).toEqual(['start', 'plus']);
+  });
+
+  it('writes contact fields, making each once', async () => {
+    const fake = createFakeMailing();
+    const api = open(fake);
+    const id = await api.subscribe(PERSON, { again: false });
+    await api.setField(id, COUPON_FIELDS.code, 'ABC');
+    await api.setField(id, COUPON_FIELDS.validUntil, '3.01.2027, 12:00');
+    await open(fake).setField(id, COUPON_FIELDS.code, 'DEF');
+    expect(fake.fields(PERSON.email)).toEqual({
+      [COUPON_FIELDS.code]: 'DEF',
+      [COUPON_FIELDS.validUntil]: '3.01.2027, 12:00',
+    });
+    expect(fake.fieldNames()).toHaveLength(2);
+    expect(fake.person(PERSON.email)).toMatchObject({ firstName: 'Ola', lastName: 'Nowak' });
+    await expect(api.setField('404', COUPON_FIELDS.code, 'X')).rejects.toMatchObject({
+      code: 'rejected',
+    });
   });
 
   it('deletes a person; one who is gone already is no error', async () => {

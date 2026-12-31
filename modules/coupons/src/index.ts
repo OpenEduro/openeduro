@@ -10,6 +10,13 @@ export {
 export { couponsModule } from './module';
 export { offersFor, offersOf, setOffers, type CartOffer, type ItemRef } from './offers';
 export { itemReferences, type ItemReferences } from './references';
+export {
+  deletePersonalCoupons,
+  exportPersonalCoupons,
+  issuePersonalCoupon,
+  personalCoupons,
+  type ExportedPersonalCoupon,
+} from './personal';
 export * from './rules';
 export * from './schemas';
 export {

@@ -462,6 +462,12 @@ export async function refundsToNotify(
   orderId: string,
 ): Promise<RefundRecord[]> {
   if (!z.uuid().safeParse(orderId).success) return [];
+  // The order first, as Stripe's events do: the other way round, the two wait for each other.
+  await em.findOne(
+    PaymentOrder,
+    { id: orderId },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
   const rows = await em.find(
     PaymentRefund,
     { order: orderId, confirmedAt: { $ne: null }, notifiedAt: null },

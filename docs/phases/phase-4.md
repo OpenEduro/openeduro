@@ -192,3 +192,44 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review** (`security-reviewer`); two high findings, fixed: a person subscribed just before a failure, or withdrawing while the service was disconnected, would have stayed subscribed. Also fixed: a change of the ActiveCampaign list left the old subscription; a refused deletion was not repeated; two transactions could have waited for each other; a new consent could have been withdrawn by an older answer.
 - **Not checked yet:** live accounts of either service (list in ADR 0049).
 - **After merging:** `pnpm install`, `pnpm db:migrate` (new tables and job queues), then restart `pnpm dev`. Local e2e runs need `MAILERLITE_API_URL` and `ACTIVECAMPAIGN_API_URL` (localhost); `local.sh` sets them.
+
+## 2026-12-31 — Lint in four parts (tooling)
+
+- **Why:** after the mailing module, the second part of `pnpm lint` needed more than its 8 GB of heap, so lint, and with it CI, failed on `main` without any lint error.
+- **Changed:** `pnpm lint` runs `lint:apps`, `lint:modules`, `lint:packages` and `lint:rest` one after another, each in its own process. The files and the rules are the same; one part can be run on its own.
+- **Measured:** the highest heap after a full garbage collection is 5.2 GB for the modules, 3.2 GB for the packages, 0.8 GB for the apps.
+- **Follow-ups:** the modules' part grows with every module; split it again when it comes near 8 GB.
+
+## 2026-12-31 — Funnel list and canvas editor (Phase 4b)
+
+- **Item:** Phase 4b, "Canvas editor" and "Screens". Developer's decisions D1–D9 in ADR 0050.
+- **Built:**
+  - `@openeduro/funnels/edit`: the editor's changes to a funnel's tree and the templates, without the database; `duplicateFunnel`, the number of steps and people in `listFunnels`, funnels in the panel search. No migration.
+  - `@openeduro/app`: `funnelChoices`, the items and pages a funnel can name.
+  - `apps/web`: `/admin/funnels` and the full-screen editor `/admin/funnels/<id>/edit`, on `@xyflow/react` (new dependency, MIT); "Zapisano … temu" is now shared with the lesson editor (`lib/use-saved-text.ts`).
+- **Tests:** `edit.test.ts`, the cases in `modules/funnels/test/funnels.test.ts` and `packages/app/test/funnels.test.ts`, `funnel-forms.test.ts`, `funnel-layout.test.ts`, `edit-history.test.ts`; e2e `funnels.spec.ts`; manual `docs/test-cases/4b-funnels.md` TC-4B-FUN-01 … 05.
+- **Deviations from the mockups:** no statistics, conversion, traffic source or A/B test (with "Analytics and A/B"); no webinar, "clicked a link" or checkout settings, which the engine does not have; a step has no name of its own, its settings name it.
+- **Review:** one high finding, fixed: a tag with a comma stopped saving, and "Opublikuj" would then have published the older draft. Also fixed: publishing a draft saved in another tab, a number left on screen after changing the unit, equal names of "+" buttons.
+- **Follow-ups:** the statistics view; entries and conversion in the list.
+- **After merging:** `pnpm install` (new dependency), then restart `pnpm dev`.
+
+## 2026-12-31 — Fix: two people moving through one funnel at once (Phase 4b)
+
+- **Problem:** the lock on a person's place in a funnel also locked the funnel and its version, which every other person's step shares. Two steps at the same moment could end in a deadlock; the database stopped one, and its job ran again after 30 seconds. Nobody lost their place.
+- **Changed:** `holdRun` in `modules/funnels/src/runs.ts` locks the person's row only. A pause, publishing and deletion still wait for steps under way, through the shared lock on the funnel.
+- **Tests:** a case in `modules/funnels/test/funnels.test.ts`: a person moves on while another's transaction is still open. Nothing a browser can observe, so no e2e or manual case.
+
+## 2026-12-31 — More funnel steps (Phase 4b)
+
+- **Item:** Phase 4b, "More funnel steps". Developer's decisions D1–D8 in ADR 0053, and the developer's addition: the page step can name a course or product directly.
+- **Built:**
+  - `@openeduro/enrolments`: trial access (the source `trial`), the event `enrolments.lesson-completed`, what a person learned in a course.
+  - `@openeduro/coupons`: codes of one person (`coupon.user_id`, migration `PersonalCoupon`); the list is filtered and paged in the database.
+  - `@openeduro/mailing`: removing tags and two contact fields in both adapters (migration `ContactFields`).
+  - `@openeduro/funnels`: the steps `access`, `coupon`, `until` and `untag`, the rules `course-progress` and `lesson-done`, an item in the page step, the template "completed a course → the next one with a coupon".
+  - `@openeduro/app`: the funnels' services for all of these; `studentCoupons`; a student's data and account deletion include their codes.
+  - `apps/web`: the forms of the new steps and a grouped "+" menu, "Twoje kupony" on the student's home, the end of an access on the course's card, `?coupon=` in the cart, the tab "Z lejków" in Kupony. `Menu` in `@openeduro/ui` takes groups.
+- **Tests:** `trial.test.ts`, `personal.test.ts`, `student-coupons.test.ts`, the cases in the learning, mailing, funnels, app, cart, coupon and layout tests; e2e `funnels.spec.ts` (a student gets a trial and a code and uses it in the cart); manual `docs/test-cases/4b-funnels.md` TC-4B-FUN-06 … 08.
+- **Review** (security and React); fixed: an amount above the coupons' limit stopped the editor's saving without an error at the field; a waiting code was lost with a free cart or a failed answer; a refused contact field dropped the person's tags.
+- **Not checked yet:** the contact fields and removing a tag on live MailerLite and ActiveCampaign accounts.
+- **After merging:** `pnpm install`, `pnpm db:migrate` (two migrations and a new job queue), then restart `pnpm dev`.

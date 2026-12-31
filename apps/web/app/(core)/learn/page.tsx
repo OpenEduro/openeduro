@@ -26,6 +26,7 @@ import {
 import { formatDuration } from '../../../lib/media-forms';
 import { STORE_PATH } from '../../../lib/store-seo';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
+import { MyCoupons } from './my-coupons';
 import { MyProducts } from './my-products';
 import { PlatformClosed, PlatformNoAccess } from './platform-frame';
 import { StudentShell } from './student-shell';
@@ -41,6 +42,8 @@ interface HomeCourse {
   course: CourseDetail;
   progress: CourseProgress;
   completedAt: Date | null;
+  /** When the access ends, e.g. of a course on trial (ADR 0053); null for good. */
+  accessUntil: Date | null;
   startedAt: Date | null;
   lastActivityAt: Date | null;
   /** The course this one needs first, while it is not completed. */
@@ -77,6 +80,7 @@ async function homeCourse(
     course,
     progress,
     completedAt: enrolment.completedAt,
+    accessUntil: details?.accessUntil ?? null,
     startedAt: details?.startedAt ?? null,
     lastActivityAt: details?.lastActivityAt ?? null,
     prerequisiteTitle: prerequisite?.title ?? null,
@@ -178,6 +182,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
     <StudentShell area={area} user={{ name: user.name, email: user.email }} section="courses">
       <h1 className="text-2xl font-semibold">{t('greeting', { name: firstName(user.name) })}</h1>
       {resume ? <ResumeCard resume={resume} /> : null}
+      <MyCoupons tenantId={area.platform.id} userId={user.id} timeZone={area.timeZone} />
       <section aria-labelledby="my-courses" className="flex flex-col gap-4">
         <h2 id="my-courses" className="text-lg font-medium">
           {t('myCourses')}
@@ -275,7 +280,7 @@ async function ResumeCard({ resume }: { resume: ResumeLesson }) {
 async function CourseCard({ item, timeZone }: { item: HomeCourse; timeZone: string }) {
   const t = await getTranslations('web.learn.home');
   const format = await getFormatter();
-  const { course, progress, completedAt, startedAt, prerequisiteTitle } = item;
+  const { course, progress, completedAt, accessUntil, startedAt, prerequisiteTitle } = item;
   const lessons = course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
   const next = progress.nextLessonId ? lessonPlace(course, progress.nextLessonId) : null;
   const day = (date: Date) => format.dateTime(date, { day: '2-digit', month: '2-digit', timeZone });
@@ -328,6 +333,18 @@ async function CourseCard({ item, timeZone }: { item: HomeCourse; timeZone: stri
           className="h-1.5"
         />
         <p className="text-sm text-text-secondary">{status}</p>
+        {accessUntil ? (
+          <p className="text-sm font-medium">
+            {t('accessUntil', {
+              date: format.dateTime(accessUntil, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                timeZone,
+              }),
+            })}
+          </p>
+        ) : null}
         <span className="mt-auto self-end font-medium text-primary">{cta}</span>
       </div>
     </article>

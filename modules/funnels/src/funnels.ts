@@ -1,17 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { LockMode, type InferEntity } from '@mikro-orm/core';
-import type { EventBus, TenantContext, UsageGate } from '@openeduro/platform';
+import type {
+  EventBus,
+  SearchHit,
+  SearchOptions,
+  TenantContext,
+  UsageGate,
+} from '@openeduro/platform';
 import { z } from 'zod';
 import { Funnel, FunnelRun, FunnelVersion } from './entity';
+import { templateDefinition, type FunnelTemplate } from './edit';
 import { FunnelError, isId } from './errors';
 import { funnelResumed } from './events';
 import { lockPerson } from './lock';
 import {
-  EMPTY_FUNNEL,
   FUNNEL_NAME_MAX_LENGTH,
   FUNNEL_SCHEMA,
   FUNNEL_VERSIONS_KEPT,
   funnelProblems,
+  isFork,
   searchKey,
   withoutNul,
   type FunnelDefinition,
@@ -31,6 +38,13 @@ export interface FunnelSummary {
   status: FunnelStatus;
   publishedAt: Date | null;
   draftSavedAt: Date;
+}
+/** A funnel as the list shows it. */
+export interface FunnelListItem extends FunnelSummary {
+  /** The draft's steps. */
+  steps: number;
+  /** People going through it now. */
+  people: number;
 }
 export interface FunnelDetail extends FunnelSummary {
   /** The draft's save count; the editor sends it back, so a stale save is refused. */
@@ -70,25 +84,48 @@ async function lockFunnel({ em }: TenantContext, id: string): Promise<FunnelRow>
   return funnel;
 }
 
-/** Creates an empty draft; the usage gate is asked first, in the same transaction (ADR 0018). */
-export async function createFunnel(
+/** A new draft; the usage gate is asked first, in the same transaction (ADR 0018). */
+async function addFunnel(
   context: TenantContext,
   usage: UsageGate,
-  input: { name: string },
+  name: string,
+  draft: FunnelDefinition,
 ): Promise<string> {
-  const name = NAME_SCHEMA.parse(input.name);
   await usage.assertCanCreate(context, 'funnel');
   const { em, tenantId } = context;
   const funnel = em.create(Funnel, {
     tenantId,
     name,
     searchKey: searchKey(name),
-    draft: EMPTY_FUNNEL,
+    draft,
     revision: 0,
     draftSavedAt: new Date(),
   });
   await em.flush();
   return funnel.id;
+}
+
+/** Creates a draft: empty, or with a template's steps. */
+export async function createFunnel(
+  context: TenantContext,
+  usage: UsageGate,
+  input: { name: string; template?: FunnelTemplate },
+): Promise<string> {
+  const name = NAME_SCHEMA.parse(input.name);
+  return addFunnel(context, usage, name, templateDefinition(input.template ?? 'blank'));
+}
+
+/** Copies the funnel's draft into a new, unpublished funnel; nobody in the first one is copied. */
+export async function duplicateFunnel(
+  context: TenantContext,
+  usage: UsageGate,
+  id: string,
+  name: string,
+): Promise<string> {
+  const parsed = NAME_SCHEMA.parse(name);
+  const funnel = await getFunnel(context, id);
+  if (!funnel) throw new FunnelError('not-found');
+  return addFunnel(context, usage, parsed, funnel.draft);
 }
 
 export async function renameFunnel(
@@ -110,9 +147,10 @@ export async function getFunnel({ em }: TenantContext, id: string): Promise<Funn
 
 /** The platform's funnels by name (compared without case or diacritics), a page at a time. */
 export async function listFunnels(
-  { em }: TenantContext,
+  context: TenantContext,
   options: { query?: string | undefined; page: number; pageSize: number },
-): Promise<{ funnels: FunnelSummary[]; total: number }> {
+): Promise<{ funnels: FunnelListItem[]; total: number }> {
+  const { em } = context;
   const { query, page, pageSize } = LIST_SCHEMA.parse(options);
   // PostgreSQL refuses a NUL in a text parameter, and no name has one.
   if (query && !withoutNul(query)) return { funnels: [], total: 0 };
@@ -127,7 +165,39 @@ export async function listFunnels(
       offset: (page - 1) * pageSize,
     },
   );
-  return { funnels: rows.map(summaryOf), total };
+  const people = await peopleIn(
+    context,
+    rows.map(({ id }) => id),
+  );
+  return {
+    funnels: rows.map((row) => ({
+      ...summaryOf(row),
+      steps: row.draft.steps.length,
+      people: people.get(row.id) ?? 0,
+    })),
+    total,
+  };
+}
+
+/** How many people go through each of the funnels now. */
+async function peopleIn({ em }: TenantContext, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await em.execute<{ id: string; people: number }[]>(
+    `select funnel_id as id, count(*)::int as people from funnel_run
+     where status = 'active' and funnel_id in (${ids.map(() => '?').join(', ')}) group by funnel_id`,
+    ids,
+  );
+  return new Map(rows.map(({ id, people }) => [id, people]));
+}
+
+/** The panel search (`/admin/search`): funnels by name. */
+export async function searchFunnels(
+  context: TenantContext,
+  query: string,
+  { limit }: SearchOptions,
+): Promise<SearchHit[]> {
+  const { funnels } = await listFunnels(context, { query, page: 1, pageSize: limit });
+  return funnels.map(({ id, name }) => ({ kind: 'funnel', id, title: name }));
 }
 
 /** Saves the editor's draft: refused when another save came first, or when it is no funnel. It may be unfinished. */
@@ -148,6 +218,18 @@ export async function saveFunnelDraft(
   return { revision: funnel.revision, savedAt: funnel.draftSavedAt };
 }
 
+/** The course or product a step names. */
+function itemOf(step: FunnelStep): FunnelItem | null {
+  if (step.type === 'page' || step.type === 'access') return step.item;
+  if (step.type === 'coupon') return step.appliesTo === 'items' ? step.item : null;
+  if (!isFork(step)) return null;
+  if (step.rule?.kind === 'has-item') return step.rule.item;
+  if (step.rule?.kind === 'course-progress' && step.rule.courseId) {
+    return { kind: 'course', id: step.rule.courseId };
+  }
+  return null;
+}
+
 /** What a step names that the platform does not have (any more). */
 async function missingFor(
   context: TenantContext,
@@ -157,15 +239,21 @@ async function missingFor(
   if (step.type === 'page' && step.pageId && !(await services.pageItem(context, step.pageId))) {
     return { stepId: step.id, code: 'page-unavailable' };
   }
-  if (
-    step.type === 'condition' &&
-    step.rule?.kind === 'has-item' &&
-    !(await services.itemExists(context, step.rule.item))
-  ) {
+  const item = itemOf(step);
+  if (item && !(await services.itemExists(context, item))) {
     return { stepId: step.id, code: 'item-gone' };
+  }
+  const lesson = isFork(step) && step.rule?.kind === 'lesson-done' ? step.rule : null;
+  if (
+    lesson?.courseId &&
+    lesson.lessonId &&
+    !(await services.lessonExists(context, lesson.courseId, lesson.lessonId))
+  ) {
+    return { stepId: step.id, code: 'lesson-gone' };
   }
   const tags =
     (step.type === 'action' && step.action) ||
+    (step.type === 'untag' && step.tag) ||
     (step.type === 'condition' && step.rule?.kind === 'has-tag');
   if (tags && !(await services.mailing.connected(context))) {
     return { stepId: step.id, code: 'mailing-missing' };
@@ -203,15 +291,18 @@ async function dropOldVersions({ em }: TenantContext, funnelId: string, newest: 
 
 /**
  * Makes the draft the version new people enter; those inside finish theirs. `incomplete` names every unfinished step.
- * A paused funnel stays paused. A draft that is published already gets no new version.
+ * A paused funnel stays paused. A draft that is published already gets no new version. With `seen`, the revision the
+ * creator has in front of them, a draft saved elsewhere since is refused (`conflict`).
  */
 export async function publishFunnel(
   context: TenantContext,
   services: FunnelServices,
   id: string,
+  seen?: number,
 ): Promise<{ publishedAt: Date; revision: number }> {
   const { em, tenantId } = context;
   const funnel = await lockFunnel(context, id);
+  if (seen !== undefined && seen !== funnel.revision) throw new FunnelError('conflict');
   if (funnel.publishedAt && funnel.publishedRevision === funnel.revision) {
     return { publishedAt: funnel.publishedAt, revision: funnel.revision };
   }

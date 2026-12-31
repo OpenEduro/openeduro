@@ -1,8 +1,11 @@
 // Rules of the enrolment screens (mockup CourseStudents; PLAN 2.3). Browsers load this file through
 // `@openeduro/enrolments/rules`, so it stays free of server-only imports.
 
-/** How a student got a course: added by hand by the creator, or (Phase 3) bought. */
-export const ENROLMENT_SOURCES = ['manual', 'purchase'] as const;
+/**
+ * How a student got a course: added by hand by the creator, bought, or opened to try until a date (ADR 0053). A trial
+ * opens the lessons like any access, but the student does not count as having the course.
+ */
+export const ENROLMENT_SOURCES = ['manual', 'purchase', 'trial'] as const;
 export type EnrolmentSource = (typeof ENROLMENT_SOURCES)[number];
 
 /**

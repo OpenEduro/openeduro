@@ -25,9 +25,42 @@ const page = (id: string, next: string | null): FunnelStep => ({
   id,
   type: 'page',
   pageId: randomUUID(),
+  item: null,
   timeoutDays: 7,
   next,
 });
+const until = (id: string, yes: string | null, no: string | null): FunnelStep => ({
+  id,
+  type: 'until',
+  rule: { kind: 'has-item', item: course },
+  timeoutDays: 3,
+  yes,
+  no,
+});
+const access = (over: object = {}) =>
+  ({
+    id: 'a',
+    type: 'access',
+    item: course,
+    forGood: false,
+    days: 7,
+    next: null,
+    ...over,
+  }) as FunnelStep;
+const coupon = (over: object = {}) =>
+  ({
+    id: 'a',
+    type: 'coupon',
+    discount: 'percent',
+    value: 20,
+    currency: 'PLN',
+    appliesTo: 'all',
+    item: null,
+    validFor: 48,
+    unit: 'hours',
+    next: null,
+    ...over,
+  }) as FunnelStep;
 const goto = (id: string, target: string | null): FunnelStep => ({ id, type: 'goto', target });
 const funnel = (steps: FunnelStep[], over: Partial<FunnelDefinition> = {}): FunnelDefinition => ({
   entry: { item: ebook, includeAdded: false },
@@ -75,6 +108,81 @@ describe('a saved funnel', () => {
   });
 });
 
+describe('the steps of ADR 0053', () => {
+  const accepts = (step: FunnelStep) => FUNNEL_SCHEMA.safeParse(funnel([step])).success;
+
+  it('offer a page, or a course or product itself; funnels saved before go on', () => {
+    const offer = { ...page('a', null), pageId: null, item: course } as FunnelStep;
+    expect(accepts(offer)).toBe(true);
+    expect(codes(funnel([offer]))).toEqual([]);
+    expect(accepts({ ...page('a', null), item: course } as FunnelStep)).toBe(false);
+    const { item, ...before } = page('a', null) as FunnelStep & { type: 'page' };
+    expect(item).toBeNull();
+    expect(FUNNEL_SCHEMA.parse(funnel([before as FunnelStep])).steps).toEqual([
+      { ...before, item: null },
+    ]);
+  });
+
+  it('give a course for good or for some days, a product for good only', () => {
+    expect(accepts(access())).toBe(true);
+    expect(accepts(access({ days: 91 }))).toBe(false);
+    expect(accepts(access({ item: ebook }))).toBe(false);
+    expect(codes(funnel([access({ item: ebook, forGood: true, days: null })]))).toEqual([]);
+    expect(codes(funnel([access({ item: null, days: null })]))).toEqual([
+      ['a', 'access-missing'],
+      ['a', 'days-missing'],
+    ]);
+  });
+
+  it('give a coupon that makes sense', () => {
+    expect(accepts(coupon())).toBe(true);
+    expect(accepts(coupon({ value: 101 }))).toBe(false);
+    expect(accepts(coupon({ value: 5_000, discount: 'amount' }))).toBe(true);
+    expect(accepts(coupon({ validFor: 91, unit: 'days' }))).toBe(false);
+    expect(codes(funnel([coupon({ value: null, appliesTo: 'items', validFor: null })]))).toEqual([
+      ['a', 'discount-missing'],
+      ['a', 'coupon-item-missing'],
+      ['a', 'validity-missing'],
+    ]);
+  });
+
+  it('wait only for what the platform tells, with a limit', () => {
+    expect(accepts(until('a', null, null))).toBe(true);
+    const rule = { kind: 'marketing-consent' };
+    expect(accepts({ ...until('a', null, null), rule } as unknown as FunnelStep)).toBe(false);
+    expect(
+      codes(funnel([{ ...until('a', null, null), rule: null, timeoutDays: null } as FunnelStep])),
+    ).toEqual([
+      ['a', 'condition-missing'],
+      ['a', 'timeout-missing'],
+    ]);
+  });
+
+  it('ask about a course or a lesson once all of it is chosen', () => {
+    const courseId = course.id;
+    const asked = (rule: object) =>
+      codes(
+        funnel([
+          { id: 'c', type: 'condition', rule, yes: null, no: null } as unknown as FunnelStep,
+        ]),
+      );
+    expect(asked({ kind: 'course-progress', courseId, percent: 50 })).toEqual([]);
+    expect(asked({ kind: 'lesson-done', courseId, lessonId: randomUUID() })).toEqual([]);
+    for (const unfinished of [
+      { kind: 'course-progress', courseId: null, percent: 100 },
+      { kind: 'course-progress', courseId, percent: null },
+      { kind: 'lesson-done', courseId, lessonId: null },
+    ]) {
+      expect(asked(unfinished)).toEqual([['c', 'condition-missing']]);
+    }
+  });
+
+  it('may come back to a wait by its "no", which takes time, never by its "yes"', () => {
+    expect(codes(funnel([until('u', null, 'g'), goto('g', 'u')]))).toEqual([]);
+    expect(codes(funnel([until('u', 'g', null), goto('g', 'u')]))).toEqual([['g', 'endless-loop']]);
+  });
+});
+
 describe('funnelProblems', () => {
   it('names nothing in a finished funnel', () => {
     expect(codes(funnel([page('a', 'b'), wait('b', null)]))).toEqual([]);
@@ -88,7 +196,7 @@ describe('funnelProblems', () => {
     expect(
       codes(
         funnel([
-          { id: 'p', type: 'page', pageId: null, timeoutDays: null, next: 'w' },
+          { id: 'p', type: 'page', pageId: null, item: null, timeoutDays: null, next: 'w' },
           wait('w', 'a', null),
           { id: 'a', type: 'action', action: null, next: 'c' },
           { id: 'c', type: 'condition', rule: null, yes: 'g', no: null },

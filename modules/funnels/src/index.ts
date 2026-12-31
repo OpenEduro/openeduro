@@ -6,6 +6,7 @@ export {
   createFunnel,
   deleteFunnel,
   deleteStudentFunnels,
+  duplicateFunnel,
   exportFunnels,
   exportStudentFunnels,
   getFunnel,
@@ -15,12 +16,15 @@ export {
   renameFunnel,
   resumeFunnel,
   saveFunnelDraft,
+  searchFunnels,
   type ExportedFunnel,
   type ExportedRun,
   type FunnelDetail,
+  type FunnelListItem,
   type FunnelSummary,
 } from './funnels';
 export { FUNNEL_RETRIES, funnelsModule } from './module';
+export * from './edit';
 export * from './rules';
-export { advanceRun, itemReceived, tagsAnswered, wakeRuns, type ReceivedItem } from './runs';
-export type { FunnelServices } from './services';
+export { advanceRun, itemReceived, personChanged, wakeRuns, type ReceivedItem } from './runs';
+export type { FunnelServices, GivenCoupon } from './services';

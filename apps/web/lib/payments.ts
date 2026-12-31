@@ -37,12 +37,13 @@ export function stripeStubUrl(): string | null {
 }
 
 /**
- * The platform's payment settings for the screens that show them. Until the account takes payments, they are read
+ * The platform's payment settings for the screens that show them. Until the account takes real payments, they are read
  * from Stripe again (the creator comes back from Stripe's onboarding to these screens); when Stripe does not answer,
  * the screen opens with the state it knew.
  */
 export async function currentPaymentSettings(context: TenantContext): Promise<PaymentSettings> {
   const saved = await paymentSettings(context);
-  if (!saved.mode || saved.state === 'connected') return saved;
+  // With test keys Stripe may activate the account, or the creator a method, without an event (ADR 0051).
+  if (!saved.mode || (saved.state === 'connected' && !saved.testMode)) return saved;
   return refreshPaymentAccount(context, getPaymentDeps()).catch(() => saved);
 }

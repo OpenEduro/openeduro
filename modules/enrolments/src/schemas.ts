@@ -17,6 +17,8 @@ export const ENROL_SCHEMA = z.object({
   courseId: z.string(),
   userId: z.uuid(),
   accessUntil: z.date().nullable(),
+  /** `trial` opens the course to try: it always has an end (ADR 0053). */
+  source: z.enum(['manual', 'trial']).default('manual'),
   welcome: z.boolean(),
   now: z.date().optional(),
 });

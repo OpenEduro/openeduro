@@ -246,17 +246,20 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 - [x] **Funnels module.** A funnel is a graph of steps: page, action, wait, condition, go-to. (The A/B split comes with "Analytics and A/B".)
   - Developer's decisions (ADR 0046): people enter with a purchase, a free claim or access to a chosen item, so nobody anonymous is followed; no own email series, only tags at the mailing service with the marketing consent; no webinar attendance, so the reference funnel's webinar is a sign-up page. No screens yet: a funnel is usable once the canvas editor ships.
-- [ ] **Canvas editor** (mockup `Funnel`, modeled on the MailerLite automation editor):
+- [x] **Canvas editor** (mockup `Funnel`, modeled on the MailerLite automation editor):
   - vertical flow, "+" between steps, Yes/No branches;
   - a settings panel for the selected step;
   - stats mode and zoom;
   - "Publish" validates every step and points to the incomplete ones.
+  - Developer's decisions (ADR 0050): React Flow draws the canvas; steps are dragged onto a "+" or moved with "Przenieś"; the stats mode comes with "Analytics and A/B".
 - [x] **Mailing integration.** Adapter with MailerLite and ActiveCampaign. Funnel events add tags at the provider. Webhooks.
   - Developer's decisions (ADR 0049): everyone with a marketing consent goes to the service, with the email and name only; unsubscribing works both ways; a deleted account is deleted there too; a funnel can ask whether a person has a tag. Not yet checked on live accounts.
+- [x] **More funnel steps.** Give access, personal coupon, course progress, "wait until", remove a tag.
+  - Developer's decisions (ADR 0053): trial access is not "having" a course; every code is one person's and works once, shown in the student area and sent to the mailing service with the marketing consent; an offer can name a course or product without a sales page.
 - [ ] **Analytics and A/B.**
   - Conversion per step. A/B tests: traffic split, minimum 100 visits per variant, automatic winner.
   - Open item: cookie consent / ePrivacy for A/B and step tracking, to check with a lawyer.
-- [ ] **Screens.** `FunnelsList`, `Funnel`.
+- [x] **Screens.** `FunnelsList`, `Funnel`.
 
 ## Phase 5 — Quizzes, certificates, bookings (weeks 51–57)
 

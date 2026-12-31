@@ -58,6 +58,8 @@ interface Work {
   state: ContactState;
   lists: string[];
   tagsToAdd: string[];
+  tagsToRemove: string[];
+  fieldsToSet: ContactRow['fieldsToSet'];
   questions: ContactRow['questions'];
 }
 interface Settled {
@@ -129,6 +131,8 @@ async function nextWork(
     state: row.state as ContactState,
     lists: row.lists,
     tagsToAdd: row.tagsToAdd,
+    tagsToRemove: row.tagsToRemove,
+    fieldsToSet: row.fieldsToSet,
     questions: row.questions,
   };
 }
@@ -182,13 +186,33 @@ async function settle(
   return result('active', await api.subscribe(person, { again: unsubscribed }));
 }
 
-/** The person's tags: adds those asked for, and gives those of the asked ones they have. */
-async function tagPerson(api: MailingApi, work: Work, settled: Settled): Promise<string[]> {
+/**
+ * Fills in the person's fields, then changes their tags, as a tag may start a mailing that shows the fields; gives those
+ * of the asked tags they have. A field the service refuses (e.g. an account may have no more of them) is not worth
+ * their tags: it is only told as `refused`.
+ */
+async function tagPerson(
+  api: MailingApi,
+  work: Work,
+  settled: Settled,
+): Promise<{ has: string[]; refused: boolean }> {
   const { remoteId, state } = settled;
-  if (!remoteId) return [];
-  if (state === 'active') for (const tag of work.tagsToAdd) await api.addTag(remoteId, tag);
+  let refused = false;
+  if (!remoteId) return { has: [], refused };
+  if (state === 'active') {
+    for (const { name, value } of work.fieldsToSet) {
+      try {
+        await api.setField(remoteId, name, value);
+      } catch (error) {
+        if (!(error instanceof ProviderError && error.code === 'rejected')) throw error;
+        refused = true;
+      }
+    }
+    for (const tag of work.tagsToRemove) await api.removeTag(remoteId, tag);
+    for (const tag of work.tagsToAdd) await api.addTag(remoteId, tag);
+  }
   const asked = work.questions.filter(({ has }) => has === null).map(({ tag }) => tag);
-  return asked.length > 0 ? api.tagsOf(remoteId, asked) : [];
+  return { has: asked.length > 0 ? await api.tagsOf(remoteId, asked) : [], refused };
 }
 
 /** Records what `change` makes of the person's row, unless the connection or the row is gone. */
@@ -229,6 +253,11 @@ function answer(row: ContactRow, work: Work, has: readonly string[]): boolean {
 /** What was sent is done; a change made meanwhile leaves the person due. */
 function close(row: ContactRow, work: Work): void {
   row.tagsToAdd = row.tagsToAdd.filter((tag) => !work.tagsToAdd.includes(tag));
+  row.tagsToRemove = row.tagsToRemove.filter((tag) => !work.tagsToRemove.includes(tag));
+  row.fieldsToSet = row.fieldsToSet.filter(
+    ({ name, value }) =>
+      !work.fieldsToSet.some((sent) => sent.name === name && sent.value === value),
+  );
   row.attempts = 0;
   if (row.revision === work.revision) row.dueAt = null;
 }
@@ -260,14 +289,14 @@ async function recordDone(
   { events }: MailingServices,
   connectionId: string,
   work: Work,
-  has: readonly string[],
+  { has, refused }: { has: readonly string[]; refused: boolean },
 ): Promise<void> {
   await record(transactions, connectionId, work, async (row, context) => {
     if (work.unknown && !row.remoteId) {
       context.em.remove(row);
       return;
     }
-    row.refused = false;
+    row.refused = refused;
     if (!row.userId) return;
     close(row, work);
     const answered = answer(row, work, has);
@@ -298,8 +327,8 @@ async function sendOne(
     });
   const settled = await settle(api, work, starting);
   await recordSettled(transactions, services, connectionId, work, settled);
-  const has = await tagPerson(api, work, settled);
-  await recordDone(transactions, services, connectionId, work, has);
+  const told = await tagPerson(api, work, settled);
+  await recordDone(transactions, services, connectionId, work, told);
 }
 
 /** The service refused this person: they are left aside until their next change. */

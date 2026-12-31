@@ -5,11 +5,12 @@ import {
   type LessonSummary,
   type ModuleDetail,
 } from '@openeduro/courses';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { recordActivity } from './activity';
 import { completionDates, hasCompletedCourse, programCompletion } from './completion';
 import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
+import { lessonCompleted } from './events';
 import {
   HEARTBEAT_MIN_SECONDS,
   WATCH_COMPLETION_RATIO,
@@ -306,6 +307,16 @@ async function finishStep(context: TenantContext, step: Step): Promise<void> {
   await recordActivity(context, enrolment.userId, now);
 }
 
+/** Completes the step's lesson, unless it is completed already; {@link finishStep} saves it. */
+async function complete(context: TenantContext, events: EventBus, step: Step): Promise<void> {
+  if (step.row.completedAt) return;
+  step.row.completedAt = step.now;
+  await events.emit(context, lessonCompleted, {
+    enrolmentId: step.enrolment.id,
+    lessonId: step.placed.lesson.id,
+  });
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /**
@@ -322,7 +333,11 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
  * the request. The result's `countedSeconds` is what the caller passes to the video module's
  * `recordStoragePlayback`.
  */
-export async function recordWatch(context: TenantContext, input: WatchInput): Promise<WatchResult> {
+export async function recordWatch(
+  context: TenantContext,
+  events: EventBus,
+  input: WatchInput,
+): Promise<WatchResult> {
   const { positionSeconds, deltaSeconds, durationSeconds, ...lesson } = WATCH_SCHEMA.parse(input);
   const step = await startStep(context, { ...lesson, now: lesson.now ?? new Date() });
   const { row, placed, now } = step;
@@ -339,7 +354,9 @@ export async function recordWatch(context: TenantContext, input: WatchInput): Pr
   row.watchedSeconds = Math.min(row.watchedSeconds + counted, durationSeconds);
   row.positionSeconds = Math.round(clamp(positionSeconds, 0, durationSeconds));
   const watchedEnough = row.watchedSeconds / durationSeconds >= WATCH_COMPLETION_RATIO;
-  if (placed.lesson.completion === 'watch' && watchedEnough) row.completedAt ??= now;
+  if (placed.lesson.completion === 'watch' && watchedEnough) {
+    await complete(context, events, step);
+  }
   await finishStep(context, step);
   return {
     watchedPercent: percentOf(row.watchedSeconds, durationSeconds),
@@ -356,11 +373,12 @@ function manualOnly({ lesson }: Placed): void {
 /** "Ukończ": completes a lesson completed with the button, which the student may open now. */
 export async function completeLesson(
   context: TenantContext,
+  events: EventBus,
   input: LessonStepInput,
 ): Promise<void> {
   const { now = new Date(), ...lesson } = LESSON_STEP_SCHEMA.parse(input);
   const step = await startStep(context, { ...lesson, now }, manualOnly);
-  step.row.completedAt ??= now;
+  await complete(context, events, step);
   await finishStep(context, step);
 }
 
