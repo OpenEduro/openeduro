@@ -1,7 +1,7 @@
 import { START_SLOT, stepIn, type Slot } from '@openeduro/funnels/edit';
-import type { FunnelDefinition, FunnelStep } from '@openeduro/funnels/rules';
+import { isFork, type FunnelDefinition, type FunnelStep } from '@openeduro/funnels/rules';
 
-// Where the funnel editor's canvas draws what (ADR 0050): the tree top-down, a condition's branches side by side.
+// Where the funnel editor's canvas draws what (ADR 0050): the tree top-down, a fork's branches side by side.
 
 export const NODE_WIDTH = 264;
 export const NODE_HEIGHT = 84;
@@ -54,10 +54,9 @@ export function funnelLayout(definition: FunnelDefinition): {
     const known = widths.get(step.id);
     if (known !== undefined) return known;
     const [yes, no] = branches(step);
-    const value =
-      step.type === 'condition'
-        ? width(yes) + BRANCH_GAP + width(no)
-        : width({ after: step.id, branch: 'next' });
+    const value = isFork(step)
+      ? width(yes) + BRANCH_GAP + width(no)
+      : width({ after: step.id, branch: 'next' });
     widths.set(step.id, value);
     return value;
   }
@@ -87,7 +86,7 @@ export function funnelLayout(definition: FunnelDefinition): {
     edges.push({ source: plus, target: id });
     const below = y + NODE_HEIGHT;
     if (step.type === 'goto') return;
-    if (step.type !== 'condition') {
+    if (!isFork(step)) {
       place({ after: step.id, branch: 'next' }, id, left, below);
       return;
     }

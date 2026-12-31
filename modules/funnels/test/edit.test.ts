@@ -16,6 +16,7 @@ import {
   EMPTY_FUNNEL,
   FUNNEL_SCHEMA,
   FUNNEL_STEPS_MAX,
+  isFork,
   type FunnelDefinition,
   tagOf,
   type FunnelStep,
@@ -51,7 +52,7 @@ function draw(definition: FunnelDefinition, id = definition.start): string {
   const step = definition.steps.find((each) => each.id === id);
   if (!step) return '-';
   if (step.type === 'goto') return `${step.id}->${step.target ?? '?'}`;
-  if (step.type === 'condition') {
+  if (isFork(step)) {
     return `${step.id}(${draw(definition, step.yes)} | ${draw(definition, step.no)})`;
   }
   return `${step.id} > ${draw(definition, step.next)}`;
@@ -88,6 +89,22 @@ describe('inserting a step', () => {
       newStep('condition', 'x'),
     );
     expect(draw(valid(result))).toBe('a > x(b > - | -)');
+  });
+
+  it('leads what follows a new wait for something to its "yes", and keeps its branches (ADR 0053)', () => {
+    const chain = funnel('a', wait('a', 'b'), wait('b'));
+    const result = valid(insertStep(chain, at('a'), newStep('until', 'x')));
+    expect(draw(result)).toBe('a > x(b > - | -)');
+    const set = updateStep(result, { ...newStep('until', 'x'), timeoutDays: 3 } as FunnelStep);
+    expect(draw(valid(set))).toBe('a > x(b > - | -)');
+    expect(draw(valid(moveStep(set, 'x', at(null))))).toBe('x(b > a > - | -)');
+    expect(draw(valid(removeStep(set, 'x', 'yes')))).toBe('a > b > -');
+  });
+
+  it('starts every kind of step so that the draft can be saved', () => {
+    for (const type of ['untag', 'access', 'coupon', 'until', 'page', 'action'] as const) {
+      valid(insertStep(EMPTY_FUNNEL, at(null), newStep(type, 'n')));
+    }
   });
 
   it('puts a jump only at the end of a branch, as nothing follows it', () => {
@@ -217,6 +234,16 @@ describe('templates', () => {
         entry: { item: { kind: 'product', id: randomUUID() }, includeAdded: false },
       }).success,
     ).toBe(true);
+  });
+
+  it('lead from a completed course to the next one with a coupon (ADR 0053)', () => {
+    const { steps } = valid(templateDefinition('course-to-next'));
+    expect(steps).toMatchObject([
+      { type: 'until', rule: { kind: 'course-progress', courseId: null, percent: 100 }, no: null },
+      { type: 'coupon', appliesTo: 'items', item: null },
+      { type: 'action', action: null },
+      { type: 'page', pageId: null, item: null, next: null },
+    ]);
   });
 });
 

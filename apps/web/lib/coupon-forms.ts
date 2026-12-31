@@ -260,8 +260,11 @@ export function discountLabel(
 // ---- The list ---------------------------------------------------------------------------------------------------
 
 export const COUPON_LIST_PAGE_SIZE = 10;
-/** The tabs of mockup Coupons, in its order: Wszystkie · Aktywne · Zaplanowane · Wygasłe. */
-export const COUPON_LIST_TABS = ['all', 'active', 'scheduled', 'expired'] as const;
+/**
+ * The tabs of mockup Coupons, in its order: Wszystkie · Aktywne · Zaplanowane · Wygasłe. "Z lejków" holds the codes
+ * funnels gave to single people (ADR 0053), which the others leave out.
+ */
+export const COUPON_LIST_TABS = ['all', 'active', 'scheduled', 'expired', 'personal'] as const;
 export type CouponListTab = (typeof COUPON_LIST_TABS)[number];
 
 export interface CouponListState {

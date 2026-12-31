@@ -12,7 +12,7 @@ export interface ItemReferences {
 
 /**
  * The coupons and offers that name an item, so the panel can refuse deleting it and say why. An ended coupon names
- * nothing any more: it cannot be used, and coupons are never deleted.
+ * nothing any more: it cannot be used, and coupons are never deleted. Codes given to single people (ADR 0053) do not count.
  */
 export async function itemReferences(
   { em }: TenantContext,
@@ -22,7 +22,7 @@ export async function itemReferences(
   // A platform has tens of coupons: those chosen for items are read and checked here.
   const chosen = await em.find(
     Coupon,
-    { appliesTo: 'items', $or: [{ endsAt: null }, { endsAt: { $gt: now } }] },
+    { appliesTo: 'items', userId: null, $or: [{ endsAt: null }, { endsAt: { $gt: now } }] },
     { orderBy: { code: 'asc' } },
   );
   const coupons = chosen

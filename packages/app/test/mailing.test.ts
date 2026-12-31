@@ -5,9 +5,15 @@ import {
   recordConsents,
   withdrawMarketing,
 } from '@openeduro/consents';
-import { coursesModule } from '@openeduro/courses';
+import { couponsModule, personalCoupons } from '@openeduro/coupons';
+import { addLesson, addModule, coursesModule, createCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import { enrolmentsModule } from '@openeduro/enrolments';
+import {
+  completeLesson,
+  enrolmentsModule,
+  followPurchase,
+  studentCourses,
+} from '@openeduro/enrolments';
 import { filesModule } from '@openeduro/files';
 import { testStorage } from '@openeduro/files/testing';
 import {
@@ -18,6 +24,7 @@ import {
   saveFunnelDraft,
 } from '@openeduro/funnels';
 import {
+  COUPON_FIELDS,
   connectMailing,
   handleMailingWebhook,
   mailingModule,
@@ -75,6 +82,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     productsModule,
+    couponsModule,
     pagesModule,
     consentsModule,
     paymentsModule({ deps: () => payments, events }),
@@ -224,5 +232,91 @@ describe('the mailing service on a platform (ADR 0049)', () => {
       expect(runs).toMatchObject([{ stepId: 'tak' }]);
     });
     expect(fake.person(ola.email)?.tags).toEqual(['klik', 'ebook']);
+  });
+
+  it('opens a course to try, gives a code the service can show, and sees the lesson done (ADR 0053)', async () => {
+    const tenant = await platform();
+    const ola = student('Ola');
+    await agree(tenant, ola.userId);
+    const lesson = { userId: ola.userId, timeZone: 'Europe/Warsaw' };
+    const { ebook, courseId, lessonId } = await inTenant(tenant, async (ctx) => {
+      const id = await createProduct(ctx, usage, { kind: 'file', title: 'Ebook', slug: 'ebook' });
+      const made = await createCourse(ctx, usage, {
+        title: 'Nawyki',
+        slug: 'nawyki',
+        language: 'pl',
+        start: 'empty',
+      });
+      const module = await addModule(ctx, made, { title: 'Moduł', release: 'immediately' });
+      const first = await addLesson(ctx, module, { title: 'Start', kind: 'text' });
+      await ctx.em.execute("update course set status = 'published' where id = ?", [made]);
+      const item = { kind: 'course', id: made } as const;
+      const funnel = await createFunnel(ctx, usage, { name: 'Ebook' });
+      await saveFunnelDraft(ctx, funnel, {
+        revision: 0,
+        definition: {
+          entry: { item: { kind: 'product', id }, includeAdded: false },
+          goal: item,
+          start: 'try',
+          steps: [
+            { id: 'try', type: 'access', item, forGood: false, days: 7, next: 'code' },
+            {
+              id: 'code',
+              type: 'coupon',
+              discount: 'percent',
+              value: 30,
+              currency: 'PLN',
+              appliesTo: 'items',
+              item,
+              validFor: 3,
+              unit: 'days',
+              next: 'done',
+            },
+            {
+              id: 'done',
+              type: 'until',
+              rule: { kind: 'lesson-done', courseId: made, lessonId: first },
+              timeoutDays: 7,
+              yes: 'offer',
+              no: null,
+            },
+            { id: 'offer', type: 'page', pageId: null, item, timeoutDays: 3, next: null },
+          ],
+        },
+      });
+      await publishFunnel(ctx, funnelServices(bus), funnel);
+      return { ebook: id, courseId: made, lessonId: first };
+    });
+    const at = async () =>
+      (await inTenant(tenant, (ctx) => exportStudentFunnels(ctx, ola.userId)))[0];
+    await inTenant(tenant, (ctx) =>
+      followProductPurchase(ctx, bus, {
+        productId: ebook,
+        userId: ola.userId,
+        paidAt: new Date(),
+      }),
+    );
+    await soon(async () => expect(await at()).toMatchObject({ stepId: 'done' }));
+
+    // Trying the course opens it, but the goal is having it.
+    const [enrolled] = await inTenant(tenant, (ctx) => studentCourses(ctx, ola.userId));
+    expect(enrolled).toMatchObject({ courseId, source: 'trial', hasAccess: true });
+    const [coupon] = await inTenant(tenant, (ctx) => personalCoupons(ctx, ola.userId));
+    expect(coupon).toMatchObject({ value: 30, items: [{ kind: 'course', refId: courseId }] });
+    await soon(() =>
+      expect(fake.fields(ola.email)).toEqual({
+        [COUPON_FIELDS.code]: coupon?.code,
+        [COUPON_FIELDS.validUntil]: expect.stringContaining(
+          String(coupon?.endsAt?.getFullYear()),
+        ) as string,
+      }),
+    );
+
+    await inTenant(tenant, (ctx) => completeLesson(ctx, bus, { ...lesson, courseId, lessonId }));
+    await soon(async () => expect(await at()).toMatchObject({ stepId: 'offer' }));
+    await inTenant(tenant, (ctx) =>
+      followPurchase(ctx, bus, { courseId, userId: ola.userId, paidAt: new Date() }),
+    );
+    await soon(async () => expect(await at()).toMatchObject({ status: 'goal' }));
   });
 });

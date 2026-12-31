@@ -39,3 +39,26 @@ Automated counterpart: `apps/web/e2e/funnels.spec.ts`. Mockups: `FunnelsList`, `
 2. Change the funnel and publish it. → The message says that people inside finish the previous version.
 3. Pause it, then claim the product as another student. → The number does not grow.
 4. Delete the funnel. → The dialog says that 1 person is inside and goes no further.
+
+## TC-4B-FUN-06 — A trial, a coupon and the next offer (ADR 0053)
+
+**Preconditions:** three published courses with prices: A, B and C; a student with an account.
+
+1. Create a funnel that starts with A (also for people added by hand): "Daj dostęp" to B for 7 days, "Daj kupon" of 20% for C for 3 days, "Strona, kurs lub produkt" with C. Publish it and add the student to A. → Within a minute the student's home shows B among their courses and the code with C and its end, in the platform's time.
+2. Press "Użyj". → The cart holds C with the discount.
+3. Open the same link signed in as another student and go to the payment. → The code is refused at its field, and the price goes back.
+4. Buy C with the code. → The code is gone from the student's home; in Kupony › "Z lejków" it has 1 / 1 uses. The other tabs do not show it.
+5. As the student, buy B during the trial. → The course stays open after the trial's end; a full refund closes it.
+
+## TC-4B-FUN-07 — Waiting for progress
+
+1. Create a funnel from "Ukończył kurs → oferta następnego z kuponem" and publish it. → "Opublikuj" names what is missing; after filling it in, it publishes.
+2. As a student who bought the course, complete its last lesson. → Within a minute the code is on their home.
+3. Change the first step to a chosen lesson with a limit of 1 day, and enter as another student who does nothing. → After a day they are out of the funnel, without a code.
+
+## TC-4B-FUN-08 — The mailing service
+
+**Preconditions:** a connected test account of MailerLite, then of ActiveCampaign; a student with a marketing consent and one without.
+
+1. Let both go through a funnel with "Daj kupon" and "Usuń tag". → The first has the fields "OpenEduro coupon code" and "OpenEduro coupon valid until" filled in and the tag (group) removed; the second is not at the service.
+2. Use the code field in an email's link: `<platform>/checkout?coupon=<field>`. → The link opens the cart; with an empty cart it says that the code waits.

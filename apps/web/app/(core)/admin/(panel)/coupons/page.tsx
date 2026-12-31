@@ -26,7 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The requested page of the list; a page past the end (an old link) shows the last one. */
 async function listPage(context: TenantContext, state: CouponListState) {
   const options = {
-    ...(state.status === 'all' ? {} : { status: state.status }),
+    ...(state.status === 'personal'
+      ? { personal: true }
+      : state.status === 'all'
+        ? {}
+        : { status: state.status }),
     ...(state.query ? { query: state.query } : {}),
     pageSize: COUPON_LIST_PAGE_SIZE,
   };
@@ -58,12 +62,14 @@ export default async function CouponsPage({
   const list = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const found = await listPage(context, state);
-    // Without a tab or a search the list itself tells whether the platform has coupons (the empty state).
-    const all =
-      state.status === 'all' && !state.query
-        ? found
-        : await listCoupons(context, { page: 1, pageSize: 1 });
-    return { ...found, couponTotal: all.total, items: await itemOptions(context) };
+    // Whether the platform has any coupon, its own or a funnel's: none shows the empty state.
+    const own = await listCoupons(context, { page: 1, pageSize: 1 });
+    const personal = await listCoupons(context, { personal: true, page: 1, pageSize: 1 });
+    return {
+      ...found,
+      couponTotal: own.total + personal.total,
+      items: await itemOptions(context),
+    };
   });
   const rows: CouponRow[] = list.coupons.map((coupon) => ({
     id: coupon.id,

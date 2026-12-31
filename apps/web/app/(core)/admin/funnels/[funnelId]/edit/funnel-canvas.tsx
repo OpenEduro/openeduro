@@ -20,13 +20,17 @@ import {
   CircleAlert,
   Clock,
   CornerDownRight,
+  Eraser,
   FileText,
+  Hourglass,
+  KeyRound,
   LogIn,
   Maximize,
   Minus,
   Plus,
   Split,
   Tag,
+  TicketPercent,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -55,12 +59,21 @@ import {
 } from '../../../../../../lib/funnel-layout';
 import type { StepText } from './step-text';
 
-const STEP_TYPES = ['page', 'action', 'wait', 'condition', 'goto'] as const;
+/** The "+" menu's groups, in their order. */
+const STEP_GROUPS = {
+  actions: ['page', 'access', 'coupon', 'action', 'untag'],
+  waiting: ['wait', 'until'],
+  ways: ['condition', 'goto'],
+} as const satisfies Record<string, readonly StepType[]>;
 const ICONS: Record<StepType | 'entry', typeof Tag> = {
   entry: LogIn,
   page: FileText,
+  access: KeyRound,
+  coupon: TicketPercent,
   action: Tag,
+  untag: Eraser,
   wait: Clock,
+  until: Hourglass,
   condition: Split,
   goto: CornerDownRight,
 };
@@ -125,7 +138,7 @@ function CanvasNodeView({ data: { layout } }: NodeProps<CanvasNode>) {
 }
 const NODE_TYPES = { canvas: CanvasNodeView };
 
-/** Straight down, with one turn halfway when the next node stands aside (a condition's branches). */
+/** Straight down, with one turn halfway when the next node stands aside (a fork's branches). */
 function Elbow({ sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
   const middle = (sourceY + targetY) / 2;
   return (
@@ -238,19 +251,22 @@ function PlusView({ slot }: { slot: Slot }) {
               <Plus aria-hidden="true" />
             </Button>
           }
-          items={STEP_TYPES.map((type) => {
-            const Icon = ICONS[type];
-            return {
-              id: type,
-              label: t(`types.${type}`),
-              icon: <Icon aria-hidden="true" />,
-              disabled: !canInsert(definition, slot, type),
-              onSelect: () => {
-                added.current = true;
-                onAdd(slot, type);
-              },
-            };
-          })}
+          items={(['actions', 'waiting', 'ways'] as const).map((group) => ({
+            group: t(`add.groups.${group}`),
+            items: STEP_GROUPS[group].map((type) => {
+              const Icon = ICONS[type];
+              return {
+                id: type,
+                label: t(`types.${type}`),
+                icon: <Icon aria-hidden="true" />,
+                disabled: !canInsert(definition, slot, type),
+                onSelect: () => {
+                  added.current = true;
+                  onAdd(slot, type);
+                },
+              };
+            }),
+          }))}
         />
       ) : (
         <Button
@@ -466,7 +482,7 @@ function Canvas(props: CanvasProps) {
           multiSelectionKeyCode={null}
           panActivationKeyCode={null}
           forceColorMode="light"
-          className="[&_.react-flow\_\_attribution]:!bg-surface [&_.react-flow\_\_attribution_a]:!text-text-secondary"
+          className="[&_.react-flow\_\_attribution]:!bg-surface [&_.react-flow\_\_attribution_a]:inline-block [&_.react-flow\_\_attribution_a]:min-h-6 [&_.react-flow\_\_attribution_a]:leading-6 [&_.react-flow\_\_attribution_a]:!text-text-secondary"
           aria-label={t('canvas')}
         />
         <ZoomControls />

@@ -15,6 +15,7 @@ import {
 import {
   FUNNEL_SCHEMA,
   funnelProblems,
+  isFork,
   type FunnelDefinition,
   type FunnelProblem,
   type FunnelStatus,
@@ -250,7 +251,7 @@ function Editor({ funnel, draft, choices }: FunnelEditorProps) {
     focusNode(before === null ? ENTRY_NODE : stepNode(before));
   }
   function askRemove(target: FunnelStep) {
-    const branches = target.type === 'condition' && (target.yes ?? target.no) !== null;
+    const branches = isFork(target) && (target.yes ?? target.no) !== null;
     if (branches) setRemoving(target.id);
     else remove(target.id);
   }
@@ -492,7 +493,7 @@ function Editor({ funnel, draft, choices }: FunnelEditorProps) {
       <p role="status" className="sr-only">
         {said}
       </p>
-      <RemoveConditionDialog
+      <RemoveForkDialog
         key={removing}
         definition={definition}
         id={removing}
@@ -531,8 +532,8 @@ function Editor({ funnel, draft, choices }: FunnelEditorProps) {
   );
 }
 
-/** A condition with steps below it: which branch stays is the creator's choice. */
-function RemoveConditionDialog({
+/** A step with two branches (a condition, "Czekaj aż…") and steps below: which branch stays is the creator's choice. */
+function RemoveForkDialog({
   definition,
   id,
   onClose,
@@ -545,10 +546,10 @@ function RemoveConditionDialog({
 }) {
   const t = useTranslations('web.funnels');
   const step = definition.steps.find((each) => each.id === id);
-  const condition = step?.type === 'condition' ? step : null;
-  const [keep, setKeep] = useState<string>(condition?.yes ? 'yes' : 'no');
-  if (!condition) return null;
-  const count = (branch: 'yes' | 'no') => branchFrom(definition, condition[branch]).length;
+  const fork = step && isFork(step) ? step : null;
+  const [keep, setKeep] = useState<string>(fork?.yes ? 'yes' : 'no');
+  if (!fork) return null;
+  const count = (branch: 'yes' | 'no') => branchFrom(definition, fork[branch]).length;
   return (
     <Dialog
       open
@@ -565,9 +566,7 @@ function RemoveConditionDialog({
           </Button>
           <Button
             variant="destructive"
-            onClick={() =>
-              onRemove(condition.id, keep === 'yes' || keep === 'no' ? keep : undefined)
-            }
+            onClick={() => onRemove(fork.id, keep === 'yes' || keep === 'no' ? keep : undefined)}
           >
             {t('editor.remove.confirm')}
           </Button>

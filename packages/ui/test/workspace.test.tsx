@@ -7,6 +7,25 @@ import { Button, ConfirmDialog, Menu, Sheet, Thumbnail } from '../src/index';
 // ADR 0035: the products panel's row menu, filter sheet, confirmations and covers.
 
 describe('Menu', () => {
+  it('names its groups, and the arrows go through all of them', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(
+      <Menu
+        label="Dodaj"
+        items={[
+          { group: 'Akcje', items: [{ label: 'Tag', onSelect: vi.fn() }] },
+          { group: 'Czekanie', items: [{ label: 'Czekaj', onSelect: pick }] },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Dodaj' }));
+    const waiting = screen.getByRole('group', { name: 'Czekanie' });
+    expect(within(waiting).getAllByRole('menuitem')).toHaveLength(1);
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(pick).toHaveBeenCalledOnce();
+  });
+
   it('opens from the keyboard, moves with the arrows, runs an item and returns the focus', async () => {
     const user = userEvent.setup();
     const duplicate = vi.fn();

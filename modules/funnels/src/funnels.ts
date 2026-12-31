@@ -18,6 +18,7 @@ import {
   FUNNEL_SCHEMA,
   FUNNEL_VERSIONS_KEPT,
   funnelProblems,
+  isFork,
   searchKey,
   withoutNul,
   type FunnelDefinition,
@@ -217,6 +218,18 @@ export async function saveFunnelDraft(
   return { revision: funnel.revision, savedAt: funnel.draftSavedAt };
 }
 
+/** The course or product a step names. */
+function itemOf(step: FunnelStep): FunnelItem | null {
+  if (step.type === 'page' || step.type === 'access') return step.item;
+  if (step.type === 'coupon') return step.appliesTo === 'items' ? step.item : null;
+  if (!isFork(step)) return null;
+  if (step.rule?.kind === 'has-item') return step.rule.item;
+  if (step.rule?.kind === 'course-progress' && step.rule.courseId) {
+    return { kind: 'course', id: step.rule.courseId };
+  }
+  return null;
+}
+
 /** What a step names that the platform does not have (any more). */
 async function missingFor(
   context: TenantContext,
@@ -226,15 +239,21 @@ async function missingFor(
   if (step.type === 'page' && step.pageId && !(await services.pageItem(context, step.pageId))) {
     return { stepId: step.id, code: 'page-unavailable' };
   }
-  if (
-    step.type === 'condition' &&
-    step.rule?.kind === 'has-item' &&
-    !(await services.itemExists(context, step.rule.item))
-  ) {
+  const item = itemOf(step);
+  if (item && !(await services.itemExists(context, item))) {
     return { stepId: step.id, code: 'item-gone' };
+  }
+  const lesson = isFork(step) && step.rule?.kind === 'lesson-done' ? step.rule : null;
+  if (
+    lesson?.courseId &&
+    lesson.lessonId &&
+    !(await services.lessonExists(context, lesson.courseId, lesson.lessonId))
+  ) {
+    return { stepId: step.id, code: 'lesson-gone' };
   }
   const tags =
     (step.type === 'action' && step.action) ||
+    (step.type === 'untag' && step.tag) ||
     (step.type === 'condition' && step.rule?.kind === 'has-tag');
   if (tags && !(await services.mailing.connected(context))) {
     return { stepId: step.id, code: 'mailing-missing' };

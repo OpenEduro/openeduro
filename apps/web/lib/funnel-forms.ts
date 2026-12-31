@@ -1,5 +1,6 @@
 // Browser-safe: client forms import this file, so it takes only the funnels module's rules, never its functions.
 import {
+  COUPON_AMOUNT_MAX,
   FUNNEL_NAME_MAX_LENGTH,
   WAIT_DAYS_MAX,
   WAIT_HOURS_MAX,
@@ -8,6 +9,7 @@ import {
   type FunnelProblem,
   type FunnelStep,
 } from '@openeduro/funnels/rules';
+import { parseMoney } from './price-forms';
 
 // What the funnel screens (PLAN 4b, mockups FunnelsList and Funnel, ADR 0050) show for each field and refusal. Messages
 // live under `web.funnels`; the module checks everything again.
@@ -41,6 +43,20 @@ export function funnelItemOf(value: string): FunnelItem | null {
   return (kind === 'course' || kind === 'product') && id ? { kind, id } : null;
 }
 
+/** What an offer step names, as its select's value: a page, or a course or product itself. */
+export const offerValue = ({
+  pageId,
+  item,
+}: {
+  pageId: string | null;
+  item: FunnelItem | null;
+}): string => (pageId ? `page:${pageId}` : funnelItemValue(item));
+
+export function offerOf(value: string): { pageId: string | null; item: FunnelItem | null } {
+  const pageId = value.startsWith('page:') ? value.slice('page:'.length) : null;
+  return { pageId: pageId || null, item: pageId === null ? funnelItemOf(value) : null };
+}
+
 // ---- Numbers ---------------------------------------------------------------------------------------------------
 
 /** A typed whole number within the range, or null: a draft holds only what the module accepts. */
@@ -49,6 +65,12 @@ export function wholeNumber(text: string, max: number): number | null {
   if (!/^\d{1,5}$/.test(trimmed)) return null;
   const value = Number(trimmed);
   return value >= 1 && value <= max ? value : null;
+}
+
+/** A typed amount in minor units a coupon can take off, or null. */
+export function couponAmount(text: string): number | null {
+  const amount = parseMoney(text);
+  return amount !== null && amount >= 1 && amount <= COUPON_AMOUNT_MAX ? amount : null;
 }
 
 export const waitMax = (unit: 'hours' | 'days'): number =>

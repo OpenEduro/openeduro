@@ -3,6 +3,7 @@ import { withTenant } from '@openeduro/db';
 import { EnrolmentError, recordWatch } from '@openeduro/enrolments';
 import { getVideo, recordStoragePlayback } from '@openeduro/video';
 import { z } from 'zod';
+import { getBus } from './bus';
 import { getOrm } from './db';
 import { currentLearner } from './learning';
 
@@ -40,6 +41,7 @@ export async function reportWatch(input: unknown): Promise<WatchView | null> {
   const learner = await currentLearner();
   if (!learner || learner.preview) return null;
   const tenantId = learner.area.platform.id;
+  const events = await getBus();
   try {
     return await withTenant(await getOrm(), tenantId, async (em) => {
       const context = { em, tenantId };
@@ -47,7 +49,7 @@ export async function reportWatch(input: unknown): Promise<WatchView | null> {
       if (!lesson || lesson.courseId !== courseId || !lesson.videoId) return null;
       const video = await getVideo(context, lesson.videoId);
       if (!video?.durationSeconds) return null;
-      const result = await recordWatch(context, {
+      const result = await recordWatch(context, events, {
         userId: learner.user.id,
         courseId,
         lessonId,

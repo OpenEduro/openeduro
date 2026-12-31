@@ -35,7 +35,7 @@ export function parseMoney(text: string): number | null {
 }
 
 /** An amount in minor units as the price field shows it. */
-function moneyText(minor: number): string {
+export function moneyText(minor: number): string {
   return minor % MINOR_PER_MAJOR === 0
     ? String(minor / MINOR_PER_MAJOR)
     : (minor / MINOR_PER_MAJOR).toFixed(2);

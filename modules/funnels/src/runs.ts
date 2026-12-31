@@ -12,6 +12,7 @@ import {
   type FunnelItem,
   type FunnelRule,
   type FunnelStep,
+  type StepOf,
 } from './rules';
 import type { FunnelServices } from './services';
 
@@ -53,18 +54,48 @@ async function holds(
       return services.hasMarketingConsent(context, userId);
     case 'has-tag':
       return services.mailing.hasTag(context, { userId, tag: rule.tag, since });
+    case 'course-progress': {
+      if (!rule.courseId || !rule.percent) return false;
+      return (await services.learned(context, userId, rule.courseId)).percent >= rule.percent;
+    }
+    case 'lesson-done': {
+      if (!rule.courseId || !rule.lessonId) return false;
+      const { lessonIds } = await services.learned(context, userId, rule.courseId);
+      return lessonIds.has(rule.lessonId);
+    }
   }
 }
 
-/** Whether the page did its work: the person has what it gives or sells. */
+/** Whether the offer did its work: the person has the item, or what the page gives or sells. */
 async function pageDone(
   context: TenantContext,
   services: FunnelServices,
   userId: string,
-  pageId: string | null,
+  { pageId, item }: StepOf<'page'>,
 ): Promise<boolean> {
-  const item = pageId ? await services.pageItem(context, pageId) : null;
-  return item !== null && services.hasItem(context, userId, item);
+  const offered = pageId ? await services.pageItem(context, pageId) : item;
+  return Boolean(offered) && services.hasItem(context, userId, offered as FunnelItem);
+}
+
+/** Gives the person their code, valid from now. */
+async function giveCoupon(
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  { discount, value, currency, appliesTo, item, validFor, unit }: StepOf<'coupon'>,
+  now: Date,
+): Promise<void> {
+  if (!value || !validFor) return;
+  const endsAt = new Date(now.getTime() + validFor * (unit === 'days' ? DAY_MS : HOUR_MS));
+  await services.giveCoupon(context, {
+    userId,
+    discount,
+    value,
+    currency,
+    appliesTo,
+    item: appliesTo === 'items' ? item : null,
+    endsAt,
+  });
 }
 
 /** Does the step for the person: where they go next, or until when they stay. */
@@ -77,7 +108,12 @@ async function take(
 ): Promise<{ next: string | null } | { until: Date }> {
   switch (step.type) {
     case 'page':
-      if (await pageDone(context, services, userId, step.pageId)) return { next: step.next };
+      if (await pageDone(context, services, userId, step)) return { next: step.next };
+      return { until: new Date(now.getTime() + (step.timeoutDays ?? 0) * DAY_MS) };
+    case 'until':
+      if (step.rule && (await holds(context, services, userId, step.rule, now))) {
+        return { next: step.yes };
+      }
       return { until: new Date(now.getTime() + (step.timeoutDays ?? 0) * DAY_MS) };
     case 'wait':
       return {
@@ -99,6 +135,19 @@ async function take(
       if (step.action && (await services.hasMarketingConsent(context, userId))) {
         await services.mailing.addTag(context, { userId, tag: step.action.tag });
       }
+      return { next: step.next };
+    case 'untag':
+      if (step.tag && (await services.hasMarketingConsent(context, userId))) {
+        await services.mailing.removeTag(context, { userId, tag: step.tag });
+      }
+      return { next: step.next };
+    case 'access': {
+      const until = step.forGood ? null : new Date(now.getTime() + (step.days ?? 0) * DAY_MS);
+      if (step.item) await services.giveAccess(context, { userId, item: step.item, until });
+      return { next: step.next };
+    }
+    case 'coupon':
+      await giveCoupon(context, services, userId, step, now);
       return { next: step.next };
   }
 }
@@ -180,10 +229,18 @@ async function wake(
     await decide(context, services, run, definition, step, now);
     return;
   }
-  if (step?.type !== 'page' && step?.type !== 'wait') return;
   const due = (run.dueAt?.getTime() ?? 0) <= now.getTime() + CLOCK_TOLERANCE_MS;
+  if (step?.type === 'until') {
+    // Asked again when the time is over: a course can be completed without anything the platform tells.
+    const holding = step.rule && (await holds(context, services, run.userId, step.rule, now));
+    if (holding || due) {
+      await walk(context, services, run, definition, holding ? step.yes : step.no, now);
+    }
+    return;
+  }
+  if (step?.type !== 'page' && step?.type !== 'wait') return;
   const over =
-    due || (step.type === 'page' && (await pageDone(context, services, run.userId, step.pageId)));
+    due || (step.type === 'page' && (await pageDone(context, services, run.userId, step)));
   if (over) await walk(context, services, run, definition, step.next, now);
 }
 
@@ -250,8 +307,11 @@ async function wakePerson(
   }
 }
 
-/** The mailing service told a person's tags: the funnels they are in are looked at again. */
-export async function tagsAnswered(
+/**
+ * Something funnels wait for changed for the person: the mailing service told their tags, or they completed a lesson.
+ * The funnels they are in are looked at again.
+ */
+export async function personChanged(
   context: TenantContext,
   services: FunnelServices,
   userId: string,

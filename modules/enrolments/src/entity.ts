@@ -21,7 +21,7 @@ export const Enrolment = defineEntity({
     userId: p.uuid().index(),
     /** The end of access; null is access without an end. */
     accessUntil: p.datetime().nullable(),
-    /** `manual` (added by the creator) or `purchase` (Phase 3). */
+    /** One of `ENROLMENT_SOURCES`. */
     source: p.string().length(16),
     enrolledAt: p
       .datetime()

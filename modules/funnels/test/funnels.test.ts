@@ -24,7 +24,7 @@ import {
   resumeFunnel,
   saveFunnelDraft,
   searchFunnels,
-  tagsAnswered,
+  personChanged,
   wakeRuns,
   type FunnelDefinition,
   type FunnelItem,
@@ -50,6 +50,9 @@ let tags: string[] = [];
 /** What the mailing service answered, and since when each question was. */
 const answers = new Map<string, boolean>();
 let questions: Date[] = [];
+const progress = new Map<string, { percent: number; lessonIds: Set<string> }>();
+/** What the funnels gave. */
+const given: object[] = [];
 const own = (userId: string, item: FunnelItem) => owned.add(`${userId}:${item.id}`);
 const services: FunnelServices = {
   events: {
@@ -64,8 +67,23 @@ const services: FunnelServices = {
   hasMarketingConsent: (_context, userId) => Promise.resolve(consented.has(userId)),
   pageItem: (_context, pageId) => Promise.resolve(pages.get(pageId) ?? null),
   timeZone: () => Promise.resolve('Europe/Warsaw'),
+  learned: (_context, userId, courseId) =>
+    Promise.resolve(progress.get(`${userId}:${courseId}`) ?? { percent: 0, lessonIds: new Set() }),
+  lessonExists: (_context, _courseId, lessonId) => Promise.resolve(lessonId !== GONE),
+  giveAccess: (_context, request) => {
+    given.push({ access: request });
+    return Promise.resolve();
+  },
+  giveCoupon: (_context, request) => {
+    given.push({ coupon: request });
+    return Promise.resolve();
+  },
   mailing: {
     connected: () => Promise.resolve(true),
+    removeTag: (_context, { userId, tag }) => {
+      tags.push(`${userId}:-${tag}`);
+      return Promise.resolve();
+    },
     addTag: (_context, { userId, tag }) => {
       tags.push(`${userId}:${tag}`);
       return Promise.resolve();
@@ -88,6 +106,7 @@ beforeEach(() => {
   emitted = [];
   tags = [];
   questions = [];
+  given.length = 0;
 });
 
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
@@ -110,7 +129,7 @@ const wait = (id: string, next: string | null, amount = 2): FunnelStep => ({
 const page = (id: string, item: FunnelItem, next: string | null): FunnelStep => {
   const pageId = randomUUID();
   pages.set(pageId, item);
-  return { id, type: 'page', pageId, timeoutDays: 5, next };
+  return { id, type: 'page', pageId, item: null, timeoutDays: 5, next };
 };
 const define = (
   item: FunnelItem,
@@ -282,6 +301,7 @@ describe('funnels of a platform', () => {
       id: 'p',
       type: 'page',
       pageId: randomUUID(),
+      item: null,
       timeoutDays: 3,
       next: 'c',
     };
@@ -448,7 +468,7 @@ describe('a person in a funnel', () => {
     const at = async (user: string) => (await runs(tenant, user))[0]?.stepId;
     expect(await at(ola)).toBe('c');
     const answered = (user: string, now: Date) =>
-      inTenant(tenant, (ctx) => tagsAnswered(ctx, services, user, now));
+      inTenant(tenant, (ctx) => personChanged(ctx, services, user, now));
     // About another question: they go on waiting.
     await answered(ola, hours(1));
     expect(await at(ola)).toBe('c');
@@ -573,6 +593,225 @@ describe('a person in a funnel', () => {
       await due(tenant, now);
     }
     expect(await runs(tenant, user)).toMatchObject([{ status: 'stopped', steps: 200 }]);
+  });
+});
+
+describe('what a funnel gives and waits for (ADR 0053)', () => {
+  const at = async (tenant: string, user: string) => {
+    const [run] = await runs(tenant, user);
+    return run?.stepId ?? run?.status;
+  };
+  const changed = (tenant: string, user: string, now: Date) =>
+    inTenant(tenant, (ctx) => personChanged(ctx, services, user, now));
+
+  it('gives access and a coupon counted from the moment they get there', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const [ebook, course, gift] = [product(), product(), product()];
+    const start: FunnelItem = { kind: 'course', id: course.id };
+    await published(
+      tenant,
+      define(ebook, [
+        { id: 'try', type: 'access', item: start, forGood: false, days: 7, next: 'keep' },
+        { id: 'keep', type: 'access', item: gift, forGood: true, days: null, next: 'code' },
+        {
+          id: 'code',
+          type: 'coupon',
+          discount: 'percent',
+          value: 30,
+          currency: 'PLN',
+          appliesTo: 'items',
+          item: start,
+          validFor: 48,
+          unit: 'hours',
+          next: 'all',
+        },
+        {
+          id: 'all',
+          type: 'coupon',
+          discount: 'amount',
+          value: 5_000,
+          currency: 'EUR',
+          appliesTo: 'courses',
+          // Left from another choice: it says nothing here.
+          item: start,
+          validFor: 3,
+          unit: 'days',
+          next: null,
+        },
+      ]),
+    );
+    await receive(tenant, user, ebook);
+    const code = { userId: user, currency: 'PLN', endsAt: days(2) };
+    expect(given).toEqual([
+      { access: { userId: user, item: start, until: days(7) } },
+      { access: { userId: user, item: gift, until: null } },
+      {
+        coupon: { ...code, discount: 'percent', value: 30, appliesTo: 'items', item: start },
+      },
+      {
+        coupon: {
+          userId: user,
+          currency: 'EUR',
+          endsAt: days(3),
+          discount: 'amount',
+          value: 5_000,
+          appliesTo: 'courses',
+          item: null,
+        },
+      },
+    ]);
+    expect(await at(tenant, user)).toBe('done');
+  });
+
+  it('takes a tag off with the marketing consent only', async () => {
+    const tenant = randomUUID();
+    const [ola, ewa] = [randomUUID(), randomUUID()];
+    consented.add(ola);
+    const item = product();
+    await published(tenant, define(item, [{ id: 'u', type: 'untag', tag: 'lead', next: null }]));
+    await receive(tenant, ola, item);
+    await receive(tenant, ewa, item);
+    expect(tags).toEqual([`${ola}:-lead`]);
+  });
+
+  it('waits for a course or product offered without a page', async () => {
+    const tenant = randomUUID();
+    const user = randomUUID();
+    const [ebook, course] = [product(), product()];
+    await published(
+      tenant,
+      define(ebook, [
+        { id: 'o', type: 'page', pageId: null, item: course, timeoutDays: 5, next: 'w' },
+        wait('w', null),
+      ]),
+    );
+    await receive(tenant, user, ebook);
+    expect(await at(tenant, user)).toBe('o');
+    await receive(tenant, user, course, days(1));
+    expect(await at(tenant, user)).toBe('w');
+  });
+
+  it('goes on at once when the lesson or course is done, or by the limit without it', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    const [courseId, lessonId] = [randomUUID(), randomUUID()];
+    await published(
+      tenant,
+      define(item, [
+        {
+          id: 'lesson',
+          type: 'until',
+          rule: { kind: 'lesson-done', courseId, lessonId },
+          timeoutDays: 3,
+          yes: 'course',
+          no: 'late',
+        },
+        {
+          id: 'course',
+          type: 'until',
+          rule: { kind: 'course-progress', courseId, percent: 100 },
+          timeoutDays: 5,
+          yes: 'happy',
+          no: null,
+        },
+        wait('happy', null),
+        wait('late', null),
+      ]),
+    );
+    const [ola, jan] = [randomUUID(), randomUUID()];
+    await receive(tenant, ola, item);
+    expect(emitted.at(-1)?.startAfter).toEqual(days(3));
+    await receive(tenant, jan, item);
+    const jansLimit = emitted.at(-1);
+
+    // Another lesson: they go on waiting.
+    progress.set(`${ola}:${courseId}`, { percent: 50, lessonIds: new Set([randomUUID()]) });
+    await changed(tenant, ola, days(1));
+    expect(await at(tenant, ola)).toBe('lesson');
+    progress.set(`${ola}:${courseId}`, { percent: 99, lessonIds: new Set([lessonId]) });
+    await changed(tenant, ola, days(1));
+    expect(await at(tenant, ola)).toBe('course');
+    expect(emitted.at(-1)?.startAfter).toEqual(days(6));
+    // Completed without a report (its last lesson was deleted): noticed at the limit.
+    progress.set(`${ola}:${courseId}`, { percent: 100, lessonIds: new Set([lessonId]) });
+    await due(tenant, days(6));
+    expect(await at(tenant, ola)).toBe('happy');
+
+    await due(tenant, days(3), jansLimit);
+    expect(await at(tenant, jan)).toBe('late');
+  });
+
+  it('asks a condition about the progress there is, and waits for nothing', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    const courseId = randomUUID();
+    await published(
+      tenant,
+      define(item, [
+        {
+          id: 'half',
+          type: 'condition',
+          rule: { kind: 'course-progress', courseId, percent: 50 },
+          yes: 'tak',
+          no: 'nie',
+        },
+        wait('tak', null),
+        wait('nie', null),
+      ]),
+    );
+    const [half, less] = [randomUUID(), randomUUID()];
+    progress.set(`${half}:${courseId}`, { percent: 50, lessonIds: new Set() });
+    progress.set(`${less}:${courseId}`, { percent: 49, lessonIds: new Set() });
+    await receive(tenant, half, item);
+    await receive(tenant, less, item);
+    expect([await at(tenant, half), await at(tenant, less)]).toEqual(['tak', 'nie']);
+  });
+
+  it('is published only with items, lessons and a mailing service that are there', async () => {
+    const tenant = randomUUID();
+    const id = await inTenant(tenant, (ctx) => createFunnel(ctx, usage, { name: 'Lejek' }));
+    const gone: FunnelItem = { kind: 'course', id: GONE };
+    const courseId = randomUUID();
+    await save(
+      tenant,
+      id,
+      define(product(), [
+        { id: 'o', type: 'page', pageId: null, item: gone, timeoutDays: 5, next: 'a' },
+        { id: 'a', type: 'access', item: gone, forGood: true, days: null, next: 'l' },
+        {
+          id: 'l',
+          type: 'until',
+          rule: { kind: 'lesson-done', courseId, lessonId: GONE },
+          timeoutDays: 3,
+          yes: 'p',
+          no: null,
+        },
+        {
+          id: 'p',
+          type: 'condition',
+          rule: { kind: 'course-progress', courseId: GONE, percent: 100 },
+          yes: 't',
+          no: null,
+        },
+        { id: 't', type: 'untag', tag: 'lead', next: null },
+      ]),
+    );
+    const withoutMailing = {
+      ...services,
+      mailing: { ...services.mailing, connected: () => Promise.resolve(false) },
+    };
+    await expect(
+      inTenant(tenant, (ctx) => publishFunnel(ctx, withoutMailing, id)),
+    ).rejects.toMatchObject({
+      problems: [
+        { stepId: 'o', code: 'item-gone' },
+        { stepId: 'a', code: 'item-gone' },
+        { stepId: 'l', code: 'lesson-gone' },
+        { stepId: 'p', code: 'item-gone' },
+        { stepId: 't', code: 'mailing-missing' },
+      ],
+    });
   });
 });
 

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
 import { addComment, commentsModule, exportComments } from '@openeduro/comments';
 import { consentsModule, exportConsents, recordConsents } from '@openeduro/consents';
+import { couponsModule, exportPersonalCoupons, issuePersonalCoupon } from '@openeduro/coupons';
 import {
   addLesson,
   addModule,
@@ -87,6 +88,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     productsModule,
+    couponsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     invoicingModule({ deps: () => ({}) as InvoicingDeps, events: () => Promise.resolve(bus) }),
     studentsModule,
@@ -132,6 +134,16 @@ async function platform(): Promise<string> {
   });
   return organization?.id ?? '';
 }
+
+/** A code of a funnel (ADR 0053). */
+const giveCode = (ctx: TenantContext, userId: string) =>
+  issuePersonalCoupon(ctx, {
+    userId,
+    kind: 'percent',
+    value: 20,
+    appliesTo: 'all',
+    endsAt: new Date(Date.now() + 86_400_000),
+  });
 
 async function course(
   tenantId: string,
@@ -289,6 +301,7 @@ describe("the student's purchases and data", () => {
       for (const { userId } of [ola, jan]) {
         await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
         await addComment(ctx, { courseId: id, lessonId, userId, body: `Od ${userId}` });
+        await giveCode(ctx, userId);
       }
       await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
       for (const { userId } of [ola, jan]) {
@@ -307,6 +320,7 @@ describe("the student's purchases and data", () => {
       orders: [],
       courses: [{ title: 'Kurs nawyki' }],
       comments: [{ body: `Od ${ola.userId}` }],
+      coupons: [{ value: 20, status: 'active' }],
       consents: [{ kind: 'marketing', text: 'Zgoda marketing' }],
     });
     expect(JSON.stringify(data)).not.toMatch(new RegExp(`Prywatne|vip|${jan.userId}`));
@@ -361,6 +375,7 @@ describe('deleting the account', () => {
       });
       await publishFunnel(ctx, funnelServices(bus), funnel);
       for (const { userId } of [ola, jan]) {
+        await giveCode(ctx, userId);
         await enrolStudent(ctx, bus, {
           courseId: entry,
           userId,
@@ -412,6 +427,8 @@ describe('deleting the account', () => {
         jan.userId,
       ]);
       expect((await studentData(context, ola.userId)).products).toEqual([]);
+      expect(await exportPersonalCoupons(context, ola.userId)).toEqual([]);
+      expect(await exportPersonalCoupons(context, jan.userId)).toHaveLength(1);
       expect((await listOrders(context, { buyerUserId: ola.userId })).total).toBe(1);
       expect(await exportStudentFunnels(context, ola.userId)).toEqual([]);
       expect(await exportStudentFunnels(context, jan.userId)).toHaveLength(1);

@@ -50,7 +50,7 @@ export default async function CheckoutPage({
     paymentSettings({ em, tenantId }),
   );
   const billingOffer = await billingOfferOf(tenantId);
-  const add = (await searchParams).add;
+  const { add, coupon } = await searchParams;
   const t = await getTranslations('web.checkout');
   return (
     <>
@@ -59,6 +59,7 @@ export default async function CheckoutPage({
         <CheckoutLegal links={await legalLinks(area)} platformName={area.platform.name}>
           <CartCheckout
             add={(Array.isArray(add) ? add[0] : add) ?? null}
+            coupon={(Array.isArray(coupon) ? coupon[0] : coupon) ?? null}
             ready={state === 'connected'}
             platformName={area.platform.name}
           />

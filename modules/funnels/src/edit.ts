@@ -1,9 +1,12 @@
 import {
   EMPTY_FUNNEL,
   FUNNEL_STEPS_MAX,
+  WAIT_DAYS_MAX,
+  isFork,
   stepsBelow,
   type FunnelDefinition,
   type FunnelStep,
+  type StepOf,
 } from './rules';
 
 // What the canvas editor does to a funnel (ADR 0050), without the database. A change that is not possible returns the
@@ -23,12 +26,12 @@ export const sameSlot = (a: Slot, b: Slot): boolean => a.after === b.after && a.
 const byIdOf = ({ steps }: FunnelDefinition) => new Map(steps.map((step) => [step.id, step]));
 
 const branchesOf = (step: FunnelStep): Branch[] =>
-  step.type === 'goto' ? [] : step.type === 'condition' ? ['yes', 'no'] : ['next'];
+  step.type === 'goto' ? [] : isFork(step) ? ['yes', 'no'] : ['next'];
 
 /** The step on a branch: null at the funnel's end, undefined where the step has no such branch. */
 function below(step: FunnelStep, branch: Branch): string | null | undefined {
   if (step.type === 'goto') return undefined;
-  if (step.type === 'condition') return branch === 'next' ? undefined : step[branch];
+  if (isFork(step)) return branch === 'next' ? undefined : step[branch];
   return branch === 'next' ? step.next : undefined;
 }
 
@@ -104,13 +107,32 @@ export const slotOf = (definition: FunnelDefinition, id: string): Slot | undefin
 export function newStep(type: StepType, id: string): FunnelStep {
   switch (type) {
     case 'page':
-      return { id, type, pageId: null, timeoutDays: 7, next: null };
+      return { id, type, pageId: null, item: null, timeoutDays: 7, next: null };
     case 'action':
       return { id, type, action: null, next: null };
+    case 'untag':
+      return { id, type, tag: null, next: null };
+    case 'access':
+      return { id, type, item: null, forGood: false, days: 7, next: null };
+    case 'coupon':
+      return {
+        id,
+        type,
+        discount: 'percent',
+        value: null,
+        currency: 'PLN',
+        appliesTo: 'all',
+        item: null,
+        validFor: 3,
+        unit: 'days',
+        next: null,
+      };
     case 'wait':
       return { id, type, amount: 1, unit: 'days', workdays: false, next: null };
     case 'condition':
       return { id, type, rule: null, yes: null, no: null };
+    case 'until':
+      return { id, type, rule: null, timeoutDays: 7, yes: null, no: null };
     case 'goto':
       return { id, type, target: null };
   }
@@ -126,7 +148,7 @@ export function canInsert(definition: FunnelDefinition, slot: Slot, type: StepTy
   );
 }
 
-/** Puts a new step into the slot; what was there follows it, on the "yes" branch of a condition. */
+/** Puts a new step into the slot; what was there follows it, on the "yes" branch of a step that has two. */
 export function insertStep(
   definition: FunnelDefinition,
   slot: Slot,
@@ -137,15 +159,15 @@ export function insertStep(
   const placed: FunnelStep =
     step.type === 'goto'
       ? step
-      : step.type === 'condition'
+      : isFork(step)
         ? { ...step, yes: there, no: null }
         : { ...step, next: there };
   return tidy(link({ ...definition, steps: [...definition.steps, placed] }, slot, step.id));
 }
 
 /**
- * Removes a step and joins what was around it. Of a condition only the branch in `keep` stays, or none; jumps to what
- * went lose their target.
+ * Removes a step and joins what was around it. Of a step with two branches only the branch in `keep` stays, or none;
+ * jumps to what went lose their target.
  */
 export function removeStep(
   definition: FunnelDefinition,
@@ -155,7 +177,7 @@ export function removeStep(
   const step = byIdOf(definition).get(id);
   const slot = slotOf(definition, id);
   if (!step || !slot) return definition;
-  const branch = step.type === 'condition' ? keep : 'next';
+  const branch = isFork(step) ? keep : 'next';
   return tidy(link(definition, slot, (branch && below(step, branch)) ?? null));
 }
 
@@ -176,7 +198,7 @@ function moved(definition: FunnelDefinition, id: string, slot: Slot): FunnelDefi
   if (step.type === 'goto') {
     return there === null ? link(link(definition, from, null), slot, id) : undefined;
   }
-  if (step.type !== 'condition') {
+  if (!isFork(step)) {
     const joined = link(definition, from, step.next);
     return link(link(joined, { after: id, branch: 'next' }, there), slot, id);
   }
@@ -207,7 +229,7 @@ export function updateStep(definition: FunnelDefinition, changed: FunnelStep): F
     steps: definition.steps.map((step): FunnelStep => {
       if (step.id !== changed.id || step.type !== changed.type) return step;
       if (step.type === 'goto' || changed.type === 'goto') return changed;
-      if (step.type === 'condition') {
+      if (isFork(step)) {
         return { ...changed, yes: step.yes, no: step.no } as FunnelStep;
       }
       return { ...changed, next: step.next } as FunnelStep;
@@ -217,16 +239,32 @@ export function updateStep(definition: FunnelDefinition, changed: FunnelStep): F
 
 // ---- Templates -------------------------------------------------------------------------------------------------
 
-export const FUNNEL_TEMPLATES = ['material-to-course', 'blank'] as const;
+export const FUNNEL_TEMPLATES = ['material-to-course', 'course-to-next', 'blank'] as const;
 export type FunnelTemplate = (typeof FUNNEL_TEMPLATES)[number];
 
 /** What a new funnel starts with. The creator chooses the items, pages and tags. */
 export function templateDefinition(template: FunnelTemplate): FunnelDefinition {
   if (template === 'blank') return EMPTY_FUNNEL;
+  if (template === 'course-to-next') {
+    const steps: FunnelStep[] = [
+      {
+        id: 'completed',
+        type: 'until',
+        rule: { kind: 'course-progress', courseId: null, percent: 100 },
+        timeoutDays: WAIT_DAYS_MAX,
+        yes: 'coupon',
+        no: null,
+      },
+      { ...(newStep('coupon', 'coupon') as StepOf<'coupon'>), appliesTo: 'items', next: 'tag' },
+      { id: 'tag', type: 'action', action: null, next: 'offer' },
+      { id: 'offer', type: 'page', pageId: null, item: null, timeoutDays: 3, next: null },
+    ];
+    return { ...EMPTY_FUNNEL, start: 'completed', steps };
+  }
   const steps: FunnelStep[] = [
     { id: 'tag', type: 'action', action: null, next: 'wait' },
     { id: 'wait', type: 'wait', amount: 2, unit: 'days', workdays: false, next: 'page' },
-    { id: 'page', type: 'page', pageId: null, timeoutDays: 7, next: 'bought' },
+    { id: 'page', type: 'page', pageId: null, item: null, timeoutDays: 7, next: 'bought' },
     { id: 'bought', type: 'condition', rule: null, yes: null, no: 'reminder' },
     { id: 'reminder', type: 'action', action: null, next: null },
   ];

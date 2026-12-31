@@ -2,6 +2,7 @@ import { raw, type InferEntity } from '@mikro-orm/core';
 import { getCourse } from '@openeduro/courses';
 import type { TenantContext } from '@openeduro/platform';
 import { Enrolment, LessonProgress } from './entity';
+import { percentOf } from './rules';
 
 type ProgressRow = InferEntity<typeof LessonProgress>;
 
@@ -84,6 +85,30 @@ export async function completedCounts(
     .groupBy('progress.enrolment')
     .execute<{ enrolment: string; completed: number }[]>();
   return new Map(rows.map((row) => [row.enrolment, row.completed]));
+}
+
+/** What a student has learned in a course, also after their access ended. */
+export interface Learned {
+  /** Percent of the lessons of the current program completed, 0–100 rounded down. */
+  percent: number;
+  /** The lessons completed, those no longer in the program included. */
+  lessonIds: ReadonlySet<string>;
+}
+
+/** How far the user is in the course's current program; nothing learned without an enrolment. */
+export async function learnedIn(
+  context: TenantContext,
+  userId: string,
+  courseId: string,
+): Promise<Learned> {
+  const enrolment = await context.em.findOne(Enrolment, { courseId, userId });
+  if (!enrolment) return { percent: 0, lessonIds: new Set() };
+  const program = await programLessonIds(context, courseId);
+  const completed = (await completedLessons(context, [enrolment.id])).get(enrolment.id);
+  return {
+    percent: percentOf(programCompletion(program, completed).count, program.length),
+    lessonIds: new Set(completed?.keys()),
+  };
 }
 
 /** Whether the user completed the course's current program (the prerequisite of another course). */

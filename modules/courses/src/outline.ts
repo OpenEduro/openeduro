@@ -196,6 +196,27 @@ export async function addLesson(
   return lesson.id;
 }
 
+/** A lesson by name, for choosing one. */
+export interface LessonTitle {
+  courseId: string;
+  id: string;
+  title: string;
+}
+
+/** Every lesson of the platform's courses, in the order of each course's program. */
+export async function lessonTitles({ em }: TenantContext): Promise<LessonTitle[]> {
+  const lessons = await em.find(
+    CourseLesson,
+    {},
+    {
+      populate: ['module'],
+      fields: ['title', 'module.course'],
+      orderBy: { module: { course: 'asc', position: 'asc' }, position: 'asc' },
+    },
+  );
+  return lessons.map(({ id, title, module }) => ({ courseId: module.course.id, id, title }));
+}
+
 /** The lesson with the titles of its module and course (the editor's context line), or null. */
 export async function getLesson(context: TenantContext, id: string): Promise<LessonDetail | null> {
   const lesson = await requireLesson(context, id).catch((error: unknown) => {

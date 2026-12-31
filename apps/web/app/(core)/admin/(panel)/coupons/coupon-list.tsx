@@ -210,7 +210,7 @@ export function CouponList({
             loading: t('list.loading'),
             noResults: state.query
               ? t('list.noResults', { query: state.query })
-              : t('list.noneInTab'),
+              : t(state.status === 'personal' ? 'list.nonePersonal' : 'list.noneInTab'),
             retry: t('list.retry'),
           }}
           state={pending ? 'loading' : 'ready'}
@@ -243,7 +243,7 @@ export function CouponList({
                 </Button>
               </div>
             ) : (
-              t('list.noneInTab')
+              t(state.status === 'personal' ? 'list.nonePersonal' : 'list.noneInTab')
             )
           }
         />
