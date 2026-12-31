@@ -151,6 +151,49 @@ describe('payment accounts (PLAN 3, ADR 0030)', () => {
     expect(stripe.accounts.size).toBe(2);
   });
 
+  it('sells with test keys of an account Stripe has not activated, never with live ones (ADR 0051)', async () => {
+    const sandbox = {
+      chargesEnabled: false,
+      payoutsEnabled: false,
+      capabilities: {
+        card_payments: 'pending',
+        blik_payments: 'inactive',
+        p24_payments: 'unrequested',
+      },
+    };
+    const live = {
+      ...KEYS,
+      secretKey: KEYS.secretKey.replace('test', 'live'),
+      publishableKey: KEYS.publishableKey.replace('test', 'live'),
+    };
+    stripe.keys.set(KEYS.secretKey, 'acct_own');
+    stripe.keys.set(live.secretKey, 'acct_own');
+    const save = (keys: typeof KEYS) =>
+      inTenant(randomUUID(), (ctx) => saveStripeKeys(ctx, deps, keys));
+
+    stripe.setAccount('acct_own', sandbox);
+    expect(await save(KEYS)).toMatchObject({
+      state: 'connected',
+      methods: ['card', 'blik'],
+      testMode: true,
+    });
+    expect(await save(live)).toMatchObject({
+      state: 'needs-action',
+      methods: [],
+      testMode: false,
+    });
+    // What Stripe waits for long is no reason either: test payments still work.
+    stripe.setAccount('acct_own', { ...sandbox, pastDue: ['external_account'] });
+    expect(await save(KEYS)).toMatchObject({ state: 'connected' });
+    expect(await save(live)).toMatchObject({ state: 'needs-action' });
+    // An activated account's report is right, also in test mode.
+    stripe.setAccount('acct_own', { ...sandbox, chargesEnabled: true });
+    expect(await save(KEYS)).toMatchObject({ state: 'connected', methods: [] });
+    // Without the business details, Stripe has nothing to take payments for.
+    stripe.setAccount('acct_own', { ...sandbox, detailsSubmitted: false });
+    expect(await save(KEYS)).toMatchObject({ state: 'needs-action', methods: [] });
+  });
+
   it('keeps a platform linked through Connect on its account: own keys would leave its orders behind', async () => {
     const tenant = randomUUID();
     stripe.setAccount('acct_own');

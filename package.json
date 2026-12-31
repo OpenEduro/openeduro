@@ -10,7 +10,11 @@
   "scripts": {
     "dev": "docker compose up -d --wait && turbo run dev",
     "build": "turbo run build",
-    "lint": "NODE_OPTIONS=--max-old-space-size=8192 eslint apps && NODE_OPTIONS=--max-old-space-size=8192 eslint . --ignore-pattern 'apps/**'",
+    "lint": "NODE_OPTIONS=--max-old-space-size=8192 pnpm run --sequential '/^lint:/'",
+    "lint:apps": "eslint apps",
+    "lint:modules": "eslint modules",
+    "lint:packages": "eslint packages",
+    "lint:rest": "eslint . --ignore-pattern 'apps/**' --ignore-pattern 'modules/**' --ignore-pattern 'packages/**'",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",

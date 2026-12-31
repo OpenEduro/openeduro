@@ -666,8 +666,10 @@
         "not-connected": "Not connected",
         "verifying": "Being verified by Stripe",
         "connected": "Connected · payouts active",
+        "test": "Connected · test mode",
         "needs-action": "Action needed in Stripe"
       },
+      "testHint": "The saved keys are test keys: only test cards work and no money arrives. A connected invoicing service still issues documents, so disconnect it while you test. To sell for real, enter your live keys.",
       "noFee": "Students' money goes straight to your own Stripe account. OpenEduro takes no commission (0%). You pay Stripe's fees to Stripe.",
       "connect": {
         "not-connected": "Connect Stripe",
