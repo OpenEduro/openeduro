@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import {
   courseForSale,
   demoStudentArea,
@@ -26,6 +33,8 @@ const CARDS = {
   refundPending: '4000000000007726',
   // The refund succeeds and fails a few minutes later.
   refundFails: '4000000000005126',
+  // The payment succeeds and is disputed at once (https://docs.stripe.com/testing#disputes).
+  disputed: '4000000000000259',
 } as const;
 const EVENTS = [
   'checkout.session.completed',
@@ -165,12 +174,99 @@ async function refundWhole(page: Page): Promise<void> {
   await expect(dialog).toBeHidden({ timeout: 60_000 });
 }
 
-/** The order's page, read again until Stripe's event has been handled. */
-async function expectDetails(page: Page, text: string | RegExp, timeout = 120_000): Promise<void> {
+/** Reads the page again until Stripe's event has been handled. */
+async function reloadedUntil(
+  page: Page,
+  check: () => Promise<void>,
+  timeout = 120_000,
+): Promise<void> {
   await expect(async () => {
     await page.reload();
-    await expect(details(page).getByText(text, { exact: true })).toBeVisible({ timeout: 2_000 });
+    await check();
   }).toPass({ timeout, intervals: [2_000, 5_000] });
+}
+
+const expectDetails = (page: Page, text: string | RegExp, timeout?: number) =>
+  reloadedUntil(
+    page,
+    () => expect(details(page).getByText(text, { exact: true })).toBeVisible({ timeout: 2_000 }),
+    timeout,
+  );
+
+/** Asks Stripe's API; a failure is said by its status and code only, never with the request, which carries the key. */
+async function askStripe<T>(path: string, form?: Record<string, string>): Promise<T> {
+  const answer = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: form ? 'POST' : 'GET',
+    headers: { authorization: `Bearer ${secretKey}` },
+    ...(form ? { body: new URLSearchParams(form) } : {}),
+  });
+  const body = (await answer.json()) as T & { error?: { code?: string } };
+  if (!answer.ok) throw new Error(`Stripe answered ${answer.status} ${body.error?.code ?? ''}`);
+  return body;
+}
+
+/** Answers the payment's dispute with the evidence that makes Stripe's test bank decide. */
+async function decideDispute(paymentIntent: string, won: boolean): Promise<void> {
+  const { data } = await askStripe<{ data: { id: string }[] }>(
+    `disputes?payment_intent=${encodeURIComponent(paymentIntent)}`,
+  );
+  expect(data).toHaveLength(1);
+  await askStripe(`disputes/${data[0]?.id}`, {
+    'evidence[uncategorized_text]': won ? 'winning_evidence' : 'losing_evidence',
+    submit: 'true',
+  });
+}
+
+/** The last 30 days' revenue at the top of the orders, in grosze. */
+async function revenue(page: Page): Promise<number> {
+  await page.goto('/admin/orders');
+  const summary = page.getByText(/^Ostatnie 30 dni · /);
+  const amount = /^Ostatnie 30 dni · ([\d\s]+,\d{2})\szł/.exec((await summary.textContent()) ?? '');
+  expect(amount, 'the revenue is shown').not.toBeNull();
+  return Number((amount?.[1] ?? '').replace(/\D/g, ''));
+}
+
+interface DisputeFixtures {
+  page: Page;
+  browser: Browser;
+  baseURL: string | undefined;
+  request: APIRequestContext;
+}
+
+/** A purchase disputed at once, seen by the buyer who opened their course and by the creator on the order's page. */
+async function disputedPurchase(
+  { page, browser, baseURL, request }: DisputeFixtures,
+  tag: string,
+  name: string,
+) {
+  const buyer = await buyerWith(browser, baseURL);
+  const student = newStudent(run, tag);
+  await toPayment(buyer, { email: student.email, name });
+  const order = await payByCard(buyer, CARDS.disputed, /^Zapłać 497,00\szł$/);
+  const welcome = await emailWithSubject(
+    request,
+    student.email,
+    new RegExp(`^Masz dostęp: ${main.title}$`),
+    60_000,
+  );
+  await buyer.goto(welcome.link);
+  const course = buyer.getByRole('listitem').filter({ hasText: main.title });
+  await expect(course).toBeVisible();
+
+  await signInAsAnna(page, baseURL);
+  await openOrder(page, order, student.email);
+  const history = page.getByRole('region', { name: 'Historia', exact: true });
+  const open = page
+    .getByRole('alert')
+    .filter({ hasText: /^Kupujący zakwestionował w banku płatność 497,00\szł\./ });
+  await reloadedUntil(page, () => expect(open).toBeVisible({ timeout: 2_000 }));
+  await expect(history).toContainText(/spór o 497,00\szł .* · czeka na decyzję banku/);
+  // Stripe holds the money: there is nothing to refund now. The access waits for the bank.
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toHaveCount(0);
+  await buyer.reload();
+  await expect(course).toBeVisible();
+  const payment = (await details(page).getByText(/^pi_/).textContent()) ?? '';
+  return { buyer, course, email: student.email, history, open, order, payment };
 }
 
 test('the creator connects Stripe with test keys and sets up a course, a coupon and an offer', async ({
@@ -309,6 +405,59 @@ test('a refund on its way waits, then counts', async ({ page, browser, baseURL }
   await openOrder(page, order, student.email);
   await refundWhole(page);
   await expectDetails(page, 'Zwrócone', 300_000);
+});
+
+test('a lost dispute closes the access and lowers the revenue', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(420_000);
+  const { buyer, course, email, history, open, order, payment } = await disputedPurchase(
+    { page, browser, baseURL, request },
+    'przegrany',
+    'Iga Sporna',
+  );
+  const before = await revenue(page);
+  await decideDispute(payment, false);
+  await openOrder(page, order, email);
+  const lost = page.getByRole('alert').filter({ hasText: /^Spór o 497,00\szł przegrany\./ });
+  await reloadedUntil(page, () => expect(lost).toBeVisible({ timeout: 2_000 }));
+  await expect(open).toHaveCount(0);
+  await expect(details(page).getByText('Dostęp zamknięty po przegranym sporze')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toHaveCount(0);
+  await reloadedUntil(page, () =>
+    expect(history).toContainText(`zamknięto dostęp: ${main.title}`, { timeout: 2_000 }),
+  );
+  await reloadedUntil(buyer, () => expect(course).toHaveCount(0, { timeout: 1_000 }), 60_000);
+  expect(await revenue(page)).toBe(before - 49_700);
+});
+
+test('a dispute that is won leaves the access and the money', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(420_000);
+  const { buyer, course, email, history, open, order, payment } = await disputedPurchase(
+    { page, browser, baseURL, request },
+    'wygrany',
+    'Ola Sporna',
+  );
+  const before = await revenue(page);
+  await decideDispute(payment, true);
+  await openOrder(page, order, email);
+  await reloadedUntil(page, () =>
+    expect(history).toContainText('zakończony bez straty', { timeout: 2_000 }),
+  );
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zwróć środki' })).toBeVisible();
+  await expect(history).not.toContainText('zamknięto dostęp');
+  await buyer.reload();
+  await expect(course).toBeVisible();
+  expect(await revenue(page)).toBe(before);
 });
 
 test('a refund that fails after it succeeded gives the order back its money', async ({

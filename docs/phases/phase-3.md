@@ -567,3 +567,12 @@ What was actually built in Phase 3 (`docs/PLAN.md`). One entry per finished item
 - **Tests:** `modules/payments/test/accounts.test.ts`. `apps/web/e2e-stripe/purchase.spec.ts` waits for Stripe's form to stop growing before it pays, and stops the Stripe CLI's own process. Manual: TC-3-PAY-03, TC-3-BETA-01.
 - **Deviations:** the panel's test mode is covered by `pnpm test:stripe` only: the ordinary e2e installation is a Connect platform, where the form for own keys does not open.
 - **Follow-ups:** disputes on Stripe itself (TC-3-BETA-05), Connect (TC-3-BETA-02), BLIK and Przelewy24 (TC-3-BETA-03) by hand.
+
+## 2026-12-31 — Disputes on Stripe itself
+
+- **Item:** a follow-up of the run of `pnpm test:stripe` before the private beta, approved by the developer. No new decision: it checks ADR 0048 on Stripe.
+- **Change:** `test/3-stripe-disputes`.
+- **Built:** two more tests in `apps/web/e2e-stripe/purchase.spec.ts`. A payment with Stripe's disputed test card shows the message, cannot be refunded and keeps the access; then the test sends the evidence that loses or wins. A lost dispute closes the access and lowers the revenue by the amount; a won one changes neither.
+- **Tests:** `pnpm test:stripe`. The application did not need a change. Manual: TC-3-BETA-05 (English, screen reader, Stripe's dashboard).
+- **Deviations:** none.
+- **Follow-ups:** Connect (TC-3-BETA-02), BLIK and Przelewy24 (TC-3-BETA-03) by hand.
