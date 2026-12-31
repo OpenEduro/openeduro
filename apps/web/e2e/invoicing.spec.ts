@@ -148,6 +148,7 @@ test('the owner fills in the invoice data, manages VAT rates and connects an inv
   await expect(
     page.getByRole('navigation', { name: 'Sekcje ustawień' }).getByRole('link', {
       name: 'Płatności i faktury',
+      exact: true,
     }),
   ).toHaveAttribute('aria-current', 'page');
 

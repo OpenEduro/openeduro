@@ -127,7 +127,7 @@ test('the theme and the "/" shortcut are kept for this browser', async ({ page }
 
 test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) => {
   await page.goto('/admin');
-  await page.getByRole('link', { name: 'Ustawienia' }).click();
+  await page.getByRole('link', { name: 'Ustawienia', exact: true }).click();
 
   await expect(page).toHaveURL(/\/admin\/settings\/data$/);
   await expect(page).toHaveTitle('Dane i RODO · OpenEduro');

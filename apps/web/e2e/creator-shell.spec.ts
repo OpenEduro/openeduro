@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signInAsAnna } from './support';
+import { hydrated, signInAsAnna } from './support';
 
 // PLAN item 1.5c: the creator shell (mockup `Main`), signed in as the demo creator.
 test.use({ locale: 'pl-PL' });
@@ -80,7 +80,11 @@ for (const [screen, viewport] of [
     await page.setViewportSize(viewport);
     await signInAsAnna(page, baseURL);
     await page.goto('/admin');
-    if (screen === 'phone') await page.getByRole('button', { name: 'Menu' }).click();
+    if (screen === 'phone') {
+      const open = page.getByRole('button', { name: 'Menu' });
+      await hydrated(open);
+      await open.click();
+    }
 
     // A build based on this app may add a block after these (ADR 0052).
     const ownItems = [

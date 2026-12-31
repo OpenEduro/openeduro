@@ -17,7 +17,10 @@ export interface OwnerRecipient {
 
 export interface OwnerEmailOptions {
   organizationId: string;
-  /** Writes the message for one owner. The recipient is always the owner, whatever it returns. */
+  /**
+   * Writes the message for one owner. The recipient is always the owner, whatever it returns. An error it throws stops
+   * the sending and is passed on as it is, so it must not contain personal data.
+   */
   build: (owner: OwnerRecipient) => Omit<EmailMessage, 'to'>;
 }
 

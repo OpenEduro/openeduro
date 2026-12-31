@@ -20,7 +20,7 @@ Three extension points. This repository uses the third one itself and leaves the
 - **The menu is not access control** (ADR 0012). `managersOnly` only hides an entry. Every page calls `requirePlatform()` itself, and a page for owners and admins also checks `canManageOrganization()`.
 - **`auth.sendToOwners({ organizationId, build })`** emails every owner of a platform.
   - `build` gets the owner's address, name, language and the platform's name, and returns the subject and the text. The recipient is always the owner, whatever `build` returns.
-  - The rules of ADR 0017 apply: every owner is tried, then a failed send throws so the job is retried, and an owner may get the email twice. The error holds the number of failed sends and their codes, never an address or the mail server's answer.
+  - The rules of ADR 0017 apply: every owner is tried, then a failed send throws so the job is retried, and an owner may get the email twice. The error holds the number of failed sends and their codes, never an address or the mail server's answer. An error thrown by `build` itself is a bug in the code: it stops the sending and is passed on as it is, so it must not contain personal data.
   - It is for server code only and has no endpoint. `organizationId` comes from the job's context, never from a request.
   - The deletion notice uses it, so the rule for who is an owner exists once.
 
