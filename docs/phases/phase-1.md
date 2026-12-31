@@ -843,6 +843,8 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - `packages/auth/test/account.test.ts`: both languages, the installation's default language, several roles, other staff and another platform left out, a platform that does not exist, a failed send, a recipient that `build` cannot change.
   - `apps/web/lib/settings-sections.test.ts`: the menu for both groups of roles in PL and EN, without and with added entries.
   - `packages/ui/test/shell.test.tsx`: a link in the block closes the phone's menu; an empty block hides its frame.
+  - E2E `creator-shell.spec.ts` and `dashboard-account.spec.ts`: the app's own entries come first and in order, also when a build adds more.
+  - Manual cases: `docs/test-cases/1.5c-creator-shell.md`, TC-1.5c-06 … 11 (the empty file and a trial filling).
 - **Deviations:** none.
 - **Follow-ups:**
   - An error that escapes the block replaces the whole panel; an error boundary can join with the first block that needs it.
