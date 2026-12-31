@@ -197,7 +197,9 @@ async function holdRun(
   return context.em.findOne(
     FunnelRun,
     { id: runId, status: 'active', ...(step === undefined ? {} : { steps: step }) },
-    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+    // The run alone (`f0`): the query joins the funnel and the version, and locking those for writing too would make
+    // two people in one funnel wait for each other.
+    { lockMode: LockMode.PESSIMISTIC_WRITE, lockTableAliases: ['f0'], refresh: true },
   );
 }
 

@@ -472,6 +472,27 @@ describe('a person in a funnel', () => {
     expect(emitted.filter(({ name }) => name === 'funnels.run-due')).toHaveLength(1);
   });
 
+  it('moves on while another person’s step in the same funnel is not finished yet', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    await published(tenant, define(item, [wait('a', 'b'), wait('b', null)]));
+    const [first, second] = [randomUUID(), randomUUID()];
+    await receive(tenant, first, item);
+    const firstJob = emitted.at(-1)?.payload as { runId: string; step: number };
+    await receive(tenant, second, item);
+    const secondJob = emitted.at(-1)?.payload as { runId: string; step: number };
+    await inTenant(tenant, async (ctx) => {
+      await advanceRun(ctx, services, firstJob, days(2));
+      // The first transaction still holds its locks: the second must not need them.
+      await inTenant(tenant, async (other) => {
+        await other.em.execute("set local lock_timeout = '2s'");
+        await advanceRun(other, services, secondJob, days(2));
+      });
+    });
+    expect((await runs(tenant, first))[0]?.stepId).toBe('b');
+    expect((await runs(tenant, second))[0]?.stepId).toBe('b');
+  });
+
   it('is let go after too many steps of a loop', async () => {
     const tenant = randomUUID();
     const user = randomUUID();
