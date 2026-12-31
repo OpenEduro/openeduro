@@ -127,21 +127,25 @@ test('the theme and the "/" shortcut are kept for this browser', async ({ page }
 
 test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) => {
   await page.goto('/admin');
-  await page.getByRole('link', { name: 'Ustawienia' }).click();
+  await page.getByRole('link', { name: 'Ustawienia', exact: true }).click();
 
   await expect(page).toHaveURL(/\/admin\/settings\/data$/);
   await expect(page).toHaveTitle('Dane i RODO · OpenEduro');
   await expect(heading(page)).toHaveText('Ustawienia');
   const nav = page.getByRole('navigation', { name: 'Sekcje ustawień' });
-  await expect(nav.getByRole('link')).toHaveText([
+  // The app's own sections come first; a build based on this app may add more after them (ADR 0052).
+  const ownSections = [
     'Marka i wygląd',
     'Płatności i faktury',
     'Regulamin i zgody',
     'Integracje',
     'Wideo',
     'Dane i RODO',
-  ]);
-  await expect(nav.getByRole('link', { name: 'Dane i RODO' })).toHaveAttribute(
+  ];
+  for (const [index, section] of ownSections.entries()) {
+    await expect(nav.getByRole('link').nth(index)).toHaveText(section);
+  }
+  await expect(nav.getByRole('link', { name: 'Dane i RODO', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );

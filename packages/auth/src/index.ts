@@ -21,6 +21,7 @@ export { smtpSender, type EmailMessage, type EmailSender } from './email';
 export { authEmail, type Locale } from './emails';
 export { authConfigFromEnv } from './env';
 export { migrateAuth } from './migrate';
+export { type OwnerRecipient } from './owner-email';
 export {
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,

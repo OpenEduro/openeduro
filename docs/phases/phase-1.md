@@ -827,3 +827,24 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
 - **Follow-ups:**
   - Phase 2 file storage: `url()` and `@font-face` for our own storage (ADR 0020, 0026).
   - Phase 4: classes and CSS stored by the pages module; classes shared across pages with the Theme SDK.
+
+## 2026-12-31 — Panel extension points
+
+- **Item:** outside the plan (approved by the developer). It extends the creator shell (1.5c) and the extension points (1.8).
+- **Change:** PR #74 (`feat/panel-extension-points`).
+- **Built:**
+  - `apps/web/lib/panel-extensions.tsx`, the one file a build based on this app replaces: `SidebarUsage` (a block under the panel's menu) and `settingsSections` (entries at the end of the settings menu). Both are empty here, so the panel does not change.
+  - `apps/web/lib/settings-sections.ts`: the `SettingsSection` type, the app's own settings sections and `settingsMenu()`. The settings layout translates the entries, and `SettingsNav` only renders them.
+  - `SidebarNav`: the frame of the usage slot is hidden when its content renders nothing.
+  - `auth.sendToOwners({ organizationId, build })` in `packages/auth/src/owner-email.ts`, taken out of the deletion notice, which now uses it. The notice's emails do not change; the error in the log now says "owner email(s)".
+  - No migrations and no new texts.
+  - ADR 0052 (replaces one sentence of ADR 0018).
+- **Tests:**
+  - `packages/auth/test/account.test.ts`: both languages, the installation's default language, several roles, other staff and another platform left out, a platform that does not exist, a failed send, a recipient that `build` cannot change.
+  - `apps/web/lib/settings-sections.test.ts`: the menu for both groups of roles in PL and EN, without and with added entries.
+  - `packages/ui/test/shell.test.tsx`: a link in the block closes the phone's menu; an empty block hides its frame.
+  - E2E `creator-shell.spec.ts` and `dashboard-account.spec.ts`: the app's own entries come first and in order; entries a build adds after them do not fail the tests.
+  - Manual cases: `docs/test-cases/1.5c-creator-shell.md`, TC-1.5c-06 … 11 (the empty file and a trial filling).
+- **Deviations:** none.
+- **Follow-ups:**
+  - An error that escapes the block replaces the whole panel; an error boundary can join with the first block that needs it.

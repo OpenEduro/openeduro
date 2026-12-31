@@ -93,13 +93,22 @@ describe('SidebarNav', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('leaves the usage slot empty unless an edition fills it', () => {
+  it('leaves the usage slot empty unless a build fills it', () => {
     const { rerender } = render(<SidebarNav {...nav} />);
     expect(screen.queryByTestId('usage')).toBeNull();
 
     rerender(<SidebarNav {...nav} usage={<p data-testid="usage">312/500</p>} />);
 
     expect(within(screen.getByRole('navigation')).getByTestId('usage').textContent).toBe('312/500');
+  });
+
+  it('hides the frame of a usage slot that renders nothing', () => {
+    const Nothing = () => null;
+    render(<SidebarNav {...nav} usage={<Nothing />} />);
+    const frame = screen.getByRole('navigation').lastElementChild;
+
+    expect(frame?.matches(':empty')).toBe(true);
+    expect(frame?.classList.contains('empty:hidden')).toBe(true);
   });
 });
 
@@ -162,6 +171,28 @@ describe('AppShell', () => {
     await user.click(
       within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', { name: 'Orders' }),
     );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the drawer after a link in the usage slot, followed with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppShell
+        labels={labels}
+        brand={<a href="/admin">OpenEduro</a>}
+        sidebar={<SidebarNav {...nav} usage={<a href="#details">Details</a>} />}
+      >
+        <h1>Hello</h1>
+      </AppShell>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const link = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('link', {
+      name: 'Details',
+    });
+
+    link.focus();
+    await user.keyboard('{Enter}');
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });

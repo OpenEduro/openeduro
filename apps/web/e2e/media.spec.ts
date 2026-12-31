@@ -420,7 +420,9 @@ test('video settings: a Bunny library checked with Bunny, its webhook, and back 
   await page.goto('/admin/settings/video');
   await expect(page).toHaveTitle('Wideo · OpenEduro');
   await expect(
-    page.getByRole('navigation', { name: 'Sekcje ustawień' }).getByRole('link', { name: 'Wideo' }),
+    page
+      .getByRole('navigation', { name: 'Sekcje ustawień' })
+      .getByRole('link', { name: 'Wideo', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   const save = page.getByRole('button', { name: 'Zapisz zmiany' });
   await hydrated(save);

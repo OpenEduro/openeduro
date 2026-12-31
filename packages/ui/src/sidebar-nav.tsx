@@ -27,7 +27,7 @@ export interface SidebarNavProps {
   groups: readonly NavGroup[];
   /** Items under a separator at the bottom (settings). */
   bottom?: readonly NavItem[];
-  /** Extension slot under the menu (plan usage in a hosted edition); empty in the open-source app. */
+  /** Extension slot under the menu, for builds based on this app; empty here. Its frame hides when it renders nothing. */
   usage?: ReactNode;
 }
 
@@ -141,7 +141,9 @@ export function SidebarNav({
           <NavList items={bottom} current={current} currentPath={currentPath} />
         </div>
       ) : null}
-      {usage ? <div className="mt-4 ml-6 border-t border-border pt-4">{usage}</div> : null}
+      {usage ? (
+        <div className="mt-4 ml-6 border-t border-border pt-4 empty:hidden">{usage}</div>
+      ) : null}
     </nav>
   );
 }

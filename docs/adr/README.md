@@ -15,13 +15,13 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0009](0009-authentication-with-better-auth.md)          | Authentication with Better Auth                                       | Accepted; superseded in part by ADR 0013 and ADR 0047 |
 | [0010](0010-module-registry-and-events.md)               | Module registry and events                                            | Accepted; maintenance superseded by 0021              |
 | [0011](0011-interface-messages-and-overrides.md)         | Interface messages and tenant overrides                               | Accepted                                              |
-| [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted; usage slot decided by 0018                  |
+| [0012](0012-creator-panel-routes-and-session-checks.md)  | Creator panel routes and session checks                               | Accepted; usage slot decided by 0052                  |
 | [0013](0013-creator-sign-up-terms-and-google-linking.md) | Creator sign-up: terms, Google account linking and verification links | Accepted                                              |
 | [0014](0014-platform-setup-and-onboarding.md)            | Platform setup and onboarding                                         | Accepted                                              |
 | [0015](0015-platform-deletion-and-data-export.md)        | Platform deletion and data export                                     | Accepted; events superseded by 0017                   |
 | [0016](0016-two-factor-for-google-sign-in.md)            | Two-step verification for Google sign-in                              | Accepted                                              |
 | [0017](0017-deletion-events-and-owner-notices.md)        | Deletion events and owner notices                                     | Accepted                                              |
-| [0018](0018-usage-limits-extension-point.md)             | Usage limits extension point, for the hosted edition only             | Accepted                                              |
+| [0018](0018-usage-limits-extension-point.md)             | Usage limits extension point, for the hosted edition only             | Accepted; filling the usage slot superseded by 0052   |
 | [0019](0019-page-builder-puck-prototype.md)              | Page builder: Puck with per-device fields                             | Accepted; rendering and hiding superseded by 0020     |
 | [0020](0020-page-styles.md)                              | Page styles: five devices, states and a compiled stylesheet           | Accepted; containment superseded by 0026              |
 | [0021](0021-job-queue-maintenance.md)                    | Job queue maintenance by the application role                         | Accepted                                              |
@@ -55,6 +55,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0049](0049-mailing-integration.md)                      | Mailing integration: MailerLite and ActiveCampaign                    | Accepted                                              |
 | [0050](0050-funnel-canvas-editor.md)                     | Funnel canvas editor                                                  | Accepted                                              |
 | [0051](0051-own-stripe-test-keys.md)                     | Selling with a platform's own Stripe test keys                        | Accepted                                              |
+| [0052](0052-panel-extension-points.md)                   | Panel extension points for builds based on this app                   | Accepted                                              |
 | [0053](0053-funnel-access-coupons-and-progress.md)       | Funnel steps: access, personal coupons and course progress            | Accepted                                              |
 
 ## Writing a new ADR

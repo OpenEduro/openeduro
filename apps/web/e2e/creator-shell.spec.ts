@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signInAsAnna } from './support';
+import { hydrated, signInAsAnna } from './support';
 
 // PLAN item 1.5c: the creator shell (mockup `Main`), signed in as the demo creator.
 test.use({ locale: 'pl-PL' });
@@ -68,6 +68,44 @@ test('keyboard: skip link first, then the topbar, then the menu', async ({ page,
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
 });
+
+for (const [screen, viewport] of [
+  ['wide', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test(`the menu lists the app's own items first, settings last of them, on a ${screen} screen`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signInAsAnna(page, baseURL);
+    await page.goto('/admin');
+    if (screen === 'phone') {
+      const open = page.getByRole('button', { name: 'Menu' });
+      await hydrated(open);
+      await open.click();
+    }
+
+    // A build based on this app may add a block after these (ADR 0052).
+    const ownItems = [
+      'Utwórz',
+      'Pulpit',
+      'Produkty',
+      'Społeczności',
+      'Zamówienia',
+      'Raty',
+      'Kupony',
+      'Kursanci',
+      'Rezerwacje',
+      'Strony',
+      'Lejki',
+      'Ustawienia',
+    ];
+    for (const [index, item] of ownItems.entries()) {
+      await expect(mainMenu(page).getByRole('link').nth(index)).toHaveText(item);
+    }
+  });
+}
 
 test('menu links navigate inside the shell; unbuilt sections show the 404 page there', async ({
   page,

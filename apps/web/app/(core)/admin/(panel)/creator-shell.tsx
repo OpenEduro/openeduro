@@ -49,11 +49,14 @@ export function CreatorShell({
   userName,
   helpUrl,
   searchShortcut,
+  usage,
   children,
 }: {
   userName: string;
   helpUrl: string;
   searchShortcut: boolean;
+  /** The block under the menu (`panel-extensions.tsx`). */
+  usage?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations('web.shell');
@@ -152,6 +155,7 @@ export function CreatorShell({
               },
             ]}
             bottom={[{ label: t('nav.settings'), href: '/admin/settings' }]}
+            usage={usage}
           />
         }
       >
