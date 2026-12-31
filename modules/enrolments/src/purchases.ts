@@ -25,6 +25,7 @@ const later = (a: Date | null, b: Date | null): Date | null =>
  * order:
  * - a course paid for opens to its buyer (`purchase`, with the welcome) for the course's access days from the
  *   payment, or extends the access they have (access that had ended counts as bought from then on); the capacity is not checked, as the course is paid;
+ * - a course the buyer was trying becomes bought, with the welcome (ADR 0053);
  * - a course nothing pays for any more closes at `now` when a purchase opened it; access the creator gave stays.
  * The buyer is a student of the platform already: the checkout made them one.
  */
@@ -53,6 +54,15 @@ export async function followPurchase(
 
   const accessUntil =
     course.accessDays === null ? null : new Date(paidAt.getTime() + course.accessDays * DAY_MS);
+  if (enrolment?.source === 'trial') {
+    // Paid for days that are over: the trial opened after them.
+    if (accessUntil !== null && accessUntil <= now) return;
+    enrolment.source = 'purchase';
+    enrolment.accessUntil = later(enrolment.accessUntil ?? null, accessUntil);
+    await em.flush();
+    await events.emit(context, studentEnrolled, { enrolmentId: enrolment.id, welcome: true });
+    return;
+  }
   if (enrolment) {
     const extended = later(enrolment.accessUntil ?? null, accessUntil);
     if (extended?.getTime() !== enrolment.accessUntil?.getTime()) {
@@ -82,7 +92,7 @@ export async function followPurchase(
 /** A buyer's access to a course, as the order history tells it (ADR 0037). */
 export interface CourseAccess {
   courseId: string;
-  /** `purchase` or `manual` (added by the creator). */
+  /** One of `ENROLMENT_SOURCES`. */
   source: string;
   enrolledAt: Date;
   /** The end of access; null is access without an end. */

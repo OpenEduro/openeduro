@@ -16,6 +16,8 @@ export {
   handleMailingWebhook,
   hasTag,
   queueEveryone,
+  removeTag,
+  setContactFields,
 } from './contacts';
 export { MailingConnection, MailingContact } from './entity';
 export { MailingError, type MailingErrorCode } from './errors';

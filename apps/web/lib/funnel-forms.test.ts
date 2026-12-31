@@ -3,6 +3,7 @@ import { moveStep, templateDefinition, updateStep } from '@openeduro/funnels/edi
 import { FUNNEL_NAME_MAX_LENGTH, funnelProblems } from '@openeduro/funnels/rules';
 import { describe, expect, it } from 'vitest';
 import {
+  couponAmount,
   fittingName,
   freshStepId,
   funnelFailure,
@@ -10,6 +11,8 @@ import {
   funnelItemValue,
   funnelNameError,
   mergeProblems,
+  offerOf,
+  offerValue,
   stillRefused,
   unfinishedCount,
   waitMax,
@@ -33,6 +36,18 @@ describe('funnel forms (ADR 0050)', () => {
     expect(funnelItemOf('page:abc')).toBeNull();
   });
 
+  it('name an offer: a page, or a course or product itself (ADR 0053)', () => {
+    const item = { kind: 'product', id: 'abc' } as const;
+    for (const offer of [
+      { pageId: 'p1', item: null },
+      { pageId: null, item },
+      { pageId: null, item: null },
+    ]) {
+      expect(offerOf(offerValue(offer))).toEqual(offer);
+    }
+    expect(offerOf('page:')).toEqual({ pageId: null, item: null });
+  });
+
   it('take only whole numbers in range', () => {
     expect(wholeNumber(' 7 ', 90)).toBe(7);
     for (const text of ['', '0', '91', '1.5', '-1', '1e1', 'dwa']) {
@@ -40,6 +55,14 @@ describe('funnel forms (ADR 0050)', () => {
     }
     expect(waitMax('hours')).toBe(2160);
     expect(waitMax('days')).toBe(90);
+  });
+
+  it('take only amounts a coupon can hold (ADR 0053)', () => {
+    expect(couponAmount('49,99')).toBe(4_999);
+    expect(couponAmount('21474836,47')).toBe(2_147_483_647);
+    for (const text of ['', '0', 'abc', '21474836,48', '30000000']) {
+      expect(couponAmount(text)).toBeNull();
+    }
   });
 
   it('give a new step an id of its own', () => {

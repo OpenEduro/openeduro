@@ -4,6 +4,7 @@ import { createSecretBox, type EventBus, type TenantContext } from '@openeduro/p
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  COUPON_FIELDS,
   MailingConnection,
   MailingContact,
   ProviderError,
@@ -19,7 +20,9 @@ import {
   hasTag,
   mailingConnected,
   queueEveryone,
+  removeTag,
   sendChanges,
+  setContactFields,
   type MailingApi,
   type MailingDeps,
   type MailingServices,
@@ -316,6 +319,97 @@ describe.each(['mailerlite', 'activecampaign'] as const)('people at %s', (provid
     expect(people.get(ola.userId)?.agreedAt).not.toBeNull();
     expect(fake.person(ola.email)).toMatchObject({ state: 'bounced', tags: [] });
     expect(await settings(tenant)).toMatchObject({ active: 0, waiting: 0 });
+  });
+
+  it('writes fields before it changes tags, and takes tags off (ADR 0053)', async () => {
+    const tenant = randomUUID();
+    const ola = student();
+    await connect(tenant, provider);
+    const tell = (code: string) =>
+      inTenant(tenant, async (ctx) => {
+        const { userId } = ola;
+        await addTag(ctx, services.events, { userId, tag: 'kupon' });
+        await setContactFields(ctx, services.events, {
+          userId,
+          fields: [
+            { name: COUPON_FIELDS.code, value: code },
+            { name: COUPON_FIELDS.validUntil, value: '3.01.2027, 12:00' },
+          ],
+        });
+      });
+    // The last code before it is sent is the one that counts.
+    await tell('OLD');
+    await tell('NEW');
+    await work(tenant);
+    expect(fake.fields(ola.email)).toEqual({
+      [COUPON_FIELDS.code]: 'NEW',
+      [COUPON_FIELDS.validUntil]: '3.01.2027, 12:00',
+    });
+    expect(fake.person(ola.email)?.tags).toEqual(['kupon']);
+    const sent = fake.requests.map((request) => request.split('?')[0] ?? '');
+    const last = (pattern: RegExp) => sent.findLastIndex((request) => pattern.test(request));
+    expect(last(provider === 'mailerlite' ? /^PUT/ : /^POST.*fieldValues$/)).toBeLessThan(
+      last(provider === 'mailerlite' ? /^POST.*\/groups\// : /^POST.*contactTags$/),
+    );
+
+    const { userId } = ola;
+    await inTenant(tenant, async (ctx) => {
+      await addTag(ctx, services.events, { userId, tag: 'nowy' });
+      await removeTag(ctx, services.events, { userId, tag: 'nowy' });
+      await removeTag(ctx, services.events, { userId, tag: 'kupon' });
+      // The last word counts.
+      await removeTag(ctx, services.events, { userId, tag: 'stary' });
+      await addTag(ctx, services.events, { userId, tag: 'stary' });
+    });
+    await work(tenant);
+    expect(fake.person(ola.email)?.tags).toEqual(['stary']);
+    // Everything was told: nothing is sent again.
+    const before = fake.requests.length;
+    await changed(tenant, userId);
+    expect(fake.requests.slice(before).every((request) => request.startsWith('GET'))).toBe(true);
+  });
+
+  it('changes the tags also when the service refuses a field (ADR 0053)', async () => {
+    const tenant = randomUUID();
+    const { userId, email } = student();
+    await connect(tenant, provider);
+    const refuse = (api: MailingApi): MailingApi => ({
+      ...api,
+      setField: () => Promise.reject(new ProviderError('rejected', 'HTTP 422')),
+    });
+    const { clients } = fake;
+    deps = {
+      ...deps,
+      clients: {
+        mailerlite: (credentials) => refuse(clients.mailerlite(credentials)),
+        activecampaign: (credentials) => refuse(clients.activecampaign(credentials)),
+      },
+    };
+    await inTenant(tenant, async (ctx) => {
+      const fields = [{ name: COUPON_FIELDS.code, value: 'ABC' }];
+      await setContactFields(ctx, services.events, { userId, fields });
+      await addTag(ctx, services.events, { userId, tag: 'kupon' });
+    });
+    await work(tenant);
+    expect(fake.person(email)?.tags).toEqual(['kupon']);
+    expect(await settings(tenant)).toMatchObject({ waiting: 0, refused: 1 });
+  });
+
+  it('tells no code of someone who did not agree, and forgets it (ADR 0053)', async () => {
+    const tenant = randomUUID();
+    const ewa = student('Ewa', null);
+    await connect(tenant, provider);
+    await inTenant(tenant, (ctx) =>
+      setContactFields(ctx, services.events, {
+        userId: ewa.userId,
+        fields: [{ name: COUPON_FIELDS.code, value: 'ABC' }],
+      }),
+    );
+    await work(tenant);
+    expect(fake.person(ewa.email)).toBeNull();
+    set(ewa.userId, new Date());
+    await changed(tenant, ewa.userId);
+    expect(fake.fields(ewa.email)).toEqual({});
   });
 
   it('adds tags and tells whether the person has one', async () => {
@@ -692,6 +786,8 @@ describe('trouble', () => {
         attempts: 0,
         refused: false,
         tagsToAdd: [],
+        tagsToRemove: [],
+        fieldsToSet: [],
         questions: [],
       }),
     });

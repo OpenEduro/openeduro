@@ -2412,7 +2412,8 @@
         "continue": "Kontynuuj",
         "view": "Zobacz kurs"
       },
-      "seeStore": "Zobacz ofertę"
+      "seeStore": "Zobacz ofertę",
+      "accessUntil": "Dostęp do {date}"
     },
     "noAccess": {
       "title": "Nie masz dostępu do tej platformy",
@@ -2628,6 +2629,18 @@
         "withdrawn": "Zgoda wycofana.",
         "failed": "Nie udało się zapisać. Spróbuj ponownie."
       }
+    },
+    "coupons": {
+      "title": "Twoje kupony",
+      "discount": "{discount} · {scope}",
+      "appliesTo": {
+        "all": "na wszystko",
+        "courses": "na wszystkie kursy",
+        "products": "na wszystkie produkty"
+      },
+      "until": "Ważny do {date}",
+      "use": "Użyj",
+      "useCode": "Użyj kodu {code}"
     }
   },
   "pages": {
@@ -2840,7 +2853,8 @@
         "notFound": "Nie znaleźliśmy tej pozycji. Może nie jest już w sprzedaży.",
         "unexpected": "Nie udało się wczytać koszyka. Odśwież stronę."
       },
-      "offer": "Oferta w koszyku"
+      "offer": "Oferta w koszyku",
+      "codeWaits": "Kod {code} czeka: doliczymy go, gdy dodasz do koszyka coś płatnego."
     },
     "billing": {
       "legend": "Kupuję jako",
@@ -3318,7 +3332,8 @@
       "all": "Wszystkie",
       "active": "Aktywne",
       "scheduled": "Zaplanowane",
-      "expired": "Wygasłe"
+      "expired": "Wygasłe",
+      "personal": "Z lejków"
     },
     "status": {
       "active": "Aktywny",
@@ -3442,7 +3457,8 @@
       "create": "+ Nowy kupon",
       "error": "Nie udało się wczytać danych.",
       "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
-      "errorCode": "Kod błędu: {code}"
+      "errorCode": "Kod błędu: {code}",
+      "nonePersonal": "Lejki nie wydały jeszcze żadnych kuponów."
     }
   },
   "offers": {
@@ -4124,6 +4140,10 @@
         "title": "Darmowy materiał → kurs",
         "description": "Tag w mailingu, 2 dni przerwy, strona sprzedażowa i przypomnienie dla osób, które nie kupiły."
       },
+      "course-to-next": {
+        "title": "Ukończył kurs → oferta następnego z kuponem",
+        "description": "Czeka, aż osoba ukończy kurs, daje jej własny kupon, dodaje tag w mailingu i czeka na zakup."
+      },
       "blank": {
         "title": "Pusty lejek",
         "description": "Dodajesz kroki od zera."
@@ -4256,16 +4276,25 @@
       },
       "types": {
         "entry": "Wejście",
-        "page": "Strona",
+        "page": "Strona, kurs lub produkt",
+        "access": "Daj dostęp",
+        "coupon": "Daj kupon",
         "action": "Dodaj tag",
+        "untag": "Usuń tag",
         "wait": "Czekaj",
+        "until": "Czekaj aż…",
         "condition": "Warunek Tak / Nie",
         "goto": "Przejdź do"
       },
       "add": {
         "open": "Dodaj krok {place}",
         "menu": "Rodzaj kroku {place}",
-        "done": "Dodano krok: {type}."
+        "done": "Dodano krok: {type}.",
+        "groups": {
+          "actions": "Akcje",
+          "waiting": "Czekanie",
+          "ways": "Warunki i skoki"
+        }
       },
       "move": {
         "open": "Przenieś",
@@ -4275,12 +4304,12 @@
       },
       "remove": {
         "open": "Usuń krok",
-        "title": "Usunąć warunek?",
-        "description": "Wybierz, które kroki zostaną w lejku. Pozostałe zostaną usunięte razem z warunkiem.",
+        "title": "Usunąć krok z gałęziami?",
+        "description": "Wybierz, które kroki zostaną w lejku. Pozostałe zostaną usunięte razem z tym krokiem.",
         "keepYes": "Zostaw gałąź „Tak” ({count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}})",
         "keepNo": "Zostaw gałąź „Nie” ({count, plural, one {# krok} few {# kroki} many {# kroków} other {# kroku}})",
         "keepNone": "Usuń obie gałęzie",
-        "confirm": "Usuń warunek",
+        "confirm": "Usuń krok",
         "done": "Usunięto krok: {step}."
       },
       "mailing": {
@@ -4295,7 +4324,7 @@
         "everyone": "także dodani ręcznie"
       },
       "page": {
-        "unset": "Wybierz stronę",
+        "unset": "Wybierz stronę, kurs lub produkt",
         "detail": "czeka na zakup do {days, plural, one {# dnia} other {# dni}}"
       },
       "action": {
@@ -4315,6 +4344,9 @@
         "unset": "Wybierz warunek",
         "title": {
           "has-item": "Ma: {item}?",
+          "course-done": "Kurs ukończony: {course}?",
+          "course-progress": "Co najmniej {percent}% kursu: {course}?",
+          "lesson-done": "Lekcja ukończona: {lesson}?",
           "has-tag": "Ma tag „{tag}”?",
           "marketing-consent": "Ma zgodę marketingową?"
         }
@@ -4329,6 +4361,8 @@
       },
       "rules": {
         "has-item": "Ma kurs lub produkt",
+        "course-progress": "Postęp w kursie",
+        "lesson-done": "Ukończona lekcja",
         "marketing-consent": "Ma zgodę marketingową",
         "has-tag": "Ma tag w mailingu"
       },
@@ -4339,9 +4373,8 @@
         "includeAddedHint": "Dodane przez Ciebie albo zaimportowane z CSV.",
         "goal": "Cel lejka",
         "goalHint": "Kto ma ten kurs lub produkt, od razu wychodzi z lejka.",
-        "page": "Strona",
-        "pageHint": "Tylko strony, które coś sprzedają albo dają. Osoba idzie dalej, gdy to dostanie.",
-        "noPages": "Nie masz jeszcze strony z kursem lub produktem. Utwórz ją w „Strony”.",
+        "page": "Strona, kurs lub produkt",
+        "pageHint": "Strona, która coś sprzedaje albo daje, albo sam kurs lub produkt. Osoba idzie dalej, gdy to dostanie.",
         "pageDraft": "{name} (szkic)",
         "timeout": "Czekaj najwyżej (dni)",
         "timeoutHint": "Po tym czasie osoba idzie dalej, nawet jeśli nie kupiła.",
@@ -4355,13 +4388,34 @@
         "rule": "Warunek",
         "item": "Kurs lub produkt",
         "target": "Krok docelowy",
-        "targetHint": "Osoba wraca do tego kroku albo przeskakuje do niego."
+        "targetHint": "Osoba wraca do tego kroku albo przeskakuje do niego.",
+        "untagHint": "Jeśli osoba nie ma tego tagu, nic się nie dzieje.",
+        "accessHint": "Kto ma już dostęp, idzie dalej bez zmian.",
+        "productForGood": "Dostęp do produktu jest zawsze na stałe.",
+        "accessLength": "Na jak długo",
+        "accessDays": "Na określoną liczbę dni",
+        "accessForGood": "Na zawsze",
+        "days": "Liczba dni",
+        "trialHint": "Dostęp próbny. Lejek nie traktuje go jak zakupu.",
+        "couponHint": "Każda osoba dostaje własny, jednorazowy kod. Widzi go po zalogowaniu, a przy zgodzie marketingowej trafia on też do pól „{code}” i „{validUntil}” w Twoim mailingu.",
+        "discount": "Rodzaj rabatu",
+        "percent": "Rabat (%)",
+        "amount": "Kwota rabatu",
+        "currency": "Waluta",
+        "scope": "Na co działa",
+        "validFor": "Ważny przez",
+        "course": "Kurs",
+        "lesson": "Lekcja",
+        "progress": "Co najmniej (%)",
+        "progressHint": "100 to cały ukończony kurs.",
+        "awaited": "Na co czekać",
+        "untilHint": "Gdy to się stanie, osoba od razu idzie gałęzią „Tak”. Po tym czasie idzie gałęzią „Nie”."
       },
       "problems": {
         "entry-missing": "Wybierz kurs lub produkt.",
         "no-steps": "Dodaj co najmniej jeden krok.",
         "goal-is-entry": "Cel musi być inny niż wejście.",
-        "page-missing": "Wybierz stronę.",
+        "page-missing": "Wybierz stronę, kurs lub produkt.",
         "timeout-missing": "Podaj liczbę dni.",
         "action-missing": "Wpisz tag.",
         "wait-missing": "Podaj czas.",
@@ -4372,10 +4426,64 @@
         "goal-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
         "page-unavailable": "Ta strona nie jest opublikowana albo niczego nie sprzedaje.",
         "item-gone": "Nie ma już tego kursu lub produktu. Wybierz inny.",
-        "mailing-missing": "Najpierw połącz mailing w ustawieniach integracji."
+        "mailing-missing": "Najpierw połącz mailing w ustawieniach integracji.",
+        "access-missing": "Wybierz kurs lub produkt.",
+        "days-missing": "Podaj liczbę dni.",
+        "discount-missing": "Podaj wysokość rabatu.",
+        "coupon-item-missing": "Wybierz kurs lub produkt.",
+        "validity-missing": "Podaj, jak długo kupon jest ważny.",
+        "lesson-gone": "Nie ma już tej lekcji. Wybierz inną."
       },
       "tagFormat": "Tag nie może zawierać przecinka.",
-      "numbered": "{number}. {step}"
+      "numbered": "{number}. {step}",
+      "groups": {
+        "page": "Strony",
+        "course": "Kursy",
+        "product": "Produkty"
+      },
+      "untag": {
+        "title": "Usuń tag: {tag}"
+      },
+      "access": {
+        "unset": "Wybierz kurs lub produkt",
+        "title": "Dostęp: {item}",
+        "forGood": "na zawsze",
+        "days": "na {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}"
+      },
+      "coupon": {
+        "unset": "Ustaw rabat",
+        "title": "{discount} · {scope}",
+        "scopes": {
+          "all": "wszystko",
+          "courses": "wszystkie kursy",
+          "products": "wszystkie produkty"
+        },
+        "validFor": {
+          "hours": "ważny {count, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}}",
+          "days": "ważny {count, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}"
+        }
+      },
+      "until": {
+        "unset": "Wybierz, na co czekać",
+        "detail": "najwyżej {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}",
+        "title": {
+          "has-item": "Aż dostanie: {item}",
+          "course-done": "Aż ukończy kurs: {course}",
+          "course-progress": "Aż przejdzie {percent}% kursu: {course}",
+          "lesson-done": "Aż ukończy lekcję: {lesson}"
+        }
+      },
+      "discounts": {
+        "percent": "Procentowy (%)",
+        "amount": "Kwotowy"
+      },
+      "scopes": {
+        "all": "Wszystko",
+        "courses": "Wszystkie kursy",
+        "products": "Wszystkie produkty",
+        "items": "Wybrany kurs lub produkt"
+      },
+      "money": "Wpisz kwotę, np. 50 albo 49,99."
     }
   }
 }

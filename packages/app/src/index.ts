@@ -1,6 +1,7 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
 export { studentBrand } from './student-brand';
+export { studentCoupons, type StudentCoupon, type StudentCouponItem } from './student-coupons';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';
 export {
   CartChangedError,

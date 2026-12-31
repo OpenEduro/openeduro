@@ -6,6 +6,7 @@ import { withTenant } from '@openeduro/db';
 import { EnrolmentError, completeLesson, uncompleteLesson } from '@openeduro/enrolments';
 import type { TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
+import { getBus } from '../../../../../../../lib/bus';
 import { getOrm } from '../../../../../../../lib/db';
 import {
   COMMENTS_PAGE_SIZE,
@@ -63,9 +64,10 @@ export async function setLessonCompletedAction(
     lessonId,
     timeZone: learner.area.timeZone,
   };
+  const events = await getBus();
   try {
     await inPlatform(learner, (context) =>
-      completed ? completeLesson(context, step) : uncompleteLesson(context, step),
+      completed ? completeLesson(context, events, step) : uncompleteLesson(context, step),
     );
     return { ok: true };
   } catch (error) {

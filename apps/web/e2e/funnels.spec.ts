@@ -1,6 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, fileProduct, hydrated, signInAsAnna } from './support';
+import {
+  addStudent,
+  courseForSale,
+  dayFromToday,
+  demoStudentArea,
+  expectAccessible,
+  fileProduct,
+  hydrated,
+  newBrowser,
+  newStudent,
+  signInAsAnna,
+  signInWithLink,
+} from './support';
 
 // PLAN 4b, FunnelsList and the canvas editor (ADR 0050) on the demo platform. How people go through a funnel is tested
 // with the module (`modules/funnels`, `packages/app`).
@@ -34,7 +46,7 @@ async function newFunnel(page: Page, name: string, template: RegExp): Promise<vo
 
 async function addStep(page: Page, place: string | RegExp, type: string): Promise<void> {
   await page.getByRole('button', { name: place }).click();
-  await page.getByRole('menuitem', { name: type }).click();
+  await page.getByRole('menuitem', { name: type, exact: true }).click();
 }
 
 /** A published sales page of a product. */
@@ -83,7 +95,7 @@ test('a funnel from the template: what is missing, publishing, pausing, copying 
   expect(await titles(page)).toEqual([
     'Wpisz tag',
     'Czekaj 2 dni',
-    'Wybierz stronę',
+    'Wybierz stronę, kurs lub produkt',
     'Wybierz warunek',
     'Wpisz tag',
   ]);
@@ -109,11 +121,11 @@ test('a funnel from the template: what is missing, publishing, pausing, copying 
   await page.getByRole('button', { name: 'Usuń krok' }).click();
   await node(page, 'Wybierz stronę').click();
   await panel(page, 'Wybierz stronę')
-    .getByRole('combobox', { name: 'Strona' })
+    .getByRole('combobox', { name: 'Strona, kurs lub produkt' })
     .selectOption({ label: `Oferta ${run}` });
   const days = panel(page, `Oferta ${run}`).getByRole('textbox', { name: 'Czekaj najwyżej (dni)' });
   await days.fill('91');
-  await expect(days).toHaveAccessibleDescription('Wpisz liczbę całkowitą od 1 do 90.');
+  await expect(days).toHaveAccessibleDescription(/Wpisz liczbę całkowitą od 1 do 90\.$/);
   await days.fill('5');
   await node(page, 'Wybierz warunek').click();
   const rule = panel(page, 'Wybierz warunek');
@@ -288,11 +300,118 @@ test('steps are added, dragged, moved with the keyboard, undone and removed', as
   // A condition with steps asks which branch stays.
   await node(page, consent).click();
   await page.getByRole('button', { name: 'Usuń krok' }).click();
-  const remove = page.getByRole('dialog', { name: 'Usunąć warunek?' });
+  const remove = page.getByRole('dialog', { name: 'Usunąć krok z gałęziami?' });
   await expect(remove.getByRole('radio', { name: 'Zostaw gałąź „Tak” (1 krok)' })).toBeChecked();
   await expectAccessible(page, 'removing a condition');
-  await remove.getByRole('button', { name: 'Usuń warunek' }).click();
+  await remove.getByRole('button', { name: 'Usuń krok' }).click();
   expect(await titles(page)).toEqual(['Tag: lead', 'Czekaj 1 dzień']);
+});
+
+test('a funnel gives a trial and a coupon, and the student uses the code at the cart (ADR 0053)', async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const run = randomUUID().slice(0, 8);
+  const area = demoStudentArea(baseURL);
+  const [first, tried, next] = [`Pierwszy ${run}`, `Próbny ${run}`, `Następny ${run}`];
+  await signInAsAnna(page, baseURL);
+  const firstId = await courseForSale(page, first, `pierwszy-${run}`);
+  await courseForSale(page, tried, `probny-${run}`);
+  await courseForSale(page, next, `nastepny-${run}`, '200');
+
+  await newFunnel(page, `Kupon ${run}`, /^Pusty lejek/);
+  await node(page, 'Wybierz początek').click();
+  await page
+    .getByRole('combobox', { name: 'Kurs lub produkt na wejściu' })
+    .selectOption({ label: first });
+  await page.getByRole('checkbox', { name: 'Także osoby dodane ręcznie' }).click();
+
+  await addStep(page, /^Dodaj krok po kroku: Dostaje/, 'Daj dostęp');
+  const item = page.getByRole('combobox', { name: 'Kurs lub produkt' });
+  await item.selectOption({ label: tried });
+  await expect(page.getByRole('textbox', { name: 'Liczba dni' })).toHaveValue('7');
+  await expect(node(page, `Dostęp: ${tried}`)).toContainText('na 7 dni');
+
+  await addStep(page, /^Dodaj krok po kroku: 1\./, 'Daj kupon');
+  await page.getByRole('combobox', { name: 'Na co działa' }).selectOption({
+    label: 'Wybrany kurs lub produkt',
+  });
+  await page.getByRole('button', { name: 'Opublikuj' }).click();
+  const percent = page.getByRole('textbox', { name: 'Rabat (%)' });
+  await expect(percent).toBeFocused();
+  await expect(percent).toHaveAccessibleDescription('Podaj wysokość rabatu.');
+  await expectAccessible(page, 'coupon step with what is missing');
+  await percent.fill('25');
+  await item.selectOption({ label: next });
+  await expect(node(page, `−25% · ${next}`)).toContainText('ważny 3 dni');
+
+  // A course itself, without a page of its own.
+  await addStep(page, /^Dodaj krok po kroku: 2\./, 'Strona, kurs lub produkt');
+  await page
+    .getByRole('combobox', { name: 'Strona, kurs lub produkt' })
+    .selectOption({ label: next });
+  await expect(node(page, next).last()).toContainText('czeka na zakup do 7 dni');
+
+  await addStep(page, /^Dodaj krok po kroku: 3\./, 'Czekaj aż…');
+  const awaited = page.getByRole('combobox', { name: 'Na co czekać' });
+  await awaited.selectOption({ label: 'Postęp w kursie' });
+  await page.getByRole('combobox', { name: 'Kurs', exact: true }).selectOption({ label: next });
+  await expect(node(page, `Aż ukończy kurs: ${next}`)).toBeVisible();
+  await page.getByRole('textbox', { name: 'Co najmniej (%)' }).fill('50');
+  await expect(node(page, `Aż przejdzie 50% kursu: ${next}`)).toBeVisible();
+  await awaited.selectOption({ label: 'Ukończona lekcja' });
+  await page.getByRole('combobox', { name: 'Kurs', exact: true }).selectOption({ label: next });
+  await page.getByRole('combobox', { name: 'Lekcja' }).selectOption({ index: 1 });
+  await expect(node(page, /Aż ukończy lekcję: /)).toContainText('najwyżej 7 dni');
+  await expectAccessible(page, 'waiting for a lesson');
+  await page.getByRole('button', { name: 'Opublikuj' }).click();
+  await expect(page.getByText(/^Opublikowano lejek/)).toBeVisible();
+
+  // The student added to the first course goes in: the worker gives the trial and the code.
+  const student = newStudent(run, 'kupon');
+  await addStudent(page, firstId, student.email);
+  const learner = await newBrowser(browser, baseURL);
+  await signInWithLink(learner, request, area, student.email);
+  const coupons = learner.getByRole('region', { name: 'Twoje kupony' });
+  await expect(async () => {
+    await learner.reload();
+    await expect(coupons).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(coupons.getByRole('heading', { name: `−25% · ${next}` })).toBeVisible();
+  // A trial says when it ends; a course for good says nothing.
+  const card = (title: string) => learner.getByRole('article').filter({ hasText: title });
+  await expect(card(tried)).toContainText(`Dostęp do ${dayFromToday(7)}`);
+  await expect(card(first)).not.toContainText('Dostęp do');
+  await expectAccessible(learner, 'student home with a coupon');
+  const use = coupons.getByRole('link', { name: /^Użyj kodu / });
+  const code = ((await use.getAttribute('aria-label')) ?? '').replace('Użyj kodu ', '');
+  expect(code).toMatch(/^[A-Z2-9]{10}$/);
+
+  // The code in a link waits for the first item, and then works.
+  await learner.goto(`${area}/checkout?coupon=${code}`);
+  await expect(learner.getByText(`Kod ${code} czeka`)).toBeVisible();
+  await learner.goto(`${area}/checkout?add=course:nastepny-${run}`);
+  await expect(learner.getByText(`Kod ${code} dodany`)).toBeVisible();
+  await expect(learner).toHaveURL(`${area}/checkout`);
+  // "Użyj" brings both at once.
+  await learner.evaluate(() => window.localStorage.clear());
+  await learner.goto(`${area}/learn`);
+  await use.click();
+  await expect(learner.getByText(`Kod ${code} dodany`)).toBeVisible();
+  await expect(learner.getByRole('region', { name: 'Podsumowanie' })).toContainText(/150,00\szł/);
+  await learner.context().close();
+
+  // The creator finds it in a tab of its own, not among their own coupons.
+  await page.goto(`/admin/coupons?q=${code}`);
+  await expect(page.getByText(`Brak wyników dla „${code}”`).first()).toBeVisible();
+  const tab = page.getByRole('button', { name: 'Z lejków' });
+  await hydrated(tab);
+  await tab.click();
+  await expect(page.getByRole('listitem').filter({ hasText: code })).toContainText('0 / 1');
+  await expectAccessible(page, 'coupons given by funnels');
 });
 
 test('a funnel saved in another tab is not overwritten', async ({ page, context, baseURL }) => {
@@ -304,7 +423,7 @@ test('a funnel saved in another tab is not overwritten', async ({ page, context,
   await addStep(page, /^Dodaj krok po kroku/, 'Czekaj');
   await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect(saved(page)).toBeVisible();
-  await addStep(other, /^Dodaj krok po kroku/, 'Strona');
+  await addStep(other, /^Dodaj krok po kroku/, 'Strona, kurs lub produkt');
   const conflict = other.getByRole('dialog', { name: 'Lejek zmienił się w innym miejscu' });
   await expect(conflict).toBeVisible();
   await conflict.getByRole('button', { name: 'Wczytaj ponownie' }).last().click();

@@ -410,7 +410,7 @@ export async function seedAkademiaCatalog(
   await enrol(group, people.tomasz, daysFrom(now, 30));
   await enrol(morning, people.ewa);
   for (const lessonId of [habits.welcome, habits.materials]) {
-    await completeLesson(ctx, {
+    await completeLesson(ctx, services.events, {
       userId: people.tomasz,
       courseId: habits.id,
       lessonId,

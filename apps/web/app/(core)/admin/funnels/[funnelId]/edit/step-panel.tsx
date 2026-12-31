@@ -2,30 +2,38 @@
 
 import type { FunnelChoices } from '@openeduro/app';
 import {
+  COUPON_CURRENCIES,
+  COUPON_SCOPES,
   tagOf,
   TAG_MAX_LENGTH,
   WAIT_DAYS_MAX,
+  type AwaitedRule,
   type FunnelDefinition,
   type FunnelItem,
   type FunnelProblemCode,
   type FunnelRule,
   type FunnelStep,
+  type StepOf,
 } from '@openeduro/funnels/rules';
+import { COUPON_FIELDS } from '@openeduro/mailing/rules';
 import { Alert, Button, Checkbox, FormField, Input, Link, Select } from '@openeduro/ui';
 import { ExternalLink, Move, Trash2, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 import { RequiredLabel } from '../../../../(auth)/form-kit';
 import {
+  couponAmount,
   funnelItemOf,
   funnelItemValue,
+  offerOf,
+  offerValue,
   waitMax,
   wholeNumber,
 } from '../../../../../../lib/funnel-forms';
+import { moneyText } from '../../../../../../lib/price-forms';
 import { INTEGRATIONS_SETTINGS_PATH } from '../../../../../../lib/settings-paths';
 import type { StepText } from './step-text';
 
-type StepOf<T extends FunnelStep['type']> = Extract<FunnelStep, { type: T }>;
 /** `key` joins changes of one field, so that typing is undone at once. */
 type Change<S> = (value: S, key?: string) => void;
 
@@ -138,6 +146,23 @@ function CheckboxField({
   );
 }
 
+/** Courses and products as a select's groups. */
+function ItemOptions({ items }: { items: FunnelChoices['items'] }) {
+  const t = useTranslations('web.funnels.editor.groups');
+  return (['course', 'product'] as const).map((kind) => {
+    const own = items.filter((item) => item.kind === kind);
+    return own.length > 0 ? (
+      <optgroup key={kind} label={t(kind)}>
+        {own.map((item) => (
+          <option key={item.id} value={funnelItemValue(item)}>
+            {item.title}
+          </option>
+        ))}
+      </optgroup>
+    ) : null;
+  });
+}
+
 /** A course or product; one that is gone since stays shown until another is chosen. */
 function ItemField({
   label,
@@ -178,11 +203,7 @@ function ItemField({
         >
           <option value="">{empty}</option>
           {current && !known ? <option value={current}>{t('gone')}</option> : null}
-          {choices.items.map((item) => (
-            <option key={item.id} value={funnelItemValue(item)}>
-              {item.title}
-            </option>
-          ))}
+          <ItemOptions items={choices.items} />
         </Select>
       )}
     </FormField>
@@ -192,12 +213,14 @@ function ItemField({
 /** A whole number. What is out of range stays in the field with its error, and the draft holds "not filled in". */
 function NumberField({
   label,
+  hint,
   value,
   max,
   error,
   onChange,
 }: {
   label: string;
+  hint?: string;
   value: number | null;
   max: number;
   error?: string;
@@ -212,6 +235,7 @@ function NumberField({
     <FormField
       id={id}
       label={<RequiredLabel>{label}</RequiredLabel>}
+      hint={hint}
       {...(shown ? { error: shown } : {})}
     >
       {(field) => (
@@ -325,34 +349,41 @@ export function EntryForm({
   );
 }
 
+/** An offer: a page that gives or sells something, or the course or product itself. */
 function PageForm({ value, problems, choices, onChange }: FormProps<StepOf<'page'>>) {
   const t = useTranslations('web.funnels.editor');
   const id = useId();
   const errorOf = useErrorOf(problems);
-  const { pageId } = value;
-  const page = choices.pages.find((each) => each.id === pageId);
+  const current = offerValue(value);
+  const page = choices.pages.find((each) => each.id === value.pageId);
+  const known = page ?? choices.items.find((item) => funnelItemValue(item) === current);
   return (
     <>
       <FormField
         id={id}
         label={<RequiredLabel>{t('fields.page')}</RequiredLabel>}
-        hint={t(choices.pages.length > 0 ? 'fields.pageHint' : 'fields.noPages')}
-        {...errorOf('page-missing', 'page-unavailable')}
+        hint={t('fields.pageHint')}
+        {...errorOf('page-missing', 'page-unavailable', 'item-gone')}
       >
         {(field) => (
           <Select
             {...field}
             required
-            value={pageId ?? ''}
-            onChange={(event) => onChange({ ...value, pageId: event.target.value || null })}
+            value={current}
+            onChange={(event) => onChange({ ...value, ...offerOf(event.target.value) })}
           >
             <option value="">{t('choose')}</option>
-            {pageId && !page ? <option value={pageId}>{t('gone')}</option> : null}
-            {choices.pages.map(({ id: option, name, published }) => (
-              <option key={option} value={option}>
-                {published ? name : t('fields.pageDraft', { name })}
-              </option>
-            ))}
+            {current && !known ? <option value={current}>{t('gone')}</option> : null}
+            {choices.pages.length > 0 ? (
+              <optgroup label={t('groups.page')}>
+                {choices.pages.map((each) => (
+                  <option key={each.id} value={offerValue({ pageId: each.id, item: null })}>
+                    {each.published ? each.name : t('fields.pageDraft', { name: each.name })}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            <ItemOptions items={choices.items} />
           </Select>
         )}
       </FormField>
@@ -369,12 +400,12 @@ function PageForm({ value, problems, choices, onChange }: FormProps<StepOf<'page
       ) : null}
       <NumberField
         label={t('fields.timeout')}
+        hint={t('fields.timeoutHint')}
         value={value.timeoutDays}
         max={WAIT_DAYS_MAX}
         onChange={(timeoutDays) => onChange({ ...value, timeoutDays }, 'timeout')}
         {...errorOf('timeout-missing')}
       />
-      <p className="text-sm text-text-secondary">{t('fields.timeoutHint')}</p>
     </>
   );
 }
@@ -397,40 +428,275 @@ function ActionForm({ value, problems, choices, onChange }: FormProps<StepOf<'ac
   );
 }
 
-function WaitForm({ value, problems, onChange }: FormProps<StepOf<'wait'>>) {
+function UntagForm({ value, problems, choices, onChange }: FormProps<StepOf<'untag'>>) {
+  const t = useTranslations('web.funnels.editor');
+  const errorOf = useErrorOf(problems);
+  return (
+    <>
+      {choices.mailing ? null : <MailingNotice />}
+      <TagField
+        value={value.tag ?? ''}
+        hint={t('fields.untagHint')}
+        onChange={(tag) => onChange({ ...value, tag }, 'tag')}
+        {...errorOf('action-missing', 'mailing-missing')}
+      />
+    </>
+  );
+}
+
+function AccessForm({ value, problems, choices, onChange }: FormProps<StepOf<'access'>>) {
   const t = useTranslations('web.funnels.editor');
   const id = useId();
   const errorOf = useErrorOf(problems);
-  const max = waitMax(value.unit);
+  const { item, forGood } = value;
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <NumberField
-          // Another unit has another limit: the field starts again from the draft.
-          key={value.unit}
-          label={t('fields.wait')}
-          value={value.amount}
-          max={max}
-          onChange={(amount) => onChange({ ...value, amount }, 'amount')}
-          {...errorOf('wait-missing')}
-        />
-        <FormField id={id} label={t('fields.unit')}>
+      <ItemField
+        label={t('fields.item')}
+        hint={t('fields.accessHint')}
+        empty={t('choose')}
+        required
+        value={item}
+        choices={choices}
+        // A product opens for good only.
+        onChange={(next) =>
+          onChange({ ...value, item: next, forGood: forGood || next?.kind === 'product' })
+        }
+        {...errorOf('access-missing', 'item-gone')}
+      />
+      {item?.kind === 'product' ? (
+        <p className="text-sm text-text-secondary">{t('fields.productForGood')}</p>
+      ) : (
+        <FormField id={id} label={t('fields.accessLength')}>
           {(field) => (
             <Select
               {...field}
-              value={value.unit}
-              onChange={(event) => {
-                const unit = event.target.value === 'hours' ? 'hours' : 'days';
-                const amount = (value.amount ?? 0) > waitMax(unit) ? null : value.amount;
-                onChange({ ...value, unit, amount });
-              }}
+              value={forGood ? 'forGood' : 'days'}
+              onChange={(event) =>
+                onChange({ ...value, forGood: event.target.value === 'forGood' })
+              }
             >
-              <option value="hours">{t('units.hours')}</option>
-              <option value="days">{t('units.days')}</option>
+              <option value="days">{t('fields.accessDays')}</option>
+              <option value="forGood">{t('fields.accessForGood')}</option>
             </Select>
           )}
         </FormField>
-      </div>
+      )}
+      {forGood ? null : (
+        <NumberField
+          label={t('fields.days')}
+          hint={t('fields.trialHint')}
+          value={value.days}
+          max={WAIT_DAYS_MAX}
+          onChange={(days) => onChange({ ...value, days }, 'days')}
+          {...errorOf('days-missing')}
+        />
+      )}
+    </>
+  );
+}
+
+/** An amount of money, kept in minor units; what is no amount stays in the field with its error. */
+function MoneyField({
+  label,
+  value,
+  error,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  error?: string;
+  onChange: (value: number | null) => void;
+}) {
+  const t = useTranslations('web.funnels.editor');
+  const id = useId();
+  const [text, setText] = useState(value === null ? '' : moneyText(value));
+  const shown = text.trim() !== '' && couponAmount(text) === null ? t('money') : error;
+  return (
+    <FormField
+      id={id}
+      label={<RequiredLabel>{label}</RequiredLabel>}
+      {...(shown ? { error: shown } : {})}
+    >
+      {(field) => (
+        <Input
+          {...field}
+          required
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            onChange(couponAmount(event.target.value));
+          }}
+        />
+      )}
+    </FormField>
+  );
+}
+
+function CouponForm({ value, problems, choices, onChange }: FormProps<StepOf<'coupon'>>) {
+  const t = useTranslations('web.funnels.editor');
+  const id = useId();
+  const errorOf = useErrorOf(problems);
+  return (
+    <>
+      <p className="text-sm text-text-secondary">{t('fields.couponHint', COUPON_FIELDS)}</p>
+      <FormField id={`${id}-discount`} label={t('fields.discount')}>
+        {(field) => (
+          <Select
+            {...field}
+            value={value.discount}
+            onChange={(event) => {
+              const discount = event.target.value === 'amount' ? 'amount' : 'percent';
+              onChange({ ...value, discount, value: null, currency: choices.currency });
+            }}
+          >
+            <option value="percent">{t('discounts.percent')}</option>
+            <option value="amount">{t('discounts.amount')}</option>
+          </Select>
+        )}
+      </FormField>
+      {value.discount === 'percent' ? (
+        <NumberField
+          key="percent"
+          label={t('fields.percent')}
+          value={value.value}
+          max={100}
+          onChange={(percent) => onChange({ ...value, value: percent }, 'value')}
+          {...errorOf('discount-missing')}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <MoneyField
+            label={t('fields.amount')}
+            value={value.value}
+            onChange={(amount) => onChange({ ...value, value: amount }, 'value')}
+            {...errorOf('discount-missing')}
+          />
+          <FormField id={`${id}-currency`} label={t('fields.currency')}>
+            {(field) => (
+              <Select
+                {...field}
+                value={value.currency}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    currency:
+                      COUPON_CURRENCIES.find((code) => code === event.target.value) ??
+                      value.currency,
+                  })
+                }
+              >
+                {COUPON_CURRENCIES.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+      )}
+      <FormField id={`${id}-scope`} label={t('fields.scope')}>
+        {(field) => (
+          <Select
+            {...field}
+            value={value.appliesTo}
+            onChange={(event) => {
+              const appliesTo =
+                COUPON_SCOPES.find((scope) => scope === event.target.value) ?? value.appliesTo;
+              onChange({ ...value, appliesTo, item: null });
+            }}
+          >
+            {COUPON_SCOPES.map((scope) => (
+              <option key={scope} value={scope}>
+                {t(`scopes.${scope}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </FormField>
+      {value.appliesTo === 'items' ? (
+        <ItemField
+          label={t('fields.item')}
+          empty={t('choose')}
+          required
+          value={value.item}
+          choices={choices}
+          onChange={(item) => onChange({ ...value, item })}
+          {...errorOf('coupon-item-missing', 'item-gone')}
+        />
+      ) : null}
+      <TimeFields
+        label={t('fields.validFor')}
+        amount={value.validFor}
+        unit={value.unit}
+        onChange={({ amount, unit }, key) => onChange({ ...value, validFor: amount, unit }, key)}
+        {...errorOf('validity-missing')}
+      />
+    </>
+  );
+}
+
+/** A number of hours or days. */
+function TimeFields({
+  label,
+  amount,
+  unit,
+  error,
+  onChange,
+}: {
+  label: string;
+  amount: number | null;
+  unit: 'hours' | 'days';
+  error?: string;
+  onChange: Change<{ amount: number | null; unit: 'hours' | 'days' }>;
+}) {
+  const t = useTranslations('web.funnels.editor');
+  const id = useId();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <NumberField
+        // Another unit has another limit: the field starts again from the draft.
+        key={unit}
+        label={label}
+        value={amount}
+        max={waitMax(unit)}
+        onChange={(next) => onChange({ amount: next, unit }, 'amount')}
+        {...(error ? { error } : {})}
+      />
+      <FormField id={id} label={t('fields.unit')}>
+        {(field) => (
+          <Select
+            {...field}
+            value={unit}
+            onChange={(event) => {
+              const next = event.target.value === 'hours' ? 'hours' : 'days';
+              onChange({ unit: next, amount: (amount ?? 0) > waitMax(next) ? null : amount });
+            }}
+          >
+            <option value="hours">{t('units.hours')}</option>
+            <option value="days">{t('units.days')}</option>
+          </Select>
+        )}
+      </FormField>
+    </div>
+  );
+}
+
+function WaitForm({ value, problems, onChange }: FormProps<StepOf<'wait'>>) {
+  const t = useTranslations('web.funnels.editor');
+  const errorOf = useErrorOf(problems);
+  return (
+    <>
+      <TimeFields
+        label={t('fields.wait')}
+        amount={value.amount}
+        unit={value.unit}
+        onChange={(time, key) => onChange({ ...value, ...time }, key)}
+        {...errorOf('wait-missing')}
+      />
       <CheckboxField
         label={t('fields.workdays')}
         hint={t('fields.workdaysHint')}
@@ -441,28 +707,123 @@ function WaitForm({ value, problems, onChange }: FormProps<StepOf<'wait'>>) {
   );
 }
 
-const RULE_KINDS = ['has-item', 'marketing-consent', 'has-tag'] as const;
-type RuleKind = FunnelRule['kind'];
-
-function ConditionForm({ value, problems, choices, onChange }: FormProps<StepOf<'condition'>>) {
+/** What of a course the person learned: so much of it, or one of its lessons. */
+function LearningFields({
+  rule,
+  problems,
+  choices,
+  onChange,
+}: {
+  rule: Extract<FunnelRule, { kind: 'course-progress' | 'lesson-done' }>;
+  problems: readonly FunnelProblemCode[];
+  choices: FunnelChoices;
+  onChange: Change<FunnelRule | null>;
+}) {
   const t = useTranslations('web.funnels.editor');
   const id = useId();
   const errorOf = useErrorOf(problems);
-  const { rule } = value;
-  // A chosen kind without its item or tag is not a rule yet: the draft holds none, the form remembers the kind.
-  const [kind, setKind] = useState<RuleKind | ''>(rule?.kind ?? '');
-  const set = (next: FunnelRule | null, key?: string) => onChange({ ...value, rule: next }, key);
+  const { courseId } = rule;
+  // Of a rule not filled in, the error stands at what is missing.
+  const missing = (empty: boolean) => (empty ? errorOf('condition-missing') : {});
+  const courses = choices.items.filter(({ kind }) => kind === 'course');
+  const lessons = choices.lessons.filter((lesson) => lesson.courseId === courseId);
+  return (
+    <>
+      <ItemField
+        label={t('fields.course')}
+        empty={t('choose')}
+        required
+        value={courseId ? { kind: 'course', id: courseId } : null}
+        choices={{ ...choices, items: courses }}
+        onChange={(course) =>
+          onChange(
+            rule.kind === 'lesson-done'
+              ? { ...rule, courseId: course?.id ?? null, lessonId: null }
+              : { ...rule, courseId: course?.id ?? null },
+          )
+        }
+        {...missing(!courseId)}
+        {...errorOf('item-gone')}
+      />
+      {rule.kind === 'course-progress' ? (
+        <NumberField
+          label={t('fields.progress')}
+          hint={t('fields.progressHint')}
+          value={rule.percent}
+          max={100}
+          onChange={(percent) => onChange({ ...rule, percent }, 'percent')}
+          {...missing(!rule.percent)}
+        />
+      ) : courseId ? (
+        <FormField
+          id={id}
+          label={<RequiredLabel>{t('fields.lesson')}</RequiredLabel>}
+          {...missing(!rule.lessonId)}
+          {...errorOf('lesson-gone')}
+        >
+          {(field) => (
+            <Select
+              {...field}
+              required
+              value={rule.lessonId ?? ''}
+              onChange={(event) => onChange({ ...rule, lessonId: event.target.value || null })}
+            >
+              <option value="">{t('choose')}</option>
+              {rule.lessonId && !lessons.some((lesson) => lesson.id === rule.lessonId) ? (
+                <option value={rule.lessonId}>{t('gone')}</option>
+              ) : null}
+              {lessons.map((lesson) => (
+                <option key={lesson.id} value={lesson.id}>
+                  {lesson.title}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+      ) : null}
+    </>
+  );
+}
 
-  function choose(next: RuleKind | '') {
-    setKind(next);
-    set(next === 'marketing-consent' ? { kind: next } : null);
-  }
+type RuleKind = FunnelRule['kind'];
+/** What can be waited for: the platform learns of it at once. */
+const AWAITED_KINDS = ['has-item', 'course-progress', 'lesson-done'] as const;
+const RULE_KINDS = [...AWAITED_KINDS, 'marketing-consent', 'has-tag'] as const;
+
+/** What a kind starts with; one whose item or tag is not chosen is not a rule yet. */
+function emptyRule(kind: RuleKind | ''): FunnelRule | null {
+  if (kind === 'marketing-consent') return { kind };
+  if (kind === 'course-progress') return { kind, courseId: null, percent: 100 };
+  if (kind === 'lesson-done') return { kind, courseId: null, lessonId: null };
+  return null;
+}
+
+function RuleFields({
+  label,
+  kinds,
+  rule,
+  problems,
+  choices,
+  onChange,
+}: {
+  label: string;
+  kinds: readonly RuleKind[];
+  rule: FunnelRule | null;
+  problems: readonly FunnelProblemCode[];
+  choices: FunnelChoices;
+  onChange: Change<FunnelRule | null>;
+}) {
+  const t = useTranslations('web.funnels.editor');
+  const id = useId();
+  const errorOf = useErrorOf(problems);
+  // While the draft holds no rule, the form remembers the kind.
+  const [kind, setKind] = useState<RuleKind | ''>(rule?.kind ?? '');
   const missing = errorOf('condition-missing', 'item-gone');
   return (
     <>
       <FormField
         id={id}
-        label={<RequiredLabel>{t('fields.rule')}</RequiredLabel>}
+        label={<RequiredLabel>{label}</RequiredLabel>}
         {...(kind === '' ? missing : {})}
       >
         {(field) => (
@@ -470,12 +831,14 @@ function ConditionForm({ value, problems, choices, onChange }: FormProps<StepOf<
             {...field}
             required
             value={kind}
-            onChange={(event) =>
-              choose(RULE_KINDS.find((each) => each === event.target.value) ?? '')
-            }
+            onChange={(event) => {
+              const next = kinds.find((each) => each === event.target.value) ?? '';
+              setKind(next);
+              onChange(emptyRule(next));
+            }}
           >
             <option value="">{t('choose')}</option>
-            {RULE_KINDS.map((each) => (
+            {kinds.map((each) => (
               <option key={each} value={each}>
                 {t(`rules.${each}`)}
               </option>
@@ -490,8 +853,17 @@ function ConditionForm({ value, problems, choices, onChange }: FormProps<StepOf<
           required
           value={rule?.kind === 'has-item' ? rule.item : null}
           choices={choices}
-          onChange={(item) => set(item && { kind, item })}
+          onChange={(item) => onChange(item && { kind, item })}
           {...missing}
+        />
+      ) : null}
+      {rule?.kind === 'course-progress' || rule?.kind === 'lesson-done' ? (
+        <LearningFields
+          key={rule.kind}
+          rule={rule}
+          problems={problems}
+          choices={choices}
+          onChange={onChange}
         />
       ) : null}
       {kind === 'has-tag' ? (
@@ -500,11 +872,53 @@ function ConditionForm({ value, problems, choices, onChange }: FormProps<StepOf<
           <TagField
             value={rule?.kind === 'has-tag' ? rule.tag : ''}
             hint={t('fields.ruleTagHint')}
-            onChange={(tag) => set(tag ? { kind, tag } : null, 'tag')}
+            onChange={(tag) => onChange(tag ? { kind, tag } : null, 'tag')}
             {...errorOf('condition-missing', 'mailing-missing')}
           />
         </>
       ) : null}
+    </>
+  );
+}
+
+function ConditionForm({ value, onChange, ...props }: FormProps<StepOf<'condition'>>) {
+  const t = useTranslations('web.funnels.editor');
+  return (
+    <RuleFields
+      {...props}
+      label={t('fields.rule')}
+      kinds={RULE_KINDS}
+      rule={value.rule}
+      onChange={(rule, key) => onChange({ ...value, rule }, key)}
+    />
+  );
+}
+
+const isAwaited = (rule: FunnelRule): rule is AwaitedRule =>
+  AWAITED_KINDS.some((kind) => kind === rule.kind);
+
+function UntilForm({ value, onChange, ...props }: FormProps<StepOf<'until'>>) {
+  const t = useTranslations('web.funnels.editor');
+  const errorOf = useErrorOf(props.problems);
+  return (
+    <>
+      <RuleFields
+        {...props}
+        label={t('fields.awaited')}
+        kinds={AWAITED_KINDS}
+        rule={value.rule}
+        onChange={(rule, key) =>
+          onChange({ ...value, rule: rule && isAwaited(rule) ? rule : null }, key)
+        }
+      />
+      <NumberField
+        label={t('fields.timeout')}
+        hint={t('fields.untilHint')}
+        value={value.timeoutDays}
+        max={WAIT_DAYS_MAX}
+        onChange={(timeoutDays) => onChange({ ...value, timeoutDays }, 'timeout')}
+        {...errorOf('timeout-missing')}
+      />
     </>
   );
 }
@@ -557,10 +971,18 @@ export function StepForm({
       return <PageForm value={value} {...props} />;
     case 'action':
       return <ActionForm value={value} {...props} />;
+    case 'untag':
+      return <UntagForm value={value} {...props} />;
+    case 'access':
+      return <AccessForm value={value} {...props} />;
+    case 'coupon':
+      return <CouponForm value={value} {...props} />;
     case 'wait':
       return <WaitForm value={value} {...props} />;
     case 'condition':
       return <ConditionForm value={value} {...props} />;
+    case 'until':
+      return <UntilForm value={value} {...props} />;
     case 'goto':
       return <GotoForm value={value} targets={targets} {...props} />;
   }

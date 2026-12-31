@@ -33,6 +33,17 @@ export const TAG_SCHEMA = z
   .max(TAG_MAX_LENGTH)
   .regex(/^[^,\p{Cc}]+$/u);
 
+/**
+ * The contact fields a personal coupon is written to (ADR 0053), made at the service when they are missing. The creator
+ * puts them into a mailing by the names the services make of them.
+ */
+export const COUPON_FIELDS = {
+  code: 'OpenEduro coupon code',
+  validUntil: 'OpenEduro coupon valid until',
+} as const;
+export type ContactFieldName = (typeof COUPON_FIELDS)[keyof typeof COUPON_FIELDS];
+export const FIELD_VALUE_MAX_LENGTH = 100;
+
 export interface MailingList {
   id: string;
   name: string;

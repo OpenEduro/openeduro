@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
+import type { ContactFieldName } from './rules';
 
 const id = () =>
   p
@@ -42,6 +43,12 @@ export interface TagQuestion {
   has: boolean | null;
 }
 
+/** A text for a contact field at the service. */
+export interface FieldValue {
+  name: ContactFieldName;
+  value: string;
+}
+
 /** A person as the mailing service last knew them, and what it still has to be told (ADR 0049). */
 export const MailingContact = defineEntity({
   name: 'MailingContact',
@@ -71,6 +78,8 @@ export const MailingContact = defineEntity({
     /** The service refused the last change. */
     refused: p.boolean(),
     tagsToAdd: p.json<string[]>(),
+    tagsToRemove: p.json<string[]>(),
+    fieldsToSet: p.json<FieldValue[]>(),
     questions: p.json<TagQuestion[]>(),
   },
 });

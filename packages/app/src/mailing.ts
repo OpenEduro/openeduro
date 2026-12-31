@@ -5,7 +5,7 @@ import {
   marketingUserIds,
   withdrawMarketing,
 } from '@openeduro/consents';
-import { FUNNEL_RETRIES, tagsAnswered, type FunnelServices } from '@openeduro/funnels';
+import { FUNNEL_RETRIES, personChanged, type FunnelServices } from '@openeduro/funnels';
 import { contactChanged, tagsRead, type MailingServices } from '@openeduro/mailing';
 import { getOrder, orderPaid } from '@openeduro/payments';
 import {
@@ -74,7 +74,7 @@ export function mailingFeedModule({
       on(
         tagsRead,
         'job',
-        async ({ userId }, context) => tagsAnswered(context, await funnels(), userId),
+        async ({ userId }, context) => personChanged(context, await funnels(), userId),
         FUNNEL_RETRIES,
       ),
     ],

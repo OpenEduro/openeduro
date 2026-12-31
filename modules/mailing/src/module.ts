@@ -4,6 +4,7 @@ import { MailingConnection, MailingContact } from './entity';
 import { mailingConnected, syncDue, tagsRead } from './events';
 
 import { Migration20261231075323MailingInit } from './migrations/Migration20261231075323MailingInit';
+import { Migration20261231114338ContactFields } from './migrations/Migration20261231114338ContactFields';
 import type { MailingDeps, MailingServices } from './services';
 import { sendChanges } from './sync';
 
@@ -25,6 +26,10 @@ export function mailingModule({
     entities: [MailingConnection, MailingContact],
     migrations: [
       { name: 'Migration20261231075323MailingInit', class: Migration20261231075323MailingInit },
+      {
+        name: 'Migration20261231114338ContactFields',
+        class: Migration20261231114338ContactFields,
+      },
     ],
     emits: [mailingConnected, syncDue, tagsRead],
     listens: [

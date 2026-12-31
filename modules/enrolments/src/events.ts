@@ -9,3 +9,9 @@ export const studentEnrolled = defineEvent(
   'enrolments.student-enrolled',
   z.object({ enrolmentId: z.uuid(), welcome: z.boolean() }),
 );
+
+/** A student completed a lesson, by watching or with the button; told once per completion (ADR 0053). */
+export const lessonCompleted = defineEvent(
+  'enrolments.lesson-completed',
+  z.object({ enrolmentId: z.uuid(), lessonId: z.uuid() }),
+);

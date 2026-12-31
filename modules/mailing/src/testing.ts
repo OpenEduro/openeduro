@@ -36,6 +36,8 @@ export interface FakePerson {
   second: State;
   changedAt: Date;
   tags: string[];
+  /** The contact fields filled in, by the field's id. */
+  fields: Record<string, string>;
 }
 
 export interface FakeMailing {
@@ -44,11 +46,14 @@ export interface FakeMailing {
   /** `METHOD /path` of each request so far. */
   requests: string[];
   failNext(...failures: FakeFailure[]): void;
-  person(email: string): Omit<FakePerson, 'id' | 'changedAt' | 'second'> | null;
+  person(email: string): Omit<FakePerson, 'id' | 'changedAt' | 'second' | 'fields'> | null;
+  /** The person's contact fields, by name. */
+  fields(email: string): Record<string, string>;
   people(): FakePerson[];
   /** The person's ActiveCampaign lists, by id. */
   lists(email: string): Record<string, State>;
   tags(): string[];
+  fieldNames(): string[];
   /** As if the creator or the person did it at the service. */
   change(email: string, state: State): void;
   tag(email: string, name: string): void;
@@ -75,6 +80,8 @@ export function createFakeMailing(): FakeMailing {
   const nextId = () => String((last += 1));
   const people = new Map<string, FakePerson>();
   const tags = new Map<string, string>();
+  /** Contact fields: `key` is MailerLite's, `shown` whether ActiveCampaign shows it on the lists. */
+  const fields = new Map<string, { name: string; key: string; shown: boolean }>();
   const hooks = new Map<string, { url: string; secret: string; provider: string }>();
   const failures: FakeFailure[] = [];
   const requests: string[] = [];
@@ -93,6 +100,7 @@ export function createFakeMailing(): FakeMailing {
       second: 'none',
       changedAt: new Date(),
       tags: [],
+      fields: {},
     };
     if (typeof firstName === 'string') person.firstName = firstName;
     if (typeof lastName === 'string') person.lastName = lastName;
@@ -111,6 +119,17 @@ export function createFakeMailing(): FakeMailing {
   const join = (person: FakePerson, id: string) => {
     if (!person.tags.includes(id)) person.tags.push(id);
   };
+  const leave = (person: FakePerson, id: string) => {
+    if (!person.tags.includes(id)) return false;
+    person.tags = person.tags.filter((each) => each !== id);
+    return true;
+  };
+  function makeField(name: string) {
+    const id = nextId();
+    const field = { name, key: name.toLowerCase().replace(/[^a-z0-9]+/g, '_'), shown: false };
+    fields.set(id, field);
+    return { id, ...field };
+  }
   const missing = () => json({ message: 'Resource not found.' }, 404);
 
   function mailerLite(method: string, path: string, query: URLSearchParams, body: Json): Response {
@@ -153,8 +172,27 @@ export function createFakeMailing(): FakeMailing {
         join(person, group);
         return json({ data: { id: group, name: tags.get(group) } });
       }
+      if (action === 'groups' && method === 'DELETE') {
+        return leave(person, group) ? json(undefined, 204) : missing();
+      }
       if (method === 'PUT' && body.status === 'unsubscribed') set(person, 'unsubscribed');
+      if (method === 'PUT') {
+        for (const [fieldKey, value] of Object.entries(part(body, 'fields'))) {
+          const id = [...fields].find(([, { key: own }]) => own === fieldKey)?.[0];
+          // The service passes over a field it does not know.
+          if (id) person.fields[id] = text(value);
+        }
+      }
       return json(resource(person));
+    }
+    if (kind === 'fields') {
+      if (method === 'GET') {
+        const wanted = (query.get('filter[keyword]') ?? '').toLowerCase();
+        const all = [...fields].map(([id, { name, key: own }]) => ({ id, name, key: own }));
+        return json({ data: all.filter(({ name }) => name.toLowerCase().includes(wanted)) });
+      }
+      const { id, name, key: own } = makeField(text(body.name));
+      return json({ data: { id, name, key: own, type: body.type } }, 201);
     }
     if (kind === 'groups') {
       const groups = [...tags].map(([id, name]) => ({ id, name }));
@@ -223,7 +261,9 @@ export function createFakeMailing(): FakeMailing {
         return json({ contactLists });
       }
       if (action === 'contactTags') {
-        return json({ contactTags: person.tags.map((tag) => ({ contact: key, tag })) });
+        return json({
+          contactTags: person.tags.map((tag) => ({ id: `${key}-${tag}`, contact: key, tag })),
+        });
       }
       return json({ contact: resource(person) });
     }
@@ -254,6 +294,33 @@ export function createFakeMailing(): FakeMailing {
     if (kind === 'tags') {
       const name = text(part(body, 'tag').tag);
       return json({ tag: { id: makeTag(name), tag: name } }, 201);
+    }
+    if (kind === 'fields' && method === 'GET') {
+      const wanted = query.get('filters[title]')?.toLowerCase();
+      const same = [...fields].filter(([, { name }]) => name.toLowerCase() === wanted);
+      return json({ fields: same.map(([id, { name }]) => ({ id, title: name })) });
+    }
+    if (kind === 'fields') {
+      const { id, name } = makeField(text(part(body, 'field').title));
+      return json({ field: { id, title: name } }, 201);
+    }
+    if (kind === 'fieldRels') {
+      const field = fields.get(text(part(body, 'fieldRel').field));
+      if (!field) return missing();
+      field.shown = true;
+      return json({ fieldRel: part(body, 'fieldRel') }, 201);
+    }
+    if (kind === 'fieldValues') {
+      const given = part(body, 'fieldValue');
+      const person = people.get(text(given.contact));
+      if (!person || !fields.get(text(given.field))?.shown) return missing();
+      person.fields[text(given.field)] = text(given.value);
+      return json({ fieldValue: given }, 201);
+    }
+    if (kind === 'contactTags' && method === 'DELETE') {
+      const [contact = '', tag = ''] = key.split('-');
+      const person = people.get(contact);
+      return person && leave(person, tag) ? json({}) : missing();
     }
     if (kind === 'contactTags') {
       const link = part(body, 'contactTag');
@@ -332,6 +399,13 @@ export function createFakeMailing(): FakeMailing {
         tags: person.tags.map((id) => tags.get(id) ?? ''),
       };
     },
+    fields: (email) =>
+      Object.fromEntries(
+        Object.entries(required(email).fields).map(([id, value]) => [
+          fields.get(id)?.name ?? '',
+          value,
+        ]),
+      ),
     people: () => [...people.values()],
     lists: (email) => {
       const { state, second } = required(email);
@@ -340,6 +414,7 @@ export function createFakeMailing(): FakeMailing {
       );
     },
     tags: () => [...tags.values()],
+    fieldNames: () => [...fields.values()].map(({ name }) => name),
     change: (email, state) => set(required(email), state),
     tag: (email, name) => {
       const id = [...tags].find(([, tag]) => tag === name)?.[0] ?? makeTag(name);

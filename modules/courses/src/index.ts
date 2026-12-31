@@ -34,11 +34,13 @@ export {
   deleteLesson,
   deleteModule,
   getLesson,
+  lessonTitles,
   moveLesson,
   moveModule,
   updateLesson,
   updateModule,
   type LessonDetail,
+  type LessonTitle,
 } from './outline';
 export {
   addLessonFile,

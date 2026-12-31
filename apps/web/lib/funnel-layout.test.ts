@@ -39,8 +39,12 @@ describe('the funnel’s canvas (ADR 0050)', () => {
     ]);
   });
 
-  it('draws every step and place once, in reading order, with nothing over another', () => {
-    const definition = templateDefinition('material-to-course');
+  it.each([
+    'material-to-course',
+    // Its first step waits, with two branches as a condition has.
+    'course-to-next',
+  ] as const)('draws every step and place of %s once, in reading order, apart', (template) => {
+    const definition = templateDefinition(template);
     const { nodes, edges } = funnelLayout(definition);
     expect(nodes.flatMap((node) => (node.kind === 'step' ? [node.step.id] : []))).toEqual(
       definition.steps.map(({ id }) => id),

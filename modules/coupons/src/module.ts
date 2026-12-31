@@ -2,6 +2,7 @@ import { defineModule } from '@openeduro/platform';
 import { Coupon, CouponOffer, CouponUse } from './entity';
 import en from './messages/en.json' with { type: 'json' };
 import { Migration20261214133557CouponInit } from './migrations/Migration20261214133557CouponInit';
+import { Migration20261231114105PersonalCoupon } from './migrations/Migration20261231114105PersonalCoupon';
 import pl from './messages/pl.json' with { type: 'json' };
 
 /**
@@ -16,6 +17,10 @@ export const couponsModule = defineModule({
   entities: [Coupon, CouponUse, CouponOffer],
   migrations: [
     { name: 'Migration20261214133557CouponInit', class: Migration20261214133557CouponInit },
+    {
+      name: 'Migration20261231114105PersonalCoupon',
+      class: Migration20261231114105PersonalCoupon,
+    },
   ],
   emits: [],
   listens: [],

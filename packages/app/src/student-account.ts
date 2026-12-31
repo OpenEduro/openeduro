@@ -1,5 +1,10 @@
 import { deleteStudentComments, exportComments, type ExportedComment } from '@openeduro/comments';
 import { deleteStudentConsents, exportConsents, type ConsentView } from '@openeduro/consents';
+import {
+  deletePersonalCoupons,
+  exportPersonalCoupons,
+  type ExportedPersonalCoupon,
+} from '@openeduro/coupons';
 import { getCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { deleteAccountEmail } from '@openeduro/email';
@@ -102,6 +107,8 @@ export interface StudentData {
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
+  /** The codes funnels gave the student (ADR 0053). */
+  coupons: ExportedPersonalCoupon[];
   /** The creator's mailing service the student was sent to (ADR 0049). */
   mailing: { provider: string; state: string } | null;
 }
@@ -129,6 +136,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
+    coupons: await exportPersonalCoupons(context, userId),
     mailing: await exportStudentMailing(context, userId),
   };
 }
@@ -198,6 +206,7 @@ export async function deleteStudentAccount(
     // In the order the jobs lock them: the funnels, the mailing, the consents.
     await deleteStudentFunnels(context, userId);
     await deleteStudentMailing(context, events, person);
+    await deletePersonalCoupons(context, userId);
     await deleteStudentLearning(context, userId);
     await deleteStudentProducts(context, person);
     await deleteStudentComments(context, userId);

@@ -32,6 +32,7 @@ describe('the coupons module (ADR 0034)', () => {
     expect(couponsModule.entities).toEqual([Coupon, CouponUse, CouponOffer]);
     expect(couponsModule.migrations.map((migration) => migration.name)).toEqual([
       expect.stringMatching(/^Migration\d{14}CouponInit$/),
+      expect.stringMatching(/^Migration\d{14}PersonalCoupon$/),
     ]);
     expect(couponsModule.messages).toEqual({ pl, en });
   });

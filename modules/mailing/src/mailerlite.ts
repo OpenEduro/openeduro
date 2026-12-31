@@ -18,6 +18,9 @@ const SUBSCRIBER = z.object({
 });
 const GROUP = z.object({ data: z.object({ id: ID, name: z.string() }) });
 const GROUPS = z.object({ data: z.array(z.object({ id: ID, name: z.string() })) });
+const FIELD = z.object({ key: z.string().min(1), name: z.string() });
+const ONE_FIELD = z.object({ data: FIELD });
+const FIELDS = z.object({ data: z.array(FIELD) });
 const WEBHOOK = z.object({ data: z.object({ id: ID, secret: z.string().min(1) }) });
 
 const WEBHOOK_EVENTS = [
@@ -64,19 +67,40 @@ export function createMailerLiteClient({
     const at = (id: string) => `/subscribers/${encodeURIComponent(id)}`;
     const groups = new Map<string, string>();
 
-    /** The group of exactly this name; the service finds every name that contains it. */
-    async function groupId(name: string): Promise<string> {
+    const fields = new Map<string, string>();
+
+    /** The group of exactly this name, or null; the service finds every name that contains it. */
+    async function groupNamed(name: string): Promise<string | null> {
       const known = groups.get(name);
       if (known) return known;
       const query = new URLSearchParams({ 'filter[name]': name, limit: '100' });
-      const same = found(await request(`/groups?${query}`, GROUPS)).data.find(
-        (group) => group.name === name,
-      );
-      const id =
-        same?.id ??
-        found(await request('/groups', GROUP, { method: 'POST', body: { name } })).data.id;
+      const { data } = found(await request(`/groups?${query}`, GROUPS));
+      const id = data.find((group) => group.name === name)?.id ?? null;
+      if (id) groups.set(name, id);
+      return id;
+    }
+
+    async function groupId(name: string): Promise<string> {
+      const known = await groupNamed(name);
+      if (known) return known;
+      const made = await request('/groups', GROUP, { method: 'POST', body: { name } });
+      const { id } = found(made).data;
       groups.set(name, id);
       return id;
+    }
+
+    /** The key of the contact field of this name, made when there is none; the service makes keys from names. */
+    async function fieldKey(name: string): Promise<string> {
+      const known = fields.get(name);
+      if (known) return known;
+      const query = new URLSearchParams({ 'filter[keyword]': name, limit: '100' });
+      const { data } = found(await request(`/fields?${query}`, FIELDS));
+      const same = data.find((field) => field.name.toLowerCase() === name.toLowerCase());
+      const body = { name, type: 'text' };
+      const { key } =
+        same ?? found(await request('/fields', ONE_FIELD, { method: 'POST', body })).data;
+      fields.set(name, key);
+      return key;
     }
 
     return {
@@ -111,6 +135,16 @@ export function createMailerLiteClient({
           method: 'POST',
         });
         if (joined === null) throw new ProviderError('rejected', 'HTTP 404');
+      },
+      removeTag: async (id, tag) => {
+        const group = await groupNamed(tag);
+        if (!group) return;
+        // Not in the group is as good as taken out of it.
+        await request(`${at(id)}/groups/${encodeURIComponent(group)}`, ANY, { method: 'DELETE' });
+      },
+      setField: async (id, name, value) => {
+        const body = { fields: { [await fieldKey(name)]: value } };
+        found(await request(at(id), SUBSCRIBER, { method: 'PUT', body }));
       },
       tagsOf: async (id, tags) => {
         const answer = await request(at(id), SUBSCRIBER);
