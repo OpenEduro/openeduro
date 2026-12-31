@@ -164,7 +164,10 @@ async function missingFor(
   ) {
     return { stepId: step.id, code: 'item-gone' };
   }
-  if (step.type === 'action' && step.action && !services.addTag) {
+  const tags =
+    (step.type === 'action' && step.action) ||
+    (step.type === 'condition' && step.rule?.kind === 'has-tag');
+  if (tags && !(await services.mailing.connected(context))) {
     return { stepId: step.id, code: 'mailing-missing' };
   }
   return null;

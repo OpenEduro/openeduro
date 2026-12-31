@@ -11,6 +11,7 @@ import { withTenant } from '@openeduro/db';
 import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getAuth } from '../../../../lib/auth';
+import { getBus } from '../../../../lib/bus';
 import { getOrm } from '../../../../lib/db';
 import { currentLearner } from '../../../../lib/learning';
 import { tickedTexts } from '../../../../lib/legal';
@@ -47,10 +48,11 @@ export async function setMarketingAction(given: unknown): Promise<boolean> {
       platform.name,
     );
     const locale = await getLocale();
+    const bus = await getBus();
     await withTenant(await getOrm(), platform.id, async (em) => {
       const context = { em, tenantId: platform.id };
-      if (!marketing) return withdrawMarketing(context, userId);
-      return recordConsents(context, {
+      if (!marketing) return withdrawMarketing(context, bus, userId);
+      return recordConsents(context, bus, {
         userId,
         locale,
         source: 'account',
@@ -69,7 +71,7 @@ type DeletionAnswer = { ok: true } | { ok: false; failure: AccountDeletionRefusa
 /** Runs a step of the deletion for the signed-in person of the platform the request came to. */
 async function deletionStep(
   step: (
-    services: Parameters<typeof requestAccountDeletion>[0],
+    services: Parameters<typeof deleteStudentAccount>[0],
     tenantId: string,
     userId: string,
   ) => Promise<AccountDeletionRefusal | null>,
@@ -78,7 +80,7 @@ async function deletionStep(
   if (!learner) return { ok: false, failure: 'unexpected' };
   try {
     const failure = await step(
-      { auth: getAuth(), orm: await getOrm() },
+      { auth: getAuth(), orm: await getOrm(), events: await getBus() },
       learner.area.platform.id,
       learner.user.id,
     );

@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
     '@openeduro/files',
     '@openeduro/funnels',
     '@openeduro/i18n',
+    '@openeduro/mailing',
     '@openeduro/organization',
     '@openeduro/page-document',
     '@openeduro/pages',

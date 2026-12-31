@@ -22,6 +22,7 @@ import {
   renameFunnel,
   resumeFunnel,
   saveFunnelDraft,
+  tagsAnswered,
   wakeRuns,
   type FunnelDefinition,
   type FunnelItem,
@@ -44,6 +45,9 @@ const owned = new Set<string>();
 const consented = new Set<string>();
 const pages = new Map<string, FunnelItem | null>();
 let tags: string[] = [];
+/** What the mailing service answered, and since when each question was. */
+const answers = new Map<string, boolean>();
+let questions: Date[] = [];
 const own = (userId: string, item: FunnelItem) => owned.add(`${userId}:${item.id}`);
 const services: FunnelServices = {
   events: {
@@ -58,9 +62,16 @@ const services: FunnelServices = {
   hasMarketingConsent: (_context, userId) => Promise.resolve(consented.has(userId)),
   pageItem: (_context, pageId) => Promise.resolve(pages.get(pageId) ?? null),
   timeZone: () => Promise.resolve('Europe/Warsaw'),
-  addTag: (_context, { userId, tag }) => {
-    tags.push(`${userId}:${tag}`);
-    return Promise.resolve();
+  mailing: {
+    connected: () => Promise.resolve(true),
+    addTag: (_context, { userId, tag }) => {
+      tags.push(`${userId}:${tag}`);
+      return Promise.resolve();
+    },
+    hasTag: (_context, { userId, tag, since }) => {
+      questions.push(since);
+      return Promise.resolve(answers.get(`${userId}:${tag}`) ?? null);
+    },
   },
 };
 const GONE = randomUUID();
@@ -74,6 +85,7 @@ afterAll(async () => {
 beforeEach(() => {
   emitted = [];
   tags = [];
+  questions = [];
 });
 
 const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>) =>
@@ -230,8 +242,10 @@ describe('funnels of a platform', () => {
         { goal: { kind: 'product', id: GONE } },
       ),
     );
-    const withoutMailing = { ...services };
-    delete withoutMailing.addTag;
+    const withoutMailing = {
+      ...services,
+      mailing: { ...services.mailing, connected: () => Promise.resolve(false) },
+    };
     await expect(publish(withoutMailing)).rejects.toMatchObject({
       problems: [
         { stepId: null, code: 'entry-gone' },
@@ -353,6 +367,37 @@ describe('a person in a funnel', () => {
     expect(tags).toEqual([`${has}:buyer`, `${hasNot}:buyer`]);
     expect((await runs(tenant, has))[0]?.steps).toBe(2);
     expect((await runs(tenant, hasNot))[0]?.steps).toBe(3);
+  });
+
+  it('waits at a condition for the mailing service to tell their tags, for a day at most', async () => {
+    const tenant = randomUUID();
+    const item = product();
+    const asked: FunnelStep = {
+      id: 'c',
+      type: 'condition',
+      rule: { kind: 'has-tag', tag: 'klik' },
+      yes: 'tak',
+      no: 'nie',
+    };
+    await published(tenant, define(item, [asked, wait('tak', null), wait('nie', null)]));
+    const [ola, jan, ewa] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const user of [ola, jan, ewa]) await receive(tenant, user, item);
+    const at = async (user: string) => (await runs(tenant, user))[0]?.stepId;
+    expect(await at(ola)).toBe('c');
+    const answered = (user: string, now: Date) =>
+      inTenant(tenant, (ctx) => tagsAnswered(ctx, services, user, now));
+    // About another question: they go on waiting.
+    await answered(ola, hours(1));
+    expect(await at(ola)).toBe('c');
+    // Always the same question, however late it is looked at.
+    expect(new Set(questions.map((since) => since.getTime()))).toEqual(new Set([NOW.getTime()]));
+    answers.set(`${ola}:klik`, true).set(`${jan}:klik`, false);
+    await answered(ola, hours(1));
+    await answered(jan, hours(1));
+    expect([await at(ola), await at(jan)]).toEqual(['tak', 'nie']);
+    expect(await at(ewa)).toBe('c');
+    await answered(ewa, hours(25));
+    expect(await at(ewa)).toBe('nie');
   });
 
   it('gets a tag only with the marketing consent they have at that moment', async () => {

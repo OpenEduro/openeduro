@@ -10,6 +10,7 @@ import {
 } from '@openeduro/enrolments';
 import { deleteStudentFunnels, exportStudentFunnels, type ExportedRun } from '@openeduro/funnels';
 import { orderDocuments, type DocumentSummary } from '@openeduro/invoicing';
+import { deleteStudentMailing, exportStudentMailing } from '@openeduro/mailing';
 import { hasRunningPlan, listOrders, type OrderDetail } from '@openeduro/payments';
 import { accessSuspendedAt } from '@openeduro/payments/rules';
 import type { TenantContext } from '@openeduro/platform';
@@ -101,6 +102,8 @@ export interface StudentData {
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
+  /** The creator's mailing service the student was sent to (ADR 0049). */
+  mailing: { provider: string; state: string } | null;
 }
 
 function withoutUserId<Row extends { userId: string }>(row: Row): Omit<Row, 'userId'> {
@@ -126,6 +129,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
+    mailing: await exportStudentMailing(context, userId),
   };
 }
 
@@ -179,7 +183,7 @@ export async function requestAccountDeletion(
  * inside the transaction, so a failure there keeps the modules' rows. Orders and their documents stay.
  */
 export async function deleteStudentAccount(
-  { auth, orm }: Services,
+  { auth, orm, events }: Services & Pick<StudentPanelServices, 'events'>,
   tenantId: string,
   userId: string,
   token: string,
@@ -191,12 +195,14 @@ export async function deleteStudentAccount(
     const context = { em, tenantId };
     if (await hasRunningPlan(context, userId)) return 'unpaid-plan';
     const person = { userId, email: student.email };
+    // In the order the jobs lock them: the funnels, the mailing, the consents.
+    await deleteStudentFunnels(context, userId);
+    await deleteStudentMailing(context, events, person);
     await deleteStudentLearning(context, userId);
     await deleteStudentProducts(context, person);
     await deleteStudentComments(context, userId);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
-    await deleteStudentFunnels(context, userId);
     await auth.removeStudent(tenantId, userId);
     return null;
   });

@@ -679,7 +679,7 @@ describe('the order confirmation (PLAN 3 transactional emails, ADR 0036)', () =>
     );
 
     await inTenant(tenantId, (ctx) =>
-      recordConsents(ctx, {
+      recordConsents(ctx, bus, {
         userId: randomUUID(),
         orderId,
         locale: 'pl',

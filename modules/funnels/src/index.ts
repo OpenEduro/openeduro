@@ -22,5 +22,5 @@ export {
 } from './funnels';
 export { FUNNEL_RETRIES, funnelsModule } from './module';
 export * from './rules';
-export { advanceRun, itemReceived, wakeRuns, type ReceivedItem } from './runs';
+export { advanceRun, itemReceived, tagsAnswered, wakeRuns, type ReceivedItem } from './runs';
 export type { FunnelServices } from './services';

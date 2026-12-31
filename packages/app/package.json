@@ -29,6 +29,7 @@
     "@openeduro/funnels": "workspace:*",
     "@openeduro/i18n": "workspace:*",
     "@openeduro/invoicing": "workspace:*",
+    "@openeduro/mailing": "workspace:*",
     "@openeduro/organization": "workspace:*",
     "@openeduro/pages": "workspace:*",
     "@openeduro/payments": "workspace:*",

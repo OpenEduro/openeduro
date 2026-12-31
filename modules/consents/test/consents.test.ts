@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { withTenant } from '@openeduro/db';
-import type { TenantContext } from '@openeduro/platform';
+import type { EventBus, TenantContext } from '@openeduro/platform';
 import { createTestDatabase, expectTenantIsolation, type TestDatabase } from '@openeduro/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   Consent,
   LegalLinks,
@@ -30,6 +30,20 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db?.drop();
+});
+
+/** Whose marketing consent changed, as announced. */
+let changed: unknown[] = [];
+const events: EventBus = {
+  emit: (_context, event, payload) => {
+    expect(event.name).toBe('consents.marketing-changed');
+    changed.push(payload);
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
+beforeEach(() => {
+  changed = [];
 });
 
 const NOW = new Date('2026-12-30T12:00:00Z');
@@ -95,7 +109,7 @@ describe('consents', () => {
   it('keeps the text, the links and the time with the order', async () => {
     const [tenant, userId, orderId] = [randomUUID(), randomUUID(), randomUUID()];
     await inTenant(tenant, (ctx) =>
-      recordConsents(ctx, { userId, ...given([TERMS, MARKETING], { orderId }) }, NOW),
+      recordConsents(ctx, events, { userId, ...given([TERMS, MARKETING], { orderId }) }, NOW),
     );
     const kept = await inTenant(tenant, (ctx) => orderConsents(ctx, orderId));
     expect(kept).toHaveLength(2);
@@ -113,17 +127,22 @@ describe('consents', () => {
   it('withdraws the marketing consent and gives it again, keeping the history', async () => {
     const [tenant, userId] = [randomUUID(), randomUUID()];
     const give = (at: Date) =>
-      inTenant(tenant, (ctx) => recordConsents(ctx, { userId, ...given([MARKETING]) }, at));
+      inTenant(tenant, (ctx) => recordConsents(ctx, events, { userId, ...given([MARKETING]) }, at));
     const active = () => inTenant(tenant, marketingUserIds);
     await Promise.all([give(NOW), give(hours(1))]);
     expect(await active()).toEqual([userId]);
     expect(await inTenant(tenant, (ctx) => exportConsents(ctx, { userId }))).toHaveLength(1);
 
-    await inTenant(tenant, (ctx) => withdrawMarketing(ctx, userId, hours(2)));
+    await inTenant(tenant, (ctx) => withdrawMarketing(ctx, events, userId, hours(2)));
     expect(await active()).toEqual([]);
     await give(hours(3));
     const history = await inTenant(tenant, (ctx) => exportConsents(ctx, { userId }));
     expect(history.map((each) => each.withdrawnAt)).toEqual([hours(2), null]);
+    // Announced once for each change: given, withdrawn, given again.
+    expect(changed).toEqual([{ userId }, { userId }, { userId }]);
+    await inTenant(tenant, (ctx) => withdrawMarketing(ctx, events, randomUUID()));
+    await inTenant(tenant, (ctx) => recordConsents(ctx, events, { userId, ...given([TERMS]) }));
+    expect(changed).toHaveLength(3);
     const lasting = await inTenant(tenant, (ctx) => marketingConsents(ctx, [userId, randomUUID()]));
     expect([...lasting].map(([id, consent]) => [id, consent.givenAt])).toEqual([
       [userId, hours(3)],
@@ -140,10 +159,14 @@ describe('consents', () => {
       expect(await exportConsents(ctx)).toEqual([]);
       // Links nobody confirmed are gone.
       expect(await ctx.em.count(Consent, {})).toBe(2);
-      await confirmHeldConsents(ctx, { token: 'inny', userId }, hours(1));
+      await confirmHeldConsents(ctx, events, { token: 'inny', userId }, hours(1));
       expect(await marketingUserIds(ctx)).toEqual([]);
+      expect(changed).toEqual([]);
     });
-    await inTenant(tenant, (ctx) => confirmHeldConsents(ctx, { token: 'link', userId }, hours(1)));
+    await inTenant(tenant, (ctx) =>
+      confirmHeldConsents(ctx, events, { token: 'link', userId }, hours(1)),
+    );
+    expect(changed).toEqual([{ userId }]);
     expect(await inTenant(tenant, marketingUserIds)).toEqual([userId]);
     const kept = await inTenant(tenant, (ctx) => exportConsents(ctx));
     expect(kept.map(({ givenAt, confirmedAt }) => [givenAt, confirmedAt])).toEqual([
@@ -157,15 +180,15 @@ describe('consents', () => {
     const claim = given([MARKETING], { source: 'free-claim' });
     const active = () => inTenant(tenant, (ctx) => marketingConsents(ctx, [userId]));
     await inTenant(tenant, async (ctx) => {
-      await recordConsents(ctx, { userId, ...given([MARKETING], { orderId }) }, hours(-1));
+      await recordConsents(ctx, events, { userId, ...given([MARKETING], { orderId }) }, hours(-1));
       for (const token of ['pierwszy', 'drugi']) await holdConsents(ctx, { token, ...claim }, NOW);
     });
     const confirm = (token: string, at: Date) =>
-      inTenant(tenant, (ctx) => confirmHeldConsents(ctx, { token, userId }, at));
+      inTenant(tenant, (ctx) => confirmHeldConsents(ctx, events, { token, userId }, at));
     await confirm('pierwszy', hours(1));
     // The confirmed one no longer depends on whether the order gets paid.
     expect((await active()).get(userId)).toMatchObject({ orderId: null, confirmedAt: hours(1) });
-    await inTenant(tenant, (ctx) => withdrawMarketing(ctx, userId, hours(2)));
+    await inTenant(tenant, (ctx) => withdrawMarketing(ctx, events, userId, hours(2)));
     await confirm('drugi', hours(3));
     expect((await active()).size).toBe(0);
   });
@@ -178,9 +201,14 @@ describe('consents', () => {
       string,
     ];
     await inTenant(tenant, async (ctx) => {
-      await recordConsents(ctx, { userId, ...given([TERMS, MARKETING], { orderId }) }, NOW);
-      await recordConsents(ctx, { userId, ...given([TERMS], { source: 'free-claim' }) }, NOW);
-      await recordConsents(ctx, { userId: other, ...given([MARKETING]) }, NOW);
+      await recordConsents(ctx, events, { userId, ...given([TERMS, MARKETING], { orderId }) }, NOW);
+      await recordConsents(
+        ctx,
+        events,
+        { userId, ...given([TERMS], { source: 'free-claim' }) },
+        NOW,
+      );
+      await recordConsents(ctx, events, { userId: other, ...given([MARKETING]) }, NOW);
       await deleteStudentConsents(ctx, userId);
     });
     const left = await inTenant(tenant, (ctx) => exportConsents(ctx));

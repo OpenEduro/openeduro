@@ -1,9 +1,8 @@
-import { marketingConsents } from '@openeduro/consents';
 import { getCourse } from '@openeduro/courses';
 import { getEnrolment, hasCourseAccess, studentEnrolled } from '@openeduro/enrolments';
 import { FUNNEL_RETRIES, itemReceived, type FunnelServices } from '@openeduro/funnels';
+import { addTag, hasTag, isMailingConnected } from '@openeduro/mailing';
 import { getPage } from '@openeduro/pages';
-import { getOrder } from '@openeduro/payments';
 import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
 import {
   getProduct,
@@ -12,10 +11,10 @@ import {
   productAccessGranted,
 } from '@openeduro/products';
 import { platformTimeZone } from './invoices';
+import { marketingConsentAt } from './mailing';
 
-// Funnels (ADR 0046) composed over the modules they ask: courses, products, pages and consents.
+// Funnels (ADR 0046) composed over the modules they ask: courses, products, pages, consents and mailing.
 
-/** Without `addTag` until the mailing integration: funnels with tags cannot be published yet. */
 export const funnelServices = (events: EventBus): FunnelServices => ({
   events,
   hasItem: (context, userId, { kind, id }) =>
@@ -24,17 +23,18 @@ export const funnelServices = (events: EventBus): FunnelServices => ({
       : hasProductAccess(context, id, userId),
   itemExists: async (context, { kind, id }) =>
     (kind === 'course' ? await getCourse(context, id) : await getProduct(context, id)) !== null,
-  hasMarketingConsent: async (context, userId) => {
-    const consent = (await marketingConsents(context, [userId])).get(userId);
-    // One given with an order counts once the order is paid (ADR 0042).
-    if (!consent?.orderId) return consent !== undefined;
-    return Boolean((await getOrder(context, consent.orderId))?.paidAt);
-  },
+  hasMarketingConsent: async (context, userId) =>
+    (await marketingConsentAt(context, userId)) !== null,
   pageItem: async (context, pageId) => {
     const page = await getPage(context, pageId);
     return page?.published ? page.item : null;
   },
   timeZone: platformTimeZone,
+  mailing: {
+    connected: isMailingConnected,
+    addTag: (context, request) => addTag(context, events, request),
+    hasTag: (context, request) => hasTag(context, events, request),
+  },
 });
 
 /**
@@ -53,6 +53,7 @@ export function funnelEntryModule({
       'consents',
       'enrolments',
       'funnels',
+      'mailing',
       'organization',
       'pages',
       'payments',

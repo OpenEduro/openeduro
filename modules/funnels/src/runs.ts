@@ -6,6 +6,7 @@ import { runDue } from './events';
 import { lockPerson } from './lock';
 import {
   RUN_STEPS_MAX,
+  TAG_ANSWER_HOURS,
   waitUntil,
   type FunnelDefinition,
   type FunnelItem,
@@ -20,7 +21,9 @@ import type { FunnelServices } from './services';
 
 type RunRow = InferEntity<typeof FunnelRun>;
 
-const DAY_MS = 24 * 3_600_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const TAG_ANSWER_MS = TAG_ANSWER_HOURS * HOUR_MS;
 /** A job starts by the database's clock and the time is checked by the worker's. */
 const CLOCK_TOLERANCE_MS = 5 * 60_000;
 
@@ -35,15 +38,23 @@ function finish(run: RunRow, status: 'done' | 'goal' | 'stopped', now: Date): vo
   run.finishedAt = now;
 }
 
-const holds = (
+/** Whether the rule holds for the person; null while the mailing service is asked, since `since`. */
+async function holds(
   context: TenantContext,
   services: FunnelServices,
   userId: string,
   rule: FunnelRule,
-): Promise<boolean> =>
-  rule.kind === 'has-item'
-    ? services.hasItem(context, userId, rule.item)
-    : services.hasMarketingConsent(context, userId);
+  since: Date,
+): Promise<boolean | null> {
+  switch (rule.kind) {
+    case 'has-item':
+      return services.hasItem(context, userId, rule.item);
+    case 'marketing-consent':
+      return services.hasMarketingConsent(context, userId);
+    case 'has-tag':
+      return services.mailing.hasTag(context, { userId, tag: rule.tag, since });
+  }
+}
 
 /** Whether the page did its work: the person has what it gives or sells. */
 async function pageDone(
@@ -76,16 +87,17 @@ async function take(
           await services.timeZone(context),
         ),
       };
-    case 'condition':
-      return {
-        next: step.rule && (await holds(context, services, userId, step.rule)) ? step.yes : step.no,
-      };
+    case 'condition': {
+      const holding = step.rule && (await holds(context, services, userId, step.rule, now));
+      if (step.rule && holding === null) return { until: new Date(now.getTime() + TAG_ANSWER_MS) };
+      return { next: holding ? step.yes : step.no };
+    }
     case 'goto':
       return { next: step.target };
     case 'action':
       // A mailing may only reach people who agreed to it (ADR 0042), whatever the creator's steps say.
       if (step.action && (await services.hasMarketingConsent(context, userId))) {
-        await services.addTag?.(context, { userId, tag: step.action.tag });
+        await services.mailing.addTag(context, { userId, tag: step.action.tag });
       }
       return { next: step.next };
   }
@@ -132,6 +144,23 @@ async function walk(
   await em.flush();
 }
 
+/** A person at a condition waits for the mailing service: on with its answer, or without the tag when none came. */
+async function decide(
+  context: TenantContext,
+  services: FunnelServices,
+  run: RunRow,
+  definition: FunnelDefinition,
+  step: Extract<FunnelStep, { type: 'condition' }>,
+  now: Date,
+): Promise<void> {
+  const dueAt = run.dueAt?.getTime() ?? 0;
+  const holding =
+    step.rule &&
+    (await holds(context, services, run.userId, step.rule, new Date(dueAt - TAG_ANSWER_MS)));
+  if (holding === null && step.rule && dueAt > now.getTime() + CLOCK_TOLERANCE_MS) return;
+  await walk(context, services, run, definition, holding ? step.yes : step.no, now);
+}
+
 /** Looks at a waiting person again: out with the goal, on when their step is over, or left where they are. */
 async function wake(
   context: TenantContext,
@@ -147,6 +176,10 @@ async function wake(
     return;
   }
   const step = definition.steps.find(({ id }) => id === run.stepId);
+  if (step?.type === 'condition') {
+    await decide(context, services, run, definition, step, now);
+    return;
+  }
   if (step?.type !== 'page' && step?.type !== 'wait') return;
   const due = (run.dueAt?.getTime() ?? 0) <= now.getTime() + CLOCK_TOLERANCE_MS;
   const over =
@@ -194,6 +227,36 @@ export async function wakeRuns(
     { fields: ['id', 'steps'], orderBy: { id: 'asc' } },
   );
   for (const run of runs) await events.emit(context, runDue, { runId: run.id, step: run.steps });
+}
+
+/** Looks at every funnel a person is in again, under their lock. */
+async function wakePerson(
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  now: Date,
+): Promise<void> {
+  // By funnel, so two transactions take the funnels in the same order.
+  const active = await context.em.find(
+    FunnelRun,
+    { userId, status: 'active' },
+    { orderBy: { funnel: 'asc' } },
+  );
+  for (const { id, funnel } of active) {
+    const run = await holdRun(context, { runId: id, funnelId: funnel.id });
+    if (run) await wake(context, services, run, now);
+  }
+}
+
+/** The mailing service told a person's tags: the funnels they are in are looked at again. */
+export async function tagsAnswered(
+  context: TenantContext,
+  services: FunnelServices,
+  userId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await lockPerson(context, z.uuid().parse(userId));
+  await wakePerson(context, services, userId, now);
 }
 
 /** Lets the person into the funnel, unless they were in it already or have its goal. */
@@ -259,16 +322,7 @@ export async function itemReceived(
   const { userId, item } = received;
   const { em } = context;
   await lockPerson(context, userId);
-  // By funnel, so two transactions take the funnels in the same order.
-  const active = await em.find(
-    FunnelRun,
-    { userId, status: 'active' },
-    { orderBy: { funnel: 'asc' } },
-  );
-  for (const { id, funnel } of active) {
-    const run = await holdRun(context, { runId: id, funnelId: funnel.id });
-    if (run) await wake(context, services, run, now);
-  }
+  await wakePerson(context, services, userId, now);
   const opened = await em.find(
     Funnel,
     { entryItemKind: item.kind, entryItemId: item.id, pausedAt: null },

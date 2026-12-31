@@ -137,6 +137,7 @@ test('"Dane i RODO" exports the data and guards the deletion', async ({ page }) 
     'Marka i wygląd',
     'Płatności i faktury',
     'Regulamin i zgody',
+    'Integracje',
     'Wideo',
     'Dane i RODO',
   ]);

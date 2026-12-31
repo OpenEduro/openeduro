@@ -308,6 +308,7 @@ describe('the marketing consent (ADR 0042)', () => {
       for (const { userId } of [agreed, changed]) {
         await recordConsents(
           ctx,
+          bus,
           {
             userId,
             locale: 'pl',
@@ -317,7 +318,7 @@ describe('the marketing consent (ADR 0042)', () => {
           NOW,
         );
       }
-      await withdrawMarketing(ctx, changed.userId);
+      await withdrawMarketing(ctx, bus, changed.userId);
     });
 
     const list = await studentList(services(), tenant, {
