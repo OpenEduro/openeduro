@@ -36,6 +36,15 @@ const noResults = (page: Page, text: string | RegExp) => page.locator('strong', 
 const orderLink = (page: Page, order: number) =>
   page.getByRole('link', { name: `Otwórz zamówienie #${order}` });
 
+/**
+ * Finds an order by its buyer's address and waits for the results. The order may be on the list before the search too,
+ * so only the page's address tells; until then the search would undo a click on the list.
+ */
+async function searchFor(page: Page, email: string): Promise<void> {
+  await search(page).fill(email);
+  await expect(page).toHaveURL(new RegExp(`q=${encodeURIComponent(email)}`));
+}
+
 /** "Połącz Stripe" through the stub's onboarding, unless the demo platform is linked already. */
 async function linkStripe(page: Page): Promise<void> {
   await page.goto('/admin/settings/payments');
@@ -119,7 +128,7 @@ test('the owner finds an order by its buyer, opens it and downloads the list as 
   await hydrated(search(page));
 
   // The buyer's e-mail finds the order; it is paid by card.
-  await search(page).fill(buyer.email);
+  await searchFor(page, buyer.email);
   await expect(orderLink(page, order)).toBeVisible();
   const row = page.getByRole('listitem').filter({ has: orderLink(page, order) });
   await expect(row).toContainText('Ewa Zwrotna');
@@ -199,7 +208,7 @@ test('the owner refunds part of an order and keeps the access, then the rest, wh
   await signInAsAnna(page, baseURL);
   await page.goto(ORDERS);
   await hydrated(search(page));
-  await search(page).fill(buyer.email);
+  await searchFor(page, buyer.email);
   await orderLink(page, order).click();
   const open = page.getByRole('button', { name: 'Zwróć środki' });
   await hydrated(open);
@@ -330,7 +339,7 @@ test('a refund that did not reach the buyer is shown, and can be made again', as
   await signInAsAnna(page, baseURL);
   await page.goto(ORDERS);
   await hydrated(search(page));
-  await search(page).fill(person.email);
+  await searchFor(page, person.email);
   await orderLink(page, placed).click();
   const details = region(page, 'Szczegóły');
   const open = page.getByRole('button', { name: 'Zwróć środki' });

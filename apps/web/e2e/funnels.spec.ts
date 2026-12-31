@@ -283,14 +283,16 @@ test('steps are added, dragged, moved with the keyboard, undone and removed', as
   await expect(panel(page, 'Czekaj 1 dzień').getByRole('heading')).toBeFocused();
   await moveIt.focus();
   await page.keyboard.press('Enter');
-  // The step takes the focus a frame later; without waiting, it would take it from the "+".
+  // The step takes the focus first; earlier, it would take it back from the chosen place.
   await expect(node(page, 'Czekaj 1 dzień')).toBeFocused();
   await page
     .getByRole('button', { name: `Przenieś tutaj, na gałęzi „Tak” kroku: 3. ${consent}` })
     .focus();
   await page.keyboard.press('Enter');
+  await expect
+    .poll(() => titles(page))
+    .toEqual(['Tag: lead', consent, 'Czekaj 1 dzień', 'Do: Tag: lead']);
   await expect(node(page, 'Czekaj 1 dzień')).toBeFocused();
-  expect(await titles(page)).toEqual(['Tag: lead', consent, 'Czekaj 1 dzień', 'Do: Tag: lead']);
 
   // Zooming.
   const zoom = page.getByRole('group', { name: 'Powiększenie' });
