@@ -6,7 +6,7 @@ import {
   withDatabase,
   type TestDatabase,
 } from '@openeduro/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StudentBrand } from '@openeduro/email';
 import { createAuth, migrateAuth, type Auth, type EmailMessage } from '../src/index';
 
@@ -57,8 +57,14 @@ const authPath = (link: string) => {
   return `${url.pathname.replace('/api/auth', '')}${url.search}`;
 };
 
-/** Lets background sends finish. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+/** Waits for emails to `email`: they are sent after the answer, on a busy machine well after it. */
+const arrived = (email: string, count = 1) =>
+  vi.waitFor(() => expect(mailsTo(email).length).toBeGreaterThanOrEqual(count), {
+    timeout: 10_000,
+    interval: 20,
+  });
+/** Gives an email that must not come a moment to come. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 /** A creator with a platform at `<slug>.localhost:3000`. */
 async function platform(): Promise<{
@@ -339,7 +345,7 @@ describe("a student's sign-in link (mockups StudentLogin, EmailLoginLink)", () =
     await auth.ensureStudent(anna.id, email);
 
     const sent = await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
-    await settle();
+    await arrived(email);
 
     expect(sent.status).toBe(200);
     const [message] = mailsTo(email);
@@ -402,7 +408,8 @@ describe("a student's sign-in link (mockups StudentLogin, EmailLoginLink)", () =
     for (const email of [later2fa, laterAdmin]) {
       await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
     }
-    await settle();
+    await arrived(later2fa);
+    await arrived(laterAdmin);
     const ctx = await auth.$context;
     await ctx.internalAdapter.updateUser(first.userId, { twoFactorEnabled: true });
     const other = await platform();
@@ -430,6 +437,7 @@ describe("a student's sign-in link (mockups StudentLogin, EmailLoginLink)", () =
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
     }
+    await arrived(email, 3);
     await settle();
 
     expect(mailsTo(email)).toHaveLength(3);
@@ -445,7 +453,7 @@ describe("a student's sign-in link (mockups StudentLogin, EmailLoginLink)", () =
         call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' }),
       ),
     );
-    await settle();
+    await arrived(email, 3);
     await settle();
 
     expect(mailsTo(email)).toHaveLength(3);
@@ -528,7 +536,7 @@ describe("a student's email confirmation", () => {
     });
 
     await call(anna.origin, '/sign-in/email', { email, password: PASSWORD });
-    await settle();
+    await arrived(email);
 
     const message = mailsTo(email).at(-1);
     expect(message?.fromName).toBe('Akademia Anny');
@@ -548,7 +556,7 @@ describe("a student's new password", () => {
       email,
       redirectTo: '/learn/new-password',
     });
-    await settle();
+    await arrived(email);
 
     const message = mailsTo(email).at(-1);
     expect(message?.fromName).toBe('Akademia Anny');
@@ -573,7 +581,7 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
     await auth.ensureStudent(anna.id, email);
 
     await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
-    await settle();
+    await arrived(email);
 
     const [message] = mailsTo(email);
     expect(message?.html).toContain('background:#0F766E;color:#FFFFFF');
@@ -594,7 +602,8 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
 
     await call(plain.origin, '/sign-in/magic-link', { email: one, callbackURL: '/learn' });
     await call(broken.origin, '/sign-in/magic-link', { email: two, callbackURL: '/learn' });
-    await settle();
+    await arrived(one);
+    await arrived(two);
 
     for (const message of [mailsTo(one)[0], mailsTo(two)[0]]) {
       expect(message?.html).toContain('background:#C2410C;color:#FFFFFF');
@@ -691,7 +700,7 @@ describe("student emails in the platform's brand (ADR 0036)", () => {
       email,
       redirectTo: '/learn/new-password',
     });
-    await settle();
+    await arrived(email);
 
     const reset = mailsTo(email).find((message) => message.subject === 'Ustaw nowe hasło');
     expect(reset?.html).toContain('background:#0F766E;color:#FFFFFF');
@@ -706,7 +715,7 @@ describe("the student's account on the platform's address (ADR 0041)", () => {
     const newEmail = `nowa-${randomUUID()}@example.com`;
     const { userId } = await auth.ensureStudent(anna.id, email, { name: 'Ola Lis' });
     await call(anna.origin, '/sign-in/magic-link', { email, callbackURL: '/learn' });
-    await settle();
+    await arrived(email);
     const cookie = cookieOf(await call(anna.origin, authPath(linkIn(mailsTo(email).at(-1)))));
 
     expect(await auth.hasPassword(userId)).toBe(false);
