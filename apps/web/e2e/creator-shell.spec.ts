@@ -69,6 +69,40 @@ test('keyboard: skip link first, then the topbar, then the menu', async ({ page,
   await expect(page.getByRole('main')).toBeFocused();
 });
 
+for (const [screen, viewport] of [
+  ['wide', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test(`the menu lists the app's own items first, settings last of them, on a ${screen} screen`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signInAsAnna(page, baseURL);
+    await page.goto('/admin');
+    if (screen === 'phone') await page.getByRole('button', { name: 'Menu' }).click();
+
+    // A build based on this app may add a block after these (ADR 0052).
+    const ownItems = [
+      'Utwórz',
+      'Pulpit',
+      'Produkty',
+      'Społeczności',
+      'Zamówienia',
+      'Raty',
+      'Kupony',
+      'Kursanci',
+      'Rezerwacje',
+      'Strony',
+      'Lejki',
+      'Ustawienia',
+    ];
+    for (const [index, item] of ownItems.entries()) {
+      await expect(mainMenu(page).getByRole('link').nth(index)).toHaveText(item);
+    }
+  });
+}
+
 test('menu links navigate inside the shell; unbuilt sections show the 404 page there', async ({
   page,
   baseURL,

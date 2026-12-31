@@ -365,6 +365,27 @@ describe('sendToOwners (an email to every owner of a platform)', () => {
     expect(delivered.map((message) => message.to)).toEqual([coOwner.email]);
   });
 
+  it('counts every failed send and names each kind of failure', async () => {
+    const { organizationId, owner, coOwner } = await platformWithTeam();
+    const email = {
+      send: async ({ to }: EmailMessage) => {
+        const refused = new Error(`550 mailbox ${to} unavailable`);
+        throw to === owner.email ? Object.assign(refused, { code: 'EENVELOPE' }) : refused;
+      },
+    };
+
+    const failure = (await sendToOwners(
+      { context: auth.$context, email, locale: 'pl' },
+      { organizationId, build: hello },
+    ).catch((error: unknown) => error)) as Error;
+
+    expect(failure.message).toContain('Sending 2 owner email(s) failed');
+    expect(failure.message).toContain('EENVELOPE');
+    expect(failure.message).toContain('no code');
+    expect(String(failure.stack)).not.toContain(owner.email);
+    expect(String(failure.stack)).not.toContain(coOwner.email);
+  });
+
   it('keeps the owner as the recipient whatever the built message says', async () => {
     const { organizationId, owner, coOwner } = await platformWithTeam();
     sentBefore = outbox.length;
