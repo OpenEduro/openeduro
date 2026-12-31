@@ -3,9 +3,11 @@ import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
 import {
   FUNNEL_NAME_MAX_LENGTH,
+  NOTICE_BUTTON_MAX_LENGTH,
+  NOTICE_TITLE_MAX_LENGTH,
   STEP_ID_MAX_LENGTH,
   type FunnelDefinition,
-  type FunnelItem,
+  type NoticeLink,
   type FunnelRunStatus,
 } from './rules';
 
@@ -20,7 +22,6 @@ export const Funnel = defineEntity({
   name: 'Funnel',
   tableName: 'funnel',
   ...tenantScoped,
-  indexes: [{ properties: ['tenantId', 'entryItemId'] }],
   properties: {
     id: id(),
     ...tenantProperties,
@@ -36,9 +37,8 @@ export const Funnel = defineEntity({
     publishedRevision: p.integer().nullable(),
     /** People who got the entry's item before this do not enter, e.g. when its email is sent to them again. */
     firstPublishedAt: p.datetime().nullable(),
-    /** The published version's entry, to find the funnels an item opens. */
-    entryItemKind: p.string().$type<FunnelItem['kind']>().length(10).nullable(),
-    entryItemId: p.uuid().nullable(),
+    /** What lets people into the published version (`entryKeys`), to find the funnels an event opens. */
+    entryKeys: p.array().$type<string[]>().default([]),
     pausedAt: p.datetime().nullable(),
     createdAt: p
       .datetime()
@@ -85,5 +85,46 @@ export const FunnelRun = defineEntity({
     dueAt: p.datetime().nullable(),
     enteredAt: p.datetime(),
     finishedAt: p.datetime().nullable(),
+  },
+});
+
+/**
+ * What a funnel told one person (ADR 0054), as the creator wrote it: the person's name goes in when it is shown. It
+ * stays when its funnel is deleted, as the email's link to withdraw the consent names it.
+ */
+export const FunnelNotice = defineEntity({
+  name: 'FunnelNotice',
+  tableName: 'funnel_notice',
+  ...tenantScoped,
+  indexes: [{ properties: ['tenantId', 'userId'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    userId: p.uuid(),
+    title: p.string().length(NOTICE_TITLE_MAX_LENGTH),
+    text: p.text(),
+    linkKind: p.string().$type<NoticeLink['kind']>().length(10).nullable(),
+    linkId: p.uuid().nullable(),
+    button: p.string().length(NOTICE_BUTTON_MAX_LENGTH),
+    createdAt: p.datetime(),
+    /** When the person put it away. */
+    closedAt: p.datetime().nullable(),
+    /** When it was handed over to be emailed; null for the student area only. */
+    emailedAt: p.datetime().nullable(),
+  },
+});
+
+/** What the creator wants to know about a person (ADR 0054); kept until the next email to the team was sent. */
+export const FunnelAlert = defineEntity({
+  name: 'FunnelAlert',
+  tableName: 'funnel_alert',
+  ...tenantScoped,
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    userId: p.uuid(),
+    text: p.text(),
+    createdAt: p.datetime(),
+    sentAt: p.datetime().nullable(),
   },
 });

@@ -34,6 +34,7 @@ import { productsModule } from '@openeduro/products';
 import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { couponUsesModule } from './coupon-uses';
+import { funnelNoticeModule } from './funnel-notices';
 import { funnelEntryModule, funnelServices } from './funnels';
 import { invoiceIssuingModule } from './invoices';
 import { installmentNoticeModule } from './installment-notice';
@@ -109,6 +110,7 @@ export const installedModules: ModuleDefinition[] = [
   installmentNoticeModule({ auth: authInstance, payments: paymentDeps }),
   funnelsModule({ services: funnelDeps }),
   funnelEntryModule({ services: funnelDeps }),
+  funnelNoticeModule({ auth: authInstance, events: eventBus }),
   mailingModule({ deps: mailingDeps, services: mailingAsks }),
   mailingFeedModule({ events: eventBus, funnels: funnelDeps }),
   platformDeletionModule({

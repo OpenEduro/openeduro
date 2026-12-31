@@ -256,6 +256,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - Developer's decisions (ADR 0049): everyone with a marketing consent goes to the service, with the email and name only; unsubscribing works both ways; a deleted account is deleted there too; a funnel can ask whether a person has a tag. Not yet checked on live accounts.
 - [x] **More funnel steps.** Give access, personal coupon, course progress, "wait until", remove a tag.
   - Developer's decisions (ADR 0053): trial access is not "having" a course; every code is one person's and works once, shown in the student area and sent to the mailing service with the marketing consent; an offer can name a course or product without a sales page.
+- [x] **Messages, alerts and more ways in.** Tell the student, tell the team, wait until a date, move to another funnel; the rules "spent at least" and "was away"; funnels opened by several items, a completed course or the marketing consent.
+  - Developer's decisions (ADR 0054): a message always shows in the student area, and goes by email only with the marketing consent, at most once in 24 hours from all funnels, with a link that withdraws the consent; the team gets the first alert at once and the next ones together every 15 minutes. No webinars, quizzes, bookings or email series in funnels.
 - [ ] **Analytics and A/B.**
   - Conversion per step. A/B tests: traffic split, minimum 100 visits per variant, automatic winner.
   - Open item: cookie consent / ePrivacy for A/B and step tracking, to check with a lawyer.

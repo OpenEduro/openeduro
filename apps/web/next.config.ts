@@ -59,6 +59,11 @@ const nextConfig: NextConfig = {
         source: '/learn/account/delete',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
+      // The link that takes a person off marketing emails (ADR 0054).
+      {
+        source: '/learn/unsubscribe',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ];
   },
   // A page's draft travels in a server action: up to 1,000,000 bytes of JSON in UTF-8 (ADR 0027), more than the 1 MB

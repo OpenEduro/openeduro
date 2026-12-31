@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_FUNNEL,
   FUNNEL_SCHEMA,
+  dateUntil,
+  entryKeys,
   funnelProblems,
+  personalText,
   waitUntil,
   type FunnelDefinition,
   type FunnelStep,
@@ -63,7 +66,7 @@ const coupon = (over: object = {}) =>
   }) as FunnelStep;
 const goto = (id: string, target: string | null): FunnelStep => ({ id, type: 'goto', target });
 const funnel = (steps: FunnelStep[], over: Partial<FunnelDefinition> = {}): FunnelDefinition => ({
-  entry: { item: ebook, includeAdded: false },
+  entry: { kind: 'items', items: [ebook], includeAdded: false },
   goal: course,
   start: steps[0]?.id ?? null,
   steps,
@@ -265,5 +268,84 @@ describe('waitUntil', () => {
     expect(at('2027-01-08T22:30:00.000Z', { amount: 1, unit: 'hours', workdays: true })).toBe(
       '2027-01-10T23:30:00.000Z',
     );
+  });
+});
+
+describe('the steps and entries of ADR 0054', () => {
+  const step = (over: object) => ({ id: 'a', next: null, ...over }) as FunnelStep;
+  const notice = (over: object = {}) =>
+    step({ type: 'notice', title: 'T', text: 'x', link: null, button: '', email: true, ...over });
+  const date = (over: object = {}) =>
+    step({ type: 'date', mode: 'date', date: null, weekday: 1, time: '09:00', ...over });
+
+  it('take up to ten different items to enter by', () => {
+    const items = Array.from({ length: 11 }, () => ({ kind: 'course', id: randomUUID() }));
+    const parse = (list: object[]) =>
+      FUNNEL_SCHEMA.safeParse({
+        ...EMPTY_FUNNEL,
+        entry: { kind: 'items', items: list, includeAdded: false },
+      }).success;
+    expect(parse(items.slice(0, 10))).toBe(true);
+    expect(parse(items)).toBe(false);
+    expect(parse([ebook, ebook])).toBe(false);
+  });
+
+  it('name the events that open a funnel', () => {
+    expect(entryKeys({ kind: 'items', items: [ebook, course], includeAdded: true })).toEqual([
+      `product:${ebook.id}`,
+      `course:${course.id}`,
+    ]);
+    expect(entryKeys({ kind: 'completed', courseId: course.id })).toEqual([
+      `completed:${course.id}`,
+    ]);
+    expect(entryKeys({ kind: 'consent' })).toEqual(['consent']);
+    expect(entryKeys({ kind: 'moved' })).toEqual([]);
+  });
+
+  it('are unfinished until the creator filled them in', () => {
+    const problem = (...steps: FunnelStep[]) => codes(funnel(steps)).map(([, code]) => code);
+    const rule = (value: object) =>
+      step({ type: 'condition', rule: value, yes: null, no: null }) as FunnelStep;
+    expect(problem(date())).toEqual(['date-missing']);
+    expect(problem(date({ mode: 'weekday' }))).toEqual([]);
+    expect(problem(step({ type: 'alert', text: ' ' }))).toEqual(['alert-missing']);
+    expect(problem(notice({ text: '' }))).toEqual(['notice-missing']);
+    expect(problem(notice({ link: course }))).toEqual(['button-missing']);
+    expect(problem(notice({ link: course, button: 'Zobacz' }))).toEqual([]);
+    expect(problem({ id: 'a', type: 'move', funnelId: null })).toEqual(['funnel-missing']);
+    expect(problem(rule({ kind: 'spent', amount: null, currency: 'PLN' }))).toEqual([
+      'condition-missing',
+    ]);
+    expect(problem(rule({ kind: 'inactive', days: null }))).toEqual(['condition-missing']);
+    expect(codes(funnel([wait('a', null)], { entry: { kind: 'moved' } }))).toEqual([]);
+    expect(
+      codes(funnel([wait('a', null)], { entry: { kind: 'completed', courseId: null } })),
+    ).toEqual([[null, 'entry-missing']]);
+  });
+
+  it('let a circle through a day of the week, not through a date that may have passed', () => {
+    const circle = (over: object) =>
+      codes(funnel([date({ ...over, next: 'g' }), goto('g', 'a')])).map(([, code]) => code);
+    expect(circle({ mode: 'weekday' })).toEqual([]);
+    expect(circle({ date: '2027-01-01' })).toEqual(['endless-loop']);
+  });
+
+  it('find the next day of the week by the platform’s clock, also when it changes', () => {
+    const monday = { mode: 'weekday' as const, date: null, weekday: 1, time: '09:00' };
+    const next = (from: string, over = {}) =>
+      dateUntil(new Date(from), { ...monday, ...over }, 'Europe/Warsaw').toISOString();
+    expect(next('2027-01-05T10:00:00Z')).toBe('2027-01-11T08:00:00.000Z');
+    expect(next('2027-01-11T07:59:00Z')).toBe('2027-01-11T08:00:00.000Z');
+    expect(next('2027-01-11T08:00:00Z')).toBe('2027-01-18T08:00:00.000Z');
+    expect(next('2027-03-26T10:00:00Z')).toBe('2027-03-29T07:00:00.000Z');
+    // Sunday late in the evening in Warsaw is still Sunday in UTC; past midnight it is not.
+    expect(next('2027-01-10T23:30:00Z', { time: '00:15' })).toBe('2027-01-17T23:15:00.000Z');
+    expect(next('2027-01-10T12:00:00Z', { weekday: 7 })).toBe('2027-01-17T08:00:00.000Z');
+  });
+
+  it('put the first name into the creator’s text', () => {
+    expect(personalText('Cześć {imię}, {IMIĘ}!', ' Anna Nowak ')).toBe('Cześć Anna, Anna!');
+    expect(personalText('Hi {name}!', '$& x')).toBe('Hi $&!');
+    expect(personalText('Cześć {imię}!', ' ')).toBe('Cześć!');
   });
 });

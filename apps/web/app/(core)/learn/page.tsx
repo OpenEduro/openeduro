@@ -1,3 +1,4 @@
+import { noticesFor, type StudentNotice } from '@openeduro/app';
 import { STUDENT_ROLE } from '@openeduro/auth';
 import { getCourse, type CourseDetail, type LessonKind } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
@@ -18,6 +19,7 @@ import { firstParam, type SearchParams } from '../(auth)/auth-page';
 import { getOrm } from '../../../lib/db';
 import { videoDurations } from '../../../lib/learning';
 import {
+  HOME_TITLE_ID,
   calendarDate,
   coursePagePath,
   lessonPagePath,
@@ -27,6 +29,7 @@ import { formatDuration } from '../../../lib/media-forms';
 import { STORE_PATH } from '../../../lib/store-seo';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
 import { MyCoupons } from './my-coupons';
+import { MyNotices } from './my-notices';
 import { MyProducts } from './my-products';
 import { PlatformClosed, PlatformNoAccess } from './platform-frame';
 import { StudentShell } from './student-shell';
@@ -120,12 +123,15 @@ async function resumeLesson(
   };
 }
 
-/** The courses a student sees (published, with access that has not ended; newest enrolment first) and "Kontynuuj". */
+/**
+ * The courses a student sees (published, with access that has not ended; newest enrolment first), "Kontynuuj", and what
+ * the creator's funnels tell them.
+ */
 async function homeOf(
   tenantId: string,
-  userId: string,
+  { id: userId, name }: { id: string; name: string },
   timeZone: string,
-): Promise<{ courses: HomeCourse[]; resume: ResumeLesson | null }> {
+): Promise<{ courses: HomeCourse[]; resume: ResumeLesson | null; notices: StudentNotice[] }> {
   return withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const courses: HomeCourse[] = [];
@@ -134,7 +140,11 @@ async function homeOf(
       const course = await homeCourse(context, userId, timeZone, enrolment);
       if (course) courses.push(course);
     }
-    return { courses, resume: await resumeLesson(context, userId, timeZone, courses) };
+    return {
+      courses,
+      resume: await resumeLesson(context, userId, timeZone, courses),
+      notices: await noticesFor(context, { userId, name }),
+    };
   });
 }
 
@@ -176,11 +186,14 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
   const { user } = visit.session;
   if (!visit.role) return <PlatformNoAccess area={area} email={user.email} />;
   if (visit.role === STUDENT_ROLE) await recordVisit(area.platform.id, user.id);
-  const { courses, resume } = await homeOf(area.platform.id, user.id, area.timeZone);
+  const { courses, resume, notices } = await homeOf(area.platform.id, user, area.timeZone);
   const t = await getTranslations('web.learn.home');
   return (
     <StudentShell area={area} user={{ name: user.name, email: user.email }} section="courses">
-      <h1 className="text-2xl font-semibold">{t('greeting', { name: firstName(user.name) })}</h1>
+      <h1 id={HOME_TITLE_ID} tabIndex={-1} className="text-2xl font-semibold">
+        {t('greeting', { name: firstName(user.name) })}
+      </h1>
+      {notices.length > 0 ? <MyNotices notices={notices} /> : null}
       {resume ? <ResumeCard resume={resume} /> : null}
       <MyCoupons tenantId={area.platform.id} userId={user.id} timeZone={area.timeZone} />
       <section aria-labelledby="my-courses" className="flex flex-col gap-4">

@@ -43,6 +43,7 @@ describe('the funnel’s canvas (ADR 0050)', () => {
     'material-to-course',
     // Its first step waits, with two branches as a condition has.
     'course-to-next',
+    'come-back',
   ] as const)('draws every step and place of %s once, in reading order, apart', (template) => {
     const definition = templateDefinition(template);
     const { nodes, edges } = funnelLayout(definition);
@@ -56,6 +57,15 @@ describe('the funnel’s canvas (ADR 0050)', () => {
     for (const [index, node] of nodes.entries()) {
       for (const other of nodes.slice(index + 1)) expect(overlap(node, other)).toBe(false);
     }
+  });
+
+  it('draws no place after a step that leads elsewhere (ADR 0054)', () => {
+    const definition = insertStep(EMPTY_FUNNEL, START_SLOT, newStep('move', 'm'));
+    expect(funnelLayout(definition).nodes.map(({ kind }) => kind)).toEqual([
+      'entry',
+      'plus',
+      'step',
+    ]);
   });
 
   it('keeps nested conditions apart', () => {

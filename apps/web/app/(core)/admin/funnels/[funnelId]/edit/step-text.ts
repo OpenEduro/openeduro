@@ -10,7 +10,7 @@ import type {
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { discountLabel } from '../../../../../../lib/coupon-forms';
-import { funnelItemValue } from '../../../../../../lib/funnel-forms';
+import { funnelItemValue, weekdayName } from '../../../../../../lib/funnel-forms';
 
 export interface StepText {
   /** The kind of step: "Strona", "Czekaj", … */
@@ -29,11 +29,41 @@ export function useStepText(choices: FunnelChoices) {
     const lessons = new Map(choices.lessons.map((lesson) => [lesson.id, lesson.title]));
     const item = (value: FunnelItem) => titles.get(funnelItemValue(value)) ?? t('gone');
 
-    const entry = ({ entry: { item: start, includeAdded } }: FunnelDefinition): StepText => ({
-      type: t('types.entry'),
-      title: start ? t('entry.title', { item: item(start) }) : t('entry.unset'),
-      detail: start ? t(includeAdded ? 'entry.everyone' : 'entry.own') : null,
-    });
+    const funnels = new Map(choices.funnels.map((funnel) => [funnel.id, funnel.name]));
+
+    function entry({ entry: value }: FunnelDefinition): StepText {
+      const type = t('types.entry');
+      const plain = (title: string) => ({ type, title, detail: null });
+      switch (value.kind) {
+        case 'items': {
+          const [first, ...others] = value.items;
+          if (!first) return plain(t('entry.unset'));
+          return {
+            type,
+            title:
+              others.length > 0
+                ? t('entry.titleAny', { item: item(first), count: others.length })
+                : t('entry.title', { item: item(first) }),
+            detail: t(value.includeAdded ? 'entry.everyone' : 'entry.own'),
+          };
+        }
+        case 'completed':
+          return plain(
+            value.courseId
+              ? t('entry.completed', { course: item({ kind: 'course', id: value.courseId }) })
+              : t('entry.unset'),
+          );
+        case 'consent':
+          return plain(t('entry.kinds.consent'));
+        case 'moved':
+          return plain(t('entry.kinds.moved'));
+      }
+    }
+
+    const day = (date: string) =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+        new Date(`${date}T00:00:00Z`),
+      );
 
     function step(value: FunnelStep, definition: FunnelDefinition): StepText {
       const type = t(`types.${value.type}`);
@@ -107,6 +137,39 @@ export function useStepText(choices: FunnelChoices) {
             title: ruleTitle('until', value.rule),
             detail: value.timeoutDays ? t('until.detail', { days: value.timeoutDays }) : null,
           };
+        case 'date':
+          return value.mode === 'weekday'
+            ? {
+                type,
+                title: t('date.title', {
+                  day: weekdayName(value.weekday, locale),
+                  time: value.time,
+                }),
+                detail: t('date.nearest'),
+              }
+            : {
+                type,
+                title: value.date
+                  ? t('date.title', { day: day(value.date), time: value.time })
+                  : t('date.unset'),
+                detail: null,
+              };
+        case 'alert':
+          return { type, title: value.text.trim() || t('alert.unset'), detail: t('alert.detail') };
+        case 'notice':
+          return {
+            type,
+            title: value.title.trim() || t('notice.unset'),
+            detail: t(`notice.channels.${value.email ? 'email' : 'panel'}`),
+          };
+        case 'move':
+          return {
+            type,
+            title: value.funnelId
+              ? t('moveTo.title', { funnel: funnels.get(value.funnelId) ?? t('gone') })
+              : t('moveTo.unset'),
+            detail: null,
+          };
         case 'goto': {
           const target = definition.steps.find(({ id }) => id === value.target);
           return {
@@ -137,6 +200,17 @@ export function useStepText(choices: FunnelChoices) {
           if (!rule.courseId || !rule.lessonId) break;
           return t(`${step}.title.lesson-done`, {
             lesson: lessons.get(rule.lessonId) ?? t('gone'),
+          });
+        case 'inactive':
+          if (!rule.days) break;
+          return t(`${step}.title.inactive`, { days: rule.days });
+        case 'spent':
+          if (!rule.amount) break;
+          return t('condition.title.spent', {
+            amount: new Intl.NumberFormat(locale, {
+              style: 'currency',
+              currency: rule.currency,
+            }).format(rule.amount / 100),
           });
         case 'has-tag':
           return t('condition.title.has-tag', { tag: rule.tag });

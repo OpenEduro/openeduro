@@ -17,7 +17,11 @@ const loadFunnel = cache(async (id: string) => {
   const found = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const funnel = await getFunnel(context, id);
-    return funnel && { funnel, choices: await funnelChoices(context) };
+    if (!funnel) return null;
+    const choices = await funnelChoices(context);
+    // Nobody enters a funnel twice, so one never moves people to itself.
+    const funnels = choices.funnels.filter((each) => each.id !== funnel.id);
+    return { funnel, choices: { ...choices, funnels } };
   });
   if (!found) notFound();
   return found;

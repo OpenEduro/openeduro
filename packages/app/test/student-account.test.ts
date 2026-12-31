@@ -367,7 +367,7 @@ describe('deleting the account', () => {
       await saveFunnelDraft(ctx, funnel, {
         revision: 0,
         definition: {
-          entry: { item, includeAdded: false },
+          entry: { kind: 'items', items: [item], includeAdded: false },
           goal: null,
           start: 'w',
           steps: [{ id: 'w', type: 'wait', amount: 1, unit: 'days', workdays: false, next: null }],

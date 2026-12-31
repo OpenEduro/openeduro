@@ -5,6 +5,7 @@ import {
   courseForSale,
   dayFromToday,
   demoStudentArea,
+  emailWithSubject,
   expectAccessible,
   fileProduct,
   hydrated,
@@ -105,12 +106,12 @@ test('a funnel from the template: what is missing, publishing, pausing, copying 
   await expect(page.getByRole('alert').filter({ hasText: 'Nie można opublikować' })).toHaveText(
     'Nie można opublikować: 5 miejsc wymaga poprawy. Są oznaczone na czerwono.',
   );
-  const entry = panel(page, /./).getByRole('combobox', { name: 'Kurs lub produkt na wejściu' });
-  await expect(entry).toBeFocused();
-  await expect(entry).toHaveAccessibleDescription(/Wybierz kurs lub produkt\.$/);
+  const entry = page.getByRole('group', { name: 'Kursy i produkty na wejściu' });
+  await expect(entry.getByRole('checkbox').first()).toBeFocused();
+  await expect(entry).toHaveAccessibleDescription(/Wybierz, co otwiera lejek\.$/);
   await expect(canvas(page).getByText('Wymaga uzupełnienia')).toHaveCount(5);
   await expectAccessible(page, 'editor with what is missing');
-  await entry.selectOption({ label: `Darmowy ${run}` });
+  await entry.getByRole('checkbox', { name: `Darmowy ${run}` }).click();
   await expect(node(page, `Dostaje: Darmowy ${run}`)).toBeVisible();
   await expect(canvas(page).getByText('Wymaga uzupełnienia')).toHaveCount(4);
 
@@ -324,9 +325,7 @@ test('a funnel gives a trial and a coupon, and the student uses the code at the 
 
   await newFunnel(page, `Kupon ${run}`, /^Pusty lejek/);
   await node(page, 'Wybierz początek').click();
-  await page
-    .getByRole('combobox', { name: 'Kurs lub produkt na wejściu' })
-    .selectOption({ label: first });
+  await page.getByRole('checkbox', { name: first }).click();
   await page.getByRole('checkbox', { name: 'Także osoby dodane ręcznie' }).click();
 
   await addStep(page, /^Dodaj krok po kroku: Dostaje/, 'Daj dostęp');
@@ -412,6 +411,151 @@ test('a funnel gives a trial and a coupon, and the student uses the code at the 
   await tab.click();
   await expect(page.getByRole('listitem').filter({ hasText: code })).toContainText('0 / 1');
   await expectAccessible(page, 'coupons given by funnels');
+});
+
+test('a funnel tells the student, moves them on, and the email takes them off with its link (ADR 0054)', async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const run = randomUUID().slice(0, 8);
+  const area = demoStudentArea(baseURL);
+  const [known, opened] = [`Znany ${run}`, `Nowy ${run}`];
+  await signInAsAnna(page, baseURL);
+  const knownId = await courseForSale(page, known, `znany-${run}`);
+  const openedId = await courseForSale(page, opened, `nowy-${run}`);
+
+  // The funnel others lead to.
+  await newFunnel(page, `Drugi ${run}`, /^Pusty lejek/);
+  await node(page, 'Wybierz początek').click();
+  await page
+    .getByRole('combobox', { name: 'Kto wchodzi' })
+    .selectOption({ label: 'Tylko przeniesieni z innego lejka' });
+  await addStep(page, /^Dodaj krok po kroku: Tylko/, 'Powiadom klienta');
+  await page.getByRole('textbox', { name: 'Tytuł' }).fill('Drugi lejek');
+  await page.getByRole('textbox', { name: 'Treść' }).fill('Jesteś w drugim lejku.');
+  await page
+    .getByRole('combobox', { name: 'Gdzie pokazać' })
+    .selectOption({ label: 'tylko w panelu' });
+  await page.getByRole('button', { name: 'Opublikuj' }).click();
+  await expect(page.getByText(/^Opublikowano lejek/)).toBeVisible();
+
+  // The first one: two items open it; a date, a message, an alert, and the way to the other.
+  await newFunnel(page, `Pierwszy ${run}`, /^Pusty lejek/);
+  await node(page, 'Wybierz początek').click();
+  await page.getByRole('checkbox', { name: opened }).click();
+  await page.getByRole('checkbox', { name: known }).click();
+  await expect(node(page, `Dostaje: ${opened} albo 1 inny`)).toBeVisible();
+  await page.getByRole('checkbox', { name: known }).click();
+  await page.getByRole('checkbox', { name: 'Także osoby dodane ręcznie' }).click();
+
+  await addStep(page, /^Dodaj krok po kroku: Dostaje/, 'Czekaj do daty');
+  await expect(node(page, 'Do: poniedziałek, 09:00')).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'Na co czekać' })
+    .selectOption({ label: 'Do konkretnej daty' });
+  await addStep(page, /^Dodaj krok po kroku: 1\./, 'Powiadom klienta');
+  await page.getByRole('button', { name: 'Opublikuj' }).click();
+  const date = page.getByLabel('Data');
+  await expect(date).toBeFocused();
+  await expect(date).toHaveAccessibleDescription('Podaj datę.');
+  await expectAccessible(page, 'date step with what is missing');
+  // A date that passed keeps nobody.
+  await date.fill('2026-01-01');
+  await expect(node(page, 'Do: 1 stycznia 2026, 09:00')).toBeVisible();
+
+  await node(page, 'Napisz wiadomość').click();
+  await page.getByRole('textbox', { name: 'Tytuł' }).fill(`Zacznij, {imię} ${run}`);
+  await page.getByRole('textbox', { name: 'Treść' }).fill('Pierwsza lekcja ma 5 minut.');
+  await page
+    .getByRole('combobox', { name: 'Przycisk prowadzi do' })
+    .selectOption({ label: opened });
+  await expect(page.getByRole('textbox', { name: 'Napis na przycisku' })).toHaveValue('Zobacz');
+  await expectAccessible(page, 'message step');
+  await addStep(page, /^Dodaj krok po kroku: 2\./, 'Powiadom mnie');
+  await page.getByRole('textbox', { name: 'Co mam Ci napisać' }).fill('Ktoś zaczął kurs.');
+  await addStep(page, /^Dodaj krok po kroku: 3\./, 'Przenieś do innego lejka');
+  await page.getByRole('combobox', { name: 'Lejek' }).selectOption({ label: `Drugi ${run}` });
+  await expect(node(page, `Do lejka: Drugi ${run}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Opublikuj' }).click();
+  await expect(page.getByText(/^Opublikowano lejek/)).toBeVisible();
+
+  // A student who agreed to marketing gets the course: the message in the student area and by email.
+  const student = newStudent(run, 'wiadomosc');
+  await addStudent(page, knownId, student.email);
+  const learner = await newBrowser(browser, baseURL);
+  await signInWithLink(learner, request, area, student.email);
+  await learner.goto(`${area}/learn/account`);
+  const agreed = learner.getByRole('checkbox', { name: /Chcę|nowości|ofert/i });
+  await hydrated(agreed);
+  await agreed.click();
+  await expect(agreed).toBeChecked();
+  await expect(learner.getByRole('status').filter({ hasText: /Zapisano/ })).toBeVisible();
+  await addStudent(page, openedId, student.email);
+
+  const mail = await emailWithSubject(request, student.email, new RegExp(`^Zacznij, .+ ${run}$`));
+  expect(mail.text).toContain(`Zobacz: ${area}/learn/courses/nowy-${run}`);
+  const notices = learner.getByRole('region', { name: 'Wiadomości' });
+  await learner.goto(`${area}/learn`);
+  await expect(notices.getByRole('heading', { level: 3 })).toHaveText([
+    'Drugi lejek',
+    mail.subject,
+  ]);
+  await expect(notices.getByRole('link', { name: 'Zobacz' })).toHaveAttribute(
+    'href',
+    `/learn/courses/nowy-${run}`,
+  );
+  await expectAccessible(learner, 'student home with messages');
+  const close = notices.getByRole('button', { name: 'Zamknij wiadomość: Drugi lejek' });
+  await hydrated(close);
+  await close.click();
+  await expect(notices.getByRole('heading', { level: 3 })).toHaveText([mail.subject]);
+  // The focus goes on to the message that is left.
+  await expect(notices.getByRole('button', { name: /^Zamknij wiadomość: Zacznij/ })).toBeFocused();
+  await expect(async () => {
+    await learner.reload();
+    await expect(notices.getByRole('heading', { level: 3 })).toHaveText([mail.subject], {
+      timeout: 2_000,
+    });
+  }).toPass();
+
+  // The email's link takes them off without signing in and without another click.
+  const link = /\S+\/learn\/unsubscribe\?notice=\S+/.exec(mail.text)?.[0] ?? '';
+  const stranger = await newBrowser(browser, baseURL);
+  await stranger.goto(link);
+  await expect(stranger.getByText('Nie wyślemy Ci już nowości ani ofert.')).toBeVisible();
+  await expectAccessible(stranger, 'unsubscribed');
+  await stranger.goto(`${area}/learn/unsubscribe?notice=${randomUUID()}`);
+  await expect(stranger.getByText(/^Ten link nie działa/)).toBeVisible();
+  await stranger.context().close();
+  // With the last message gone, the focus is on the page's title; going back does not bring the message back.
+  const last = notices.getByRole('button', { name: /^Zamknij wiadomość: Zacznij/ });
+  await hydrated(last);
+  await last.press('Enter');
+  await expect(notices).toHaveCount(0);
+  await expect(learner.getByRole('heading', { level: 1 })).toBeFocused();
+  await learner.goto(`${area}/learn/account`);
+  await expect(agreed).not.toBeChecked();
+  await learner.goBack();
+  await expect(learner.getByRole('heading', { level: 1 })).toHaveText(/^Dzień dobry/);
+  await expect(notices).toHaveCount(0);
+  await learner.goto(`${area}/learn/account`);
+
+  // A mail client's own button posts to the address in the header; opening that address shows the page.
+  await hydrated(agreed);
+  await agreed.click();
+  await expect(agreed).toBeChecked();
+  await expect(learner.getByRole('status').filter({ hasText: /Zapisano/ })).toBeVisible();
+  const api = link.replace('/learn/unsubscribe', '/learn/api/unsubscribe');
+  const posted = await request.post(api, { form: { 'List-Unsubscribe': 'One-Click' } });
+  expect(posted.status()).toBe(200);
+  await learner.reload();
+  await expect(agreed).not.toBeChecked();
+  const got = await request.get(api, { maxRedirects: 0 });
+  expect(got.headers()['location']).toBe(new URL(link).pathname + new URL(link).search);
+  await learner.context().close();
 });
 
 test('a funnel saved in another tab is not overwritten', async ({ page, context, baseURL }) => {

@@ -17,6 +17,8 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import {
+  BellRing,
+  CalendarClock,
   CircleAlert,
   Clock,
   CornerDownRight,
@@ -26,11 +28,13 @@ import {
   KeyRound,
   LogIn,
   Maximize,
+  MessageSquare,
   Minus,
   Plus,
   Split,
   Tag,
   TicketPercent,
+  Workflow,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -61,9 +65,9 @@ import type { StepText } from './step-text';
 
 /** The "+" menu's groups, in their order. */
 const STEP_GROUPS = {
-  actions: ['page', 'access', 'coupon', 'action', 'untag'],
-  waiting: ['wait', 'until'],
-  ways: ['condition', 'goto'],
+  actions: ['page', 'access', 'coupon', 'notice', 'alert', 'action', 'untag'],
+  waiting: ['wait', 'date', 'until'],
+  ways: ['condition', 'goto', 'move'],
 } as const satisfies Record<string, readonly StepType[]>;
 const ICONS: Record<StepType | 'entry', typeof Tag> = {
   entry: LogIn,
@@ -76,6 +80,10 @@ const ICONS: Record<StepType | 'entry', typeof Tag> = {
   until: Hourglass,
   condition: Split,
   goto: CornerDownRight,
+  date: CalendarClock,
+  notice: MessageSquare,
+  alert: BellRing,
+  move: Workflow,
 };
 const SIZES: Record<LayoutNode['kind'], { width: number; height: number }> = {
   entry: { width: NODE_WIDTH, height: NODE_HEIGHT },
