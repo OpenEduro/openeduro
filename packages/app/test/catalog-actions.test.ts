@@ -30,6 +30,7 @@ import {
   productsModule,
   setBundleItems,
 } from '@openeduro/products';
+import { DEFAULT_SETTINGS, getQuiz, quizzesModule, saveQuiz } from '@openeduro/quizzes';
 import { withDatabase, testAppUrl } from '@openeduro/testing';
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { randomBytes } from 'node:crypto';
@@ -59,6 +60,7 @@ beforeAll(async () => {
     organizationModule,
     coursesModule,
     enrolmentsModule,
+    quizzesModule({ events: () => Promise.resolve(bus) }),
     productsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     couponsModule,
@@ -245,6 +247,42 @@ describe('duplicate (ADR 0035)', () => {
       );
       expect((await getProduct(ctx, first))?.slug).toBe('ebook-kopia');
       expect((await getProduct(ctx, second))?.slug).toBe('ebook-kopia-2');
+    });
+  });
+});
+
+describe('a course with a quiz (ADR 0055)', () => {
+  it('is not published while the quiz is empty, and its copy takes the questions', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const id = await course(ctx);
+      const moduleId = (await getCourse(ctx, id))?.modules[0]?.id ?? '';
+      const lessonId = await addLesson(ctx, moduleId, { title: 'Egzamin', kind: 'quiz' });
+      const publish = () => changeCatalogStatus(ctx, { kind: 'course', id }, 'publish');
+      await expect(publish()).rejects.toMatchObject({
+        name: 'EmptyQuizzesError',
+        lessons: [{ id: lessonId, title: 'Egzamin' }],
+      });
+      const question = {
+        id: randomUUID(),
+        type: 'boolean',
+        text: 'Czy to działa?',
+        explanation: '',
+        correct: true,
+      } as const;
+      await saveQuiz(ctx, lessonId, {
+        revision: 0,
+        settings: DEFAULT_SETTINGS,
+        questions: [question],
+      });
+      await publish();
+      const copyId = await duplicateCatalogItem(
+        ctx,
+        usage,
+        { kind: 'course', id },
+        { title: 'Kopia' },
+      );
+      const copied = (await getCourse(ctx, copyId))?.modules[0]?.lessons[1]?.id ?? '';
+      expect((await getQuiz(ctx, copied))?.questions).toEqual([question]);
     });
   });
 });

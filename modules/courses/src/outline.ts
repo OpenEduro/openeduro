@@ -3,6 +3,7 @@ import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import {
   lessonSummary,
+  oneOf,
   requireCourse,
   type LessonRow,
   type LessonSummary,
@@ -11,7 +12,7 @@ import {
 import { Course, CourseLesson, CourseModule } from './entity';
 import { CourseError, assertId } from './errors';
 import { lessonMedia, lockMedia, mediaOf, releaseMedia, type LessonMedia } from './media';
-import { completionsFor } from './rules';
+import { LESSON_KINDS, completionsFor, mayBecome } from './rules';
 import {
   DELETE_MODULE_SCHEMA,
   LESSON_PLACE_SCHEMA,
@@ -243,6 +244,9 @@ export async function updateLesson(
 ): Promise<void> {
   const data = LESSON_SCHEMA.parse(input);
   const lesson = await requireLesson(context, id);
+  if (!mayBecome(oneOf(LESSON_KINDS, lesson.kind), data.kind)) {
+    throw new CourseError('invalid-kind');
+  }
   Object.assign(lesson, {
     title: data.title,
     kind: data.kind,

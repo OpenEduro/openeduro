@@ -290,7 +290,7 @@ export async function createCourse(
   return course.id;
 }
 
-/** The "Kurs wideo" template: its modules and video lessons, titled in the course's language. */
+/** The "Kurs wideo" template: its modules, video lessons and quiz, titled in the course's language. */
 function videoTemplate({ em, tenantId }: TenantContext, course: CourseRow): void {
   const language = oneOf(COURSE_LANGUAGES, course.language);
   VIDEO_TEMPLATE[language].forEach((part, position) => {
@@ -302,16 +302,20 @@ function videoTemplate({ em, tenantId }: TenantContext, course: CourseRow): void
       position,
       releaseAfterDays: null,
     });
-    part.lessons.forEach((title, index) => {
+    const lessons = [
+      ...part.lessons.map((title) => ({ title, kind: 'video' as const })),
+      ...(part.quiz ? [{ title: part.quiz, kind: 'quiz' as const }] : []),
+    ];
+    lessons.forEach(({ title, kind }, index) => {
       em.create(CourseLesson, {
         tenantId,
         module,
         title,
-        kind: 'video',
+        kind,
         position: index,
         releaseAfterDays: null,
         releaseOn: null,
-        completion: completionsFor('video')[0] ?? 'watch',
+        completion: completionsFor(kind)[0] ?? 'watch',
         freePreview: false,
         videoId: null,
         audioFileId: null,

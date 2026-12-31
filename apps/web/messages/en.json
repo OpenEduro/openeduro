@@ -526,7 +526,8 @@
     "todo": {
       "title": "To do",
       "empty": "Nothing to do",
-      "emptyDescription": "Assignments to grade, reports and meetings will show up here."
+      "emptyDescription": "Assignments to grade, reports and meetings will show up here.",
+      "quizzes": "{count, plural, one {# quiz to grade} other {# quizzes to grade}}"
     },
     "orders": {
       "title": "Recent orders",
@@ -1131,7 +1132,10 @@
       "published": "The course is published.",
       "unpublished": "The course is a draft again.",
       "fillContent": "Fill in the content: {title}",
-      "emptyTextLessons": "The course can't be published while text lessons have no content."
+      "emptyTextLessons": "The course can't be published while text lessons have no content.",
+      "grading": "Grades",
+      "emptyQuizzes": "The course can't be published while quizzes have no questions.",
+      "fillQuiz": "Add questions: {title}"
     },
     "program": {
       "addModule": "+ Module",
@@ -1152,19 +1156,22 @@
       "kinds": {
         "video": "Video",
         "text": "Text",
-        "audio": "Audio"
+        "audio": "Audio",
+        "quiz": "Quiz"
       },
       "kindLetters": {
         "video": "V",
         "text": "T",
-        "audio": "A"
+        "audio": "A",
+        "quiz": "Q"
       },
       "lessonMeta": "{kind} · {release}",
       "releaseDays": "from day {days}",
       "releaseDate": "from {date}",
       "orderFailed": "We could not save the order. Showing the saved one.",
       "moved": "{title}: position {position} of {count} in module {module}",
-      "movedModule": "{title}: position {position} of {count}"
+      "movedModule": "{title}: position {position} of {count}",
+      "quizMeta": "{kind} · {count, plural, =0 {no questions} one {# question} other {# questions}}"
     },
     "module": {
       "createTitle": "New module",
@@ -1235,6 +1242,10 @@
         "audio": {
           "title": "Audio",
           "description": "MP3 recording"
+        },
+        "quiz": {
+          "title": "Quiz",
+          "description": "questions with a result"
         }
       },
       "kindLocked": "You can change the lesson type once the file has finished uploading.",
@@ -1248,7 +1259,8 @@
       "completion": "Completed when",
       "completions": {
         "watch": "90% of the video is watched",
-        "button": "“Complete” is clicked"
+        "button": "“Complete” is clicked",
+        "pass": "Passing the quiz"
       },
       "days": "Days after enrolment",
       "daysUnit": "days",
@@ -2464,7 +2476,8 @@
       "kinds": {
         "video": "Video",
         "text": "Text",
-        "audio": "Audio"
+        "audio": "Audio",
+        "quiz": "Quiz"
       },
       "duration": "{kind} · {duration}",
       "position": "{kind} · {position} of {duration}",
@@ -2475,7 +2488,8 @@
         "text": "The lessons of this course open once you complete the required course.",
         "cta": "Go to “{course}”"
       },
-      "noAccessTitle": "You have no access to this course"
+      "noAccessTitle": "You have no access to this course",
+      "questions": "{kind} · {count, plural, one {# question} other {# questions}}"
     },
     "lesson": {
       "back": "Back: {course}",
@@ -3148,7 +3162,8 @@
         "unexpected": "Something went wrong. Try again.",
         "limit": "Plan limit reached ({used}/{limit}).",
         "inBundle": "This product is in a bundle. Remove it from the bundle or archive it.",
-        "slugTaken": "Someone has just taken this address. Try again."
+        "slugTaken": "Someone has just taken this address. Try again.",
+        "emptyQuizzes": "A course with a quiz without questions can't be published."
       },
       "archivedBadge": "Archive",
       "archivedTitle": "Archive",
@@ -4084,7 +4099,8 @@
     "lessonKinds": {
       "video": "Video",
       "text": "Text",
-      "audio": "Audio"
+      "audio": "Audio",
+      "quiz": "Quiz"
     },
     "lessons": "{count, plural, one {# lesson} other {# lessons}}",
     "free": "Free",
@@ -4588,6 +4604,198 @@
         "unset": "Choose a funnel",
         "title": "To the funnel: {funnel}"
       }
+    }
+  },
+  "quiz": {
+    "question": "Question {number} of {total}",
+    "yes": "True",
+    "no": "False",
+    "choose": "Choose an answer.",
+    "chooseMany": "Select all the correct answers.",
+    "openLabel": "Your answer",
+    "openHint": "At least {min} characters. Graded by the course author.",
+    "openShort": "Write at least {min} characters.",
+    "passed": "Passed: {percent}%",
+    "failed": "Not passed: {percent}%",
+    "waiting": "Waiting for a grade",
+    "passedText": "You need {pass}% to pass.",
+    "failedText": "You need {pass}% to pass.",
+    "waitingText": "The course author will grade your open answers. You have {percent}% so far and need {pass}%. We'll email you the result.",
+    "pendingText": "{count, plural, one {# open answer has no grade, but it would not change the result.} other {# open answers have no grade, but they would not change the result.}}",
+    "hiddenText": "You will see the correct answers after you pass or after your last attempt.",
+    "hiddenUnlimited": "You will see the correct answers after you pass.",
+    "answersTitle": "Your answers",
+    "marks": {
+      "right": "Right",
+      "wrong": "Wrong",
+      "full": "Accepted",
+      "half": "Partly accepted",
+      "none": "Not accepted",
+      "pending": "Waiting for a grade",
+      "ungraded": "Not graded",
+      "empty": "No answer"
+    },
+    "given": "Your answer",
+    "givenBy": "Student's answer",
+    "correct": "Correct answer",
+    "explanation": "Explanation",
+    "comment": "Author's comment",
+    "intro": {
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "pass": "Pass mark: {pass}%",
+      "minutes": "{count, plural, one {# minute} other {# minutes}} to answer",
+      "noTime": "No time limit",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "left": "{count, plural, one {# attempt left} other {# attempts left}}",
+      "noLimit": "Unlimited attempts",
+      "label": "Quiz rules"
+    },
+    "timeNote": "Once you start, the clock keeps running even if you close the page. When it runs out, we send what you have.",
+    "start": "Start the quiz",
+    "again": "Try again",
+    "attempt": "Attempt {number}",
+    "attemptOf": "Attempt {number} of {total}",
+    "timeLeft": "{time} left",
+    "timeSoon": "{count, plural, one {# minute left.} other {# minutes left.}}",
+    "timeUp": "Time is up. Sending your answers.",
+    "saving": "Saving…",
+    "saved": "Answers saved",
+    "saveFailed": "Not saved. Check your connection.",
+    "send": "Send answers",
+    "back": "Back to the program",
+    "empty": "This quiz is not ready yet. Check back later.",
+    "preview": "You are viewing the course as its creator. Try the quiz in its editor with “Preview as student”.",
+    "refusals": {
+      "too-many": "Too many attempts in a short time. Try again in an hour.",
+      "no-attempts": "You have no attempts left. Write to the course author if you need another one.",
+      "unexpected": "That didn't work. Check your connection and try again.",
+      "not-available": "The quiz is not available now. Refresh the page."
+    }
+  },
+  "quizEditor": {
+    "context": "{course} · {module} · Quiz · {count, plural, one {# question} other {# questions}}",
+    "preview": "Preview as student",
+    "backToEdit": "Back to editing",
+    "previewNote": "This is what a student sees. The result is not saved anywhere.",
+    "previewCheck": "Check the result",
+    "previewAgain": "Start over",
+    "save": "Save quiz",
+    "saved": "✓ Saved",
+    "unsaved": "Unsaved changes",
+    "questions": "Questions ({count})",
+    "listLabel": "Quiz questions",
+    "add": "+ Add a question",
+    "untitled": "Question without text",
+    "full": "The quiz already has {max} questions.",
+    "noQuestions": "Add at least one question.",
+    "emptyTitle": "Add the first question",
+    "emptyText": "A question can have one or several correct answers, be a true/false statement, or be an open question you grade yourself.",
+    "hasErrors": "needs fixing",
+    "moved": "{title}: position {position} of {count}",
+    "removed": "Question removed: {title}",
+    "dragHelp": "Drag by ⋮⋮ or use the ↑ ↓ arrows.",
+    "settings": "Quiz settings",
+    "pass": "Pass mark",
+    "passHint": "0–100.",
+    "minutes": "Time limit",
+    "minutesHint": "0 = no limit, 180 at most.",
+    "minutesUnit": "min",
+    "attempts": "Attempts",
+    "attemptsHint": "1–10, or 0 = no limit.",
+    "draw": "Draw questions from the bank",
+    "drawHint": "Empty = all ({count}).",
+    "shuffle": "Random order of questions and answers",
+    "lesson": "Quiz in the program",
+    "name": "Quiz title",
+    "question": "Question {number}",
+    "text": "Question",
+    "textHint": "Do not ask about health.",
+    "type": "Question type",
+    "types": {
+      "single": "Single choice",
+      "multi": "Multiple choice",
+      "boolean": "True / false",
+      "open": "Open (graded by you)"
+    },
+    "answersSingle": "Answers — mark the correct one",
+    "answersMulti": "Answers — mark all the correct ones",
+    "answersMultiHint": "A point is given only for all the right answers.",
+    "answer": "Answer {letter}",
+    "correctAnswer": "Correct answer {letter}",
+    "addAnswer": "+ Add an answer",
+    "removeAnswer": "Remove answer {letter}",
+    "booleanTitle": "Correct answer",
+    "openNote": "The student writes {min} to {max} characters. You grade them in the Grades tab.",
+    "explanation": "Explanation after answering",
+    "explanationHint": "The student sees it together with the correct answer.",
+    "remove": "Remove question",
+    "delete": "Delete quiz",
+    "deleteTitle": "Delete the quiz?",
+    "deleteDescription": "The quiz “{title}” will disappear from the course program with its questions. This cannot be undone.",
+    "deleted": "Quiz deleted.",
+    "leaveTitle": "Leave without saving?",
+    "leaveText": "Your changes to the quiz will be lost.",
+    "leave": "Leave without saving",
+    "stay": "Stay",
+    "attemptsNote": "Changes apply to the next attempts. Attempts under way and results stay as they are.",
+    "errors": {
+      "poolSize": "{max, plural, one {There is only # question in the bank.} other {There are only # questions in the bank.}}",
+      "twoAnswers": "A question needs at least 2 answers.",
+      "markCorrect": "Mark the correct answer.",
+      "correctEmpty": "The correct answer can't be empty."
+    },
+    "notices": {
+      "conflict": "This quiz was changed in another tab. Refresh the page to see the newer version.",
+      "not-found": "This quiz no longer exists.",
+      "unexpected": "Could not save. Check your connection and try again."
+    }
+  },
+  "grading": {
+    "title": "Grades",
+    "filter": "Which attempts",
+    "filters": {
+      "waiting": "Waiting for a grade ({count})",
+      "all": "All"
+    },
+    "list": "Students' attempts",
+    "emptyWaiting": "Nothing to grade",
+    "emptyWaitingText": "Open answers that decide the result of a quiz appear here.",
+    "emptyAll": "No one has sent a quiz yet",
+    "emptyAllText": "You will see your students' results here.",
+    "noQuizzes": "This course has no quizzes",
+    "noQuizzesText": "Add a quiz in the course program.",
+    "toProgram": "Go to the program",
+    "row": "{quiz} · {time}",
+    "gone": "Student without an account",
+    "status": {
+      "passed": "Passed · {percent}%",
+      "failed": "Not passed · {percent}%",
+      "waiting": "Waiting for a grade"
+    },
+    "detail": "{name} · “{quiz}”",
+    "sentAt": "Sent {date} · attempt {number}",
+    "resultNow": "Result now: {percent}%, pass mark {pass}%.",
+    "mark": "Grade",
+    "marks": {
+      "full": "Accepted",
+      "half": "Partly accepted (half a point)",
+      "none": "Not accepted"
+    },
+    "markRequired": "Choose a grade.",
+    "comment": "Comment for the student",
+    "commentHint": "Optional. The student sees it next to the answer and in the email.",
+    "save": "Save grade and notify",
+    "saved": "Grade saved. The student will get an email.",
+    "allow": "Give another attempt",
+    "allowed": "The student has one more attempt.",
+    "allowHint": "The student has no attempts left.",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {current} of {total}",
+    "notices": {
+      "not-found": "This attempt no longer exists. Refresh the page.",
+      "not-needed": "The student still has an attempt or has passed the quiz.",
+      "unexpected": "Could not save. Check your connection and try again."
     }
   }
 }

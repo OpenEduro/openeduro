@@ -368,6 +368,55 @@ export function installmentsCanceledEmail(
   });
 }
 
+/** The most of a creator's comment in the email; the quiz shows the whole. */
+const COMMENT_MAX_LENGTH = 500;
+
+/** A graded quiz (ADR 0055, mockup EmailGraded): passed or not, the creator's comments and the way to the quiz. */
+export function quizGradedEmail(
+  input: StudentEmailBase & {
+    name: string;
+    /** The quiz's title. */
+    quiz: string;
+    passed: boolean;
+    percent: number;
+    pass: number;
+    /** Whether the student may try again. */
+    again: boolean;
+    comments: readonly { question: string; comment: string }[];
+    url: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { quiz, passed, again } = input;
+  const result = t(passed ? 'quiz.passed' : 'quiz.failed');
+  const percent = String(input.percent);
+  return message(t, input, {
+    subject: t(passed ? 'quiz.passedSubject' : 'quiz.failedSubject', { quiz }),
+    preheader: t(input.comments.length > 0 ? 'quiz.commented' : 'quiz.preheader', { percent }),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(
+        ...withStrong(
+          (value) => t('quiz.body', { quiz, result: value, pass: String(input.pass) }),
+          `${result} (${percent}%)`,
+        ),
+      ),
+      ...input.comments.map(({ question, comment }) =>
+        paragraph(
+          { strong: question },
+          ` ${
+            comment.length > COMMENT_MAX_LENGTH
+              ? `${comment.slice(0, COMMENT_MAX_LENGTH - 1)}…`
+              : comment
+          }`,
+        ),
+      ),
+      ...(again ? [paragraph(t('quiz.again'))] : []),
+      { kind: 'button', label: t(again ? 'quiz.tryAgain' : 'quiz.show'), url: input.url },
+    ],
+  });
+}
+
 /** The most of a notice's text shown by mail clients after the subject. */
 const PREHEADER_MAX_LENGTH = 110;
 

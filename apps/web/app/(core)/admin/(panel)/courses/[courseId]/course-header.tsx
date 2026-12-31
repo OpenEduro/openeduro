@@ -1,24 +1,29 @@
 'use client';
 
-import type { CourseDetail, NamedLesson } from '@openeduro/courses';
+import type { CourseDetail } from '@openeduro/courses';
 import { Alert, Breadcrumbs, Button, cn, Link, useSnackbar } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
+import { gradingPath } from '../../../../../../lib/quiz-forms';
 import {
   courseBadge,
   lessonContentPath,
+  lessonEditorPath,
+  type CourseFailure,
   type CourseNotice,
 } from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
 
-export type CourseTab = 'program' | 'students' | 'settings';
+type EmptyLessons = Extract<CourseFailure, { kind: 'emptyTextLessons' | 'emptyQuizzes' }>;
+
+export type CourseTab = 'program' | 'students' | 'grading' | 'settings';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
  * The top of mockup `CourseEditor` on each tab: back arrow and breadcrumbs, the title, the status with the counts,
- * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program, Kursanci (PLAN 2.3a) and Ustawienia).
+ * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program, Kursanci (PLAN 2.3a), Oceny (ADR 0055) and Ustawienia).
  */
 export function CourseHeader({
   course,
@@ -32,8 +37,8 @@ export function CourseHeader({
   const t = useTranslations('web.courses');
   const snackbar = useSnackbar();
   const [notice, setNotice] = useState<CourseNotice>();
-  // The text lessons to fill before the course can be published (PLAN 2.3c).
-  const [emptyLessons, setEmptyLessons] = useState<NamedLesson[]>([]);
+  // The text lessons (PLAN 2.3c) or quizzes (ADR 0055) to fill before the course can be published.
+  const [empty, setEmpty] = useState<EmptyLessons>();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const published = course.status === 'published';
@@ -41,6 +46,7 @@ export function CourseHeader({
   const tabs = [
     { id: 'program', href: `/admin/courses/${course.id}` },
     { id: 'students', href: `/admin/courses/${course.id}/students` },
+    { id: 'grading', href: gradingPath(course.id) },
     { id: 'settings', href: `/admin/courses/${course.id}/settings` },
   ] as const;
 
@@ -49,7 +55,7 @@ export function CourseHeader({
     pendingRef.current = true;
     setPending(true);
     setNotice(undefined);
-    setEmptyLessons([]);
+    setEmpty(undefined);
     const result = await setCoursePublishedAction(course.id, !published).catch(() => null);
     pendingRef.current = false;
     setPending(false);
@@ -58,8 +64,11 @@ export function CourseHeader({
       return;
     }
     const failure = result?.failure;
-    if (failure?.kind === 'emptyTextLessons' && failure.lessons.length > 0) {
-      setEmptyLessons(failure.lessons);
+    if (
+      (failure?.kind === 'emptyTextLessons' || failure?.kind === 'emptyQuizzes') &&
+      failure.lessons.length > 0
+    ) {
+      setEmpty(failure);
       return;
     }
     setNotice(failure?.kind === 'notice' ? failure.notice : 'unexpected');
@@ -95,9 +104,7 @@ export function CourseHeader({
         </div>
       </div>
       {notice ? <Alert tone="error">{t(`errors.${notice}`)}</Alert> : null}
-      {emptyLessons.length > 0 ? (
-        <EmptyLessonsAlert courseId={course.id} lessons={emptyLessons} />
-      ) : null}
+      {empty ? <EmptyLessonsAlert courseId={course.id} empty={empty} /> : null}
       <nav aria-label={t('header.tabs')}>
         <ul className="flex gap-1 border-b border-border">
           {tabs.map((item) => (
@@ -124,22 +131,32 @@ export function CourseHeader({
 }
 
 /**
- * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031): why, then the lessons the
- * courses module's refusal names, each once, as a link to its content editor.
+ * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031) or quizzes no questions
+ * (ADR 0055): why, then the lessons the refusal names, each once, as a link to where it is filled.
  */
-function EmptyLessonsAlert({ courseId, lessons }: { courseId: string; lessons: NamedLesson[] }) {
+function EmptyLessonsAlert({
+  courseId,
+  empty: { kind, lessons },
+}: {
+  courseId: string;
+  empty: EmptyLessons;
+}) {
   const t = useTranslations('web.courses.header');
+  const [path, label] =
+    kind === 'emptyQuizzes'
+      ? ([lessonEditorPath, 'fillQuiz'] as const)
+      : ([lessonContentPath, 'fillContent'] as const);
   return (
     <Alert tone="error" className="flex flex-col gap-2">
-      <p>{t('emptyTextLessons')}</p>
+      <p>{t(kind)}</p>
       <ul className="flex flex-col gap-1">
         {lessons.map((lesson) => (
           <li key={lesson.id}>
             <Link
-              href={lessonContentPath(courseId, lesson.id)}
+              href={path(courseId, lesson.id)}
               className={cn('font-medium underline underline-offset-2', focusRing)}
             >
-              {t('fillContent', { title: lesson.title })}
+              {t(label, { title: lesson.title })}
             </Link>
           </li>
         ))}

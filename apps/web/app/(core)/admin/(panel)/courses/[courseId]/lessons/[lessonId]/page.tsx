@@ -5,6 +5,7 @@ import {
   hasLessonContent,
   type LessonDetail,
 } from '@openeduro/courses';
+import { getQuiz } from '@openeduro/quizzes';
 import { withTenant } from '@openeduro/db';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -14,6 +15,7 @@ import { getOrm } from '../../../../../../../../lib/db';
 import { lessonPagePath } from '../../../../../../../../lib/learning-view';
 import { requirePlatform } from '../../../../../../../../lib/platform';
 import { LessonEditor } from './lesson-editor';
+import { QuizEditor } from './quiz-editor';
 import { lessonMediaView } from '../../../../../../../../lib/lesson-media';
 
 type Params = Promise<{ courseId: string; lessonId: string }>;
@@ -36,12 +38,18 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /**
  * Mockup `LessonEditor` (PLAN 2.1, 2.2, 2.3b, 2.3c): a full-screen editor for the lesson's title, kind, video or audio,
  * its content's state with the way to its own full-screen editor (ADR 0031), files to download, release, completion
- * and free preview, with "Podgląd" in the student area.
+ * and free preview, with "Podgląd" in the student area. A quiz has its own editor (mockup QuizEditor, ADR 0055).
  */
 export default async function LessonPage({ params }: { params: Params }) {
   const { courseId, lessonId } = await params;
   const lesson = await loadLesson(courseId, lessonId);
   const { tenantId } = await requirePlatform();
+  if (lesson.kind === 'quiz') {
+    const quiz = await withTenant(await getOrm(), tenantId, (em) =>
+      getQuiz({ em, tenantId }, lesson.id),
+    );
+    return <QuizEditor lesson={lesson} quiz={quiz} />;
+  }
   const { media, slug, content } = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const saved = await getLessonContent(context, lesson.id);

@@ -31,6 +31,11 @@ import {
   studentProductAccesses,
   type StudentProductAccess,
 } from '@openeduro/products';
+import {
+  deleteStudentAttempts,
+  exportStudentAttempts,
+  type ExportedAttempt,
+} from '@openeduro/quizzes';
 import { deleteStudentRecords } from '@openeduro/students';
 import type { StudentPanelServices } from './student-access';
 
@@ -111,6 +116,8 @@ export interface StudentData {
   courses: (Omit<ExportedEnrolment, 'userId'> & { title: string | null })[];
   products: StudentProductAccess[];
   comments: Omit<ExportedComment, 'userId'>[];
+  /** Every attempt at a quiz, with the answers given (ADR 0055). */
+  quizAttempts: Omit<ExportedAttempt, 'userId'>[];
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
@@ -145,6 +152,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     courses,
     products: await studentProductAccesses(context, userId),
     comments: (await exportComments(context, { userId })).map(withoutUserId),
+    quizAttempts: (await exportStudentAttempts(context, userId)).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
     notices: (await exportNotices(context, { userId })).map(withoutUserId),
@@ -223,6 +231,7 @@ export async function deleteStudentAccount(
     await deleteStudentLearning(context, userId);
     await deleteStudentProducts(context, person);
     await deleteStudentComments(context, userId);
+    await deleteStudentAttempts(context, userId);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
     await auth.removeStudent(tenantId, userId);

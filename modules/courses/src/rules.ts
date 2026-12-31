@@ -62,17 +62,23 @@ export type LessonRelease = (typeof LESSON_RELEASES)[number];
 export const LESSON_TITLE_MIN_LENGTH = 3;
 export const LESSON_TITLE_MAX_LENGTH = 120;
 
-/** What a lesson holds; its content arrives with the video module, file storage and the page builder. */
-export const LESSON_KINDS = ['video', 'text', 'audio'] as const;
+/** What a lesson holds. A quiz stands in the program as a lesson; its questions are the quizzes module's (ADR 0055). */
+export const LESSON_KINDS = ['video', 'text', 'audio', 'quiz'] as const;
 export type LessonKind = (typeof LESSON_KINDS)[number];
 
-/** How a student completes a lesson: watching 90% of its video, or the "Ukończ" button. Quizzes come in Phase 5. */
-export const LESSON_COMPLETIONS = ['watch', 'button'] as const;
+/** How a student completes a lesson: watching 90% of its video, the "Ukończ" button, or passing the quiz it is. */
+export const LESSON_COMPLETIONS = ['watch', 'button', 'pass'] as const;
 export type LessonCompletion = (typeof LESSON_COMPLETIONS)[number];
 
 /** The ways a lesson of this kind can be completed; the first is the default. */
 export function completionsFor(kind: LessonKind): readonly LessonCompletion[] {
+  if (kind === 'quiz') return ['pass'];
   return kind === 'video' ? ['watch', 'button'] : ['button'];
+}
+
+/** Whether a lesson may turn from one kind into the other: a quiz stays a quiz, and nothing else becomes one. */
+export function mayBecome(from: LessonKind, to: LessonKind): boolean {
+  return (from === 'quiz') === (to === 'quiz');
 }
 
 /** A calendar date, `YYYY-MM-DD`. */
@@ -194,21 +200,22 @@ export function hasLessonContent(document: PageDocument | null): boolean {
 }
 
 /**
- * The "Kurs wideo" template (mockup NewCourse: three modules of video lessons; its quiz comes with quizzes). Titles
- * are the creator's starting content in the course's language, which the creator then edits, not interface text.
+ * The "Kurs wideo" template (mockup NewCourse: three modules of video lessons and a quiz at the end, whose questions
+ * the creator writes). Titles are the creator's starting content in the course's language, which the creator then
+ * edits, not interface text.
  */
 export const VIDEO_TEMPLATE: Readonly<
-  Record<CourseLanguage, readonly { module: string; lessons: readonly string[] }[]>
+  Record<CourseLanguage, readonly { module: string; lessons: readonly string[]; quiz?: string }[]>
 > = {
   pl: [
     { module: 'Wprowadzenie', lessons: ['Powitanie', 'Jak korzystać z kursu'] },
     { module: 'Główna część', lessons: ['Lekcja 1', 'Lekcja 2', 'Lekcja 3'] },
-    { module: 'Podsumowanie', lessons: ['Podsumowanie i dalsze kroki'] },
+    { module: 'Podsumowanie', lessons: ['Podsumowanie i dalsze kroki'], quiz: 'Sprawdź się' },
   ],
   en: [
     { module: 'Introduction', lessons: ['Welcome', 'How to use this course'] },
     { module: 'Main part', lessons: ['Lesson 1', 'Lesson 2', 'Lesson 3'] },
-    { module: 'Wrap-up', lessons: ['Summary and next steps'] },
+    { module: 'Wrap-up', lessons: ['Summary and next steps'], quiz: 'Check yourself' },
   ],
 };
 

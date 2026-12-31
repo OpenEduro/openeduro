@@ -52,6 +52,15 @@ const lessonFields = {
 export const LESSON_STEP_SCHEMA = z.object(lessonFields);
 export type LessonStepInput = z.input<typeof LESSON_STEP_SCHEMA>;
 
+/** A quiz the student passed, now or when their answers were graded. */
+export const PASS_LESSON_SCHEMA = z.object({
+  userId: z.uuid(),
+  courseId: z.uuid(),
+  lessonId: z.uuid(),
+  now: z.date().optional(),
+});
+export type PassLessonInput = z.input<typeof PASS_LESSON_SCHEMA>;
+
 /**
  * A heartbeat of the player. Seconds are clamped by the module (see `countedSeconds`; the position stays within the
  * video). `durationSeconds` is the video module's stored length, read on the server: never a value from the request.

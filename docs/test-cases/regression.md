@@ -132,6 +132,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `3-legal-consents.md`                               | Akademia Anny with a published page at `/regulamin`; Nawyki w 30 dni; a free product; Tomasz in the student area                                       |
 | `3-beta-readiness.md`                               | Stripe test keys; TC-3-BETA-01 is one command, on its own database                                                                                     |
 | `4-pages.md`                                        | the two seeded pages                                                                                                                                   |
+| `5-quizzes.md`                                      | a course of your own with a quiz, and Tomasz as its student                                                                                            |
 | `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                                        |
 
 ## TC-REG-01 — The seeded data in the panel

@@ -283,6 +283,8 @@ test('steps are added, dragged, moved with the keyboard, undone and removed', as
   await expect(panel(page, 'Czekaj 1 dzień').getByRole('heading')).toBeFocused();
   await moveIt.focus();
   await page.keyboard.press('Enter');
+  // The step takes the focus a frame later; without waiting, it would take it from the "+".
+  await expect(node(page, 'Czekaj 1 dzień')).toBeFocused();
   await page
     .getByRole('button', { name: `Przenieś tutaj, na gałęzi „Tak” kroku: 3. ${consent}` })
     .focus();

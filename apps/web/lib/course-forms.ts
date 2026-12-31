@@ -79,7 +79,7 @@ function only<F extends string>(errors: Record<F, CourseFieldError | undefined>)
 }
 
 /** A trimmed text with a length range; empty means "required" (the mockups' rule order). */
-function lengthError(value: string, min: number, max: number): CourseFieldError | undefined {
+export function lengthError(value: string, min: number, max: number): CourseFieldError | undefined {
   const text = value.trim();
   if (text === '') return { key: 'required' };
   if (text.length < min) return { key: 'minLength', values: { min } };
@@ -87,7 +87,7 @@ function lengthError(value: string, min: number, max: number): CourseFieldError 
   return undefined;
 }
 
-function optionalLengthError(value: string, max: number): CourseFieldError | undefined {
+export function optionalLengthError(value: string, max: number): CourseFieldError | undefined {
   const length = value.trim().length;
   return length > max ? { key: 'maxLength', values: { max, count: length } } : undefined;
 }
@@ -105,12 +105,12 @@ function slugError(
 }
 
 /** Days typed by the creator, with a decimal comma read as a point (mockup rule `num`). */
-function daysNumber(value: string): number {
+export function daysNumber(value: string): number {
   return Number(value.trim().replace(',', '.'));
 }
 
 /** A whole number typed by the creator within `min`–`max`; empty is "required" unless `optional`. */
-function wholeNumberError(
+export function wholeNumberError(
   value: string,
   {
     min,
@@ -417,14 +417,15 @@ export type LessonContentRefusal = 'conflict' | 'invalidDocument' | 'invalidImag
 
 /**
  * How a refused save is shown: under fields, as a hosted edition's limit, as a notice above the form, as a refusal of
- * a lesson's content, or as the text lessons to fill before the course is published.
+ * a lesson's content, or as the text lessons
+ * or quizzes to fill before the course is published.
  */
 export type CourseFailure =
   | { kind: 'fields'; fields: FieldErrors }
   | { kind: 'limit'; used: number; limit: number }
   | { kind: 'notice'; notice: CourseNotice }
   | { kind: 'refused'; refusal: LessonContentRefusal }
-  | { kind: 'emptyTextLessons'; lessons: NamedLesson[] };
+  | { kind: 'emptyTextLessons' | 'emptyQuizzes'; lessons: NamedLesson[] };
 
 const UNEXPECTED: CourseFailure = { kind: 'notice', notice: 'unexpected' };
 
@@ -490,6 +491,8 @@ export function courseFailure(error: unknown): CourseFailure {
         : undefined;
     return content ? { kind: 'refused', refusal: content } : UNEXPECTED;
   }
+  const quizzes = errorNamed(error, 'EmptyQuizzesError');
+  if (quizzes) return { kind: 'emptyQuizzes', lessons: namedLessons(quizzes.lessons) };
   const limit = errorNamed(error, 'UsageLimitReached');
   if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
     return { kind: 'limit', used: limit.used, limit: limit.limit };

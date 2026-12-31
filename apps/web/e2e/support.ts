@@ -230,7 +230,10 @@ export function newStudent(run: string, name: string): { email: string; name: st
   return { email: `${local}@example.com`, name: local };
 }
 
-/** Creates a course through the NewCourse screen ("Kurs wideo": 3 modules, 6 lessons) and returns its id. */
+/**
+ * Creates a course through the NewCourse screen and returns its id. "Kurs wideo" gives 3 modules and 6 video lessons
+ * here: its quiz has no questions yet, which would keep the course from being published (quizzes.spec.ts), so it goes.
+ */
 export async function newCourse(
   page: Page,
   title: string,
@@ -245,7 +248,18 @@ export async function newCourse(
   if (start === 'video') await page.getByRole('radio', { name: /^Kurs wideo/ }).click();
   await create.click();
   await expect(page).toHaveURL(COURSE_URL);
-  return new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  const courseId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  if (start === 'video') {
+    await page.getByRole('link', { name: /Sprawdź się/ }).click();
+    await expect(page).toHaveURL(LESSON_EDITOR_URL);
+    const remove = page.getByRole('button', { name: 'Usuń quiz' });
+    await hydrated(remove);
+    await remove.click();
+    const dialog = page.getByRole('dialog', { name: 'Usunąć quiz?' });
+    await dialog.getByRole('button', { name: 'Usuń quiz' }).click();
+    await expect(page).toHaveURL(COURSE_URL);
+  }
+  return courseId;
 }
 
 export const lessonList = (page: Page, moduleTitle: string) =>

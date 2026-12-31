@@ -14,6 +14,7 @@ export type ListNotice =
   | 'notReady'
   | 'noLessons'
   | 'emptyLessons'
+  | 'emptyQuizzes'
   | 'tooManyViews'
   | 'inBundle'
   | 'slugTaken'
@@ -56,6 +57,7 @@ export function listFailure(error: unknown): ListFailure {
     const notice = typeof refusal.code === 'string' ? NOTICES[refusal.code] : undefined;
     return notice ? { kind: 'notice', notice } : UNEXPECTED;
   }
+  if (errorNamed(error, 'EmptyQuizzesError')) return { kind: 'notice', notice: 'emptyQuizzes' };
   const limit = errorNamed(error, 'UsageLimitReached');
   if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
     return { kind: 'limit', used: limit.used, limit: limit.limit };

@@ -8,6 +8,7 @@ import {
   orderConfirmationEmail,
   installmentOverdueEmail,
   installmentsCanceledEmail,
+  quizGradedEmail,
   refundEmail,
   studentAccessEmail,
   deleteAccountEmail,
@@ -319,6 +320,47 @@ describe('the refund email (ADR 0037)', () => {
     expect(email.text).toContain(`we have refunded ${eur} for order #10482.`);
     expect(email.text).toContain('Your access to the items of this order has ended.');
     expect(email.text).toContain('inFakt will send the corrected invoice in a separate email.');
+  });
+});
+
+describe('the email about a graded quiz (ADR 0055, mockup EmailGraded)', () => {
+  const GRADED = {
+    locale: 'pl' as const,
+    to: 'm@example.com',
+    brand: BRAND,
+    name: 'Marta',
+    quiz: 'Sprawdź się',
+    passed: true,
+    percent: 83,
+    pass: 80,
+    again: false,
+    comments: [{ question: 'Opisz plan.', comment: 'Dobry początek!' }],
+    url: 'https://anna.example.com/learn/courses/kurs/lessons/1',
+  };
+
+  it('says the result with the comments, and leads to the quiz', () => {
+    const email = quizGradedEmail(GRADED);
+    expect(email.subject).toBe('Quiz „Sprawdź się”: zaliczony');
+    expect(email.html).toContain('<strong>zaliczony (83%)</strong>');
+    expect(email.text).toContain('Opisz plan. Dobry początek!');
+    expect(email.text).toContain(GRADED.url);
+    expect(email.text).toContain('Zobacz wynik');
+    expect(email.text).not.toContain('jeszcze raz');
+  });
+
+  it('offers another try when there is one, and shortens a long comment', () => {
+    const email = quizGradedEmail({
+      ...GRADED,
+      locale: 'en',
+      passed: false,
+      percent: 40,
+      again: true,
+      comments: [{ question: 'Your plan.', comment: 'x'.repeat(2000) }],
+    });
+    expect(email.subject).toBe('Quiz “Sprawdź się”: not passed');
+    expect(email.text).toContain('You can try again.');
+    expect(email.text).toContain(`${'x'.repeat(499)}…`);
+    expect(email.text).not.toContain('x'.repeat(500));
   });
 });
 

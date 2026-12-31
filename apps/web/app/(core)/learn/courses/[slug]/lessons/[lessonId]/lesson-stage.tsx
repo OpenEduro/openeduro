@@ -263,7 +263,7 @@ const navLink =
   'inline-flex h-11 items-center justify-center rounded-lg border border-border-strong px-4 text-sm font-medium text-text-primary hover:bg-surface-muted sm:h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** "‹ Poprzednia" / "Następna ›"; shown disabled at the ends of the program. */
-function StepLink({ href, children }: { href: string | null; children: ReactNode }) {
+export function StepLink({ href, children }: { href: string | null; children: ReactNode }) {
   if (!href) {
     return (
       <span aria-disabled="true" className={cn(navLink, 'opacity-50 hover:bg-transparent')}>

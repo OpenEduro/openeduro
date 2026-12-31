@@ -11,6 +11,7 @@ import {
   type LessonAvailability,
   type LessonProgressSummary,
 } from '@openeduro/enrolments';
+import { studentQuiz, type StudentQuiz } from '@openeduro/quizzes';
 import type { PageDocument } from '@openeduro/page-document/document';
 import { cn, Link } from '@openeduro/ui';
 import { Download } from 'lucide-react';
@@ -19,6 +20,7 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { lessonMediaBase } from '../../../../../../../lib/course-forms';
+import { getBus } from '../../../../../../../lib/bus';
 import { getOrm } from '../../../../../../../lib/db';
 import {
   COMMENTS_PAGE_SIZE,
@@ -56,7 +58,8 @@ import {
 import { PlatformClosed, PlatformNoAccess } from '../../../../platform-frame';
 import { StudentShell } from '../../../../student-shell';
 import { LessonComments } from './lesson-comments';
-import { LessonStage, type StageMedia } from './lesson-stage';
+import { LessonStage, StepLink, type StageMedia } from './lesson-stage';
+import { StudentQuizView } from './student-quiz';
 
 type Params = Promise<{ slug: string; lessonId: string }>;
 
@@ -73,6 +76,8 @@ interface LessonContent {
   files: StoredFileView[];
   comments: CommentView[];
   commentTotal: number;
+  /** What a quiz shows instead (ADR 0055), read at `now`. */
+  quiz: { view: StudentQuiz; now: number } | null;
 }
 
 interface CourseLesson {
@@ -150,6 +155,16 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
       const detail = await getLesson(context, place.lesson.id);
       const view = detail ? await lessonMediaView(context, detail.media) : null;
       const saved = await getLessonContent(context, place.lesson.id);
+      const quiz =
+        place.lesson.kind === 'quiz'
+          ? {
+              view: await studentQuiz(context, await getBus(), {
+                userId: learner.user.id,
+                lessonId: place.lesson.id,
+              }),
+              now: Date.now(),
+            }
+          : null;
       const comments = await listComments(context, place.lesson.id, { limit: COMMENTS_PAGE_SIZE });
       content = {
         media: view ? stageMedia(place.lesson.kind, view) : null,
@@ -160,6 +175,7 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
         files: view?.files ?? [],
         commentTotal: comments.total,
         raw: comments,
+        quiz,
       };
     }
     return {
@@ -186,6 +202,7 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
           files: content.files,
           commentTotal: content.commentTotal,
           comments: await commentViews(learner, content.raw.items),
+          quiz: content.quiz,
         }
       : null,
   };
@@ -223,7 +240,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * Mockups `Lesson` and `LessonMobile` (PLAN 2.3b, 2.3c): the lesson's video (storage or Bunny) or audio, its place in
  * the course, completion, "O lekcji" (its content, then its files to download) and comments, beside the module's
  * program. A lesson that is not open yet, needs another course first, or is not the student's shows why instead. The
- * platform's owners and admins preview any lesson and may comment as the course's author.
+ * platform's owners and admins preview any lesson and may comment as the course's author. A quiz (mockup StudentQuiz,
+ * ADR 0055) shows its questions or result instead, without comments, which would give its answers away.
  */
 export default async function StudentLessonPage({ params }: { params: Params }) {
   const { slug, lessonId } = await params;
@@ -272,6 +290,33 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
       </h1>
     </>
   );
+  if (content.quiz) {
+    return (
+      <>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="min-w-0">{heading}</div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <StepLink
+              href={place.previousId ? lessonPagePath(course.slug, place.previousId) : null}
+            >
+              {t('previous')}
+            </StepLink>
+            <StepLink href={place.nextId ? lessonPagePath(course.slug, place.nextId) : null}>
+              {t('next')}
+            </StepLink>
+          </div>
+        </div>
+        <StudentQuizView
+          quiz={content.quiz.view}
+          now={content.quiz.now}
+          courseId={course.id}
+          lessonId={place.lesson.id}
+          programHref={coursePagePath(course.slug)}
+          preview={learner.preview}
+        />
+      </>
+    );
+  }
   return (
     <>
       <LessonStage

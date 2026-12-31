@@ -8,6 +8,7 @@ import {
   addModule,
   coursesModule,
   createCourse,
+  getCourse,
   publishCourse,
   setCoursePrice,
   updateCourseSettings,
@@ -45,6 +46,13 @@ import {
   type TenantContext,
 } from '@openeduro/platform';
 import { createProduct, grantProductAccess, productsModule } from '@openeduro/products';
+import {
+  DEFAULT_SETTINGS,
+  exportAttempts,
+  quizzesModule,
+  saveQuiz,
+  startAttempt,
+} from '@openeduro/quizzes';
 import { saveStudentProfile, studentProfiles, studentsModule } from '@openeduro/students';
 import { testAppUrl, withDatabase } from '@openeduro/testing';
 import { videoModule, type VideoDeps } from '@openeduro/video';
@@ -93,6 +101,7 @@ beforeAll(async () => {
     invoicingModule({ deps: () => ({}) as InvoicingDeps, events: () => Promise.resolve(bus) }),
     studentsModule,
     commentsModule,
+    quizzesModule({ events: () => Promise.resolve(bus) }),
     consentsModule,
     pagesModule,
     funnelsModule({ services: () => Promise.resolve(funnelServices(bus)) }),
@@ -133,6 +142,27 @@ async function platform(): Promise<string> {
     body: { name: 'Akademia Anny', slug: `s${randomUUID().slice(0, 8)}`, userId: user.id },
   });
   return organization?.id ?? '';
+}
+
+/** An attempt at a quiz of the course (ADR 0055), added to it the first time. */
+async function startQuiz(ctx: TenantContext, courseId: string, userId: string): Promise<void> {
+  const program = (await getCourse(ctx, courseId))?.modules ?? [];
+  let lessonId = program.flatMap(({ lessons }) => lessons).find(({ kind }) => kind === 'quiz')?.id;
+  if (!lessonId) {
+    lessonId = await addLesson(ctx, program[0]?.id ?? '', { title: 'Test', kind: 'quiz' });
+    const question = {
+      id: randomUUID(),
+      text: 'Co dalej?',
+      explanation: '',
+      type: 'open',
+    } as const;
+    await saveQuiz(ctx, lessonId, {
+      revision: 0,
+      settings: DEFAULT_SETTINGS,
+      questions: [question],
+    });
+  }
+  await startAttempt(ctx, bus, { userId, lessonId, courseId, timeZone: 'UTC' });
 }
 
 /** A code of a funnel (ADR 0053). */
@@ -301,6 +331,7 @@ describe("the student's purchases and data", () => {
       for (const { userId } of [ola, jan]) {
         await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
         await addComment(ctx, { courseId: id, lessonId, userId, body: `Od ${userId}` });
+        await startQuiz(ctx, id, userId);
         await giveCode(ctx, userId);
       }
       await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
@@ -342,6 +373,7 @@ describe('deleting the account', () => {
       for (const { userId } of [ola, jan]) {
         await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
         await addComment(ctx, { courseId: id, lessonId, userId, body: 'Hej' });
+        await startQuiz(ctx, id, userId);
         await saveStudentProfile(ctx, { userId, tags: ['vip'], note: '' });
       }
       return product;
@@ -423,6 +455,7 @@ describe('deleting the account', () => {
         new Set([jan.userId]),
       );
       expect((await exportComments(context)).map((row) => row.userId)).toEqual([jan.userId]);
+      expect((await exportAttempts(context)).map((row) => row.userId)).toEqual([jan.userId]);
       expect([...(await studentProfiles(context, [ola.userId, jan.userId])).keys()]).toEqual([
         jan.userId,
       ]);

@@ -31,6 +31,7 @@ import {
   type Registry,
 } from '@openeduro/platform';
 import { productsModule } from '@openeduro/products';
+import { quizzesModule } from '@openeduro/quizzes';
 import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { couponUsesModule } from './coupon-uses';
@@ -43,6 +44,7 @@ import { orderConfirmationModule } from './order-confirmation';
 import { platformDeletionModule } from './platform-deletion';
 import { refundNoticeModule } from './refund-notice';
 import { purchaseAccessModule } from './purchases';
+import { quizNoticeModule } from './quizzes';
 import { studentImportModule } from './student-import';
 import { productWelcomeModule, studentWelcomeModule } from './students';
 
@@ -92,6 +94,8 @@ export const installedModules: ModuleDefinition[] = [
   coursesModule,
   enrolmentsModule,
   commentsModule,
+  quizzesModule({ events: eventBus }),
+  quizNoticeModule({ auth: authInstance, events: eventBus }),
   studentsModule,
   consentsModule,
   studentWelcomeModule({ auth: authInstance }),

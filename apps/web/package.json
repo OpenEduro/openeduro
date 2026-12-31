@@ -38,6 +38,7 @@
     "@openeduro/payments": "workspace:*",
     "@openeduro/platform": "workspace:*",
     "@openeduro/products": "workspace:*",
+    "@openeduro/quizzes": "workspace:*",
     "@openeduro/students": "workspace:*",
     "@openeduro/theme-sdk": "workspace:*",
     "@openeduro/ui": "workspace:*",
