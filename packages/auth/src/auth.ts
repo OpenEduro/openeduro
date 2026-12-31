@@ -27,6 +27,7 @@ import {
   removeStudent,
 } from './student-deletion';
 import { authEmail, type Locale } from './emails';
+import { sendToOwners, type OwnerEmailOptions } from './owner-email';
 import {
   NAME_MAX_LENGTH,
   nameProblem,
@@ -475,6 +476,16 @@ export function createAuth(config: AuthConfig) {
           },
           organizationId,
           notice,
+        ),
+      /**
+       * Emails every owner of the organization, each in their panel language. For server code only, best a worker job:
+       * throws after trying every owner when a send fails, so the job is retried (ADR 0017). `organizationId` comes
+       * from the job's context, never from a request.
+       */
+      sendToOwners: (options: OwnerEmailOptions) =>
+        sendToOwners(
+          { context: auth.$context, email: config.email, locale: config.locale ?? 'pl' },
+          options,
         ),
       /** The platform whose student area is served on `host` (a request's Host), or null (ADR 0028). */
       platformOfHost: (host: string) => platformOfHost(pool, hosts, host),
