@@ -841,7 +841,7 @@ What was actually built in Phase 1 (`docs/PLAN.md`). One entry per finished item
   - ADR 0052 (replaces one sentence of ADR 0018).
 - **Tests:**
   - `packages/auth/test/account.test.ts`: both languages, the installation's default language, several roles, other staff and another platform left out, a platform that does not exist, a failed send, a recipient that `build` cannot change.
-  - `apps/web/lib/settings-sections.test.ts` and `panel-extensions.test.ts`: the menu for both groups of roles in PL and EN, added entries, the empty default.
+  - `apps/web/lib/settings-sections.test.ts`: the menu for both groups of roles in PL and EN, without and with added entries.
   - `packages/ui/test/shell.test.tsx`: a link in the block closes the phone's menu; an empty block hides its frame.
 - **Deviations:** none.
 - **Follow-ups:**

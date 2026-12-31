@@ -4,8 +4,8 @@ import type { SettingsSection } from './settings-sections';
 /*
  * Extension points of the creator panel for builds based on this app (ADR 0052). Empty here.
  *
- * - Such a build replaces only this file (and its test, which expects it empty). Its pages
- *   (`app/(core)/admin/(panel)/settings/<name>/page.tsx`) and its texts (a module's `messages`) are new files.
+ * - Such a build replaces only this file. Its pages (`app/(core)/admin/(panel)/settings/<name>/page.tsx`) and its texts
+ *   (a module's `messages`) are new files.
  * - The menu protects nothing. Every page calls `requirePlatform()` itself, and a page for owners and admins only also
  *   checks `canManageOrganization()`, whatever `managersOnly` says here.
  */
