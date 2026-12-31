@@ -212,3 +212,9 @@ What was actually built in Phase 4 (`docs/PLAN.md`). One entry per finished item
 - **Review:** one high finding, fixed: a tag with a comma stopped saving, and "Opublikuj" would then have published the older draft. Also fixed: publishing a draft saved in another tab, a number left on screen after changing the unit, equal names of "+" buttons.
 - **Follow-ups:** the statistics view; entries and conversion in the list.
 - **After merging:** `pnpm install` (new dependency), then restart `pnpm dev`.
+
+## 2026-12-31 — Fix: two people moving through one funnel at once (Phase 4b)
+
+- **Problem:** the lock on a person's place in a funnel also locked the funnel and its version, which every other person's step shares. Two steps at the same moment could end in a deadlock; the database stopped one, and its job ran again after 30 seconds. Nobody lost their place.
+- **Changed:** `holdRun` in `modules/funnels/src/runs.ts` locks the person's row only. A pause, publishing and deletion still wait for steps under way, through the shared lock on the funnel.
+- **Tests:** a case in `modules/funnels/test/funnels.test.ts`: a person moves on while another's transaction is still open. Nothing a browser can observe, so no e2e or manual case.
