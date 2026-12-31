@@ -18,7 +18,7 @@ What must be true before the first real buyers (PLAN Phase 3 "Done when", ADR 00
 
 **Expected result:**
 
-- (2) All tests pass: the keys are accepted in the panel; a purchase with a coupon and an offer opens both courses and a whole refund closes them; a purchase in 3 installments starts a plan; a refund on its way counts once it succeeds; a refund that fails shows the message and can be made again. The last one waits a few minutes for Stripe.
+- (2) All tests pass: the keys are accepted in the panel; a purchase with a coupon and an offer opens both courses and a whole refund closes them; a purchase in 3 installments starts a plan; a refund on its way counts once it succeeds; a lost dispute closes the access and lowers the revenue, and a won one changes neither; a refund that fails shows the message and can be made again. The last one waits a few minutes for Stripe.
 - (3) It stops at once with "live keys are refused" and does not print the key.
 
 ## TC-3-BETA-02 — Stripe Connect
@@ -68,6 +68,8 @@ What must be true before the first real buyers (PLAN Phase 3 "Done when", ADR 00
 - (2) While the new refund is on its way and after it, the message is gone; the failed one stays in the history.
 
 ## TC-3-BETA-05 — A payment disputed at the bank (ADR 0048)
+
+`pnpm test:stripe` (TC-3-BETA-01) covers this case in Polish, with the evidence sent through Stripe's API. By hand: the English texts, the screen reader and Stripe's dashboard.
 
 **Preconditions:** Stripe in test mode with the webhook of the checklist below; a course for sale. Mockup: `OrderDetail.dc.html` (no dispute in it).
 
