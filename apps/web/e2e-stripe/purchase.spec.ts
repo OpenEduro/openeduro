@@ -90,6 +90,8 @@ async function forwardEvents(webhook: string): Promise<void> {
 /** A buyer of their own with the main course in the cart. */
 async function buyerWith(browser: Browser, baseURL: string | undefined): Promise<Page> {
   const page = await newBrowser(browser, baseURL);
+  // The client address of the ordinary e2e would go to Stripe too, and the browser would block Stripe's own requests.
+  await page.context().setExtraHTTPHeaders({});
   await page.goto(`${demoStudentArea(baseURL)}/checkout?add=course:${main.slug}`);
   await expect(page).toHaveURL(/\/checkout$/);
   await hydrated(page.getByRole('button', { name: 'Dalej' }));
@@ -105,14 +107,14 @@ async function toPayment(page: Page, person: { email: string; name: string }): P
 }
 
 /** Stripe's form grows once the card is typed (its offer to save the data) and moves the button: a click would miss. */
-async function settled(button: Locator): Promise<void> {
+async function settled(button: Locator, still = 3_000): Promise<void> {
   let last = -1;
   let since = Date.now();
   await expect(async () => {
     const top = (await button.boundingBox())?.y ?? -1;
     if (top !== last) since = Date.now();
     last = top;
-    expect(Date.now() - since).toBeGreaterThan(3_000);
+    expect(Date.now() - since).toBeGreaterThan(still);
   }).toPass({ timeout: 30_000, intervals: [250] });
 }
 
@@ -131,6 +133,9 @@ async function payByCard(page: Page, card: string, amount: RegExp): Promise<numb
   // Out of the card's fields first: leaving them with the click itself may lose it.
   await pay.focus();
   await settled(pay);
+  // In view before the click: one that scrolls first is lost among Stripe's frames.
+  await pay.scrollIntoViewIfNeeded();
+  await settled(pay, 1_000);
   await pay.click();
   await expect(page).toHaveURL(/\/thank-you\?session_id=cs_test_/, { timeout: 90_000 });
   const status = page.getByRole('status').first();
