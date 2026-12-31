@@ -8,6 +8,7 @@ import {
   ACCOUNT_STATES,
   accountStateOf,
   activeMethods,
+  asTestAccount,
   type AccountState,
   type PaymentMethod,
   type PaymentMode,
@@ -30,6 +31,8 @@ export interface PaymentSettings {
   accountId: string | null;
   /** `keys` mode: the platform's own publishable key for the checkout. */
   publishableKey: string | null;
+  /** The platform's own keys are test keys: only test payments, no real money (ADR 0051). */
+  testMode: boolean;
 }
 
 type AccountRow = InferEntity<typeof PaymentAccount>;
@@ -64,6 +67,10 @@ async function lockAccount({ em, tenantId }: TenantContext): Promise<void> {
   ]);
 }
 
+/** Own test keys; the secret key is of the same mode (`KEYS_SCHEMA`). */
+const usesTestKeys = ({ mode, publishableKey }: AccountRow) =>
+  mode === 'keys' && Boolean(publishableKey?.startsWith('pk_test_'));
+
 function settingsOf(row: AccountRow | null): PaymentSettings {
   if (!row) {
     return {
@@ -72,6 +79,7 @@ function settingsOf(row: AccountRow | null): PaymentSettings {
       methods: [],
       accountId: null,
       publishableKey: null,
+      testMode: false,
     };
   }
   return {
@@ -80,6 +88,7 @@ function settingsOf(row: AccountRow | null): PaymentSettings {
     methods: row.methods.filter(isMethod),
     accountId: row.stripeAccountId ?? null,
     publishableKey: row.publishableKey ?? null,
+    testMode: usesTestKeys(row),
   };
 }
 
@@ -94,7 +103,8 @@ async function asked<T>(call: () => Promise<T>, refused: PaymentError): Promise<
   }
 }
 
-function applyAccount(row: AccountRow, account: StripeAccountView): void {
+function applyAccount(row: AccountRow, read: StripeAccountView): void {
+  const account = usesTestKeys(row) ? asTestAccount(read) : read;
   row.state = accountStateOf(account);
   row.methods = activeMethods(account);
 }

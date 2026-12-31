@@ -111,6 +111,25 @@ export function accountStateOf(account: StripeAccountView | null): AccountState 
   return 'needs-action';
 }
 
+/**
+ * The account as a platform's own test keys use it (ADR 0051). Stripe never activates a sandbox's account, though it
+ * takes test payments, and reports its capabilities as `pending`, later as `inactive`: once the business details are
+ * there, every capability the account asked for counts as active. An activated account is left as Stripe reports it.
+ */
+export function asTestAccount(account: StripeAccountView): StripeAccountView {
+  if (!account.detailsSubmitted || account.chargesEnabled) return account;
+  return {
+    ...account,
+    chargesEnabled: true,
+    capabilities: Object.fromEntries(
+      Object.entries(account.capabilities).map(([name, status]) => [
+        name,
+        status === 'unrequested' ? status : 'active',
+      ]),
+    ),
+  };
+}
+
 const CAPABILITIES: Readonly<Record<PaymentMethod, string>> = {
   card: 'card_payments',
   blik: 'blik_payments',

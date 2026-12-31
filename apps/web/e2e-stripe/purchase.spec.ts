@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   courseForSale,
   demoStudentArea,
@@ -59,13 +59,15 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
-  listener?.kill();
+  // The npm package's `stripe` starts the CLI as a process of its own: the whole group ends.
+  if (listener?.pid) process.kill(-listener.pid);
 });
 
 /** Forwards the account's events to the platform's webhook; resolves once the CLI listens. */
 async function forwardEvents(webhook: string): Promise<void> {
   const child = spawn('stripe', ['listen', '--events', EVENTS.join(','), '--forward-to', webhook], {
     env: cliEnv,
+    detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   listener = child;
@@ -102,6 +104,18 @@ async function toPayment(page: Page, person: { email: string; name: string }): P
   await expect(page.getByRole('heading', { level: 2, name: 'Płatność' })).toBeFocused();
 }
 
+/** Stripe's form grows once the card is typed (its offer to save the data) and moves the button: a click would miss. */
+async function settled(button: Locator): Promise<void> {
+  let last = -1;
+  let since = Date.now();
+  await expect(async () => {
+    const top = (await button.boundingBox())?.y ?? -1;
+    if (top !== last) since = Date.now();
+    last = top;
+    expect(Date.now() - since).toBeGreaterThan(3_000);
+  }).toPass({ timeout: 30_000, intervals: [250] });
+}
+
 /** Pays in Stripe's own form; the order's number from the ThankYou page. */
 async function payByCard(page: Page, card: string, amount: RegExp): Promise<number> {
   const form = page.frameLocator('iframe[src*="elements-inner-payment"]').first();
@@ -113,7 +127,11 @@ async function payByCard(page: Page, card: string, amount: RegExp): Promise<numb
   await number.fill(card);
   await form.locator('input[name="expiry"]').fill('12 / 40');
   await form.locator('input[name="cvc"]').fill('123');
-  await page.getByRole('button', { name: amount }).click();
+  const pay = page.getByRole('button', { name: amount });
+  // Out of the card's fields first: leaving them with the click itself may lose it.
+  await pay.focus();
+  await settled(pay);
+  await pay.click();
   await expect(page).toHaveURL(/\/thank-you\?session_id=cs_test_/, { timeout: 90_000 });
   const status = page.getByRole('status').first();
   await expect(status).toHaveText(/^Zamówienie #\d+ opłacone\./, { timeout: 60_000 });
@@ -180,7 +198,7 @@ test('the creator connects Stripe with test keys and sets up a course, a coupon 
   if (!saved) await page.goto('about:blank');
   expect(webhookSecret !== '', 'the Stripe CLI gave the webhook secret').toBe(true);
   expect(saved, 'the panel took the keys').toBe(true);
-  await expect(page.getByText('Połączono · wypłaty aktywne')).toBeVisible();
+  await expect(page.getByText('Połączono · tryb testowy')).toBeVisible();
 
   await courseForSale(page, extra.title, extra.slug, '200');
   const mainId = await courseForSale(page, main.title, main.slug, '497');

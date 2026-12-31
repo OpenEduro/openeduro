@@ -60,7 +60,7 @@ Manual checks for PLAN item 3 "Payments module" (ADR 0030) with Stripe itself in
 - (1) "To pole jest wymagane." under each field, the focus on the first.
 - (2) Each field says what its key starts with; mixed modes: "Oba klucze muszą być testowe albo oba produkcyjne."
 - (3) The address is `<app address>/api/webhooks/stripe/<platform id>`; "Skopiowano adres".
-- (4) "Zapisano klucze"; after the reload "Połączono · wypłaty aktywne", no "Połącz Stripe", the keys are not shown ("Klucze są zapisane i nie są pokazywane…").
+- (4) "Zapisano klucze"; after the reload "Połączono · tryb testowy" and that no money arrives (with live keys "Połączono · wypłaty aktywne"; ADR 0051), no "Połącz Stripe", the keys are not shown ("Klucze są zapisane i nie są pokazywane…").
 - (5) The payment goes to the creator's own account; the webhook deliveries in Stripe answer 200.
 
 ## TC-3-PAY-04 — A course's price
