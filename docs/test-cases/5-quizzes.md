@@ -66,3 +66,11 @@ Automated counterpart: `apps/web/e2e/quizzes.spec.ts` and `modules/quizzes/test`
 1. Ustawienia › Dane: export the platform. → The file has `quizzes` and `quizAttempts`.
 2. As the student: Konto › "Pobierz dane". → Their attempts are there; correct answers only for quizzes they passed.
 3. Delete the student's account. → "Oceny" no longer lists their attempts.
+
+## TC-5-QUIZ-09 — Leaving right after an answer, on a server
+
+**Preconditions:** the app runs behind its public address (e.g. `https://kursy.example.com`), not on `localhost`. Locally the address of the app and of the server are the same, which hides mistakes here.
+
+1. As the student, start a quiz, choose an answer and at once (before "Odpowiedzi zapisane") open the course by its link above the quiz.
+2. Come back with the browser's Back. → The answer is still chosen.
+3. Repeat on a phone. → The same.

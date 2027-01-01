@@ -81,11 +81,13 @@ Manual checks for PLAN item 3 "Transactional emails" (ADR 0036). They cover the 
 1. On the student sign-in page, ask for a login link.
 2. Ask for a password reset.
 3. Sign up as a student with a password and open the verification email.
+4. Repeat step 2 on a server with a public address (not `localhost`), and change the email address on the student's account there.
 
 **Expected result:**
 
 - (1) The email matches the mockup: "Twój link do logowania", "Link działa 15 minut i można go użyć tylko raz", and the "Zaloguj się" button.
 - (2) and (3) Both emails are in the layout, each with one button.
+- (4) Every email, also the one to the old address, has the platform's name as its sender and in its text, never OpenEduro's.
 - Every link points to the platform's address.
 
 ## TC-3-EM-05 — No brand colour or seller data

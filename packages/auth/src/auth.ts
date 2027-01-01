@@ -753,15 +753,18 @@ function baseURLOption(config: AuthConfig, hosts: StudentHosts) {
   };
 }
 
-/** The platform a request came to and the person's role there, when they are only a student. */
+/**
+ * The platform a request came to, when the person is only a student there. `address` is any URL on the address the
+ * visitor used, as Better Auth resolves it: its base URL or a link it built.
+ */
 async function studentPlatform(
   pool: Pool,
   hosts: StudentHosts,
-  baseURL: string | undefined,
+  address: string | undefined,
   user: { id: string; twoFactorEnabled?: boolean | null },
 ): Promise<PlatformRef | null> {
-  if (!baseURL) return null;
-  const platform = await platformOfHost(pool, hosts, new URL(baseURL).host);
+  if (!address) return null;
+  const platform = await platformOfHost(pool, hosts, new URL(address).host);
   return platform && (await mayUseMagicLink(pool, platform.id, user)) ? platform : null;
 }
 
@@ -872,9 +875,9 @@ function buildAuth(
       resetPasswordTokenExpiresIn: RESET_TOKEN_SECONDS,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }, request) => {
-        // On a platform's address, a student gets the platform's email (ADR 0028).
-        const base = request ? new URL(request.url).origin : undefined;
-        const platform = await studentPlatform(pool, hosts, base, user);
+        // On a platform's address, a student gets the platform's email (ADR 0028). The link has that address;
+        // `request.url` has the one the server runs on.
+        const platform = request ? await studentPlatform(pool, hosts, url, user) : null;
         sendInBackground(
           config.email,
           platform
@@ -899,10 +902,9 @@ function buildAuth(
       autoSignInAfterVerification: false,
       sendVerificationEmail: async ({ user, url }, request) => {
         const changing = request?.url.includes('/change-email') ?? false;
-        // On a platform's address, a student confirms their address in the platform's name (ADR 0028).
-        const platform = request
-          ? await studentPlatform(pool, hosts, new URL(request.url).origin, user)
-          : null;
+        // On a platform's address, which the link has, a student confirms their address in the platform's name
+        // (ADR 0028).
+        const platform = request ? await studentPlatform(pool, hosts, url, user) : null;
         await config.email.send(
           platform
             ? studentLinkEmail(changing ? 'confirmNewEmail' : 'verifyEmail', {
