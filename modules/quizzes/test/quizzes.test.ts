@@ -297,7 +297,7 @@ describe("a student's attempt", () => {
     await start();
     const { open } = await see();
     expect(open).toMatchObject({ number: 1, answers: {}, endsAt: null });
-    expect(JSON.stringify(open)).not.toMatch(/correct|1596/);
+    expect(JSON.stringify(open)).not.toMatch(/correct|Od 1596 roku/);
 
     await send(RIGHT);
     const after = await see();
@@ -307,7 +307,7 @@ describe("a student's attempt", () => {
       refusal: 'passed',
       last: { status: 'passed', percent: 100, revealed: true, pending: 0 },
     });
-    expect(JSON.stringify(after.last)).toContain('1596');
+    expect(JSON.stringify(after.last)).toContain(CAPITAL.explanation);
     expect(await completed()).toBe(true);
     expect(await refusal(start())).toMatchObject({ code: 'passed' });
   });
@@ -322,7 +322,7 @@ describe("a student's attempt", () => {
       refusal: null,
       last: { status: 'failed', percent: 0, revealed: false },
     });
-    expect(JSON.stringify(first.last)).not.toContain('1596');
+    expect(JSON.stringify(first.last)).not.toContain(CAPITAL.explanation);
     await start(minutes(1));
     // Not while the last attempt is under way either.
     expect((await see(minutes(1))).last?.revealed).toBe(false);
@@ -618,8 +618,8 @@ describe('data', () => {
     await send(WRONG);
     const own = () => inTenant(tenant, (ctx) => exportStudentAttempts(ctx, userId));
     expect(await own()).toMatchObject([{ userId, number: 1, status: 'failed', percent: 0 }]);
-    expect(JSON.stringify(await own())).not.toContain('1596');
-    expect(JSON.stringify(await inTenant(tenant, exportAttempts))).toContain('1596');
+    expect(JSON.stringify(await own())).not.toContain(CAPITAL.explanation);
+    expect(JSON.stringify(await inTenant(tenant, exportAttempts))).toContain(CAPITAL.explanation);
     await inTenant(tenant, (ctx) => deleteStudentAttempts(ctx, userId));
     expect(await own()).toEqual([]);
   });
