@@ -8,12 +8,15 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { countdown, toldMinutes, type QuizRefusal } from '../../../../../../../lib/quiz-forms';
+import { sendOnLeave } from '../../../../../../../lib/send-on-leave';
 import { QuizAnswers, QuizQuestions, QuizResult } from '../../../../../quiz-parts';
 import { useLeaveWarning } from '../../../../../admin/media-ui';
 import { saveQuizAnswersAction, sendQuizAction, startQuizAction } from './quiz-actions';
 
 /** The pause after an answer before it is saved. */
 const SAVE_DELAY_MS = 800;
+/** Saves the last answers of a student who leaves (`learn/api/quiz-answers/route.ts`). */
+const LEAVE_PATH = '/learn/api/quiz-answers';
 /** Refused saves are tried again after this long. */
 const RETRY_DELAY_MS = 5000;
 
@@ -273,7 +276,7 @@ function RunningQuiz({
     const waiting = unsavedRef.current;
     return () => {
       if (waiting.size === 0 || sendingRef.current) return;
-      void saveQuizAnswersAction({ attemptId, answers: unsaved() }).catch(() => null);
+      sendOnLeave(LEAVE_PATH, JSON.stringify({ attemptId, answers: unsaved() }));
     };
   }, [attemptId, unsaved]);
 

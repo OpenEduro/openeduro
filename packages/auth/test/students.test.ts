@@ -25,14 +25,16 @@ let db: TestDatabase;
 let auth: Auth;
 let ip = 0;
 
+/** A request to `origin`. Like Next.js on a server, its URL has the server's own address; the visitor's is in Host. */
 function call(origin: string, path: string, body?: unknown, cookie?: string): Promise<Response> {
   ip += 1;
   return auth.handler(
-    new Request(`${origin}/api/auth${path}`, {
+    new Request(`http://localhost:8080/api/auth${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       redirect: 'manual',
       headers: {
         'content-type': 'application/json',
+        host: new URL(origin).host,
         origin,
         'x-forwarded-for': `10.9.${(ip >> 8) & 255}.${ip & 255}`,
         ...(cookie ? { cookie } : {}),
@@ -563,6 +565,21 @@ describe("a student's new password", () => {
     expect(message?.text).toContain('Akademia Anny');
     expect(message?.text).not.toContain('OpenEduro');
     expect(new URL(linkIn(message)).origin).toBe(anna.origin);
+  });
+
+  it("is not in the platform's name for its owner, who has an account in OpenEduro", async () => {
+    const anna = await platform();
+    for (const [index, address] of [APP, anna.origin].entries()) {
+      await call(address, '/request-password-reset', {
+        email: anna.ownerEmail,
+        redirectTo: '/new-password',
+      });
+      await arrived(anna.ownerEmail, index + 1);
+
+      const message = mailsTo(anna.ownerEmail).at(-1);
+      expect(message?.fromName, address).toBeUndefined();
+      expect(message?.text, address).toContain('konta w OpenEduro');
+    }
   });
 });
 

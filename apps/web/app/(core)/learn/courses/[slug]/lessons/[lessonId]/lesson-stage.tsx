@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { resumeAt, WATCH_REPORT_MS, WatchTracker } from '../../../../../../../lib/learning-view';
 import { playerMessage, playerReport, PLAYER_EVENTS } from '../../../../../../../lib/player-js';
+import { sendOnLeave } from '../../../../../../../lib/send-on-leave';
 import { useFreshSource } from '../../../../../admin/media-ui';
 import type { WatchView } from '../../../../../../../lib/watch-report';
 import { reportWatchAction, setLessonCompletedAction } from './actions';
@@ -28,15 +29,6 @@ export interface StageProgress {
   completed: boolean;
   watchedPercent: number | null;
   positionSeconds: number;
-}
-
-/**
- * Sends a report that must outlive the page: the browser delivers a beacon after the page is gone, where a server
- * action's request would be cancelled. Falls back to a request kept alive the same way.
- */
-function sendBeacon(body: string): void {
-  if (navigator.sendBeacon?.(WATCH_BEACON_PATH, body)) return;
-  void fetch(WATCH_BEACON_PATH, { method: 'POST', body, keepalive: true }).catch(() => undefined);
 }
 
 /**
@@ -110,7 +102,7 @@ function useWatchReports({
     if (!enabled) return;
     const send = () => {
       const report = tracker.take();
-      if (report) sendBeacon(JSON.stringify({ courseId, lessonId, ...report }));
+      if (report) sendOnLeave(WATCH_BEACON_PATH, JSON.stringify({ courseId, lessonId, ...report }));
     };
     // Right after a report the server would not save it: wait while the page (or the app) is still there.
     const delay = wait();
