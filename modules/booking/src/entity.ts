@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { defineEntity, p } from '@mikro-orm/core';
 import { tenantProperties, tenantScoped } from '@openeduro/db';
-import type { DaysOff, OpenRange } from './rules';
+import type { CalendarService, DaysOff, OpenRange } from './rules';
 import {
   ANSWER_MAX,
   CANCEL_REASON_MAX,
@@ -31,6 +31,36 @@ export const BookingAvailability = defineEntity({
     daysOff: p.json<DaysOff[]>(),
     /** Counts the saves, so a save from a stale form is refused. */
     revision: p.integer(),
+  },
+});
+
+/**
+ * A service the creator connected for meetings (ADR 0059), one of each: Google, for busy times, events and Meet links,
+ * or Zoom. The same account connected again keeps the row, whose id names whose events and meetings are whose.
+ */
+export const BookingConnection = defineEntity({
+  name: 'BookingConnection',
+  tableName: 'booking_connection',
+  ...tenantScoped,
+  uniques: [{ properties: ['tenantId', 'service'] }],
+  properties: {
+    id: id(),
+    ...tenantProperties,
+    service: p.string().length(8).$type<CalendarService>(),
+    /** Google's email address, or Zoom's account id. */
+    account: p.string().length(254),
+    /** Google's refresh token or Zoom's keys, sealed with ENCRYPTION_KEY. */
+    credentials: p.text(),
+    connectedAt: p.datetime(),
+    /** The service refused the keys since: nothing is asked until it is connected again. */
+    brokenAt: p.datetime().nullable(),
+    /** When Google's calendar is busy, as last read; times only. */
+    busy: p.json<{ from: string; until: string }[]>(),
+    busyReadAt: p.datetime().nullable(),
+    /** The last time it was asked, so that many visitors ask once. */
+    busyAskedAt: p.datetime().nullable(),
+    /** Google has not answered since then. */
+    silentSince: p.datetime().nullable(),
   },
 });
 
@@ -158,5 +188,16 @@ export const Booking = defineEntity({
     /** The cancellation gives the order's money back: the app refunds it. */
     refundDue: p.boolean(),
     createdAt: p.datetime(),
+    /** The Google connection whose calendar has its event; the event's id is made from the meeting's. */
+    calendarId: p.uuid().nullable(),
+    /** The meeting at Zoom, and the connection it was made with. */
+    zoomId: p.string().length(20).nullable(),
+    zoomConnectionId: p.uuid().nullable(),
+    /** What is told once the link is there: see `bookingLinked`. */
+    linkNews: p.string().length(16).nullable(),
+    /** The `sequence` the services know; null when they have to be told whatever it is. */
+    syncedSequence: p.integer().nullable(),
+    /** How many times in a row a service did not take it. */
+    syncTries: p.integer().default(0),
   },
 });

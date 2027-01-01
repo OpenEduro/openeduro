@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { withTenant } from '@openeduro/db';
 import { PUBLIC_BOOKING_PATH } from '../../../../lib/booking-forms';
+import { readCalendar } from '../../../../lib/calendars';
 import { getOrm } from '../../../../lib/db';
 import { legalLinks } from '../../../../lib/legal';
 import { jsonLd } from '../../../../lib/page-seo';
@@ -47,6 +48,7 @@ export async function BookingPage({ slug }: { slug?: string }) {
   if (!chosen) notFound();
   const site = await currentSite();
   const tenantId = area.platform.id;
+  await readCalendar(tenantId);
   const starts = await withTenant(await getOrm(), tenantId, (em) =>
     startsOf({ em, tenantId }, chosen, area.timeZone),
   );

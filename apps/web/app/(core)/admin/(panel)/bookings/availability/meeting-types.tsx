@@ -1,6 +1,7 @@
 'use client';
 
 import type { MeetingType } from '@openeduro/booking';
+import type { CalendarService } from '@openeduro/booking/rules';
 import {
   Alert,
   Badge,
@@ -32,10 +33,13 @@ export interface MeetingTypeRow extends MeetingType {
 export function MeetingTypes({
   types,
   currency,
+  services,
   link,
 }: {
   types: readonly MeetingTypeRow[];
   currency: string;
+  /** The connected ones. */
+  services: readonly CalendarService[];
   /** The public booking page; a type's own address is under it. */
   link: string;
 }) {
@@ -159,6 +163,7 @@ export function MeetingTypes({
       <MeetingTypeDialog
         type={editing}
         currency={currency}
+        services={services}
         onClose={() => setEditing(null)}
         onCloseAutoFocus={focusBack}
       />

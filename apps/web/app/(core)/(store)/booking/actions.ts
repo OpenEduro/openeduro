@@ -13,6 +13,7 @@ import { getAuth } from '../../../../lib/auth';
 import { bookErrors, type BookResult } from '../../../../lib/book-forms';
 import { PUBLIC_BOOKING_PATH, bookingNotice } from '../../../../lib/booking-forms';
 import { getBus } from '../../../../lib/bus';
+import { readCalendar } from '../../../../lib/calendars';
 import { clientOf, takeClaim } from '../../../../lib/claim-limit';
 import { getOrm } from '../../../../lib/db';
 import { freeClaimConsents, legalLinks } from '../../../../lib/legal';
@@ -51,6 +52,7 @@ export async function bookingTimesAction(typeId: unknown): Promise<string[] | nu
   const type = types.find((each) => each.id === id.data);
   if (!type) return null;
   const tenantId = area.platform.id;
+  await readCalendar(tenantId);
   return withTenant(await getOrm(), tenantId, (em) =>
     startsOf({ em, tenantId }, type, area.timeZone),
   );
@@ -111,6 +113,7 @@ export async function bookAction(input: unknown): Promise<BookResult> {
       source: 'free-claim' as const,
       consents: asks ? await freeClaimConsents(values, documents, area.platform.name) : [],
     };
+    await readCalendar(tenantId, { fresh: true });
     const { bookingId, token } = await withTenant(orm, tenantId, async (em) => {
       const context = { em, tenantId };
       const booked = await book(context, bus, {

@@ -1,5 +1,10 @@
 // Browser-safe: the public booking page imports this file. The booking module checks everything again (BOOK_SCHEMA).
-import { ANSWER_MAX, CLIENT_NAME_MAX, CLIENT_NAME_MIN } from '@openeduro/booking/rules';
+import {
+  ANSWER_MAX,
+  CLIENT_NAME_MAX,
+  CLIENT_NAME_MIN,
+  type MeetingPlace,
+} from '@openeduro/booking/rules';
 import { z } from 'zod';
 import type { BookingNotice } from './booking-forms';
 
@@ -58,7 +63,7 @@ export interface OfferedType {
   price: string | null;
   /** The amount and the currency, sent back so that nobody books at a price they did not see. */
   priceKey: string;
-  place: 'online' | 'onsite';
+  place: MeetingPlace;
   cancelHours: number;
   question: string;
   /** Meetings left in the visitor's packages for it: it is then booked from them. */

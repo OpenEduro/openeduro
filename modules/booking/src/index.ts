@@ -25,7 +25,22 @@ export {
   type BookingStatus,
 } from './bookings';
 export { calendarFile, type CalendarMeeting } from './calendar';
-export { Booking, BookingAvailability, BookingPackage, BookingType } from './entity';
+export {
+  connectGoogle,
+  connectZoom,
+  disconnectService,
+  googleAuthorization,
+  meetingConnections,
+  refreshBusyTimes,
+  type MeetingConnection,
+} from './connections';
+export {
+  Booking,
+  BookingAvailability,
+  BookingConnection,
+  BookingPackage,
+  BookingType,
+} from './entity';
 export { BookingError, type BookingErrorCode } from './errors';
 export {
   bookingAnswerEnds,
@@ -33,7 +48,9 @@ export {
   bookingChanged,
   bookingConfirmed,
   bookingHoldEnds,
+  bookingLinked,
   bookingReminderDue,
+  bookingSyncDue,
 } from './events';
 export { bookingModule } from './module';
 export { givePackage, studentPackages, type StudentPackage } from './packages';
@@ -55,7 +72,11 @@ export {
   type MeetingTypeInput,
   type MoveInput,
   type PackageInput,
+  type ZoomInput,
 } from './schemas';
+export { calendarClientsFromEnv, type CalendarDeps, type TenantTransactions } from './services';
+export { ServiceError, type ServiceErrorCode } from './services/http';
+export { syncMeeting } from './sync';
 export {
   createMeetingType,
   deleteMeetingType,

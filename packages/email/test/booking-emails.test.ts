@@ -58,6 +58,23 @@ describe('meetings (ADR 0058, mockup EmailBooking)', () => {
     expect(email.text).toContain('Meeting 2 of 3 in your package.');
   });
 
+  it('joins in Google Meet or Zoom, and says when the link comes later', () => {
+    const at = (place: EmailMeeting['place'], placeDetails: string) =>
+      bookingEmail('confirmed', { ...booked, meeting: { ...meeting, place, placeDetails } }).text;
+    expect(at('meet', 'https://meet.google.com/abc')).toContain(
+      'Dołącz w Google Meet: https://meet.google.com/abc',
+    );
+    expect(at('zoom', 'https://zoom.us/j/1')).toContain('Dołącz w Zoomie: https://zoom.us/j/1');
+    expect(at('zoom', '')).toContain('Link do spotkania wyślemy w osobnym e-mailu.');
+    expect(at('zoom', '')).not.toContain('Dołącz');
+    const link = bookingEmail('link', {
+      ...booked,
+      meeting: { ...meeting, place: 'meet', placeDetails: 'https://meet.google.com/abc' },
+    });
+    expect(link.subject).toMatch(/^Link do spotkania: /);
+    expect(link.text).toContain('https://meet.google.com/abc');
+  });
+
   it('says what happens to the money of a cancelled one, without the link to join', () => {
     const canceled = (input: Partial<Parameters<typeof bookingCanceledEmail>[0]>) =>
       bookingCanceledEmail({
@@ -97,6 +114,7 @@ describe('meetings (ADR 0058, mockup EmailBooking)', () => {
       meeting,
       answered: true,
       refunded: false,
+      linkMissing: false,
       url: 'https://app.example.com/admin/bookings',
       calendar,
     } as const;
@@ -104,6 +122,8 @@ describe('meetings (ADR 0058, mockup EmailBooking)', () => {
     expect(email.subject).toMatch(/^Nowe spotkanie: Ola Nowak, .*\(Akademia Anny\)$/);
     expect(email.text).toContain('Ola Nowak <ola@example.com>');
     expect(email.text).toContain('Odpowiedź na Twoje pytanie jest w panelu.');
+    const without = { ...team, linkMissing: true };
+    expect(teamBookingEmail('new', without).text).toContain('nie ma jeszcze linku');
     const gone = teamBookingEmail('canceled', { ...team, client: null, refunded: true });
     expect(gone.subject).toContain('Osoba z usuniętym kontem');
     expect(gone.text).toContain('wraca do klienta');

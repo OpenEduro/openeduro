@@ -1,6 +1,6 @@
 import { assignmentsModule } from '@openeduro/assignments';
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
-import { bookingModule } from '@openeduro/booking';
+import { bookingModule, calendarClientsFromEnv, type CalendarDeps } from '@openeduro/booking';
 import { certificatesModule } from '@openeduro/certificates';
 import { commentsModule } from '@openeduro/comments';
 import { consentsModule } from '@openeduro/consents';
@@ -38,7 +38,12 @@ import { quizzesModule } from '@openeduro/quizzes';
 import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { workNoticeModule } from './assignments';
-import { bookingNoticeModule, bookingPaymentModule, bookingTeamNoticeModule } from './booking';
+import {
+  bookingCalendarModule,
+  bookingNoticeModule,
+  bookingPaymentModule,
+  bookingTeamNoticeModule,
+} from './booking';
 import { certificateIssuingModule } from './certificates';
 import { couponUsesModule } from './coupon-uses';
 import { funnelNoticeModule } from './funnel-notices';
@@ -78,6 +83,8 @@ const eventBus = () => {
 let invoicing: InvoicingDeps | undefined;
 const invoicingDeps = () =>
   (invoicing ??= { box: secretBoxFromEnv(), clients: invoicingClientsFromEnv() });
+let calendars: CalendarDeps | undefined;
+const calendarDeps = () => (calendars ??= { box: secretBoxFromEnv(), ...calendarClientsFromEnv() });
 let mailing: MailingDeps | undefined;
 const mailingDeps = () =>
   (mailing ??= { box: secretBoxFromEnv(), clients: mailingClientsFromEnv() });
@@ -107,6 +114,7 @@ export const installedModules: ModuleDefinition[] = [
   certificatesModule,
   bookingModule,
   bookingPaymentModule({ auth: authInstance, payments: paymentDeps, events: eventBus }),
+  bookingCalendarModule({ calendars: calendarDeps, events: eventBus }),
   bookingNoticeModule({ auth: authInstance }),
   bookingTeamNoticeModule({ auth: authInstance }),
   certificateIssuingModule({ auth: authInstance, events: eventBus }),

@@ -3,6 +3,7 @@
 import {
   ADDRESS_MAX,
   BUFFER_MINUTES_MAX,
+  CALENDAR_SERVICES,
   CANCEL_HOURS_MAX,
   LINK_MAX,
   MEETING_CURRENCIES,
@@ -11,6 +12,8 @@ import {
   MEETING_PLACES,
   NOTICE_HOURS_MAX,
   QUESTION_MAX,
+  serviceOf,
+  type CalendarService,
 } from '@openeduro/booking/rules';
 import {
   Alert,
@@ -18,6 +21,7 @@ import {
   Dialog,
   FormField,
   Input,
+  Link,
   RadioCards,
   Select,
   Textarea,
@@ -34,6 +38,7 @@ import {
   type MeetingTypeField,
   type MeetingTypeValues,
 } from '../../../../../../lib/booking-forms';
+import { INTEGRATIONS_SETTINGS_PATH } from '../../../../../../lib/settings-paths';
 import { RequiredLabel } from '../../../../(auth)/form-kit';
 import { saveMeetingTypeAction } from '../actions';
 import { useBookingErrorText } from './error-text';
@@ -43,11 +48,13 @@ import type { MeetingTypeRow } from './meeting-types';
 export function MeetingTypeDialog({
   type,
   currency,
+  services,
   onClose,
   onCloseAutoFocus,
 }: {
   type: MeetingTypeRow | 'new' | null;
   currency: string;
+  services: readonly CalendarService[];
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
@@ -64,7 +71,9 @@ export function MeetingTypeDialog({
       title={saved ? t('editTitle', { name: saved.name }) : t('newTitle')}
       closeLabel={tBookings('close')}
     >
-      {type ? <MeetingTypeForm saved={saved} currency={currency} onClose={onClose} /> : null}
+      {type ? (
+        <MeetingTypeForm saved={saved} currency={currency} services={services} onClose={onClose} />
+      ) : null}
     </Dialog>
   );
 }
@@ -72,10 +81,13 @@ export function MeetingTypeDialog({
 function MeetingTypeForm({
   saved,
   currency,
+  services,
   onClose,
 }: {
   saved: MeetingTypeRow | null;
   currency: string;
+  /** The connected ones: only they can make links. */
+  services: readonly CalendarService[];
   onClose: () => void;
 }) {
   const t = useTranslations('web.bookings.types');
@@ -85,13 +97,16 @@ function MeetingTypeForm({
   const snackbar = useSnackbar();
   const router = useRouter();
   const ids = useId();
-  const [values, setValues] = useState(() => meetingTypeValues(saved, currency));
+  const [values, setValues] = useState(() =>
+    meetingTypeValues(saved, currency, services.includes('google') ? 'meet' : 'online'),
+  );
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState<BookingNotice>();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const { ref: formRef, focusFirstInvalid } = useFocusFirstInvalid<HTMLFormElement>();
   const errors = submitted ? meetingTypeErrors(values) : {};
+  const unconnected = CALENDAR_SERVICES.some((service) => !services.includes(service));
   const change = (next: Partial<MeetingTypeValues>) =>
     setValues((current) => ({ ...current, ...next }));
 
@@ -221,18 +236,38 @@ function MeetingTypeForm({
         </span>
         <RadioCards
           aria-labelledby={`${ids}-place`}
+          aria-describedby={unconnected ? `${ids}-connect` : undefined}
           value={values.place}
           onValueChange={(chosen) => {
             const place = MEETING_PLACES.find((each) => each === chosen);
             if (place) change({ place });
           }}
           className="sm:grid-cols-2"
-          options={MEETING_PLACES.map((place) => ({
-            value: place,
-            title: tBookings(`places.${place}`),
-            description: t(`placeHints.${place}`),
-          }))}
+          options={MEETING_PLACES.map((place) => {
+            const service = serviceOf(place);
+            const missing = service !== null && !services.includes(service);
+            return {
+              value: place,
+              title: tBookings(`places.${place}`),
+              description: t(missing ? 'placeHints.connect' : `placeHints.${place}`),
+              disabled: missing && values.place !== place,
+            };
+          })}
         />
+        {unconnected ? (
+          <p id={`${ids}-connect`} className="text-sm text-text-secondary">
+            {t.rich('fields.connect', {
+              link: (chunks) => (
+                <Link
+                  href={INTEGRATIONS_SETTINGS_PATH}
+                  className="rounded-sm font-medium text-primary underline"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
+        ) : null}
       </div>
       {values.place === 'online'
         ? text('link', t('fields.link'), {
@@ -240,7 +275,10 @@ function MeetingTypeForm({
             max: LINK_MAX,
             inputMode: 'url',
           })
-        : text('address', t('fields.address'), { hint: t('fields.addressHint'), max: ADDRESS_MAX })}
+        : null}
+      {values.place === 'onsite'
+        ? text('address', t('fields.address'), { hint: t('fields.addressHint'), max: ADDRESS_MAX })
+        : null}
       <div className="grid items-start gap-4 sm:grid-cols-3">
         {text('bufferMinutes', t('fields.buffer'), {
           hint: t('fields.range', { max: BUFFER_MINUTES_MAX }),

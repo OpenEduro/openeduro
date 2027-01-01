@@ -9,7 +9,9 @@ import { z } from 'zod';
  * - `too-many`: the person has enough upcoming free meetings, or times held at once;
  * - `too-late`: the meeting has begun, or the time for a free change is over;
  * - `hold-ended`: the time was not paid for or confirmed soon enough;
- * - `in-use`: a type with meetings or packages is switched off, not deleted.
+ * - `in-use`: a type with meetings or packages is switched off, not deleted; a service a type makes links with stays;
+ * - `not-connected`: the place needs Google or Zoom, which the platform has not connected;
+ * - `secret-required`: Zoom's secret is needed again for another account or app.
  */
 export type BookingErrorCode =
   | 'not-found'
@@ -20,7 +22,9 @@ export type BookingErrorCode =
   | 'too-many'
   | 'too-late'
   | 'hold-ended'
-  | 'in-use';
+  | 'in-use'
+  | 'not-connected'
+  | 'secret-required';
 
 /** An expected refusal; screens show their own translated text for `code`. */
 export class BookingError extends Error {

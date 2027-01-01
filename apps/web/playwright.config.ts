@@ -16,6 +16,8 @@ const invoicingPorts = {
 // Both mailing services' APIs (e2e/stubs/mailing.ts, ADR 0049); local.sh points MAILERLITE_API_URL and
 // ACTIVECAMPAIGN_API_URL at it.
 const mailingPort = Number(process.env.E2E_MAILING_PORT ?? 3107);
+// Google and Zoom (e2e/stubs/calendars.ts, ADR 0059); local.sh points GOOGLE_CALENDAR_API_URL and ZOOM_API_URL here.
+const calendarsPort = Number(process.env.E2E_CALENDARS_PORT ?? 3108);
 // Set by scripts/ci/local.sh: an empty database for the specs in e2e/fresh-install (ADR 0014).
 const freshDatabaseUrl = process.env.E2E_FRESH_DATABASE_URL;
 
@@ -48,6 +50,10 @@ export default definePlaywrightConfig({
     {
       command: 'pnpm exec tsx e2e/stubs/mailing.ts',
       url: `http://localhost:${mailingPort}/health`,
+    },
+    {
+      command: 'pnpm exec tsx e2e/stubs/calendars.ts',
+      url: `http://localhost:${calendarsPort}/health`,
     },
     ...Object.entries(invoicingPorts).map(([service, servicePort]) => ({
       command: `pnpm exec tsx e2e/stubs/invoicing.ts ${service}`,

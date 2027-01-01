@@ -1,7 +1,9 @@
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { lockCalendar } from './availability';
 import { cancelForAccount } from './bookings';
+import { askAgain } from './connections';
 import { Booking, BookingPackage } from './entity';
+import { bookingSyncDue } from './events';
 
 export interface ExportedBooking {
   meeting: string;
@@ -107,7 +109,10 @@ export async function deleteStudentBookings(
       package: null,
       packageUsed: false,
     });
+    askAgain(row);
   }
   await em.flush();
+  // Their name goes from the creator's calendar too (ADR 0059).
+  for (const { id } of rows) await events.emit(context, bookingSyncDue, { bookingId: id });
   await em.nativeDelete(BookingPackage, { userId });
 }

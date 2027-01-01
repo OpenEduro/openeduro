@@ -23,9 +23,12 @@ import {
   QUESTION_MAX,
   RANGES_PER_DAY_MAX,
   TIME,
+  ZOOM_KEY,
+  ZOOM_KEY_MAX,
   isCalendarDate,
   isTimeZone,
   rangeProblem,
+  serviceOf,
 } from './rules';
 
 // What the module saves, checked whatever the screen checked (invariant 11).
@@ -69,10 +72,12 @@ export const MEETING_TYPE_SCHEMA = z
     question: z.string().trim().max(QUESTION_MAX),
   })
   .refine(
-    ({ place, placeDetails }) =>
-      place === 'online'
-        ? isLink(placeDetails)
-        : placeDetails.length >= ADDRESS_MIN && placeDetails.length <= ADDRESS_MAX,
+    ({ place, placeDetails }) => {
+      // Every meeting gets a link of its own.
+      if (serviceOf(place)) return placeDetails === '';
+      if (place === 'online') return isLink(placeDetails);
+      return placeDetails.length >= ADDRESS_MIN && placeDetails.length <= ADDRESS_MAX;
+    },
     { path: ['placeDetails'] },
   );
 export type MeetingTypeInput = z.input<typeof MEETING_TYPE_SCHEMA>;
@@ -143,3 +148,13 @@ export const PACKAGE_SCHEMA = z.object({
   total: z.number().int().min(PACKAGE_MEETINGS_MIN).max(PACKAGE_MEETINGS_MAX),
 });
 export type PackageInput = z.input<typeof PACKAGE_SCHEMA>;
+
+const zoomKey = z.string().trim().max(ZOOM_KEY_MAX);
+
+/** An empty secret keeps the saved one of the same account and app. */
+export const ZOOM_SCHEMA = z.object({
+  accountId: zoomKey.regex(ZOOM_KEY),
+  clientId: zoomKey.regex(ZOOM_KEY),
+  clientSecret: zoomKey.refine((value) => value === '' || ZOOM_KEY.test(value)),
+});
+export type ZoomInput = z.input<typeof ZOOM_SCHEMA>;

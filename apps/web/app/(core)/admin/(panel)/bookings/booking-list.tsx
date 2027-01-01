@@ -237,7 +237,10 @@ function Row({
         </div>
         <div className="flex flex-col">
           <dt className="text-xs text-text-secondary">{t('columns.place')}</dt>
-          <dd>{t(`places.${row.place}`)}</dd>
+          <dd className="flex flex-col items-start gap-1">
+            {t(`places.${row.place}`)}
+            {row.linkMissing ? <Badge variant="warning">{t('badges.noLink')}</Badge> : null}
+          </dd>
         </div>
       </dl>
       <Badge variant={BOOKING_BADGES[row.badge]}>{t(`badges.${row.badge}`)}</Badge>
@@ -330,12 +333,12 @@ function BookingDetails({
         )}
         {line(
           t(`places.${row.place}`),
-          row.place === 'online' ? (
+          row.place !== 'onsite' && row.placeDetails ? (
             <a href={row.placeDetails} target="_blank" rel="noopener noreferrer" className={link}>
               {row.placeDetails}
             </a>
           ) : (
-            row.placeDetails
+            row.placeDetails || t(row.linkMissing ? 'details.linkMissing' : 'details.noLink')
           ),
         )}
         {row.price && row.orderId

@@ -7,6 +7,7 @@ import { ZodError } from 'zod';
 import {
   Booking,
   BookingAvailability,
+  BookingConnection,
   BookingError,
   BookingPackage,
   BookingType,
@@ -50,7 +51,7 @@ let db: TestDatabase;
 
 beforeAll(async () => {
   db = await createTestDatabase({
-    entities: [BookingAvailability, BookingType, BookingPackage, Booking],
+    entities: [BookingAvailability, BookingConnection, BookingType, BookingPackage, Booking],
     extensions: ['btree_gist'],
   });
 });
@@ -818,6 +819,27 @@ describe('tenant isolation', () => {
         cancelReason: '',
         refundDue: false,
         createdAt: NOW,
+        calendarId: null,
+        zoomId: null,
+        zoomConnectionId: null,
+        linkNews: null,
+        syncedSequence: null,
+        syncTries: 0,
+      }),
+    });
+    await expectTenantIsolation({
+      orm: db.orm,
+      entity: BookingConnection,
+      makeData: () => ({
+        service: 'google' as const,
+        account: 'anna@example.com',
+        credentials: 'sealed',
+        connectedAt: NOW,
+        brokenAt: null,
+        busy: [],
+        busyReadAt: null,
+        busyAskedAt: null,
+        silentSince: null,
       }),
     });
   });

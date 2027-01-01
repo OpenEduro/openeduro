@@ -1,4 +1,4 @@
-# Bookings (PLAN Phase 5, ADR 0058)
+# Bookings (PLAN Phase 5, ADR 0058, 0059)
 
 Automated counterpart: `apps/web/e2e/bookings.spec.ts`, `modules/booking/test` and `packages/app/test/booking.test.ts`. Mockups: `Bookings`, `Availability`, `BookingPage`, `StudentBookings`, `EmailBooking`.
 
@@ -6,12 +6,12 @@ Automated counterpart: `apps/web/e2e/bookings.spec.ts`, `modules/booking/test` a
 
 ## TC-5-BOOK-01 — Look and copy of the creator's screens
 
-**Mockup:** `Bookings`, `Availability`. Differs on purpose: an empty week can be saved; Google Calendar and Zoom are not there yet.
+**Mockup:** `Bookings`, `Availability`. Differs on purpose: an empty week can be saved; the calendar is connected on "Integracje", not here.
 
 1. Open "Rezerwacje" before anyone booked. → "Brak rezerwacji" with the way to the availability, or to the link once a type exists.
 2. Open "Dostępność i typy spotkań" on a computer and on a phone. → Hours on the left and types on the right; on a phone one under the other, with nothing cut off.
 3. Give Monday two ranges and add days off for next week. Save. → "Zapisano dostępność."; the booking page shows both ranges and none of the days off.
-4. Open "+ Nowy typ". → The fields of the mockup; under the question "Nie pytaj o zdrowie".
+4. Open "+ Nowy typ". → The fields of the mockup; under the question "Nie pytaj o zdrowie". Places without a connected service cannot be chosen and say where to connect them.
 5. Compare with the mockups in light and dark mode, then switch the panel to English. → No Polish text left except what you typed.
 
 ## TC-5-BOOK-02 — The booking page
@@ -64,3 +64,31 @@ Needs Stripe's test keys.
 
 1. Download the student's copy of their data and the platform's export. → Both have the meetings, the answer and the packages.
 2. Delete the student's account. → The future meeting is cancelled and the creator is told; the past one stays without a name, an email and an answer.
+
+## TC-5-BOOK-08 — Google with a real account
+
+**Mockup:** `SettingsIntegrations`, `Availability`. Needs a Google app made with `docs/integrations/google-zoom.md` (this also checks the guide).
+
+1. Open "Integracje" without the two variables, then with them. → First "Ta instalacja nie ma jeszcze aplikacji Google", then "Połącz z Google".
+2. Press it and refuse on Google's screen; then again with one permission unticked; then with all. → Twice a message that says what is missing; then "Połączono" with your address.
+3. Add a busy event for tomorrow at 12:00 in Google Calendar, wait a minute and open the booking page. → 12:00 is not offered; an all-day event marked "free" closes nothing.
+4. Create a type with Google Meet and book it as a client. → The email has a Meet link; the event is in your calendar with the client's name; Google sends the client nothing.
+5. Open the link as the client, signed out of Google. → You can let them in from your account.
+6. Move the meeting, then cancel it. → The event moves with the same link, then is gone.
+7. Remove the app at myaccount.google.com → Security, then book again. → The booking goes through with "Link do spotkania wyślemy w osobnym e-mailu"; the panel shows "Brak linku" and "Nie działa".
+8. Press "Połącz ponownie". → The client gets "Link do spotkania", and the meeting is in the calendar.
+
+## TC-5-BOOK-09 — Zoom with a real account
+
+Needs a Server-to-Server OAuth app made with the same guide. Note the account's plan in the result: the guide does not know yet whether a free one is enough.
+
+1. Paste the keys with one character missing, then the right ones of an app that is not active, then of an active one without one scope. → Three refusals in the dialog that say what to check; what you typed stays.
+2. Add what is missing and connect. → "Połączono".
+3. Create a type with Zoom, book it, move it and cancel it. → The meeting appears in Zoom with its name and time, moves with the same link, and disappears.
+4. Open the link as the client without an account. → The waiting room or the meeting opens.
+
+## TC-5-BOOK-10 — The screens of Google and Zoom
+
+1. Open "Integracje" on a computer and on a phone, in light and dark mode, in Polish and English. → Nothing is cut off; a long address wraps.
+2. Connect Zoom and disconnect it with the keyboard only. → The focus is always visible and returns to what opened the dialog, or to the service's name once it is disconnected.
+3. Send the Zoom form empty with a screen reader on. → Each error is read with its field, and the secret is not read aloud.

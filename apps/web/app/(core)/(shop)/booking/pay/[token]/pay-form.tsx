@@ -1,5 +1,6 @@
 'use client';
 
+import type { MeetingPlace } from '@openeduro/booking/rules';
 import { legalKey } from '@openeduro/consents/rules';
 import { Alert, Button, Link, useFocusFirstInvalid } from '@openeduro/ui';
 import { useLocale, useTranslations } from 'next-intl';
@@ -48,7 +49,7 @@ export function BookingPayForm({
     minutes: number;
     when: string;
     timeZone: string;
-    place: 'online' | 'onsite';
+    place: MeetingPlace;
     cancelHours: number;
   };
   price: { amount: number; currency: string };
