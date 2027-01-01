@@ -3,6 +3,11 @@ import {
   exportStudentSubmissions,
   type ExportedSubmission,
 } from '@openeduro/assignments';
+import {
+  deleteStudentCertificates,
+  exportCertificates,
+  type ExportedCertificate,
+} from '@openeduro/certificates';
 import { deleteStudentComments, exportComments, type ExportedComment } from '@openeduro/comments';
 import { deleteStudentConsents, exportConsents, type ConsentView } from '@openeduro/consents';
 import {
@@ -42,6 +47,7 @@ import {
   type ExportedAttempt,
 } from '@openeduro/quizzes';
 import { deleteStudentRecords } from '@openeduro/students';
+import { platformTimeZone } from './invoices';
 import type { StudentPanelServices } from './student-access';
 
 // The student's own screens (mockups StudentPurchases, StudentAccount; ADR 0041), composed over the modules.
@@ -125,6 +131,7 @@ export interface StudentData {
   quizAttempts: Omit<ExportedAttempt, 'userId'>[];
   /** All work for assignments, with the names of its files (ADR 0056). */
   assignments: (Omit<ExportedSubmission, 'userId'> & { file: string | null })[];
+  certificates: Omit<ExportedCertificate, 'userId'>[];
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
@@ -161,6 +168,9 @@ export async function studentData(context: TenantContext, userId: string): Promi
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     quizAttempts: (await exportStudentAttempts(context, userId)).map(withoutUserId),
     assignments: (await exportStudentSubmissions(context, userId)).map(withoutUserId),
+    certificates: (
+      await exportCertificates(context, { userId, timeZone: await platformTimeZone(context) })
+    ).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
     notices: (await exportNotices(context, { userId })).map(withoutUserId),
@@ -241,6 +251,7 @@ export async function deleteStudentAccount(
     await deleteStudentComments(context, userId);
     await deleteStudentAttempts(context, userId);
     await deleteStudentSubmissions(context, events, userId);
+    await deleteStudentCertificates(context, userId);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
     await auth.removeStudent(tenantId, userId);

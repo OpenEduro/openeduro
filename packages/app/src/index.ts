@@ -1,7 +1,17 @@
 export { createFirstCourse } from './first-course';
 export { installedModules } from './installed';
 export { noticesFor, unsubscribeByNotice, type StudentNotice } from './funnel-notices';
-export { createCourseWithTasks, publishCourseWithTasks } from './course-tasks';
+export {
+  claimCertificate,
+  issueCertificateByHand,
+  type CertificateServices,
+  type IssueByHandResult,
+} from './certificates';
+export {
+  createCourseWithTasks,
+  publishCourseWithTasks,
+  type CertificateFrom,
+} from './course-tasks';
 export { studentBrand } from './student-brand';
 export { studentCoupons, type StudentCoupon, type StudentCouponItem } from './student-coupons';
 export { checkoutBillingOffer, saveCheckoutBilling } from './checkout-billing';

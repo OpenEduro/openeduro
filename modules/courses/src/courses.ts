@@ -12,7 +12,7 @@ import {
   COURSE_VISIBILITIES,
   LESSON_COMPLETIONS,
   LESSON_KINDS,
-  VIDEO_TEMPLATE,
+  COURSE_TEMPLATES,
   PLAIN_COURSE_SLUG,
   completionsFor,
   courseSlug,
@@ -251,7 +251,7 @@ async function flushCourse({ em }: TenantContext): Promise<void> {
 }
 
 /**
- * Creates a draft course: empty, from the video template, or as a copy of another course's program and settings
+ * Creates a draft course: empty, from a template, or as a copy of another course's program and settings
  * (not its students or sales; its media are shared). The usage gate is asked first, in the same transaction
  * (ADR 0018).
  */
@@ -285,15 +285,21 @@ export async function createCourse(
     longDescription: source?.longDescription ?? null,
   });
   if (source) await copyProgram(context, source.id, course);
-  if (data.start === 'video') videoTemplate(context, course);
+  if (data.start === 'video' || data.start === 'certificate') {
+    fillFromTemplate(context, course, data.start);
+  }
   await flushCourse(context);
   return course.id;
 }
 
-/** The "Kurs wideo" template: its modules, video lessons and quiz, titled in the course's language. */
-function videoTemplate({ em, tenantId }: TenantContext, course: CourseRow): void {
+/** A template's modules, video lessons and quizzes, titled in the course's language. */
+function fillFromTemplate(
+  { em, tenantId }: TenantContext,
+  course: CourseRow,
+  template: keyof typeof COURSE_TEMPLATES,
+): void {
   const language = oneOf(COURSE_LANGUAGES, course.language);
-  VIDEO_TEMPLATE[language].forEach((part, position) => {
+  COURSE_TEMPLATES[template][language].forEach((part, position) => {
     const module = em.create(CourseModule, {
       tenantId,
       course,

@@ -31,15 +31,16 @@ test('the dashboard shows the date, the platform, the KPIs and the lists', async
   ]);
   await expect(kpis.getByRole('definition')).toHaveText([/^0,00\s(zł|€)$/, '0', '0', '—']);
   // "Twoje kursy" depends on the courses other specs create: e2e/courses.spec.ts and e2e/fresh-install check it.
-  for (const [list, empty] of [
-    ['Do zrobienia', 'Nic do zrobienia'],
-    ['Ostatnie zamówienia', 'Jeszcze nie ma sprzedaży'],
-  ] as const) {
-    const card = page.getByRole('region', { name: list });
-    await expect(card.getByRole('heading', { level: 3 })).toHaveText(empty);
-    // No calls to action for sections that do not exist yet.
-    await expect(card.getByRole('link')).toHaveCount(0);
-  }
+  const orders = page.getByRole('region', { name: 'Ostatnie zamówienia' });
+  await expect(orders.getByRole('heading', { level: 3 })).toHaveText('Jeszcze nie ma sprzedaży');
+  await expect(orders.getByRole('link')).toHaveCount(0);
+  // Homework that e2e/assignments.spec.ts hands in at the same time may wait here.
+  const toDo = page.getByRole('region', { name: 'Do zrobienia' });
+  await expect(
+    toDo
+      .getByRole('heading', { level: 3, name: 'Nic do zrobienia' })
+      .or(toDo.getByRole('link', { name: /do oceny/ }).first()),
+  ).toBeVisible();
   await expectAccessible(page, 'dashboard');
 });
 

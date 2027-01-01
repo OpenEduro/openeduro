@@ -367,6 +367,10 @@
           "title": "Kurs wideo",
           "description": "3 moduły z lekcjami wideo do uzupełnienia"
         },
+        "certificate": {
+          "title": "Kurs z certyfikatem",
+          "description": "program, egzamin i certyfikat"
+        },
         "empty": {
           "title": "Pusty kurs",
           "description": "zaczynam od zera"
@@ -1101,6 +1105,10 @@
           "title": "Kurs wideo",
           "description": "3 moduły, lekcje wideo"
         },
+        "certificate": {
+          "title": "Kurs z certyfikatem",
+          "description": "program, egzamin i certyfikat"
+        },
         "copy": {
           "title": "Kopia kursu",
           "description": "z istniejącego kursu"
@@ -1138,7 +1146,8 @@
       "emptyQuizzes": "Nie można opublikować kursu, dopóki quizy nie mają pytań.",
       "fillQuiz": "Dodaj pytania: {title}",
       "emptyAssignments": "Nie można opublikować kursu, dopóki zadania nie mają polecenia.",
-      "fillAssignment": "Dodaj polecenie: {title}"
+      "fillAssignment": "Dodaj polecenie: {title}",
+      "certificate": "Certyfikat"
     },
     "program": {
       "addModule": "+ Moduł",
@@ -2431,10 +2440,12 @@
       "cta": {
         "start": "Zacznij",
         "continue": "Kontynuuj",
-        "view": "Zobacz kurs"
+        "view": "Zobacz kurs",
+        "certificate": "Zobacz certyfikat"
       },
       "seeStore": "Zobacz ofertę",
-      "accessUntil": "Dostęp do {date}"
+      "accessUntil": "Dostęp do {date}",
+      "certificateOf": "Zobacz certyfikat: {course}"
     },
     "noAccess": {
       "title": "Nie masz dostępu do tej platformy",
@@ -2499,7 +2510,16 @@
         "cta": "Przejdź do kursu „{course}”"
       },
       "noAccessTitle": "Nie masz dostępu do tego kursu",
-      "questions": "{kind} · {count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}"
+      "questions": "{kind} · {count, plural, one {# pytanie} few {# pytania} many {# pytań} other {# pytania}}",
+      "tabs": {
+        "label": "Sekcje kursu",
+        "program": "Program",
+        "certificate": "Certyfikat"
+      },
+      "certificate": {
+        "see": "Zobacz certyfikat",
+        "claim": "Odbierz certyfikat"
+      }
     },
     "lesson": {
       "back": "Wróć: {course}",
@@ -2679,6 +2699,34 @@
       "retry": "Wypisz mnie",
       "badLink": "Ten link nie działa. Zgodę możesz wycofać w ustawieniach konta.",
       "account": "Ustawienia konta"
+    },
+    "certificates": {
+      "title": "Twoje certyfikaty",
+      "one": "Certyfikat",
+      "back": "Wróć: Moje kursy",
+      "myCourses": "Moje kursy",
+      "line": "{number} · {date}",
+      "lineRevoked": "{number} · {date} · odwołany",
+      "revoked": "Ten certyfikat został odwołany {date}. Powód znajdziesz w e-mailu od twórcy kursu.",
+      "expired": "Ten certyfikat był ważny do {date}.",
+      "pdf": "Pobierz PDF",
+      "linkedIn": "Dodaj do LinkedIn",
+      "newTab": "(otwiera się w nowej karcie)",
+      "copy": "Kopiuj link weryfikacji",
+      "copied": "Skopiowano link. Każdy, kto go ma, zobaczy Twoje imię i nazwisko oraz kurs.",
+      "copyByHand": "Nie udało się skopiować. Link: {url}",
+      "missing": "Do certyfikatu brakuje",
+      "done": "{completed} z {total}",
+      "comingTitle": "Cały program ukończony",
+      "coming": "Certyfikat pojawi się tutaj, gdy zostanie wydany. Dostaniesz też e-mail.",
+      "claim": {
+        "title": "Twój certyfikat czeka",
+        "text": "Wpisz imię i nazwisko, które mają się na nim znaleźć.",
+        "name": "Imię i nazwisko",
+        "hint": "Sprawdź pisownię: potem poprawi ją tylko twórca kursu.",
+        "submit": "Wydaj certyfikat",
+        "failed": "Nie udało się wydać certyfikatu. Odśwież stronę i spróbuj ponownie."
+      }
     }
   },
   "pages": {
@@ -4092,7 +4140,8 @@
     },
     "footer": {
       "sellerTaxId": "{name}, NIP {taxId}",
-      "madeWith": "Działa na OpenEduro"
+      "madeWith": "Działa na OpenEduro",
+      "verify": "Weryfikacja certyfikatu"
     },
     "types": {
       "label": "Rodzaj",
@@ -5024,5 +5073,188 @@
       "earlier": "Poprzednie podejścia",
       "earlierRow": "Podejście {number} · {date} · {score}/{points} pkt"
     }
+  },
+  "certificates": {
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "status": {
+      "valid": "Ważny",
+      "revoked": "Odwołany",
+      "expired": "Wygasł"
+    },
+    "notices": {
+      "conflict": "Ktoś zmienił te ustawienia w innym oknie. Odśwież stronę, aby zobaczyć aktualne.",
+      "not-found": "Nie ma już tego kursu albo certyfikatu. Odśwież stronę.",
+      "not-enabled": "Ten kurs nie wydaje certyfikatów. Najpierw włącz je w zakładce „Certyfikat”.",
+      "already-issued": "Ta osoba ma już ważny certyfikat tego kursu.",
+      "revoked": "Ten certyfikat jest już odwołany.",
+      "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "tooLong": "{max, plural, one {Maksymalnie # znak.} few {Maksymalnie # znaki.} many {Maksymalnie # znaków.} other {Maksymalnie # znaku.}}",
+      "tooShort": "{min, plural, one {Minimum # znak.} few {Minimum # znaki.} many {Minimum # znaków.} other {Minimum # znaku.}}",
+      "prefix": "Użyj 2–12 znaków: wielkie litery A–Z, cyfry i myślnik w środku.",
+      "months": "Wpisz liczbę całkowitą od 1 do 120.",
+      "reason": "Wybierz powód.",
+      "confirm": "Potwierdź skutki odwołania.",
+      "confirmAnyway": "Potwierdź, że chcesz wydać certyfikat mimo to.",
+      "email": "Wpisz poprawny adres e-mail, np. anna@domena.pl.",
+      "notStudent": "Nie ma kursanta z tym adresem w tym kursie.",
+      "wholeName": "Wpisz imię i nazwisko.",
+      "number": "Format: PREFIKS-RRRR-NNNNNN, np. PSP-2026-000187."
+    },
+    "editor": {
+      "issued": "Wydane certyfikaty ({count})",
+      "issuingSection": "Wydawanie",
+      "enabled": "Wydawaj certyfikaty za ukończenie tego kursu",
+      "enabledHint": "Kurs jest ukończony, gdy kursant zaliczy cały program, razem z quizami i zadaniami.",
+      "issuing": "Kiedy",
+      "issuings": {
+        "auto": "Automatycznie po ukończeniu kursu",
+        "manual": "Ręcznie, gdy je wydam"
+      },
+      "lookSection": "Wygląd i treść",
+      "template": "Szablon",
+      "templates": {
+        "classic": {
+          "title": "Klasyczny",
+          "description": "pasek w kolorze marki"
+        },
+        "minimal": {
+          "title": "Minimalny",
+          "description": "bez ozdobników"
+        },
+        "warm": {
+          "title": "Ciepły",
+          "description": "kolory motywu Warm"
+        }
+      },
+      "heading": "Nagłówek certyfikatu",
+      "issuer": "Wystawca",
+      "signer": "Podpis (imię i nazwisko)",
+      "prefix": "Prefiks numeru",
+      "prefixHint": "2–12 znaków: A–Z, 0–9, myślnik.",
+      "validity": "Ważność",
+      "validities": {
+        "always": "Bez terminu",
+        "months": "Przez określoną liczbę miesięcy"
+      },
+      "months": "Liczba miesięcy",
+      "monthsHint": "1–{max}.",
+      "note": "Każdy certyfikat ma unikalny numer, kod QR i publiczną stronę weryfikacji. Zmiany dotyczą nowych certyfikatów, wydane zostają takie, jakie są. Wydane certyfikaty można odwołać.",
+      "save": "Zapisz zmiany",
+      "saved": "✓ Zapisano zmiany",
+      "preview": "Podgląd certyfikatu",
+      "sampleName": "Marta Wiśniewska",
+      "sample": "Pobierz przykładowy PDF",
+      "sampleHint": "Z zapisanymi ustawieniami i kodem QR."
+    },
+    "missing": {
+      "text": "{count, plural, one {# osoba już ukończyła ten kurs i nie ma certyfikatu.} few {# osoby już ukończyły ten kurs i nie mają certyfikatu.} many {# osób już ukończyło ten kurs i nie ma certyfikatu.} other {# osoby już ukończyło ten kurs i nie ma certyfikatu.}}",
+      "waiting": "{count, plural, one {# certyfikat czeka, aż kursant wpisze imię i nazwisko.} few {# certyfikaty czekają, aż kursanci wpiszą imię i nazwisko.} many {# certyfikatów czeka, aż kursanci wpiszą imię i nazwisko.} other {# certyfikatu czeka, aż kursanci wpiszą imię i nazwisko.}}",
+      "issue": "{count, plural, one {Wydaj certyfikat} other {Wydaj im certyfikaty}}",
+      "title": "{count, plural, one {Wydać # certyfikat?} few {Wydać # certyfikaty?} many {Wydać # certyfikatów?} other {Wydać # certyfikatu?}}",
+      "description": "Każda z tych osób dostanie certyfikat z dzisiejszą datą i e-mail z linkiem. Kto nie ma w koncie imienia i nazwiska, zostanie o nie poproszony.",
+      "done": "{count, plural, one {Wydajemy # certyfikat. Pojawi się na liście za chwilę.} few {Wydajemy # certyfikaty. Pojawią się na liście za chwilę.} many {Wydajemy # certyfikatów. Pojawią się na liście za chwilę.} other {Wydajemy # certyfikatu. Pojawią się na liście za chwilę.}}"
+    },
+    "issued": {
+      "title": "Wydane certyfikaty",
+      "breadcrumbs": "Okruszki",
+      "back": "Wróć: Certyfikat",
+      "courses": "Kursy",
+      "certificate": "Certyfikat",
+      "summary": "{course} · {count, plural, one {# wydany} few {# wydane} many {# wydanych} other {# wydanego}}",
+      "issue": "Wydaj ręcznie",
+      "off": "Ten kurs nie wydaje teraz certyfikatów. Wydane wcześniej dalej działają.",
+      "turnOn": "Włącz w zakładce „Certyfikat”",
+      "search": "Szukaj: numer lub kursant…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Ładowanie certyfikatów…",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po numerze.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "empty": "Nie ma jeszcze certyfikatów",
+      "emptyDescription": "Pojawią się tu, gdy kursanci ukończą kurs albo gdy wydasz certyfikat ręcznie.",
+      "dates": "wydany {issued}",
+      "datesUntil": "wydany {issued}, ważny do {expires}",
+      "actions": "Akcje: {name}, {number}",
+      "open": "Otwórz stronę weryfikacji"
+    },
+    "issue": {
+      "title": "Wydaj certyfikat ręcznie",
+      "description": "Kursant dostanie e-mail z linkiem do certyfikatu.",
+      "close": "Zamknij",
+      "email": "E-mail kursanta",
+      "emailHint": "Osoba musi być kursantem tego kursu.",
+      "name": "Imię i nazwisko na certyfikacie",
+      "nameHint": "W koncie tej osoby nie ma imienia i nazwiska.",
+      "anyway": "Ta osoba nie ukończyła kursu. Wydaj certyfikat mimo to.",
+      "submit": "Wydaj certyfikat",
+      "done": "Wydano certyfikat {number}."
+    },
+    "rename": {
+      "action": "Popraw imię i nazwisko",
+      "title": "Popraw imię i nazwisko",
+      "description": "Certyfikat {number}: numer, data i link się nie zmienią.",
+      "close": "Zamknij",
+      "name": "Imię i nazwisko na certyfikacie",
+      "submit": "Zapisz",
+      "done": "Poprawiono certyfikat."
+    },
+    "revoke": {
+      "action": "Odwołaj",
+      "title": "Odwołać certyfikat?",
+      "description": "{number} · {name}. Nie można tego cofnąć, ale możesz potem wydać nowy certyfikat.",
+      "close": "Zamknij",
+      "reason": "Powód odwołania",
+      "choose": "Wybierz…",
+      "reasons": {
+        "error": "Wydany omyłkowo",
+        "refund": "Zwrot płatności za kurs",
+        "fraud": "Naruszenie regulaminu",
+        "other": "Inny"
+      },
+      "note": "Opis",
+      "noteHint": "Kursant zobaczy ten opis w e-mailu. Nie pisz o zdrowiu.",
+      "understood": "Rozumiem, że strona weryfikacji pokaże status „Odwołany”.",
+      "email": "Kursant dostanie e-mail z powodem odwołania. Strona weryfikacji go nie pokazuje.",
+      "submit": "Odwołaj certyfikat",
+      "done": "Certyfikat odwołany. Kursant dostanie e-mail."
+    }
+  },
+  "verify": {
+    "title": "Weryfikacja certyfikatu",
+    "intro": "Sprawdź, czy certyfikat wydany na platformie {platform} jest prawdziwy i ważny.",
+    "number": "Numer certyfikatu",
+    "numberHint": "Znajdziesz go na dole certyfikatu. Link i kod QR z certyfikatu pokazują też pełne imię i nazwisko.",
+    "check": "Sprawdź",
+    "results": {
+      "valid": "✓ Certyfikat ważny",
+      "revoked": "✕ Certyfikat odwołany",
+      "expired": "Certyfikat wygasł",
+      "unknown": "Nie znaleziono certyfikatu"
+    },
+    "revokedOn": "Odwołany {date} przez wystawcę.",
+    "unknownHint": "Sprawdź numer. Znajdziesz go na dole certyfikatu.",
+    "facts": {
+      "name": "Dla",
+      "course": "Kurs",
+      "issuer": "Wystawca",
+      "number": "Numer",
+      "issued": "Wydany",
+      "validity": "Ważność"
+    },
+    "until": "do {date}",
+    "always": "bez terminu",
+    "another": "Sprawdź inny certyfikat",
+    "problems": {
+      "limit": "Za dużo sprawdzeń. Spróbuj ponownie za godzinę albo użyj linku lub kodu QR z certyfikatu.",
+      "unexpected": "Nie udało się sprawdzić certyfikatu. Spróbuj ponownie."
+    },
+    "numberPlaceholder": "np. PSP-2026-000187"
   }
 }

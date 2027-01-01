@@ -47,7 +47,8 @@ import {
   type FieldErrors,
 } from '../../../../../lib/course-forms';
 import { getOrm, registry } from '../../../../../lib/db';
-import { managedPlatform } from '../../../../../lib/platform';
+import { managedPlatform, platformName } from '../../../../../lib/platform';
+import { requireSession } from '../../../../../lib/session';
 import { coursePriceErrors, coursePricePayload } from '../../../../../lib/price-forms';
 
 // Server actions of the course screens (PLAN 2.1): they check who asks, check the shape of what the client sent,
@@ -151,8 +152,9 @@ export async function createCourseAction(values: unknown): Promise<CourseActionR
   if (!tenantId || !input.success) return UNEXPECTED;
   const invalid = refused(newCourseErrors(input.data));
   if (invalid) return invalid;
+  const from = { issuer: await platformName(tenantId), signer: (await requireSession()).user.name };
   return inCourses(tenantId, (context) =>
-    createCourseWithTasks(context, usageGate(registry), newCoursePayload(input.data)),
+    createCourseWithTasks(context, usageGate(registry), newCoursePayload(input.data), from),
   );
 }
 

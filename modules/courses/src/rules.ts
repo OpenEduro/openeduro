@@ -37,10 +37,10 @@ export const CAPACITY_MIN = 1;
 export const CAPACITY_MAX = 100_000;
 
 /**
- * How a new course starts: empty, from the video template (ADR 0025) or as a copy. The certificate template comes
- * with certificates (ADR 0023).
+ * How a new course starts: empty, from a template (video lessons, ADR 0025, or with an exam for a certificate,
+ * ADR 0057) or as a copy.
  */
-export const COURSE_STARTS = ['empty', 'video', 'copy'] as const;
+export const COURSE_STARTS = ['empty', 'video', 'certificate', 'copy'] as const;
 export type CourseStart = (typeof COURSE_STARTS)[number];
 
 export const MODULE_TITLE_MIN_LENGTH = 2;
@@ -139,10 +139,13 @@ export function numberedCourseSlug(slug: string, number: number): string {
 }
 
 /**
- * How the onboarding's "Pierwszy kurs" step starts a course (ADR 0014, 0031): from the "Kurs wideo" template or
- * empty. A copy needs a course to copy, and the import comes with `Students` (Phase 3).
+ * How the onboarding's "Pierwszy kurs" step starts a course (ADR 0014, 0031, 0057): from a template or empty. A copy needs a course to copy, and the import comes with `Students` (Phase 3).
  */
-export const FIRST_COURSE_STARTS = ['video', 'empty'] as const satisfies readonly CourseStart[];
+export const FIRST_COURSE_STARTS = [
+  'video',
+  'certificate',
+  'empty',
+] as const satisfies readonly CourseStart[];
 export type FirstCourseStart = (typeof FIRST_COURSE_STARTS)[number];
 
 /** Most files to download from one lesson. */
@@ -209,13 +212,14 @@ export function hasLessonContent(document: PageDocument | null): boolean {
 }
 
 /**
- * The "Kurs wideo" template (mockup NewCourse: three modules of video lessons and a quiz at the end, whose questions
- * the creator writes). Titles are the creator's starting content in the course's language, which the creator then
- * edits, not interface text.
+ * The templates of mockup NewCourse: "Kurs wideo", three modules of video lessons and a quiz at the end, and "Kurs z
+ * certyfikatem", where a module with the exam follows them. The creator writes the questions. Titles are the
+ * creator's starting content in the course's language, which the creator then edits, not interface text.
  */
-export const VIDEO_TEMPLATE: Readonly<
+type Template = Readonly<
   Record<CourseLanguage, readonly { module: string; lessons: readonly string[]; quiz?: string }[]>
-> = {
+>;
+const VIDEO_TEMPLATE: Template = {
   pl: [
     { module: 'Wprowadzenie', lessons: ['Powitanie', 'Jak korzystać z kursu'] },
     { module: 'Główna część', lessons: ['Lekcja 1', 'Lekcja 2', 'Lekcja 3'] },
@@ -226,6 +230,13 @@ export const VIDEO_TEMPLATE: Readonly<
     { module: 'Main part', lessons: ['Lesson 1', 'Lesson 2', 'Lesson 3'] },
     { module: 'Wrap-up', lessons: ['Summary and next steps'], quiz: 'Check yourself' },
   ],
+};
+export const COURSE_TEMPLATES: Readonly<Record<'video' | 'certificate', Template>> = {
+  video: VIDEO_TEMPLATE,
+  certificate: {
+    pl: [...VIDEO_TEMPLATE.pl, { module: 'Egzamin', lessons: [], quiz: 'Egzamin końcowy' }],
+    en: [...VIDEO_TEMPLATE.en, { module: 'Exam', lessons: [], quiz: 'Final exam' }],
+  },
 };
 
 /** Currencies a course is sold in (PLAN 3): amounts are kept in minor units with their currency (invariant 8). */

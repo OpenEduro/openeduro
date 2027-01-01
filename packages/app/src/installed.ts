@@ -1,5 +1,6 @@
 import { assignmentsModule } from '@openeduro/assignments';
 import { authConfigFromEnv, createAuth, type Auth } from '@openeduro/auth';
+import { certificatesModule } from '@openeduro/certificates';
 import { commentsModule } from '@openeduro/comments';
 import { consentsModule } from '@openeduro/consents';
 import { couponsModule } from '@openeduro/coupons';
@@ -36,6 +37,7 @@ import { quizzesModule } from '@openeduro/quizzes';
 import { studentsModule } from '@openeduro/students';
 import { bunnyClientFromEnv, videoModule, type VideoDeps } from '@openeduro/video';
 import { workNoticeModule } from './assignments';
+import { certificateIssuingModule } from './certificates';
 import { couponUsesModule } from './coupon-uses';
 import { funnelNoticeModule } from './funnel-notices';
 import { funnelEntryModule, funnelServices } from './funnels';
@@ -100,6 +102,8 @@ export const installedModules: ModuleDefinition[] = [
   quizNoticeModule({ auth: authInstance, events: eventBus }),
   assignmentsModule({ storage: fileStorage }),
   workNoticeModule({ auth: authInstance, events: eventBus }),
+  certificatesModule,
+  certificateIssuingModule({ auth: authInstance, events: eventBus }),
   studentsModule,
   consentsModule,
   studentWelcomeModule({ auth: authInstance }),

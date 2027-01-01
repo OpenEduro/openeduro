@@ -1,0 +1,12 @@
+{
+  "kind": "Certyfikat ukończenia szkolenia",
+  "awarded": "przyznany dla",
+  "completed": "za ukończenie kursu „{course}” · {date}",
+  "issuedBy": "{issuer} · {signer}",
+  "number": "Nr {number}",
+  "validUntil": "ważny do {date}",
+  "validAlways": "bez terminu ważności",
+  "verify": "weryfikacja: {address}",
+  "qr": "Kod QR ze stroną weryfikacji certyfikatu",
+  "disclaimer": "Certyfikat potwierdza ukończenie szkolenia i nie jest dokumentem potwierdzającym kwalifikacje zawodowe."
+}

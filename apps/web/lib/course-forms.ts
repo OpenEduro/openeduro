@@ -138,7 +138,7 @@ export interface NewCourseValues {
   title: string;
   slug: string;
   language: string;
-  /** `empty`, `video` (the template) or `copy`. */
+  /** `empty`, `video` or `certificate` (the templates), or `copy`. */
   start: string;
   /** The course to copy, when `start` is `copy`. */
   sourceId: string;
@@ -171,7 +171,10 @@ export function newCoursePayload(values: NewCourseValues): NewCourseInput {
     language: values.language as CourseLanguage,
   };
   if (values.start === 'copy') return { start: 'copy', ...course, sourceId: values.sourceId };
-  return values.start === 'video' ? { start: 'video', ...course } : { start: 'empty', ...course };
+  if (values.start === 'video' || values.start === 'certificate') {
+    return { start: values.start, ...course };
+  }
+  return { start: 'empty', ...course };
 }
 
 // ---- CourseSettings --------------------------------------------------------------------------------------------

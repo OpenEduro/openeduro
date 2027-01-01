@@ -4,6 +4,7 @@ import type { CourseDetail } from '@openeduro/courses';
 import { Alert, Breadcrumbs, Button, cn, Link, useSnackbar } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
+import { certificatePath } from '../../../../../../lib/certificate-forms';
 import { gradingPath } from '../../../../../../lib/quiz-forms';
 import {
   courseBadge,
@@ -16,14 +17,15 @@ import { setCoursePublishedAction } from '../actions';
 
 type EmptyLessons = Extract<CourseFailure, { lessons: unknown }>;
 
-export type CourseTab = 'program' | 'students' | 'grading' | 'settings';
+export type CourseTab = 'program' | 'students' | 'grading' | 'certificate' | 'settings';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /**
  * The top of mockup `CourseEditor` on each tab: back arrow and breadcrumbs, the title, the status with the counts,
- * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program, Kursanci (PLAN 2.3a), Oceny (ADR 0055) and Ustawienia).
+ * "Opublikuj" / "Cofnij publikację" and the tabs (one level: Program, Kursanci (PLAN 2.3a), Oceny (ADR 0055),
+ * Certyfikat (ADR 0057) and Ustawienia).
  */
 export function CourseHeader({
   course,
@@ -47,6 +49,7 @@ export function CourseHeader({
     { id: 'program', href: `/admin/courses/${course.id}` },
     { id: 'students', href: `/admin/courses/${course.id}/students` },
     { id: 'grading', href: gradingPath(course.id) },
+    { id: 'certificate', href: certificatePath(course.id) },
     { id: 'settings', href: `/admin/courses/${course.id}/settings` },
   ] as const;
 

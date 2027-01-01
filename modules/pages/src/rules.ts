@@ -20,6 +20,7 @@ export const PAGE_PATH_MAX_LENGTH = 1 + PAGE_PATH_MAX_SEGMENTS * (PAGE_PATH_SEGM
 export const RESERVED_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   'admin',
   'api',
+  'c',
   'checkout',
   'courses',
   'dev',

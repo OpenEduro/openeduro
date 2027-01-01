@@ -103,6 +103,25 @@
     "improve": "Improve your work",
     "show": "See the grade"
   },
+  "certificate": {
+    "subject": "Congratulations! Your certificate: {title}",
+    "preheader": "Download the PDF or add it to LinkedIn.",
+    "greeting": "Congratulations, {name}!",
+    "body": "Here is your certificate no. {number} for the course “{course}”. You can download it, share it or add it to your LinkedIn profile.",
+    "check": "Anyone can check that it is valid on its verification page: {url}",
+    "validUntil": "The certificate is valid until {date}.",
+    "show": "View certificate",
+    "revokedSubject": "Certificate {number} has been revoked",
+    "revokedPreheader": "Its verification page now says “Revoked”.",
+    "revokedBody": "Certificate no. {number} for the course “{course}” has been revoked by its issuer. Reason: {reason}.",
+    "revokedCheck": "Its verification page now says “Revoked”, without the reason. If this is a mistake, contact the course author.",
+    "reasons": {
+      "error": "issued by mistake",
+      "refund": "course payment refunded",
+      "fraud": "breach of the terms",
+      "other": "other"
+    }
+  },
   "installments": {
     "overdueSubject": "Your installment did not go through — order #{number}",
     "overduePreheader": "Pay {amount} to keep your access.",

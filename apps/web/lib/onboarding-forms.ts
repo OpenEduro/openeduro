@@ -104,7 +104,7 @@ export interface LocaleValues {
   timeZone: string;
 }
 
-/** Step "Pierwszy kurs" (PLAN 2.3c): how the course starts (`video` or `empty`) and its name. */
+/** Step "Pierwszy kurs" (PLAN 2.3c): how the course starts (a template or `empty`) and its name. */
 export interface FirstCourseValues {
   start: string;
   title: string;
