@@ -2,8 +2,11 @@
 // through `@openeduro/products/rules` for inline validation, so it stays free of server-only imports.
 import { COURSE_SLUG, COURSE_SLUG_MAX_LENGTH } from '@openeduro/courses/rules';
 
-/** What a product sells: downloadable files, or courses and file products together. Subscriptions come later. */
-export const PRODUCT_KINDS = ['file', 'bundle'] as const;
+/**
+ * What a product sells: downloadable files, courses and products together, or 1:1 meetings to book (ADR 0058).
+ * Subscriptions come later.
+ */
+export const PRODUCT_KINDS = ['file', 'bundle', 'meetings'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
 
 /** A draft is seen only in the panel; an active product sells within its sale window; a retired one sells no more. */
@@ -34,7 +37,11 @@ export const PRODUCT_INSTALLMENTS_MAX = 12;
 export const PRODUCT_FILES_MAX = 20;
 export const PRODUCT_FILE_NAME_MAX_LENGTH = 200;
 
-/** A bundle holds 2 to 20 courses and file products; never another bundle. */
+/** A product of meetings gives 1 to 20 of one type (ADR 0058). */
+export const PRODUCT_MEETINGS_MIN = 1;
+export const PRODUCT_MEETINGS_MAX = 20;
+
+/** A bundle holds 2 to 20 courses and products; never another bundle. */
 export const BUNDLE_ITEM_KINDS = ['course', 'product'] as const;
 export type BundleItemKind = (typeof BUNDLE_ITEM_KINDS)[number];
 export const BUNDLE_ITEMS_MIN = 2;

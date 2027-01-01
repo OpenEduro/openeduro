@@ -28,7 +28,9 @@ export {
   removeProductFile,
   renameProductFile,
   lockBundles,
+  sellsMeetingsOf,
   setBundleItems,
+  setProductMeetings,
 } from './content';
 export {
   productBuyers,

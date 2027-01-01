@@ -5,14 +5,17 @@ import {
   type CatalogListType,
   type StorefrontCard,
 } from '@openeduro/app';
+import { meetingTypes, type MeetingType } from '@openeduro/booking';
 import { withTenant } from '@openeduro/db';
 import { Button, cn, EmptyState, Link } from '@openeduro/ui';
 import { ShoppingBag } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { PUBLIC_BOOKING_PATH } from '../../../../lib/booking-forms';
 import { getOrm } from '../../../../lib/db';
 import { jsonLd } from '../../../../lib/page-seo';
 import { platformProfile } from '../../../../lib/platform';
+import { formatMoney } from '../../../../lib/price-forms';
 import { currentSite } from '../../../../lib/site';
 import { STORE_PATH, storeStructuredData } from '../../../../lib/store-seo';
 import { studentPlatform } from '../../../../lib/student-platform';
@@ -81,13 +84,21 @@ export default async function StorePage({ searchParams }: { searchParams: Search
   if (area.closed || !site) return null;
   const tenantId = area.platform.id;
   const { type, page } = await stateOf(searchParams);
-  const found = await withTenant(await getOrm(), tenantId, (em) =>
-    storefront({ em, tenantId }, { type, page }),
-  );
+  const { found, meetings } = await withTenant(await getOrm(), tenantId, async (em) => {
+    const context = { em, tenantId };
+    return {
+      found: await storefront(context, { type, page }),
+      meetings: await meetingTypes(context, { active: true }),
+    };
+  });
   const header = await platformProfile(tenantId);
   const t = await getTranslations('web.store');
   const pages = Math.max(1, Math.ceil(found.total / STOREFRONT_PAGE_SIZE));
-  const types = CATALOG_LIST_TYPES.filter((each) => each === 'all' || found.counts[each] > 0);
+  // Meetings are booked, not put in the cart (ADR 0058): a section of their own, below everything or by themselves.
+  const withMeetings = meetings.length > 0 && (type === 'all' || type === 'meetings');
+  const countOf = (each: CatalogListType) =>
+    found.counts[each] + (each === 'all' || each === 'meetings' ? meetings.length : 0);
+  const types = CATALOG_LIST_TYPES.filter((each) => each === 'all' || countOf(each) > 0);
   return (
     <>
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
@@ -108,7 +119,7 @@ export default async function StorePage({ searchParams }: { searchParams: Search
           ) : null}
         </div>
       </div>
-      {found.counts.all === 0 ? (
+      {countOf('all') === 0 ? (
         <EmptyState
           icon={<ShoppingBag />}
           title={t('empty')}
@@ -135,13 +146,15 @@ export default async function StorePage({ searchParams }: { searchParams: Search
                       : 'border-border text-text-secondary hover:bg-surface-muted',
                   )}
                 >
-                  {t(`types.${each}`, { count: found.counts[each] })}
+                  {t(`types.${each}`, { count: countOf(each) })}
                 </Link>
               ))}
             </nav>
           ) : null}
           {found.cards.length === 0 ? (
-            <p className="text-text-secondary">{t('noneOfType')}</p>
+            withMeetings ? null : (
+              <p className="text-text-secondary">{t('noneOfType')}</p>
+            )
           ) : (
             <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {found.cards.map((card) => (
@@ -168,6 +181,7 @@ export default async function StorePage({ searchParams }: { searchParams: Search
               ) : null}
             </nav>
           ) : null}
+          {withMeetings ? <Meetings types={meetings} /> : null}
         </>
       )}
       <script
@@ -176,6 +190,51 @@ export default async function StorePage({ searchParams }: { searchParams: Search
         dangerouslySetInnerHTML={{ __html: jsonLd(storeStructuredData(site, found.cards)) }}
       />
     </>
+  );
+}
+
+/** "Spotkania 1:1": what can be booked now, each leading to its own times. */
+async function Meetings({ types }: { types: readonly MeetingType[] }) {
+  const t = await getTranslations('web.store');
+  const tBooking = await getTranslations('web.booking');
+  const locale = await getLocale();
+  return (
+    <section aria-labelledby="meetings" className="flex flex-col gap-4">
+      <h2 id="meetings" className="text-xl font-semibold">
+        {t('meetings.title')}
+      </h2>
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {types.map((type) => (
+          <li
+            key={type.id}
+            className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-4"
+          >
+            <h3 className="text-lg font-medium text-pretty break-words">{type.name}</h3>
+            <p className="text-sm text-text-secondary">
+              {t('meetings.minutes', {
+                minutes: type.minutes,
+                place: tBooking(`places.${type.place}`),
+              })}
+            </p>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="text-lg font-semibold">
+                {type.price.amount > 0
+                  ? formatMoney(type.price.amount, type.price.currency, locale)
+                  : t('free')}
+              </span>
+              <Button asChild size="sm">
+                <Link
+                  href={`${PUBLIC_BOOKING_PATH}/${type.slug}`}
+                  aria-label={t('meetings.bookOf', { name: type.name })}
+                >
+                  {t('meetings.book')}
+                </Link>
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

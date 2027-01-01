@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 
+export * from './booking-emails';
 export * from './layout';
 export * from './student-emails';
 export * from './team-emails';
@@ -17,6 +18,8 @@ export interface EmailMessage {
   fromName?: string;
   /** Where a mail client takes the person off with one click (RFC 8058); only for marketing. */
   unsubscribeUrl?: string;
+  /** A meeting for the person's calendar: the text of an `.ics` file (ADR 0058). */
+  calendar?: string;
 }
 
 /** Sends transactional email. Adapters: SMTP (self-hosted, Mailpit in development); API providers later. */
@@ -49,13 +52,24 @@ export function unsubscribeHeaders(url: string): Record<string, string> {
 export function smtpSender({ url, from }: { url: string; from: string }): EmailSender {
   const transport = nodemailer.createTransport(url);
   return {
-    async send({ to, subject, text, html, fromName, unsubscribeUrl }) {
+    async send({ to, subject, text, html, fromName, unsubscribeUrl, calendar }) {
       await transport.sendMail({
         from: senderAddress(from, fromName),
         to,
         subject,
         text,
         html,
+        ...(calendar
+          ? {
+              attachments: [
+                {
+                  filename: 'meeting.ics',
+                  content: calendar,
+                  contentType: 'text/calendar; charset=utf-8',
+                },
+              ],
+            }
+          : {}),
         ...(unsubscribeUrl ? { headers: unsubscribeHeaders(unsubscribeUrl) } : {}),
       });
     },

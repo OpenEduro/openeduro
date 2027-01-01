@@ -58,9 +58,12 @@ export async function dropTestDatabase(dbName: string): Promise<void> {
  */
 export async function createTestDatabase({
   entities,
+  extensions = [],
   pool,
 }: {
   entities: EntitySchema[];
+  /** PostgreSQL extensions the entities need; in a real database the module's migration creates them. */
+  extensions?: string[];
   pool?: OrmOptions['pool'];
 }): Promise<TestDatabase> {
   const dbName = testDatabaseName();
@@ -68,6 +71,9 @@ export async function createTestDatabase({
     await migrate({ adminUrl: testDatabaseUrl(), appUrl: testAppUrl(), dbName });
     const owner = await createOrm({ clientUrl: testDatabaseUrl(), dbName, entities });
     try {
+      for (const name of extensions) {
+        await owner.em.getConnection().execute(`create extension if not exists "${name}"`);
+      }
       await owner.schema.update();
     } finally {
       await owner.close(true);

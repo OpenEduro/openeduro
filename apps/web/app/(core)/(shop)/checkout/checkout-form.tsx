@@ -47,7 +47,8 @@ import {
 import type { CartRef } from '../../../../lib/cart';
 import { formatMoney } from '../../../../lib/price-forms';
 import { RequiredLabel } from '../../(auth)/form-kit';
-import { startCheckoutAction, type PaymentStart } from './actions';
+import type { PaymentStart } from '../../../../lib/payment-start';
+import { startCheckoutAction } from './actions';
 import { ConsentBox, MarketingBox, TermsBox, useCheckoutLegal } from './consents';
 
 const INITIAL: CheckoutValues = {
@@ -59,7 +60,7 @@ const INITIAL: CheckoutValues = {
   marketing: false,
 };
 
-const BillingOfferContext = createContext<BillingOffer | null>(null);
+export const BillingOfferContext = createContext<BillingOffer | null>(null);
 
 /**
  * What "Kupuję jako" offers on the platform (PLAN 3 invoicing, ADR 0033), read by the checkout page on the server and
@@ -348,7 +349,7 @@ export function CheckoutForm({
  * ticks "Chcę fakturę" for an invoice in their name. An unregistered seller issues bills to people only: no "Firma",
  * and the box reads "Chcę rachunek". Addresses are Polish for now.
  */
-function BillingFieldset({
+export function BillingFieldset({
   documents,
   values,
   errors,
@@ -471,7 +472,7 @@ function BillingFieldset({
  * The checkout's notes from mockup Checkout, each only when it is true: the VAT the prices include (a VAT payer's
  * default rate) and that the invoice or bill comes by e-mail (the invoicing service sends it).
  */
-function BillingNote({
+export function BillingNote({
   offer,
   wantsDocument: wanted,
 }: {
@@ -496,7 +497,7 @@ function BillingNote({
  * Stripe's payment form for the started order (Checkout Sessions, `ui_mode: elements`): Stripe confirms the payment
  * and sends the buyer to the ThankYou page. Against the e2e stub (no Stripe.js offline) a plain button pays.
  */
-function PaymentStep({
+export function PaymentStep({
   payment,
   quotedTotal,
   buyer,
@@ -504,7 +505,7 @@ function PaymentStep({
 }: {
   payment: PaymentStart;
   quotedTotal: number;
-  buyer: CheckoutValues;
+  buyer: Pick<CheckoutValues, 'name' | 'email'>;
   onChange: () => void;
 }) {
   const t = useTranslations('web.checkout');

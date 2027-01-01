@@ -1,5 +1,6 @@
 'use server';
 
+import { saveProductMeetings } from '@openeduro/app';
 import {
   ProductError,
   getProduct,
@@ -19,6 +20,7 @@ import { z } from 'zod';
 import { managedPlatform, platformProfile, platformTimeZone } from '../../../../../../lib/platform';
 import {
   bundleItemsChanged,
+  meetingsPayload,
   productContent,
   productErrors,
   productPayload,
@@ -49,13 +51,15 @@ const SAVE_INPUT = z.object({
   promoPrice: z.string().max(40),
   promoFrom: z.string().max(16),
   promoTo: z.string().max(16),
+  meetingType: z.string().max(100),
+  meetingCount: z.string().max(10),
   items: z
     .array(z.object({ kind: z.enum(BUNDLE_ITEM_KINDS), refId: z.string().max(100) }))
     .max(ITEMS_MAX),
 });
 
 /**
- * "Zapisz produkt": the fields, a bundle's items and the status, in one transaction. A product leaves "Aktywny"
+ * "Zapisz produkt": the fields, a bundle's items or a product's meetings, and the status, in one transaction. A product leaves "Aktywny"
  * before its fields change and becomes active after them, so a price or items saved with it count.
  */
 export async function saveProductAction(
@@ -89,6 +93,8 @@ export async function saveProductAction(
       ) {
         await setBundleItems(context, product.id, items);
       }
+      const meetings = product.kind === 'meetings' ? meetingsPayload(input.data) : null;
+      if (meetings) await saveProductMeetings(context, product.id, meetings);
       if (statusChanged && status === 'active') await setProductStatus(context, product.id, status);
       return { ok: true, value: null };
     },

@@ -56,6 +56,7 @@ export {
   exportOrders,
   type ExportedOrder,
   getOrder,
+  orderAccess,
   ordersByIds,
   limitOrderInstallments,
   hasOrdersFor,

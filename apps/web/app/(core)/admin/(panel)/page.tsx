@@ -1,4 +1,5 @@
 import { waitingWork } from '@openeduro/assignments';
+import { bookingsBetween, type BookingDetail } from '@openeduro/booking';
 import { listCourses, type CourseSummary } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { waitingCounts } from '@openeduro/quizzes';
@@ -7,9 +8,11 @@ import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { getAuth } from '../../../../lib/auth';
+import { BOOKINGS_PATH } from '../../../../lib/booking-forms';
+import { calendarDay, endOfDay, previousDay } from '../../../../lib/calendar';
 import { courseBadge } from '../../../../lib/course-forms';
 import { getOrm } from '../../../../lib/db';
-import { requirePlatform } from '../../../../lib/platform';
+import { platformTimeZone, requirePlatform } from '../../../../lib/platform';
 import { gradingHref, type GradingKind } from '../../../../lib/quiz-forms';
 import { SetupList } from './setup-list';
 
@@ -51,7 +54,11 @@ export default async function DashboardPage() {
   const date = `${today.charAt(0).toLocaleUpperCase(locale)}${today.slice(1)}`;
   // The setup list leads to settings only owners and admins can change.
   const canManage = await getAuth().canManageOrganization(requestHeaders);
-  const { courses, toGrade } = await withTenant(await getOrm(), tenantId, async (em) => {
+  const timeZone = platformTimeZone(profile);
+  const day = calendarDay(new Date(), timeZone);
+  const dayEnd = new Date(endOfDay(day, timeZone).getTime() + 1);
+  const dayStart = new Date(endOfDay(previousDay(day), timeZone).getTime() + 1);
+  const { courses, toGrade, meetings } = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     return {
       courses: await listCourses(context, { page: 1, pageSize: DASHBOARD_COURSES }),
@@ -59,6 +66,8 @@ export default async function DashboardPage() {
         ...ofKind('assignments', await waitingWork(context)),
         ...ofKind('quizzes', await waitingCounts(context)),
       ],
+      // Meetings name their clients: for owners and admins, like the list itself (ADR 0058).
+      meetings: canManage ? await bookingsBetween(context, dayStart, dayEnd) : [],
     };
   });
   const kpis = [
@@ -79,6 +88,7 @@ export default async function DashboardPage() {
         </p>
       </div>
       {canManage ? <SetupList tenantId={tenantId} /> : null}
+      {meetings.length > 0 ? <MeetingsToday meetings={meetings} timeZone={timeZone} /> : null}
       <section aria-labelledby="kpis-title">
         <h2 id="kpis-title" className="sr-only">
           {tHome('kpis.title')}
@@ -109,6 +119,58 @@ export default async function DashboardPage() {
         <CoursesCard courses={courses.courses} total={courses.total} />
       </div>
     </div>
+  );
+}
+
+/** "Spotkania dziś" (ADR 0058): only on a day that has some, the next ones in order. */
+async function MeetingsToday({
+  meetings,
+  timeZone,
+}: {
+  meetings: readonly BookingDetail[];
+  timeZone: string;
+}) {
+  const t = await getTranslations('web.dashboardHome.meetings');
+  const format = await getFormatter();
+  const time = (at: Date) => format.dateTime(at, { hour: '2-digit', minute: '2-digit', timeZone });
+  return (
+    <Card aria-labelledby="meetings-title">
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle id="meetings-title">{t('title')}</CardTitle>
+        <Link
+          href={BOOKINGS_PATH}
+          className={`rounded-sm text-sm font-medium text-primary hover:underline ${focusRing}`}
+        >
+          {t('all')}
+        </Link>
+      </CardHeader>
+      <CardContent>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {meetings.map((meeting) => (
+            <li key={meeting.id} className="flex flex-col rounded-md border border-border p-3">
+              <span className="font-semibold tabular-nums">
+                {t('hours', { from: time(meeting.startsAt), to: time(meeting.endsAt) })}
+              </span>
+              <span className="text-sm break-words">{meeting.client.name}</span>
+              <span className="text-sm break-words text-text-secondary">{meeting.typeName}</span>
+              {meeting.place === 'online' ? (
+                <a
+                  href={meeting.placeDetails}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`self-start rounded-sm text-sm font-medium text-primary underline ${focusRing}`}
+                  aria-label={t('joinWith', { client: meeting.client.name })}
+                >
+                  {t('join')}
+                </a>
+              ) : (
+                <span className="text-sm break-words">{meeting.placeDetails}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 

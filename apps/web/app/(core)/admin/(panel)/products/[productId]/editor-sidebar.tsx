@@ -1,6 +1,6 @@
 'use client';
 
-import { PRODUCT_STATUSES, type ProductStatus } from '@openeduro/products/rules';
+import { PRODUCT_STATUSES, type ProductKind, type ProductStatus } from '@openeduro/products/rules';
 import { Button, Card, CardContent, FormField, Link, Select, useSnackbar } from '@openeduro/ui';
 import { Archive, ArchiveRestore, Copy, ExternalLink, Link2, Trash2, Users } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -20,7 +20,7 @@ export interface SidebarProduct {
   id: string;
   title: string;
   slug: string;
-  kind: 'file' | 'bundle';
+  kind: ProductKind;
   archived: boolean;
 }
 

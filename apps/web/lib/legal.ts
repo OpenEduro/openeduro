@@ -68,6 +68,19 @@ export async function tickedTexts(
   };
 }
 
+/** What the buyer of a meeting ticked: a service has its own words about the right to withdraw (ADR 0058). */
+export async function bookingTexts(
+  ticked: { terms: boolean; withdrawal: boolean; marketing: boolean },
+  links: readonly LegalLink[],
+  platform: string,
+): Promise<TickedTexts> {
+  const t = await getTranslations('web.booking.pay');
+  return {
+    ...(await tickedTexts({ ...ticked, waiver: false }, links, platform)),
+    withdrawal: ticked.withdrawal ? t('withdrawal') : null,
+  };
+}
+
 /** What a person ticked with a free product: no withdrawal waiver, as nothing is paid. */
 export async function freeClaimConsents(
   ticked: { terms: boolean; marketing: boolean },

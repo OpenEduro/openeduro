@@ -59,7 +59,21 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
-      // Its sign-in screens carry tokens in their URLs, like the creator's.
+      // Paying for a meeting and confirming one (ADR 0058): their addresses hold the meeting's secret. Stripe's form on
+      // the first gets the site's name alone; from the second nothing goes anywhere.
+      {
+        source: '/booking/:page(pay|confirm)/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+      {
+        source: '/booking/confirm',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+      // The student area's sign-in screens carry tokens in their URLs, like the creator's.
       {
         source: '/learn/:page(login|forgot-password|new-password)',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
@@ -83,6 +97,7 @@ const nextConfig: NextConfig = {
     '@openeduro/app',
     '@openeduro/assignments',
     '@openeduro/auth',
+    '@openeduro/booking',
     '@openeduro/certificates',
     '@openeduro/comments',
     '@openeduro/design-tokens',

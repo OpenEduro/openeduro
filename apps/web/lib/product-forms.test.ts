@@ -14,6 +14,7 @@ import {
   errorCountBySection,
   fileStep,
   firstSectionWithError,
+  meetingsPayload,
   newProductErrors,
   newProductKind,
   newProductPayload,
@@ -50,6 +51,8 @@ const VALUES: ProductValues = {
   saleFrom: '',
   saleTo: '',
   items: [],
+  meetingType: '',
+  meetingCount: '',
   longDescription: '',
   promoPrice: '',
   promoFrom: '',
@@ -127,6 +130,7 @@ describe('productValues (the editor from a saved product)', () => {
           saleStartsAt: new Date('2027-02-28T23:00:00.000Z'),
           saleEndsAt: new Date('2027-03-31T21:59:59.999Z'),
           items: [...TWO_ITEMS],
+          meetings: { typeId: COURSE_ID, count: 3 },
           longDescription: '<p>Długi <strong>opis</strong></p>',
           promo: {
             amount: 39_900,
@@ -150,6 +154,8 @@ describe('productValues (the editor from a saved product)', () => {
       saleFrom: '2027-03-01T00:00',
       saleTo: '2027-03-31T23:59',
       items: [...TWO_ITEMS],
+      meetingType: COURSE_ID,
+      meetingCount: '3',
       longDescription: '<p>Długi <strong>opis</strong></p>',
       promoPrice: '399',
       promoFrom: '2027-03-10T10:00',
@@ -170,6 +176,7 @@ describe('productValues (the editor from a saved product)', () => {
         saleStartsAt: null,
         saleEndsAt: null,
         items: [],
+        meetings: null,
         longDescription: null,
         promo: null,
       },
@@ -186,6 +193,32 @@ describe('productValues (the editor from a saved product)', () => {
       promoFrom: '',
       promoTo: '',
     });
+  });
+});
+
+describe('meetings of a product (ADR 0058)', () => {
+  const draft: ProductContent = { ...FILE_DRAFT, kind: 'meetings', files: 0 };
+  const values = { ...VALUES, meetingType: COURSE_ID, meetingCount: ' 3 ' };
+
+  it('takes a type and 1 to 20 meetings, both or none until it is on sale', () => {
+    expect(productErrors(values, draft)).toEqual({});
+    expect(meetingsPayload(values)).toEqual({ typeId: COURSE_ID, count: 3 });
+    expect(productErrors(VALUES, draft)).toEqual({});
+    expect(meetingsPayload(VALUES)).toBeNull();
+    expect(productErrors({ ...values, meetingType: '' }, draft)).toEqual({
+      meetingType: { key: 'required' },
+    });
+    expect(productErrors({ ...values, meetingCount: '21' }, draft)).toEqual({
+      meetingCount: { key: 'valueMax', values: { max: 20 } },
+    });
+    expect(productErrors({ ...VALUES, status: 'active' }, draft)).toMatchObject({
+      meetingType: { key: 'required' },
+      meetingCount: { key: 'required' },
+    });
+  });
+  it('asks for both again once they were saved, even for a draft', () => {
+    const missing = { meetingType: { key: 'required' }, meetingCount: { key: 'required' } };
+    expect(productErrors(VALUES, { ...draft, savedItems: 1 })).toEqual(missing);
   });
 });
 

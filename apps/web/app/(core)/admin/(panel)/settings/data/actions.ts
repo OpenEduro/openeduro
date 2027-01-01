@@ -3,6 +3,7 @@
 import { exportAssignments, exportSubmissions } from '@openeduro/assignments';
 import { exportCertificates, exportCourseCertificates } from '@openeduro/certificates';
 import type { Auth } from '@openeduro/auth';
+import { exportBookings, getAvailability, meetingTypes } from '@openeduro/booking';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
 import { exportConsents, getLegalLinks } from '@openeduro/consents';
 import { exportCoupons } from '@openeduro/coupons';
@@ -24,6 +25,7 @@ import {
   scheduleDeletion,
 } from '@openeduro/organization';
 import { exportAttempts, exportQuizzes } from '@openeduro/quizzes';
+import type { TenantContext } from '@openeduro/platform';
 import { exportStudentProfiles } from '@openeduro/students';
 import { exportVideos } from '@openeduro/video';
 import { revalidatePath } from 'next/cache';
@@ -176,6 +178,12 @@ async function withAuthors(
   }));
 }
 
+/** The meetings and the packages of everybody, under names of their own. */
+async function bookingsData(context: TenantContext) {
+  const { bookings, packages } = await exportBookings(context);
+  return { bookings, meetingPackages: packages };
+}
+
 /** Bumped when the file's shape changes, so an import can tell versions apart. */
 const EXPORT_VERSION = 1;
 
@@ -237,6 +245,10 @@ export async function exportData(): Promise<ExportResult> {
       funnels: await exportFunnels(context),
       funnelNotices: await exportNotices(context),
       funnelAlerts: await exportAlerts(context),
+      // The open hours, the meeting types, and every meeting and package with its client (ADR 0058).
+      bookingAvailability: await getAvailability(context),
+      meetingTypes: await meetingTypes(context),
+      ...(await bookingsData(context)),
     };
   });
   const enrolments = await withStudents(auth, tenantId, data.enrolments);

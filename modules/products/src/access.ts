@@ -3,7 +3,7 @@ import type { EventBus, TenantContext } from '@openeduro/platform';
 import { Product, ProductAccess, ProductBundleItem, ProductFile, ProductFreeClaim } from './entity';
 import { ProductError, assertId, isId } from './errors';
 import { productAccessGranted } from './events';
-import { ACCESS_SOURCES, type AccessSource } from './rules';
+import { ACCESS_SOURCES, PRODUCT_KINDS, type AccessSource, type ProductKind } from './rules';
 import {
   fileSummary,
   findProduct,
@@ -49,7 +49,7 @@ const lasting = (access: AccessRow, now: Date) =>
 
 /**
  * Opens access of `source` from `grantedAt` and announces it: a new row, or one whose access ended. Access that
- * lasts is `has-access`, or kept as it is with `keep`.
+ * lasts is `has-access`, or kept as it is with `keep`; a product of meetings is given anew instead of refused.
  */
 async function open(
   context: TenantContext,
@@ -72,7 +72,9 @@ async function open(
   await lockAccess(context, product.id, userId);
   const { em, tenantId } = context;
   const existing = await em.findOne(ProductAccess, { product: product.id, userId });
-  if (existing && lasting(existing, grantedAt)) {
+  // Meetings are used up, so they can be given again (ADR 0058).
+  const again = lasts === 'has-access' && product.kind === 'meetings';
+  if (existing && lasting(existing, grantedAt) && !again) {
     if (lasts === 'has-access') throw new ProductError('has-access');
     return existing.id;
   }
@@ -247,6 +249,7 @@ export async function productAccess(
   productId: string;
   userId: string;
   title: string;
+  kind: ProductKind;
   source: string;
   grantedAt: Date;
   accessUntil: Date | null;
@@ -258,6 +261,7 @@ export async function productAccess(
     productId: access.product.id,
     userId: access.userId,
     title: access.product.title,
+    kind: oneOf(PRODUCT_KINDS, access.product.kind),
     source: access.source,
     grantedAt: access.grantedAt,
     accessUntil: access.accessUntil ?? null,

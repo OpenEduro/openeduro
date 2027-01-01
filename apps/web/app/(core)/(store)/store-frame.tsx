@@ -3,6 +3,8 @@ import { ShoppingCart } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { CSSProperties, ReactNode } from 'react';
 import { brandVariables } from '../../../lib/brand';
+import { PUBLIC_BOOKING_PATH } from '../../../lib/booking-forms';
+import { platformTakesBookings } from '../../../lib/meetings';
 import { currentSession } from '../../../lib/session';
 import { STORE_PATH } from '../../../lib/store-seo';
 import type { StudentPlatform } from '../../../lib/student-platform';
@@ -55,6 +57,11 @@ export async function StoreFrame({
               <Link href={STORE_PATH} className={link}>
                 {t('store')}
               </Link>
+              {!area.closed && (await platformTakesBookings(area.platform.id)) ? (
+                <Link href={PUBLIC_BOOKING_PATH} className={link}>
+                  {t('meetings')}
+                </Link>
+              ) : null}
               <Link href="/checkout" className={cn(link, 'flex items-center gap-1.5')}>
                 <ShoppingCart aria-hidden="true" className="size-4" />
                 {t('cart')}

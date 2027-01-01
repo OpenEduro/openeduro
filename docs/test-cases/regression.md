@@ -135,6 +135,7 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `5-quizzes.md`                                      | a course of your own with a quiz, and Tomasz as its student                                                                                            |
 | `5-assignments.md`                                  | a course of your own with an assignment, and Tomasz as its student                                                                                     |
 | `5-certificates.md`                                 | a course of your own that Tomasz completes, and a student added by email who never typed a name                                                        |
+| `5-bookings.md`                                     | a free and a paid meeting type of your own with hours on every day; Stripe test keys for TC-5-BOOK-03; Tomasz as the client                            |
 | `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                                        |
 
 ## TC-REG-01 — The seeded data in the panel

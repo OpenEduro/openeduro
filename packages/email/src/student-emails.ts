@@ -11,11 +11,11 @@ import pl from './messages/pl.json' with { type: 'json' };
 export type StudentLocale = 'pl' | 'en';
 
 const MESSAGES = { pl, en } as const;
-const INTL_LOCALE: Record<StudentLocale, string> = { pl: 'pl-PL', en: 'en-GB' };
+export const INTL_LOCALE: Record<StudentLocale, string> = { pl: 'pl-PL', en: 'en-GB' };
 /** Marks where a bold value goes in a translated sentence; never part of a message or a value. */
 const STRONG = '\u0000';
 
-interface StudentEmailBase {
+export interface StudentEmailBase {
   locale: StudentLocale;
   to: string;
   brand: StudentBrand;
@@ -26,7 +26,7 @@ type Translator = ReturnType<typeof translator>;
 /** An email to a student: always with its HTML version. */
 export type StudentEmail = EmailMessage & { html: string };
 
-function translator(locale: StudentLocale) {
+export function translator(locale: StudentLocale) {
   return createTranslator({ locale, messages: MESSAGES[locale] });
 }
 
@@ -36,7 +36,7 @@ function withStrong(sentence: (marker: string) => string, value: string): EmailI
   return [before, { strong: value }, after].filter((part) => part !== '');
 }
 
-function message(
+export function message(
   t: Translator,
   input: StudentEmailBase,
   content: { subject: string; preheader: string; blocks: EmailBlock[] },
@@ -49,7 +49,7 @@ function message(
   return { to: input.to, fromName: input.brand.platform, ...rendered };
 }
 
-const paragraph = (...parts: EmailInline[]): EmailBlock => ({ kind: 'paragraph', parts });
+export const paragraph = (...parts: EmailInline[]): EmailBlock => ({ kind: 'paragraph', parts });
 
 /** The login link (EmailLoginLink), the password reset and the address verifications: one button each. */
 export function studentLinkEmail(
@@ -112,7 +112,7 @@ export function studentAccessEmail(
     name: string;
     url: string;
     title: string;
-    item: 'course' | 'product';
+    item: 'course' | 'product' | 'meetings';
     accessUntil: Date | null;
     timeZone: string;
     /** The button signs the student in (a magic link) rather than opening the sign-in page. */
@@ -167,7 +167,7 @@ export function freeClaimEmail(
   });
 }
 
-const ITEM_KINDS = ['course', 'file', 'bundle'] as const;
+const ITEM_KINDS = ['course', 'file', 'bundle', 'meetings', 'booking'] as const;
 
 export interface OrderConfirmationInput extends StudentEmailBase {
   /** The student area, where the bought items are. */

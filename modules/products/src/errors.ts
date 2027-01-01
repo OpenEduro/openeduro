@@ -3,11 +3,11 @@ import { z } from 'zod';
 /**
  * - `not-found`: no such product (or file of it) on this platform (RLS hides other platforms' rows);
  * - `slug-taken`: another product of the platform has the address;
- * - `not-ready`: an active product needs a price and its content (a ready file, or 2 bundle items);
+ * - `not-ready`: an active product needs a price and its content (a ready file, 2 bundle items, or its meetings);
  * - `not-for-sale`: the product is not active within its sale window, or not free where a free one is needed;
- * - `wrong-kind`: files belong to file products, items to bundles;
+ * - `wrong-kind`: files belong to file products, items to bundles, meetings to products of meetings;
  * - `invalid-file`: no such ready file uploaded for products on this platform;
- * - `invalid-item`: a bundle holds courses and file products of the platform, never a bundle or itself;
+ * - `invalid-item`: a bundle holds courses and products of the platform, never a bundle;
  * - `too-many-files`: the product already has the most files;
  * - `has-access`: the user already has access to the product;
  * - `too-many-claims`: the email claimed the product too often within the hour;

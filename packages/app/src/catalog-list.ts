@@ -19,7 +19,7 @@ import {
 // its public function; this list merges them, then filters, sorts and pages in memory. That is fine for the hundreds of
 // items one platform has; a platform with thousands would need a read model of its own.
 
-export const CATALOG_LIST_TYPES = ['all', 'courses', 'files', 'bundles'] as const;
+export const CATALOG_LIST_TYPES = ['all', 'courses', 'files', 'bundles', 'meetings'] as const;
 export type CatalogListType = (typeof CATALOG_LIST_TYPES)[number];
 
 export const CATALOG_LIST_SORTS = ['name', 'type', 'price', 'sales', 'status', 'created'] as const;
@@ -200,12 +200,20 @@ function passes(row: CatalogListRow, filter: CatalogFilter): boolean {
   return price === filter.price || (filter.price === 'free' && price === 'leadMagnet');
 }
 
-function typeOf(row: CatalogListRow): Exclude<CatalogListType, 'all'> {
+const TYPE_OF = { file: 'files', bundle: 'bundles', meetings: 'meetings' } as const;
+
+/** The list's type a row belongs to. */
+export function typeOf(row: CatalogListRow): Exclude<CatalogListType, 'all'> {
   if (row.kind === 'course') return 'courses';
-  return row.productKind === 'bundle' ? 'bundles' : 'files';
+  return TYPE_OF[row.productKind];
 }
 
-const TYPE_ORDER: readonly Exclude<CatalogListType, 'all'>[] = ['courses', 'files', 'bundles'];
+const TYPE_ORDER: readonly Exclude<CatalogListType, 'all'>[] = [
+  'courses',
+  'files',
+  'bundles',
+  'meetings',
+];
 
 /** Drafts first, then what is published or active, then what is out of sight, then what was retired. */
 function statusRank(row: CatalogListRow): number {
@@ -302,6 +310,7 @@ async function filteredRows(context: TenantContext, filter: CatalogFilter) {
     courses: all.filter((row) => typeOf(row) === 'courses').length,
     files: all.filter((row) => typeOf(row) === 'files').length,
     bundles: all.filter((row) => typeOf(row) === 'bundles').length,
+    meetings: all.filter((row) => typeOf(row) === 'meetings').length,
   };
   const matching = type === 'all' ? all : all.filter((row) => typeOf(row) === type);
   return { matching, counts };

@@ -6,6 +6,7 @@ import { Button, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { STUDENT_BOOKINGS_PATH } from '../../../../lib/booking-forms';
 import { getBus } from '../../../../lib/bus';
 import { getOrm } from '../../../../lib/db';
 import { getPaymentDeps } from '../../../../lib/payments';
@@ -65,6 +66,8 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
   const paid = order.status === 'paid' || order.status === 'partially-refunded';
   const firstName = order.buyer.name.trim().split(/\s+/)[0] ?? '';
   const course = courses.find((item) => item.kind === 'course');
+  // A meeting is an order of its own, apart from the cart (ADR 0058).
+  const meeting = courses.some((item) => item.kind === 'booking');
   return (
     <section
       aria-labelledby="thank-you-title"
@@ -75,7 +78,7 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
       </h1>
       <p role="status">
         {paid
-          ? t('paid', { number: order.number, email: order.buyer.email })
+          ? t(meeting ? 'paidMeeting' : 'paid', { number: order.number, email: order.buyer.email })
           : order.status === 'pending'
             ? t('pending', { number: order.number })
             : t('notPaid', { number: order.number })}
@@ -83,17 +86,29 @@ export default async function ThankYouPage({ searchParams }: { searchParams: Sea
       <ul className="flex flex-col gap-1 text-sm">
         {courses.map((item) => (
           <li key={item.id}>
-            {t(item.kind === 'course' ? 'courseItem' : 'productItem', { title: item.title })}
+            {t(
+              item.kind === 'course'
+                ? 'courseItem'
+                : item.kind === 'booking'
+                  ? 'meetingItem'
+                  : 'productItem',
+              { title: item.title },
+            )}
           </li>
         ))}
       </ul>
-      {paid ? <ClearCart /> : null}
+      {paid && !meeting ? <ClearCart /> : null}
       {paid && course?.slug ? (
         <Button asChild className="self-start">
           <Link href={`${STUDENT_AREA_PATH}/courses/${course.slug}`}>{t('toCourse')}</Link>
         </Button>
       ) : null}
-      {paid && courses.some((item) => item.kind !== 'course') ? (
+      {paid && meeting ? (
+        <Button asChild className="self-start">
+          <Link href={STUDENT_BOOKINGS_PATH}>{t('toMeetings')}</Link>
+        </Button>
+      ) : null}
+      {paid && courses.some((item) => item.kind === 'product') ? (
         <Button asChild variant={course?.slug ? 'outline' : 'primary'} className="self-start">
           <Link href={STUDENT_AREA_PATH}>{t('toProducts')}</Link>
         </Button>

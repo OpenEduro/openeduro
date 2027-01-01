@@ -21,6 +21,7 @@ import {
   fileSummary,
   findProduct,
   itemSummary,
+  meetingsOf,
   oneOf,
   onSale,
   priceOf,
@@ -39,6 +40,7 @@ import {
   type ListProductsInput,
   type NewProductInput,
   type ProductInput,
+  type ProductMeetings,
 } from './schemas';
 
 /** The editor's view of a product: its summary with every field, files and bundle items. */
@@ -52,6 +54,8 @@ export interface ProductDetail extends ProductSummary {
   files: ProductFileSummary[];
   /** A bundle's items, in order. */
   items: BundleItem[];
+  /** What a product of meetings gives; null until it is set. */
+  meetings: ProductMeetings | null;
 }
 
 export interface ProductSummary {
@@ -90,8 +94,10 @@ export interface ProductSale {
   /** The promo that applies at the time asked, for "Promocja kończy się za …"; null otherwise. */
   promo: { amount: number; endsAt: Date } | null;
   coverFileId: string | null;
-  /** A bundle's courses and file products, in order. */
+  /** A bundle's courses and products, in order. */
   items?: BundleItem[];
+  /** What a product of meetings gives. */
+  meetings?: ProductMeetings;
 }
 
 type ProductFields = z.output<typeof PRODUCT_SCHEMA>;
@@ -189,14 +195,19 @@ async function hasReadyFile(context: TenantContext, row: ProductRow): Promise<bo
   return false;
 }
 
-/** An active product sells: it needs a price, and a ready file or two bundle items (`not-ready`). */
+async function hasContent(context: TenantContext, row: ProductRow): Promise<boolean> {
+  if (row.kind === 'meetings') return meetingsOf(row) !== null;
+  if (row.kind === 'bundle') {
+    return (await context.em.count(ProductBundleItem, { bundle: row.id })) >= BUNDLE_ITEMS_MIN;
+  }
+  return hasReadyFile(context, row);
+}
+
+/** An active product sells: it needs a price, and a ready file, two bundle items or its meetings (`not-ready`). */
 async function assertSellable(context: TenantContext, row: ProductRow): Promise<void> {
-  const ready =
-    priceOf(row) !== null &&
-    (row.kind === 'bundle'
-      ? (await context.em.count(ProductBundleItem, { bundle: row.id })) >= BUNDLE_ITEMS_MIN
-      : await hasReadyFile(context, row));
-  if (!ready) throw new ProductError('not-ready');
+  if (priceOf(row) === null || !(await hasContent(context, row))) {
+    throw new ProductError('not-ready');
+  }
 }
 
 /** Moves a product to draft, active (when it can sell) or retired. Access already given stays. */
@@ -245,6 +256,7 @@ export async function getProduct(
     requireConfirmation: row.requireConfirmation,
     files: (await productFiles(context, [row.id])).map(fileSummary),
     items: (await bundleItems(context, [row.id])).map(itemSummary),
+    meetings: meetingsOf(row),
   };
 }
 
@@ -278,6 +290,7 @@ async function saleOf(context: TenantContext, row: ProductRow, now: Date): Promi
   const kind = oneOf(PRODUCT_KINDS, row.kind);
   const price = priceOf(row);
   const promo = promoOf(row);
+  const meetings = meetingsOf(row);
   const promoApplies = price !== null && isPromoActive(promo, now);
   return {
     productId: row.id,
@@ -295,6 +308,7 @@ async function saleOf(context: TenantContext, row: ProductRow, now: Date): Promi
     ...(kind === 'bundle'
       ? { items: (await bundleItems(context, [row.id])).map(itemSummary) }
       : {}),
+    ...(meetings ? { meetings } : {}),
   };
 }
 

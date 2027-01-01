@@ -163,6 +163,7 @@ describe('an access as its email tells it', () => {
 
     expect(await inTenant(tenant, (ctx) => productAccess(ctx, accessId))).toEqual({
       productId,
+      kind: 'file',
       userId,
       title: expect.any(String),
       source: 'purchase',
@@ -198,6 +199,20 @@ describe('access given by the creator and by free claims (mockup ProductBuyers)'
       { id: reopened, source: 'manual', accessUntil: null },
     ]);
     expect(granted(events)).toEqual([accessId, expect.any(String), reopened]);
+  });
+
+  it('gives meetings by hand again, as they are used up (ADR 0058)', async () => {
+    const bus = recordingBus();
+    await inTenant(randomUUID(), async (ctx) => {
+      const productId = await product(ctx, { kind: 'meetings' });
+      const userId = randomUUID();
+      const now = new Date();
+      const first = await grantProductAccess(ctx, bus, { productId, userId }, now);
+      const later = new Date(now.getTime() + 1000);
+      expect(await grantProductAccess(ctx, bus, { productId, userId }, later)).toBe(first);
+      expect(await productAccess(ctx, first)).toMatchObject({ grantedAt: later });
+      expect(bus.emitted).toHaveLength(2);
+    });
   });
 
   it('gives a free product that is for sale, once', async () => {

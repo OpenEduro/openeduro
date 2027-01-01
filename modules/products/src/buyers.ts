@@ -60,11 +60,12 @@ export async function revokeProductAccess(
   context: TenantContext,
   person: Person,
   now: Date = new Date(),
-): Promise<void> {
+): Promise<{ accessId: string; grantedAt: Date }> {
   const access = await lastingAccess(context, person, now);
   if (access.source === 'purchase') throw new ProductError('not-revocable');
   access.accessUntil = now;
   await context.em.flush();
+  return { accessId: access.id, grantedAt: access.grantedAt };
 }
 
 /** Announces a lasting access again, so its email with the download link goes out again (`not-found` otherwise). */

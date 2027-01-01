@@ -187,11 +187,12 @@ describe('row labels', () => {
 });
 
 describe('"+ Nowy"', () => {
-  it('offers a course, a file and a bundle, each where it is created and under its limit', () => {
+  it('offers a course, a file, a bundle and meetings, each where it is created and under its limit', () => {
     expect(NEW_ITEMS).toEqual([
       { item: 'course', href: '/admin/courses/new', limit: 'course' },
       { item: 'file', href: '/admin/products/new?kind=file', limit: 'product' },
       { item: 'bundle', href: '/admin/products/new?kind=bundle', limit: 'product' },
+      { item: 'meetings', href: '/admin/products/new?kind=meetings', limit: 'product' },
     ]);
   });
 });

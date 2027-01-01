@@ -276,6 +276,7 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - Google Calendar busy-time sync, Meet and Zoom links. Paid bookings go through checkout.
   - Consultation packages as products (X meetings 1:1, moved from PLAN 3 products, ADR 0032).
   - No health data.
+  - Developer's decisions (ADR 0058): one calendar for all meeting types; a paid meeting is its own order with the time held for 15 minutes; a free one needs a sign-in or a click in an email; packages are a product without an expiry; changes in time give everything back, later ones nothing; two pull requests. `Bookings`, `Availability`, `BookingPage`, `StudentBookings` and `EmailBooking` are done with on-site meetings and the creator's own link; left: Google Calendar, Meet and Zoom.
 - [ ] **Creator screens.** `AssignmentEditor`, `QuizEditor`, `Grading`, `CertificateEditor`, `CertificatesIssued`, `Bookings`, `Availability`.
 - [ ] **Student and public screens.** `StudentQuiz`, `StudentAssignment`, `StudentCertificate`, `StudentBookings`, `BookingPage`, `CertificateVerify`. Emails `EmailBooking`, `EmailGraded`, `EmailCertificate`.
 

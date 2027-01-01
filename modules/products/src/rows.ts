@@ -11,6 +11,7 @@ import {
   type ProductCurrency,
   type PromoState,
 } from './rules';
+import type { ProductMeetings } from './schemas';
 
 // The module's own reads, shared by its parts.
 
@@ -26,7 +27,7 @@ export interface ProductPrice {
 
 export interface BundleItem {
   kind: BundleItemKind;
-  /** A course (courses module) or a file product, by id. */
+  /** A course (courses module) or a product, by id. */
   refId: string;
 }
 
@@ -51,6 +52,12 @@ export function priceOf(row: ProductRow): ProductPrice | null {
     installments: row.installments ?? null,
   };
 }
+
+/** What a product of meetings gives, or null while it is not set, and for the other kinds. */
+export const meetingsOf = (row: ProductRow): ProductMeetings | null =>
+  row.meetingTypeId && row.meetingCount != null
+    ? { typeId: row.meetingTypeId, count: row.meetingCount }
+    : null;
 
 /** Whether the product sells at `now` (rule `isOnSale`). */
 export function onSale(row: ProductRow, now: Date): boolean {

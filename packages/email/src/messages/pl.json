@@ -32,7 +32,9 @@
     "magicLinkNote": "Zaloguj się przyciskiem poniżej — link działa 15 minut. Potem możesz logować się linkiem wysyłanym na ten adres albo ustawić hasło.",
     "loginNote": "Zaloguj się tym samym adresem e-mail co zwykle.",
     "courseButton": "Zacznij kurs",
-    "productButton": "Pobierz pliki"
+    "productButton": "Pobierz pliki",
+    "meetings": "masz spotkania do umówienia: {title} na platformie {platform}.",
+    "meetingsButton": "Umów spotkanie"
   },
   "freeClaim": {
     "greeting": "Cześć,",
@@ -50,6 +52,8 @@
       "course": "Kurs",
       "file": "Produkt",
       "bundle": "Pakiet",
+      "meetings": "Spotkania",
+      "booking": "Spotkanie",
       "other": "Pozycja"
     },
     "item": "{kind}: {title}",
@@ -175,5 +179,71 @@
     "intro": "Na platformie {platform} czekają nowe prace do oceny:",
     "row": "{title} ({course}): {count}",
     "outro": "Kolejną wiadomość o nowych pracach wyślemy najwcześniej za godzinę. Wyłączysz ją w ustawieniach zadania lub quizu."
+  },
+  "booking": {
+    "when": "{date}, {from}–{to} ({zone})",
+    "meeting": "{title} · {minutes} min",
+    "position": "Spotkanie {number} z {total} w pakiecie.",
+    "places": {
+      "online": "Dołącz do spotkania: {details}",
+      "onsite": "Adres: {details}"
+    },
+    "preheader": "Szczegóły spotkania i plik do kalendarza.",
+    "manage": "Przełóż lub odwołaj",
+    "terms": "{hours, plural, =0 {Termin zmienisz albo odwołasz bez opłat do rozpoczęcia spotkania.} one {Termin zmienisz albo odwołasz bez opłat do # godziny przed spotkaniem.} few {Termin zmienisz albo odwołasz bez opłat do # godzin przed spotkaniem.} many {Termin zmienisz albo odwołasz bez opłat do # godzin przed spotkaniem.} other {Termin zmienisz albo odwołasz bez opłat do # godziny przed spotkaniem.}}",
+    "confirmed": {
+      "subject": "Potwierdzone: {title}, {when}",
+      "body": "Twoje spotkanie na platformie {platform} jest potwierdzone."
+    },
+    "time": {
+      "subject": "Nowy termin: {title}, {when}",
+      "body": "Termin Twojego spotkania na platformie {platform} się zmienił. Nowy termin:"
+    },
+    "place": {
+      "subject": "Nowe miejsce spotkania: {title}, {when}",
+      "body": "Zmieniło się miejsce Twojego spotkania na platformie {platform}. Termin zostaje bez zmian."
+    },
+    "reminder": {
+      "subject": "Przypomnienie: {title}, {when}",
+      "body": "Przypominamy o Twoim spotkaniu na platformie {platform}."
+    },
+    "canceled": {
+      "subject": "Odwołane: {title}, {when}",
+      "preheader": "To spotkanie się nie odbędzie.",
+      "body": {
+        "client": "Twoje spotkanie zostało odwołane.",
+        "team": "{platform} odwołuje to spotkanie. Przepraszamy za zmianę planów.",
+        "refund": "Spotkanie zostało odwołane, bo opłata za nie została zwrócona.",
+        "late": "Płatność dotarła po czasie, a termin zajęła już inna osoba, więc spotkanie się nie odbędzie."
+      },
+      "reason": "Powód: {reason}",
+      "refunded": "Zwracamy całą opłatę. Pieniądze wrócą tą samą metodą, którą płacono.",
+      "returned": "Spotkanie wraca do Twojego pakietu i możesz wybrać inny termin.",
+      "kept": "Odwołanie przyszło po bezpłatnym terminie, więc opłata za spotkanie nie wraca.",
+      "again": "Umów inny termin"
+    },
+    "confirm": {
+      "subject": "Potwierdź spotkanie: {title}, {when}",
+      "preheader": "Link działa 30 minut.",
+      "body": "ktoś (mamy nadzieję, że Ty) umawia spotkanie na platformie {platform}. Potwierdź je, a termin będzie Twój:",
+      "button": "Potwierdź spotkanie",
+      "note": "Link działa 30 minut, potem termin zwolni się dla innych. Jeśli to nie Ty — zignoruj tę wiadomość."
+    }
+  },
+  "teamBooking": {
+    "gone": "Osoba z usuniętym kontem",
+    "subject": {
+      "new": "Nowe spotkanie: {person}, {when} ({platform})",
+      "moved": "Przełożone spotkanie: {person}, {when} ({platform})",
+      "canceled": "Odwołane spotkanie: {person}, {when} ({platform})"
+    },
+    "body": {
+      "new": "{person} umawia spotkanie.",
+      "moved": "{person} zmienia termin spotkania. Nowy termin:",
+      "canceled": "To spotkanie zostało odwołane."
+    },
+    "answer": "Odpowiedź na Twoje pytanie jest w panelu.",
+    "refunded": "Opłata wraca do klienta automatycznie.",
+    "open": "Rezerwacje: {url}"
   }
 }

@@ -88,6 +88,34 @@ export function itemStructuredData(site: StoreSite, item: StorefrontItem): Recor
   };
 }
 
+/** Structured data of the booking page (ADR 0058): each meeting as a service with its price. */
+export function bookingStructuredData(
+  site: StoreSite,
+  types: readonly { name: string; slug: string; price: { amount: number; currency: string } }[],
+): Record<string, unknown> {
+  const provider = { '@type': 'Organization', name: site.name, url: `${site.origin}/` };
+  return {
+    '@context': 'https://schema.org',
+    '@graph': types.map(({ name, slug, price }) => {
+      const url = `${site.origin}/booking/${slug}`;
+      return {
+        '@type': 'Service',
+        '@id': url,
+        url,
+        name,
+        provider,
+        offers: {
+          '@type': 'Offer',
+          url,
+          price: (price.amount / MINOR_PER_MAJOR).toFixed(2),
+          priceCurrency: price.currency,
+          availability: 'https://schema.org/InStock',
+        },
+      };
+    }),
+  };
+}
+
 /** Structured data of the catalogue: the items of the page shown, in order. */
 export function storeStructuredData(
   site: StoreSite,

@@ -1,8 +1,13 @@
 import type { StorefrontKind } from '@openeduro/app';
 import { cn } from '@openeduro/ui';
-import { BookOpen, FileText, Package } from 'lucide-react';
+import { BookOpen, CalendarClock, FileText, Package } from 'lucide-react';
 
-const ICONS = { course: BookOpen, file: FileText, bundle: Package } as const;
+const ICONS = {
+  course: BookOpen,
+  file: FileText,
+  bundle: Package,
+  meetings: CalendarClock,
+} as const;
 
 /** An item's cover, or its kind's icon on the brand's tint; decoration next to the item's title. */
 export function Cover({

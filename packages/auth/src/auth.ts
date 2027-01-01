@@ -608,7 +608,7 @@ export function createAuth(config: AuthConfig) {
         courseTitle: string;
         accessUntil: Date | null;
         timeZone?: string;
-        item?: 'course' | 'product';
+        item?: 'course' | 'product' | 'meetings';
         /** The platform's brand, read by the calling job in its tenant transaction (ADR 0036). */
         brand?: StudentBrandParts;
       }): Promise<void> => {
@@ -624,7 +624,7 @@ export function createAuth(config: AuthConfig) {
               auth.api.signInMagicLink({
                 body: {
                   email: user.email,
-                  callbackURL: '/learn',
+                  callbackURL: item === 'meetings' ? '/learn/bookings' : '/learn',
                   errorCallbackURL: '/learn/login',
                 },
                 headers: new Headers({ host: new URL(origin).host }),

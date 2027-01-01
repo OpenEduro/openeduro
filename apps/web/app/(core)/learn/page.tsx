@@ -36,6 +36,7 @@ import { STORE_PATH } from '../../../lib/store-seo';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
 import { MyCertificates } from './my-certificates';
 import { MyCoupons } from './my-coupons';
+import { MyMeetings } from './my-meetings';
 import { MyNotices } from './my-notices';
 import { MyProducts } from './my-products';
 import { PlatformClosed, PlatformNoAccess } from './platform-frame';
@@ -217,6 +218,7 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
       </h1>
       {notices.length > 0 ? <MyNotices notices={notices} /> : null}
       {resume ? <ResumeCard resume={resume} /> : null}
+      <MyMeetings tenantId={area.platform.id} userId={user.id} />
       <MyCoupons tenantId={area.platform.id} userId={user.id} timeZone={area.timeZone} />
       <section aria-labelledby="my-courses" className="flex flex-col gap-4">
         <h2 id="my-courses" className="text-lg font-medium">

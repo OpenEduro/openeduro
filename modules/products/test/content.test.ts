@@ -9,15 +9,28 @@ import {
   ProductError,
   ProductFile,
   addProductFile,
+  duplicateProduct,
   getProduct,
   moveProductFile,
   removeProductFile,
   renameProductFile,
   bundlesContaining,
+  productSale,
+  sellsMeetingsOf,
   setBundleItems,
+  setProductMeetings,
   setProductStatus,
 } from '../src/index';
-import { PLN, course, product, productsDatabase, recordingBus, storedFile } from './harness';
+import {
+  PLN,
+  course,
+  product,
+  productsDatabase,
+  recordingBus,
+  storedFile,
+  uniqueSlug,
+  usage,
+} from './harness';
 
 const { orm, inTenant } = productsDatabase();
 
@@ -268,6 +281,54 @@ describe("a bundle's items (mockup ProductEditor)", () => {
       entity: ProductBundleItem,
       owner,
       makeData: () => ({ bundle, kind: 'course', refId: randomUUID(), position: 0 }),
+    });
+  });
+});
+
+describe("a product's meetings (ADR 0058)", () => {
+  const meetings = () => ({ typeId: randomUUID(), count: 5 });
+
+  it('are set as a whole, sell once there is a price, and go with a copy', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const id = await product(ctx, { kind: 'meetings', price: PLN(90_000) });
+      await expect(setProductStatus(ctx, id, 'active')).rejects.toMatchObject({
+        code: 'not-ready',
+      });
+      const given = meetings();
+      await setProductMeetings(ctx, id, given);
+      await setProductStatus(ctx, id, 'active');
+      expect((await getProduct(ctx, id))?.meetings).toEqual(given);
+      expect((await productSale(ctx, id))?.meetings).toEqual(given);
+      expect(await sellsMeetingsOf(ctx, given.typeId)).toBe(true);
+      expect(await sellsMeetingsOf(ctx, randomUUID())).toBe(false);
+      const copy = await duplicateProduct(ctx, usage, id, {
+        title: 'Kopia',
+        slug: uniqueSlug('kopia'),
+      });
+      expect((await getProduct(ctx, copy))?.meetings).toEqual(given);
+    });
+  });
+
+  it('refuse more than 20, and products of another kind', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const id = await product(ctx, { kind: 'meetings' });
+      await expect(setProductMeetings(ctx, id, { ...meetings(), count: 21 })).rejects.toThrow();
+      const file = await product(ctx, { kind: 'file' });
+      await expect(setProductMeetings(ctx, file, meetings())).rejects.toMatchObject({
+        code: 'wrong-kind',
+      });
+    });
+  });
+
+  it('may be in a bundle', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const bundle = await product(ctx, { kind: 'bundle' });
+      const id = await product(ctx, { kind: 'meetings' });
+      await setBundleItems(ctx, bundle, [
+        { kind: 'product', refId: id },
+        { kind: 'course', refId: await course(ctx) },
+      ]);
+      expect((await getProduct(ctx, bundle))?.items).toHaveLength(2);
     });
   });
 });

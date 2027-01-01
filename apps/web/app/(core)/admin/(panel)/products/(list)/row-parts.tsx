@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Thumbnail, type BadgeProps } from '@openeduro/ui';
-import { BookOpen, FileText, Package } from 'lucide-react';
+import { BookOpen, CalendarClock, FileText, Package } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../../../../../../lib/price-forms';
 import { productTypeLabel } from '../../../../../../lib/product-list';
@@ -19,6 +19,7 @@ const KIND_ICONS = {
   course: <BookOpen />,
   file: <FileText />,
   bundle: <Package />,
+  meetings: <CalendarClock />,
 } as const;
 
 /** The row's cover, or its kind's icon (ADR 0035). */

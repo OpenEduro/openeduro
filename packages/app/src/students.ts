@@ -96,7 +96,7 @@ export function productWelcomeModule({ auth }: { auth: () => Auth }): ModuleDefi
           courseTitle: access.title,
           accessUntil: access.accessUntil,
           timeZone: timeZone ?? 'UTC',
-          item: 'product',
+          item: access.kind === 'meetings' ? 'meetings' : 'product',
           brand: await studentBrand(context),
         });
       }),

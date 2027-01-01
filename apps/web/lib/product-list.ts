@@ -11,6 +11,7 @@ import type {
   CatalogStatus,
 } from '@openeduro/app';
 import type { LimitedCreation } from '@openeduro/platform';
+import type { ProductKind } from '@openeduro/products/rules';
 import { searchTerm } from './course-forms';
 
 export const PRODUCTS_PATH = '/admin/products';
@@ -42,6 +43,7 @@ export const PRODUCT_LIST_TYPES = [
   'courses',
   'files',
   'bundles',
+  'meetings',
 ] as const satisfies readonly CatalogListType[];
 
 /** The sortable columns, in the table's order; "Dodano" is the date. */
@@ -179,11 +181,11 @@ export function ariaSort(
   return current.dir === 'asc' ? 'ascending' : 'descending';
 }
 
-export type ProductTypeLabel = 'course' | 'file' | 'bundle';
+export type ProductTypeLabel = 'course' | ProductKind;
 
 /** The row's "Typ". */
 export function productTypeLabel(
-  row: Pick<CatalogListRow, 'kind'> & { productKind?: 'file' | 'bundle' },
+  row: Pick<CatalogListRow, 'kind'> & { productKind?: ProductKind },
 ): ProductTypeLabel {
   return row.kind === 'course' ? 'course' : (row.productKind ?? 'file');
 }
@@ -197,6 +199,7 @@ export const NEW_ITEMS: readonly {
   { item: 'course', href: '/admin/courses/new', limit: 'course' },
   { item: 'file', href: `${PRODUCTS_PATH}/new?kind=file`, limit: 'product' },
   { item: 'bundle', href: `${PRODUCTS_PATH}/new?kind=bundle`, limit: 'product' },
+  { item: 'meetings', href: `${PRODUCTS_PATH}/new?kind=meetings`, limit: 'product' },
 ];
 
 /**

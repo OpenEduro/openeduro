@@ -42,3 +42,21 @@
 - **Differences from the mockups:** no switch in the course's settings or in the quiz; the number shows initials, not the name; the QR code is in the PDF only; the revoke dialog opens from a row, so the number is not typed; no badge, logo or signature picture.
 - **Open:** the filled-in LinkedIn form and a phone reading the QR code are checked by hand (TC-5-CERT-04).
 - **After merging:** `pnpm install` (new package and library), `pnpm db:migrate` (a migration and new job queues), then restart `pnpm dev`.
+
+## 2027-01-01 — Bookings (1 of 2)
+
+- **Item:** Phase 5, "Bookings", with its screens `Bookings`, `Availability`, `BookingPage`, `StudentBookings` and the email `EmailBooking`. Developer's decisions D1–D11 in ADR 0058. Google Calendar, Meet and Zoom come in the second pull request.
+- **Built:**
+  - `@openeduro/booking` (new): open hours, meeting types, packages and meetings (migration `BookingInit`, with an exclusion constraint against double booking), free times across time zones, holding, moving and cancelling, the calendar file, the events `confirmed`, `changed`, `canceled`, `hold-ends`, `reminder-due` and `answer-ends`.
+  - `@openeduro/products`: the kind `meetings` (migration `ProductMeetings`). `@openeduro/payments`: `orderAccess`. `@openeduro/pages`: the reserved address `/booking`.
+  - `@openeduro/app`: paying for a held meeting, refunds, packages from orders and given access, the emails to clients and the team, meetings in the sitemap, in a student's data and in account deletion. `@openeduro/email`: the emails of `EmailBooking`.
+  - `apps/web`: "Rezerwacje" with availability and types, the public `/booking` with its payment and confirmation, "Spotkania" in the student area, meetings in the catalogue, at the student, on the dashboard and in the platform's export. The start of a payment is shared with the checkout (`lib/payment-start.ts`).
+- **Tests:** `modules/booking/test` (hours, time zones, holding, packages, changes, isolation), `packages/app/test/booking.test.ts`, the cases in the products, email, app and web tests; e2e `bookings.spec.ts`; manual `docs/test-cases/5-bookings.md`. The end of a hold is covered by the app's tests only, as an e2e run cannot wait 15 minutes.
+- **Review** (security and React):
+  - Fixed: two tabs paying for one meeting could take the money twice and keep one payment; the exclusion constraint was missing; the end of a hold gave the time away when Stripe did not answer; a refund was tried too few times; an ended hold blocked its time until its job came; the refusal of a fourth free meeting told a stranger that an address belongs to a client; one address could be sent many emails.
+  - Fixed on the screens: a choice could change while it was being saved; the pay page showed an old deadline; focus was lost after coming back from Stripe; a move offered the current time; meetings showed no time zone; a failed load of free times had no way to try again; buttons without a client's name had no label.
+  - Left: no limit on unconfirmed holds for a whole platform (ADR 0058).
+- **Also fixed:** issuing a certificate by hand sometimes did not move the focus to the field it had just asked for.
+- **Differences from the mockups:** free times are picked in a calendar with hours; the list is filtered with pills under the links to its sections; a week without open hours can be saved and closes the calendar; the places are on site and an own link until the second pull request.
+- **Open:** the second pull request with Google and Zoom; a lawyer's check of the withdrawal texts for a meeting and for a package (ADR 0058).
+- **After merging:** `pnpm install` (new package), `pnpm db:migrate` (two migrations, the extension `btree_gist` and new job queues), then restart `pnpm dev`. A page of a creator at `/booking` is no longer reachable; the address is reserved.

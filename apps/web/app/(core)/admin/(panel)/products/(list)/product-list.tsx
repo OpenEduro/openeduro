@@ -526,6 +526,7 @@ const FIRST_ITEM: Record<CatalogListType, ProductTypeLabel | null> = {
   courses: 'course',
   files: 'file',
   bundles: 'bundle',
+  meetings: 'meetings',
 };
 
 /**
