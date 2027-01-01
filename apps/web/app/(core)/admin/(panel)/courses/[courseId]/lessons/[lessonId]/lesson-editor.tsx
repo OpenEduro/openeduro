@@ -304,7 +304,7 @@ export function LessonEditor({
   );
 }
 
-/** "Usuń lekcję" (or "Usuń quiz") with its confirmation; afterwards the program opens with a snackbar. */
+/** "Usuń lekcję" ("Usuń quiz", "Usuń zadanie") with its confirmation; afterwards the program opens with a snackbar. */
 export function DeleteLesson({
   lesson,
   programPath,
@@ -314,8 +314,11 @@ export function DeleteLesson({
 }) {
   const tLesson = useTranslations('web.courses.lesson');
   const tQuiz = useTranslations('web.quizEditor');
-  const quiz = lesson.kind === 'quiz';
-  const remove = quiz ? tQuiz('delete') : tLesson('delete');
+  const tAssignment = useTranslations('web.assignmentEditor');
+  const t = { quiz: tQuiz, assignment: tAssignment, lesson: tLesson }[
+    lesson.kind === 'quiz' || lesson.kind === 'assignment' ? lesson.kind : 'lesson'
+  ] as typeof tLesson;
+  const remove = t('delete');
   const tCourses = useTranslations('web.courses');
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -329,7 +332,7 @@ export function DeleteLesson({
     setNotice(undefined);
     const result = await deleteLessonAction(lesson.id).catch(() => null);
     if (result?.ok) {
-      snackbar.show(quiz ? tQuiz('deleted') : tLesson('deleted'));
+      snackbar.show(t('deleted'));
       router.push(programPath);
       return;
     }
@@ -346,12 +349,8 @@ export function DeleteLesson({
       trigger={<Button variant="outline">{remove}</Button>}
       open={open}
       onOpenChange={setOpen}
-      title={quiz ? tQuiz('deleteTitle') : tLesson('deleteTitle')}
-      description={
-        quiz
-          ? tQuiz('deleteDescription', { title: lesson.title })
-          : tLesson('deleteDescription', { title: lesson.title })
-      }
+      title={t('deleteTitle')}
+      description={t('deleteDescription', { title: lesson.title })}
       closeLabel={tCourses('close')}
       footer={
         <>

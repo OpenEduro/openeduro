@@ -111,15 +111,15 @@ export async function learnedIn(
   };
 }
 
-/** Whether the user completed the course's current program (the prerequisite of another course). */
-export async function hasCompletedCourse(
+/** When the user completed the course's current program (the prerequisite of another course); null while they have not. */
+export async function courseCompletedAt(
   context: TenantContext,
   userId: string,
   courseId: string,
-): Promise<boolean> {
+): Promise<Date | null> {
   const enrolment = await context.em.findOne(Enrolment, { courseId, userId });
-  if (!enrolment) return false;
+  if (!enrolment) return null;
   const lessonIds = await programLessonIds(context, courseId);
   const completed = await completedLessons(context, [enrolment.id]);
-  return programCompletion(lessonIds, completed.get(enrolment.id)).completedAt !== null;
+  return programCompletion(lessonIds, completed.get(enrolment.id)).completedAt;
 }

@@ -527,7 +527,8 @@
       "title": "Do zrobienia",
       "empty": "Nic do zrobienia",
       "emptyDescription": "Tu pojawią się zadania do oceny, zgłoszenia i spotkania.",
-      "quizzes": "{count, plural, one {# quiz do oceny} few {# quizy do oceny} many {# quizów do oceny} other {# quizu do oceny}}"
+      "quizzes": "{count, plural, one {# quiz do oceny} few {# quizy do oceny} many {# quizów do oceny} other {# quizu do oceny}}",
+      "assignments": "{count, plural, one {# zadanie do oceny} few {# zadania do oceny} many {# zadań do oceny} other {# zadania do oceny}}"
     },
     "orders": {
       "title": "Ostatnie zamówienia",
@@ -1135,7 +1136,9 @@
       "emptyTextLessons": "Nie można opublikować kursu, dopóki lekcje tekstowe nie mają treści.",
       "grading": "Oceny",
       "emptyQuizzes": "Nie można opublikować kursu, dopóki quizy nie mają pytań.",
-      "fillQuiz": "Dodaj pytania: {title}"
+      "fillQuiz": "Dodaj pytania: {title}",
+      "emptyAssignments": "Nie można opublikować kursu, dopóki zadania nie mają polecenia.",
+      "fillAssignment": "Dodaj polecenie: {title}"
     },
     "program": {
       "addModule": "+ Moduł",
@@ -1157,13 +1160,15 @@
         "video": "Wideo",
         "text": "Tekst",
         "audio": "Audio",
-        "quiz": "Quiz"
+        "quiz": "Quiz",
+        "assignment": "Zadanie domowe"
       },
       "kindLetters": {
         "video": "W",
         "text": "T",
         "audio": "A",
-        "quiz": "Q"
+        "quiz": "Q",
+        "assignment": "Z"
       },
       "lessonMeta": "{kind} · {release}",
       "releaseDays": "od {days}. dnia",
@@ -1246,6 +1251,10 @@
         "quiz": {
           "title": "Quiz",
           "description": "pytania z wynikiem"
+        },
+        "assignment": {
+          "title": "Zadanie domowe",
+          "description": "praca do oceny"
         }
       },
       "kindLocked": "Typ lekcji zmienisz po zakończeniu wysyłania pliku.",
@@ -2477,7 +2486,8 @@
         "video": "Wideo",
         "text": "Tekst",
         "audio": "Audio",
-        "quiz": "Quiz"
+        "quiz": "Quiz",
+        "assignment": "Zadanie domowe"
       },
       "duration": "{kind} · {duration}",
       "position": "{kind} · {position} z {duration}",
@@ -3163,7 +3173,8 @@
         "limit": "Osiągnięto limit planu ({used}/{limit}).",
         "inBundle": "Ten produkt jest w pakiecie. Usuń go z pakietu albo zarchiwizuj.",
         "slugTaken": "Ten adres właśnie ktoś zajął. Spróbuj jeszcze raz.",
-        "emptyQuizzes": "Nie można opublikować kursu z quizem bez pytań."
+        "emptyQuizzes": "Nie można opublikować kursu z quizem bez pytań.",
+        "emptyAssignments": "Nie można opublikować kursu z zadaniem bez polecenia."
       },
       "archivedBadge": "Archiwum",
       "archivedTitle": "Archiwum",
@@ -4100,7 +4111,8 @@
       "video": "Wideo",
       "text": "Tekst",
       "audio": "Audio",
-      "quiz": "Quiz"
+      "quiz": "Quiz",
+      "assignment": "Zadanie domowe"
     },
     "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
     "free": "Bezpłatnie",
@@ -4680,8 +4692,6 @@
     "previewCheck": "Sprawdź wynik",
     "previewAgain": "Od nowa",
     "save": "Zapisz quiz",
-    "saved": "✓ Zapisano",
-    "unsaved": "Niezapisane zmiany",
     "questions": "Pytania ({count})",
     "listLabel": "Pytania quizu",
     "add": "+ Dodaj pytanie",
@@ -4733,10 +4743,7 @@
     "deleteTitle": "Usunąć quiz?",
     "deleteDescription": "Quiz „{title}” zniknie z programu kursu razem z pytaniami. Tej operacji nie można cofnąć.",
     "deleted": "Usunięto quiz.",
-    "leaveTitle": "Wyjść bez zapisywania?",
     "leaveText": "Zmiany w quizie przepadną.",
-    "leave": "Wyjdź bez zapisywania",
-    "stay": "Zostań",
     "attemptsNote": "Zmiany działają od następnych podejść. Rozpoczęte podejścia i wyniki zostają bez zmian.",
     "errors": {
       "poolSize": "{max, plural, one {W banku jest tylko # pytanie.} few {W banku są tylko # pytania.} many {W banku jest tylko # pytań.} other {W banku jest tylko # pytania.}}",
@@ -4748,22 +4755,196 @@
       "conflict": "Ten quiz zmieniono w innej karcie. Odśwież stronę, aby zobaczyć nowszą wersję.",
       "not-found": "Tego quizu już nie ma.",
       "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    },
+    "notify": "Powiadamiaj e-mailem o odpowiedziach do oceny"
+  },
+  "taskEditor": {
+    "saved": "✓ Zapisano",
+    "unsaved": "Niezapisane zmiany",
+    "leaveTitle": "Wyjść bez zapisywania?",
+    "leave": "Wyjdź bez zapisywania",
+    "stay": "Zostań",
+    "leaveAssignment": "Zmiany w zadaniu przepadną."
+  },
+  "assignmentEditor": {
+    "context": "{course} · {module} · Zadanie domowe",
+    "save": "Zapisz zadanie",
+    "instructionsTitle": "Polecenie",
+    "name": "Tytuł zadania",
+    "instructions": "Polecenie dla kursanta",
+    "instructionsHint": "Min. {min} znaków. Opisz, co oddać i jak będzie oceniane. Nie pytaj o zdrowie.",
+    "formsTitle": "Forma oddania",
+    "forms": "Kursant może oddać",
+    "formNames": {
+      "file": "Plik",
+      "recording": "Nagranie wideo lub audio (z kamery, mikrofonu lub pliku)",
+      "text": "Odpowiedź tekstowa"
+    },
+    "formats": "Dozwolone formaty plików",
+    "megabytes": "Maks. rozmiar pliku",
+    "megabytesHint": "1–2048 MB.",
+    "gradingTitle": "Ocena i termin",
+    "points": "Maks. punktów",
+    "pointsHint": "1–100.",
+    "pointsUnit": "pkt",
+    "pass": "Próg zaliczenia",
+    "passHint": "Od tylu punktów praca jest zaliczona.",
+    "attempts": "Liczba podejść",
+    "attemptsHint": "1–5.",
+    "due": "Termin oddania",
+    "dueNone": "Bez terminu",
+    "dueAfter": "X dni od udostępnienia lekcji",
+    "dueDays": "Liczba dni na oddanie",
+    "dueUnit": "dni",
+    "dueHint": "1–90. Pracę po terminie też można oddać. Oznaczymy ją „Po terminie”.",
+    "notify": "Powiadamiaj e-mailem o nowych zadaniach do oceny",
+    "changesNote": "Zmiana punktów i progu działa od następnych prac. Oddane prace i oceny zostają bez zmian.",
+    "lesson": "Zadanie w programie",
+    "delete": "Usuń zadanie",
+    "deleteTitle": "Usunąć zadanie?",
+    "deleteDescription": "Zadanie „{title}” zniknie z programu kursu, a kursanci i Ty nie zobaczycie już oddanych prac. Tej operacji nie można cofnąć.",
+    "deleted": "Usunięto zadanie.",
+    "notices": {
+      "conflict": "To zadanie zmieniono w innej karcie. Odśwież stronę, aby zobaczyć nowszą wersję.",
+      "not-found": "Tego zadania już nie ma.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+    }
+  },
+  "assignment": {
+    "empty": "Zadanie nie jest jeszcze gotowe. Zajrzyj później.",
+    "previewNote": "Oglądasz kurs jako jego twórca. Prace oddają tylko kursanci.",
+    "results": {
+      "passed": "Zaliczone: {score}/{points} pkt",
+      "returned": "Do poprawy: {score}/{points} pkt",
+      "failed": "Niezaliczone: {score}/{points} pkt",
+      "waiting": "Czeka na ocenę"
+    },
+    "resultTexts": {
+      "passed": "Lekcja jest ukończona.",
+      "returned": "Wymagany próg to {pass} pkt. {count, plural, one {Masz jeszcze # podejście.} few {Masz jeszcze # podejścia.} many {Masz jeszcze # podejść.} other {Masz jeszcze # podejścia.}}",
+      "failed": "Wymagany próg to {pass} pkt. Nie masz już podejść. W razie potrzeby napisz do autora kursu.",
+      "waiting": "Autor kursu oceni Twoją pracę. Wynik przyślemy e-mailem."
+    },
+    "sentAt": "Oddano {date} · podejście {number}",
+    "late": "Po terminie",
+    "comment": "Komentarz autora kursu",
+    "showWork": "Pokaż oddaną pracę",
+    "back": "Wróć do programu",
+    "earlier": "Poprzednie podejścia",
+    "earlierRow": "{sent} · {score}/{points} pkt",
+    "instructions": "Polecenie",
+    "rules": {
+      "label": "Zasady zadania",
+      "due": "Termin: {date}",
+      "noDue": "Bez terminu",
+      "attempts": "{count, plural, one {# podejście} few {# podejścia} many {# podejść} other {# podejścia}}",
+      "left": "{count, plural, one {Zostało # podejście} few {Zostały # podejścia} many {Zostało # podejść} other {Zostało # podejścia}}",
+      "pass": "Zaliczone od {pass} z {points} pkt",
+      "lateNote": "Pracę możesz oddać też po terminie. Autor kursu zobaczy, że jest spóźniona."
+    },
+    "form": "Twoja praca",
+    "formAgain": "Popraw i oddaj ponownie",
+    "file": "Plik",
+    "recording": "Nagranie",
+    "fileOrRecording": "Plik lub nagranie",
+    "drop": "Przeciągnij plik lub <pick>wybierz z dysku</pick>",
+    "dropHint": "{types} · do {max}",
+    "remove": "Usuń",
+    "removeFile": "Usuń plik {name}",
+    "download": "{name} · {size}",
+    "fileLabel": "Plik {name}",
+    "text": "Odpowiedź tekstowa",
+    "textOptional": "Odpowiedź tekstowa (opcjonalnie)",
+    "message": "Wiadomość do autora kursu",
+    "messageOptional": "Wiadomość do autora kursu (opcjonalnie)",
+    "submit": "Oddaj zadanie",
+    "submitNote": "Po oddaniu nie zmienisz pracy do czasu oceny.",
+    "errors": {
+      "chooseForm": "Wybierz co najmniej jedną formę.",
+      "chooseFormat": "Wybierz co najmniej jeden format.",
+      "passAbovePoints": "Próg nie może być wyższy niż maksimum punktów.",
+      "noWork": "Dodaj plik albo odpowiedź.",
+      "recordingOpen": "Użyj nagrania albo je odrzuć.",
+      "uploading": "Poczekaj, aż plik się wyśle.",
+      "commentShort": "Napisz, co poprawić (min. {min} znaków).",
+      "keepPassed": "Zaliczona praca musi zachować co najmniej {pass} pkt."
+    },
+    "fileRefusals": {
+      "invalid-type": "{name}: tego formatu nie można oddać. Dozwolone: {types}.",
+      "too-large": "{name}: plik jest za duży. Limit to {max}.",
+      "empty": "{name}: plik jest pusty."
+    },
+    "refusals": {
+      "not-found": "Tego pliku już nie ma. Odśwież stronę.",
+      "conflict": "Nie udało się. Odśwież stronę.",
+      "not-available": "Zadanie nie jest teraz dostępne. Odśwież stronę.",
+      "passed": "To zadanie jest już zaliczone.",
+      "waiting": "Poprzednia praca czeka na ocenę.",
+      "no-attempts": "Nie masz już podejść.",
+      "too-many": "Za dużo plików w krótkim czasie. Spróbuj za godzinę.",
+      "invalid-type": "Tego formatu nie można oddać.",
+      "too-large": "Plik jest za duży.",
+      "empty": "Plik jest pusty.",
+      "incomplete": "Dodaj plik albo odpowiedź.",
+      "invalid-points": "Nie udało się. Spróbuj ponownie.",
+      "comment-required": "Nie udało się. Spróbuj ponownie.",
+      "superseded": "Nie udało się. Odśwież stronę.",
+      "not-needed": "Nie udało się. Odśwież stronę.",
+      "limit-reached": "Nie możemy teraz przyjąć tego pliku. Napisz do autora kursu.",
+      "invalid-file": "Plik nie dotarł w całości. Spróbuj ponownie.",
+      "upload-failed": "Wysyłka została przerwana. Sprawdź połączenie i spróbuj ponownie.",
+      "cancelled": "Anulowano wysyłanie.",
+      "unexpected": "Nie udało się. Sprawdź połączenie i spróbuj ponownie."
+    },
+    "recorder": {
+      "title": "Nagrywanie",
+      "fileName": "nagranie",
+      "camera": "Nagraj z kamery",
+      "microphone": "Nagraj głos",
+      "limit": "Maks. {max} minut.",
+      "asking": "Pozwól przeglądarce użyć kamery lub mikrofonu.",
+      "preview": "Obraz z kamery",
+      "microphoneOn": "Mikrofon jest gotowy.",
+      "start": "Zacznij nagrywać",
+      "stop": "Zakończ nagranie",
+      "elapsed": "{time} z {max}",
+      "giveUp": "Zrezygnuj",
+      "recorded": "Nagranie · {time}",
+      "use": "Użyj tego nagrania",
+      "again": "Nagraj od nowa",
+      "discard": "Odrzuć",
+      "cut": {
+        "time": "Nagranie osiągnęło limit {max} minut i zostało zakończone.",
+        "size": "Nagranie osiągnęło limit rozmiaru i zostało zakończone."
+      },
+      "said": {
+        "asking": "Przeglądarka pyta o zgodę na kamerę lub mikrofon.",
+        "ready": "Urządzenie jest gotowe do nagrywania.",
+        "recording": "Trwa nagrywanie, maksymalnie {max} minut.",
+        "review": "Nagranie zakończone. Możesz je odtworzyć."
+      },
+      "problems": {
+        "denied": "Przeglądarka nie ma zgody na kamerę lub mikrofon. Włącz ją w ustawieniach strony albo dodaj gotowy plik.",
+        "missing": "Nie znaleziono kamery lub mikrofonu. Możesz dodać gotowy plik.",
+        "busy": "Kamera lub mikrofon są używane przez inną aplikację. Zamknij ją i spróbuj ponownie.",
+        "failed": "Nie udało się włączyć nagrywania. Możesz dodać gotowy plik."
+      }
+    },
+    "leave": {
+      "title": "Wyjść bez oddania pracy?",
+      "text": "Stracisz nagranie, które nie zostało dodane, wpisany tekst i niedokończoną wysyłkę pliku.",
+      "confirm": "Wyjdź",
+      "stay": "Zostań"
     }
   },
   "grading": {
     "title": "Oceny",
-    "filter": "Które podejścia",
+    "filter": "Co pokazać",
     "filters": {
       "waiting": "Czeka na ocenę ({count})",
       "all": "Wszystkie"
     },
-    "list": "Podejścia kursantów",
-    "emptyWaiting": "Nic nie czeka na ocenę",
-    "emptyWaitingText": "Tu pojawią się odpowiedzi otwarte, od których zależy wynik quizu.",
-    "emptyAll": "Nikt jeszcze nie wysłał quizu",
-    "emptyAllText": "Tu zobaczysz wyniki kursantów.",
-    "noQuizzes": "Ten kurs nie ma quizów",
-    "noQuizzesText": "Dodaj quiz w programie kursu.",
+    "list": "Prace kursantów",
     "toProgram": "Przejdź do programu",
     "row": "{quiz} · {time}",
     "gone": "Kursant bez konta",
@@ -4793,9 +4974,55 @@
     "next": "Następna strona",
     "page": "Strona {current} z {total}",
     "notices": {
-      "not-found": "Tego podejścia już nie ma. Odśwież stronę.",
-      "not-needed": "Kursant ma jeszcze podejście albo zaliczył quiz.",
-      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
+      "not-found": "Tej pracy już nie ma. Odśwież stronę.",
+      "not-needed": "Kursant ma jeszcze podejście albo ma już zaliczenie.",
+      "unexpected": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+      "superseded": "Kursant oddał już nowszą pracę. Odśwież stronę.",
+      "passed": "Ta praca jest już zaliczona. Odśwież stronę."
+    },
+    "kind": "Rodzaj",
+    "kinds": {
+      "assignments": "Zadania",
+      "quizzes": "Quizy"
+    },
+    "empty": {
+      "quizzes": {
+        "waiting": "Nic nie czeka na ocenę",
+        "waitingText": "Tu pojawią się odpowiedzi otwarte, od których zależy wynik quizu.",
+        "all": "Nikt jeszcze nie wysłał quizu",
+        "allText": "Tu zobaczysz wyniki kursantów."
+      },
+      "assignments": {
+        "waiting": "Nic nie czeka na ocenę",
+        "waitingText": "Tu pojawią się zadania oddane przez kursantów.",
+        "all": "Nikt jeszcze nie oddał zadania",
+        "allText": "Tu zobaczysz prace kursantów i ich oceny."
+      }
+    },
+    "nothing": "Ten kurs nie ma zadań ani quizów",
+    "nothingText": "Dodaj zadanie domowe lub quiz w programie kursu.",
+    "work": {
+      "status": {
+        "passed": "Zaliczone · {score}/{points}",
+        "returned": "Do poprawy · {score}/{points}",
+        "failed": "Niezaliczone · {score}/{points}",
+        "waiting": "Czeka na ocenę"
+      },
+      "late": "Po terminie",
+      "sentDue": "{sent} · termin {due}",
+      "fileWarning": "Plik pochodzi od kursanta. Otwieraj tylko pliki, których się spodziewasz.",
+      "score": "Punkty",
+      "scoreOf": "/ {points}",
+      "scoreHint": "Zaliczone od {pass} pkt.",
+      "decision": {
+        "passed": "Zaliczone: lekcja będzie ukończona",
+        "returned": "Do poprawy: kursant może oddać ponownie",
+        "failed": "Niezaliczone: to było ostatnie podejście"
+      },
+      "commentHint": "Poniżej progu wymagany, min. {min} znaków. Kursant dostanie go w e-mailu.",
+      "superseded": "Kursant oddał już nowszą pracę. Oceniasz tylko najnowszą.",
+      "earlier": "Poprzednie podejścia",
+      "earlierRow": "Podejście {number} · {date} · {score}/{points} pkt"
     }
   }
 }

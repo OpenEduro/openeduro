@@ -243,7 +243,7 @@ test('a student fails, sees no correct answers, uses every attempt, and gets one
   // The creator gives one more attempt.
   await page.goto(`/admin/courses/${courseId}/grading?show=all`);
   await page
-    .getByRole('list', { name: 'Podejścia kursantów' })
+    .getByRole('list', { name: 'Prace kursantów' })
     .getByRole('link', { name: new RegExp(student.name) })
     .click();
   const allow = page.getByRole('button', { name: 'Daj dodatkowe podejście' });
@@ -277,7 +277,7 @@ test('an open answer waits for a grade: the to-do list, the comment and the emai
   const slug = `ocena-${run}`;
   const courseId = await newCourse(page, title, slug);
   await page.goto(`/admin/courses/${courseId}/grading`);
-  await expect(page.getByText('Ten kurs nie ma quizów')).toBeVisible();
+  await expect(page.getByText('Ten kurs nie ma zadań ani quizów')).toBeVisible();
   await page.goto(`/admin/courses/${courseId}`);
   await addModule(page, 'Podstawy');
   await addQuiz(page, 'Podstawy', 'Praca z klientem');
@@ -323,7 +323,7 @@ test('an open answer waits for a grade: the to-do list, the comment and the emai
     .click();
   await expect(page).toHaveURL(new RegExp(`/admin/courses/${courseId}/grading`));
   await page
-    .getByRole('list', { name: 'Podejścia kursantów' })
+    .getByRole('list', { name: 'Prace kursantów' })
     .getByRole('link', { name: new RegExp(student.name) })
     .click();
   const save = page.getByRole('button', { name: 'Zapisz ocenę i powiadom' });

@@ -1,3 +1,8 @@
+import {
+  deleteStudentSubmissions,
+  exportStudentSubmissions,
+  type ExportedSubmission,
+} from '@openeduro/assignments';
 import { deleteStudentComments, exportComments, type ExportedComment } from '@openeduro/comments';
 import { deleteStudentConsents, exportConsents, type ConsentView } from '@openeduro/consents';
 import {
@@ -118,6 +123,8 @@ export interface StudentData {
   comments: Omit<ExportedComment, 'userId'>[];
   /** Every attempt at a quiz, with the answers given (ADR 0055). */
   quizAttempts: Omit<ExportedAttempt, 'userId'>[];
+  /** All work for assignments, with the names of its files (ADR 0056). */
+  assignments: (Omit<ExportedSubmission, 'userId'> & { file: string | null })[];
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
@@ -153,6 +160,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     products: await studentProductAccesses(context, userId),
     comments: (await exportComments(context, { userId })).map(withoutUserId),
     quizAttempts: (await exportStudentAttempts(context, userId)).map(withoutUserId),
+    assignments: (await exportStudentSubmissions(context, userId)).map(withoutUserId),
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
     notices: (await exportNotices(context, { userId })).map(withoutUserId),
@@ -232,6 +240,7 @@ export async function deleteStudentAccount(
     await deleteStudentProducts(context, person);
     await deleteStudentComments(context, userId);
     await deleteStudentAttempts(context, userId);
+    await deleteStudentSubmissions(context, events, userId);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
     await auth.removeStudent(tenantId, userId);

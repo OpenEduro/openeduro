@@ -71,6 +71,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: '2mb' } },
   transpilePackages: [
     '@openeduro/app',
+    '@openeduro/assignments',
     '@openeduro/auth',
     '@openeduro/comments',
     '@openeduro/design-tokens',

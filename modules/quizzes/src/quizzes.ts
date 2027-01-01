@@ -23,6 +23,7 @@ export const settingsOf = (row: QuizRow): QuizSettings => ({
   attempts: row.attempts,
   draw: row.draw ?? null,
   shuffle: row.shuffle,
+  notify: row.notify,
 });
 
 const detailOf = (row: QuizRow): QuizDetail => ({

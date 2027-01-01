@@ -88,6 +88,21 @@
     "tryAgain": "Try again",
     "show": "See your result"
   },
+  "assignment": {
+    "passedSubject": "Assignment “{assignment}”: passed",
+    "returnedSubject": "Assignment “{assignment}”: needs changes",
+    "failedSubject": "Assignment “{assignment}”: not passed",
+    "preheader": "Your points: {score}/{points}.",
+    "commented": "Your points: {score}/{points}. There is a comment inside.",
+    "body": "Your assignment “{assignment}” has been graded: {result}. Points to pass: {pass}.",
+    "passed": "passed ({score}/{points} points)",
+    "returned": "needs changes ({score}/{points} points)",
+    "failed": "not passed ({score}/{points} points)",
+    "left": "{count, plural, one {You have # attempt left.} other {You have # attempts left.}}",
+    "leftUntil": "{count, plural, one {You have # attempt left.} other {You have # attempts left.}} Due: {date}.",
+    "improve": "Improve your work",
+    "show": "See the grade"
+  },
   "installments": {
     "overdueSubject": "Your installment did not go through — order #{number}",
     "overduePreheader": "Pay {amount} to keep your access.",
@@ -135,5 +150,11 @@
     "subjectMany": "{count, plural, one {# funnel notification} other {# funnel notifications}} ({platform})",
     "intro": "The funnels of {platform} ask for your attention:",
     "gone": "A person without an account"
+  },
+  "newWork": {
+    "subject": "{count, plural, one {# new piece of work} other {# new pieces of work}} to grade ({platform})",
+    "intro": "New work is waiting for a grade on {platform}:",
+    "row": "{title} ({course}): {count}",
+    "outro": "We’ll send the next email about new work in an hour at the earliest. You can turn it off in the assignment’s or quiz’s settings."
   }
 }

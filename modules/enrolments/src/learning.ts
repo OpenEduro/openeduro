@@ -7,13 +7,14 @@ import {
 } from '@openeduro/courses';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { recordActivity } from './activity';
-import { completionDates, hasCompletedCourse, programCompletion } from './completion';
+import { completionDates, courseCompletedAt, programCompletion } from './completion';
 import { Enrolment, LessonProgress } from './entity';
 import { EnrolmentError } from './errors';
 import { lessonCompleted } from './events';
 import {
   HEARTBEAT_MIN_SECONDS,
   WATCH_COMPLETION_RATIO,
+  calendarDateIn,
   countedSeconds,
   hasAccess,
   isOpenOn,
@@ -141,7 +142,7 @@ async function courseRefusal(
   const accessUntil = enrolment.accessUntil ?? null;
   if (!hasAccess(accessUntil, now)) return { state: 'no-access', expiredAt: accessUntil };
   const prerequisite = course.prerequisiteCourseId;
-  if (prerequisite && !(await hasCompletedCourse(context, enrolment.userId, prerequisite))) {
+  if (prerequisite && !(await courseCompletedAt(context, enrolment.userId, prerequisite))) {
     return { state: 'prerequisite', courseId: prerequisite };
   }
   return null;
@@ -184,6 +185,38 @@ export async function lessonAvailability(
   const enrolment = await enrolmentIn(context, userId, course.id, false);
   const refusal = await courseRefusal(context, course, enrolment, now);
   return lessonState(refusal, enrolment, placed, timeZone, now);
+}
+
+/**
+ * The day (`YYYY-MM-DD` in the platform's time zone) the lesson opened for a student who may open it: the latest of
+ * their enrolment, its release and the day they completed the course required before; null when they may not open it.
+ */
+export async function lessonOpenedOn(
+  context: TenantContext,
+  input: LessonStepInput,
+): Promise<string | null> {
+  const { state } = await lessonAvailability(context, input);
+  if (state !== 'available') return null;
+  const { userId, courseId, lessonId, timeZone } = LESSON_STEP_SCHEMA.parse(input);
+  const course = await requireCourse(context, courseId);
+  const { module, lesson } = requireLesson(course, lessonId);
+  const enrolment = await enrolmentIn(context, userId, course.id, false);
+  if (!enrolment) return null;
+  const { enrolledAt } = enrolment;
+  const required = course.prerequisiteCourseId
+    ? await courseCompletedAt(context, userId, course.prerequisiteCourseId)
+    : null;
+  const opensOn = lessonOpensOn({
+    enrolledAt,
+    moduleReleaseAfterDays: module.releaseAfterDays,
+    lessonReleaseAfterDays: lesson.releaseAfterDays,
+    lessonReleaseOn: lesson.releaseOn,
+    timeZone,
+  });
+  const days = [calendarDateIn(enrolledAt, timeZone), opensOn ?? ''];
+  if (required) days.push(calendarDateIn(required, timeZone));
+  // `YYYY-MM-DD` sorts as text.
+  return days.sort().at(-1) ?? null;
 }
 
 /** The video's length in seconds when the caller knows it; the module never reads the video module's tables. */
@@ -420,9 +453,9 @@ export async function workOnLesson(context: TenantContext, input: LessonStepInpu
 }
 
 /**
- * Completes a quiz of the program that the student passed (ADR 0055). Whether they may open it now is not asked: an
+ * Completes a quiz or an assignment of the program that the student passed (ADR 0055, 0056). Whether they may open it now is not asked: an
  * answer can be graded after their access ended, and what they passed is theirs. It is not their activity either.
- * Without an enrolment, or once the quiz left the program, nothing happens.
+ * Without an enrolment, or once it left the program, nothing happens.
  */
 export async function passLesson(
   context: TenantContext,

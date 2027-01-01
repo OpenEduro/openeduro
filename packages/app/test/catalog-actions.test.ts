@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SETTINGS as ASSIGNMENT_DEFAULTS,
+  assignmentsModule,
+  getAssignment,
+  saveAssignment,
+} from '@openeduro/assignments';
 import { randomUUID } from 'node:crypto';
 import { createAuth, type Auth } from '@openeduro/auth';
 import { couponsModule, createCoupon, setOffers } from '@openeduro/coupons';
@@ -61,6 +67,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     quizzesModule({ events: () => Promise.resolve(bus) }),
+    assignmentsModule({ storage: testStorage }),
     productsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     couponsModule,
@@ -283,6 +290,33 @@ describe('a course with a quiz (ADR 0055)', () => {
       );
       const copied = (await getCourse(ctx, copyId))?.modules[0]?.lessons[1]?.id ?? '';
       expect((await getQuiz(ctx, copied))?.questions).toEqual([question]);
+    });
+  });
+});
+
+describe('a course with an assignment (ADR 0056)', () => {
+  it('is not published without the instructions, and its copy takes them', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const id = await course(ctx);
+      const moduleId = (await getCourse(ctx, id))?.modules[0]?.id ?? '';
+      const lessonId = await addLesson(ctx, moduleId, { title: 'Plan', kind: 'assignment' });
+      const publish = () => changeCatalogStatus(ctx, { kind: 'course', id }, 'publish');
+      await expect(publish()).rejects.toMatchObject({
+        name: 'EmptyAssignmentsError',
+        lessons: [{ id: lessonId, title: 'Plan' }],
+      });
+      const instructions = 'Napisz plan na najbliższy tydzień.';
+      const settings = { ...ASSIGNMENT_DEFAULTS, instructions };
+      await saveAssignment(ctx, lessonId, { revision: 0, ...settings });
+      await publish();
+      const copyId = await duplicateCatalogItem(
+        ctx,
+        usage,
+        { kind: 'course', id },
+        { title: 'Kopia' },
+      );
+      const copied = (await getCourse(ctx, copyId))?.modules[0]?.lessons[1]?.id ?? '';
+      expect((await getAssignment(ctx, copied))?.settings).toEqual(settings);
     });
   });
 });

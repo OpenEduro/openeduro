@@ -27,6 +27,7 @@ import {
   EnrolmentError,
   HEARTBEAT_MIN_SECONDS,
   LessonProgress,
+  calendarDateIn,
   MAX_PLAYBACK_RATE,
   StudentActivity,
   activeStudents,
@@ -37,6 +38,7 @@ import {
   learnedIn,
   passLesson,
   lessonAvailability,
+  lessonOpenedOn,
   lessonCompleted,
   recordWatch,
   studentCourses,
@@ -386,6 +388,36 @@ describe('whether a student may open a lesson (mockup Lesson: drip, no access, p
     expect(await availability(s, threeDays ?? '', new Date('2026-12-06T23:00:00Z'), 'UTC')).toEqual(
       { state: 'locked', opensOn: '2026-12-07' },
     );
+  });
+
+  it('tells the day a lesson opened: the latest of enrolment, release and the course required before', async () => {
+    const opened = (s: Student, lessonId: string, now: Date) =>
+      inTenant(s.tenant, (ctx) =>
+        lessonOpenedOn(ctx, {
+          userId: s.userId,
+          courseId: s.courseId,
+          lessonId,
+          timeZone: WARSAW,
+          now,
+        }),
+      );
+    const day = (count: number) => calendarDateIn(days(count), WARSAW);
+    const first = await student([{ lessons: [{ kind: 'text' }, { kind: 'text', days: 5 }] }]);
+    const [atOnce = '', dripped = ''] = first.lessons;
+    expect(await opened(first, atOnce, days(9))).toBe(day(0));
+    expect(await opened(first, dripped, days(9))).toBe(day(5));
+    expect(await opened(first, dripped, days(1))).toBeNull();
+    expect(await opened({ ...first, userId: randomUUID() }, atOnce, days(9))).toBeNull();
+
+    const next = await courseWith(first.tenant, [{ lessons: [{ kind: 'text' }] }], {
+      prerequisite: first.courseId,
+    });
+    await enrol(first.tenant, next.courseId, { userId: first.userId, now: NOW, accessUntil: null });
+    const second = { ...first, courseId: next.courseId, lessons: next.lessons };
+    expect(await opened(second, next.lessons[0] ?? '', days(9))).toBeNull();
+    await complete(first, atOnce, days(6));
+    await complete(first, dripped, days(7));
+    expect(await opened(second, next.lessons[0] ?? '', days(9))).toBe(day(7));
   });
 
   it('checks access before the prerequisite and the prerequisite before the drip', async () => {

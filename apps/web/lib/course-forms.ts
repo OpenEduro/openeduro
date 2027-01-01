@@ -417,15 +417,17 @@ export type LessonContentRefusal = 'conflict' | 'invalidDocument' | 'invalidImag
 
 /**
  * How a refused save is shown: under fields, as a hosted edition's limit, as a notice above the form, as a refusal of
- * a lesson's content, or as the text lessons
- * or quizzes to fill before the course is published.
+ * a lesson's content, or as the text lessons, quizzes or assignments to fill before the course is published.
  */
 export type CourseFailure =
   | { kind: 'fields'; fields: FieldErrors }
   | { kind: 'limit'; used: number; limit: number }
   | { kind: 'notice'; notice: CourseNotice }
   | { kind: 'refused'; refusal: LessonContentRefusal }
-  | { kind: 'emptyTextLessons' | 'emptyQuizzes'; lessons: NamedLesson[] };
+  | {
+      kind: 'emptyTextLessons' | 'emptyQuizzes' | 'emptyAssignments';
+      lessons: NamedLesson[];
+    };
 
 const UNEXPECTED: CourseFailure = { kind: 'notice', notice: 'unexpected' };
 
@@ -493,6 +495,10 @@ export function courseFailure(error: unknown): CourseFailure {
   }
   const quizzes = errorNamed(error, 'EmptyQuizzesError');
   if (quizzes) return { kind: 'emptyQuizzes', lessons: namedLessons(quizzes.lessons) };
+  const assignments = errorNamed(error, 'EmptyAssignmentsError');
+  if (assignments) {
+    return { kind: 'emptyAssignments', lessons: namedLessons(assignments.lessons) };
+  }
   const limit = errorNamed(error, 'UsageLimitReached');
   if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
     return { kind: 'limit', used: limit.used, limit: limit.limit };

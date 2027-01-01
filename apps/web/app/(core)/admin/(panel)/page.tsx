@@ -1,6 +1,7 @@
+import { waitingWork } from '@openeduro/assignments';
 import { listCourses, type CourseSummary } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
-import { waitingCounts, type CourseToGrade } from '@openeduro/quizzes';
+import { waitingCounts } from '@openeduro/quizzes';
 import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Link } from '@openeduro/ui';
 import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -9,7 +10,7 @@ import { getAuth } from '../../../../lib/auth';
 import { courseBadge } from '../../../../lib/course-forms';
 import { getOrm } from '../../../../lib/db';
 import { requirePlatform } from '../../../../lib/platform';
-import { gradingPath } from '../../../../lib/quiz-forms';
+import { gradingHref, type GradingKind } from '../../../../lib/quiz-forms';
 import { SetupList } from './setup-list';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,7 +27,8 @@ const focusRing =
 /**
  * Mockup `Main` (PLAN 1.7): the greeting with today's date and the platform, the setup list, the KPI tiles and the
  * three lists. Orders and students arrive with their modules; until then the tiles show zero and that list its
- * empty state, without links to sections that do not exist yet. "Do zrobienia" lists the courses with quizzes to grade (ADR 0055). "Twoje kursy" lists the first courses (PLAN 2.1).
+ * empty state, without links to sections that do not exist yet. "Do zrobienia" lists the courses with
+ * assignments and quizzes to grade (ADR 0055, 0056). "Twoje kursy" lists the first courses (PLAN 2.1).
  */
 export default async function DashboardPage() {
   const { session, tenantId, profile } = await requirePlatform();
@@ -53,7 +55,10 @@ export default async function DashboardPage() {
     const context = { em, tenantId };
     return {
       courses: await listCourses(context, { page: 1, pageSize: DASHBOARD_COURSES }),
-      toGrade: await waitingCounts(context),
+      toGrade: [
+        ...ofKind('assignments', await waitingWork(context)),
+        ...ofKind('quizzes', await waitingCounts(context)),
+      ],
     };
   });
   const kpis = [
@@ -107,8 +112,18 @@ export default async function DashboardPage() {
   );
 }
 
-/** "Do zrobienia": the quizzes that wait for a grade, by course. */
-async function TodoCard({ courses }: { courses: readonly CourseToGrade[] }) {
+interface WorkToGrade {
+  kind: GradingKind;
+  courseId: string;
+  title: string;
+  count: number;
+}
+
+const ofKind = (kind: GradingKind, rows: readonly Omit<WorkToGrade, 'kind'>[]): WorkToGrade[] =>
+  rows.map((row) => ({ ...row, kind }));
+
+/** "Do zrobienia": the assignments and quizzes that wait for a grade, by course. */
+async function TodoCard({ courses }: { courses: readonly WorkToGrade[] }) {
   const t = await getTranslations('web.dashboardHome.todo');
   return (
     <Card aria-labelledby="todo-title">
@@ -118,13 +133,13 @@ async function TodoCard({ courses }: { courses: readonly CourseToGrade[] }) {
       <CardContent>
         {courses.length > 0 ? (
           <ul className="flex flex-col gap-1">
-            {courses.map(({ courseId, title, count }) => (
-              <li key={courseId}>
+            {courses.map(({ kind, courseId, title, count }) => (
+              <li key={`${kind}:${courseId}`}>
                 <Link
-                  href={gradingPath(courseId)}
+                  href={gradingHref(courseId, { kind })}
                   className={`flex flex-col rounded-md p-2 hover:bg-surface-muted ${focusRing}`}
                 >
-                  <span className="font-medium">{t('quizzes', { count })}</span>
+                  <span className="font-medium">{t(kind, { count })}</span>
                   <span className="text-sm text-text-secondary">{title}</span>
                 </Link>
               </li>

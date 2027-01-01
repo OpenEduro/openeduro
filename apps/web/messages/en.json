@@ -527,7 +527,8 @@
       "title": "To do",
       "empty": "Nothing to do",
       "emptyDescription": "Assignments to grade, reports and meetings will show up here.",
-      "quizzes": "{count, plural, one {# quiz to grade} other {# quizzes to grade}}"
+      "quizzes": "{count, plural, one {# quiz to grade} other {# quizzes to grade}}",
+      "assignments": "{count, plural, one {# assignment to grade} other {# assignments to grade}}"
     },
     "orders": {
       "title": "Recent orders",
@@ -1135,7 +1136,9 @@
       "emptyTextLessons": "The course can't be published while text lessons have no content.",
       "grading": "Grades",
       "emptyQuizzes": "The course can't be published while quizzes have no questions.",
-      "fillQuiz": "Add questions: {title}"
+      "fillQuiz": "Add questions: {title}",
+      "emptyAssignments": "The course can’t be published while assignments have no instructions.",
+      "fillAssignment": "Add instructions: {title}"
     },
     "program": {
       "addModule": "+ Module",
@@ -1157,13 +1160,15 @@
         "video": "Video",
         "text": "Text",
         "audio": "Audio",
-        "quiz": "Quiz"
+        "quiz": "Quiz",
+        "assignment": "Assignment"
       },
       "kindLetters": {
         "video": "V",
         "text": "T",
         "audio": "A",
-        "quiz": "Q"
+        "quiz": "Q",
+        "assignment": "H"
       },
       "lessonMeta": "{kind} · {release}",
       "releaseDays": "from day {days}",
@@ -1246,6 +1251,10 @@
         "quiz": {
           "title": "Quiz",
           "description": "questions with a result"
+        },
+        "assignment": {
+          "title": "Assignment",
+          "description": "work you grade"
         }
       },
       "kindLocked": "You can change the lesson type once the file has finished uploading.",
@@ -2477,7 +2486,8 @@
         "video": "Video",
         "text": "Text",
         "audio": "Audio",
-        "quiz": "Quiz"
+        "quiz": "Quiz",
+        "assignment": "Assignment"
       },
       "duration": "{kind} · {duration}",
       "position": "{kind} · {position} of {duration}",
@@ -3163,7 +3173,8 @@
         "limit": "Plan limit reached ({used}/{limit}).",
         "inBundle": "This product is in a bundle. Remove it from the bundle or archive it.",
         "slugTaken": "Someone has just taken this address. Try again.",
-        "emptyQuizzes": "A course with a quiz without questions can't be published."
+        "emptyQuizzes": "A course with a quiz without questions can't be published.",
+        "emptyAssignments": "A course with an assignment without instructions can’t be published."
       },
       "archivedBadge": "Archive",
       "archivedTitle": "Archive",
@@ -4100,7 +4111,8 @@
       "video": "Video",
       "text": "Text",
       "audio": "Audio",
-      "quiz": "Quiz"
+      "quiz": "Quiz",
+      "assignment": "Assignment"
     },
     "lessons": "{count, plural, one {# lesson} other {# lessons}}",
     "free": "Free",
@@ -4680,8 +4692,6 @@
     "previewCheck": "Check the result",
     "previewAgain": "Start over",
     "save": "Save quiz",
-    "saved": "✓ Saved",
-    "unsaved": "Unsaved changes",
     "questions": "Questions ({count})",
     "listLabel": "Quiz questions",
     "add": "+ Add a question",
@@ -4733,10 +4743,7 @@
     "deleteTitle": "Delete the quiz?",
     "deleteDescription": "The quiz “{title}” will disappear from the course program with its questions. This cannot be undone.",
     "deleted": "Quiz deleted.",
-    "leaveTitle": "Leave without saving?",
     "leaveText": "Your changes to the quiz will be lost.",
-    "leave": "Leave without saving",
-    "stay": "Stay",
     "attemptsNote": "Changes apply to the next attempts. Attempts under way and results stay as they are.",
     "errors": {
       "poolSize": "{max, plural, one {There is only # question in the bank.} other {There are only # questions in the bank.}}",
@@ -4748,22 +4755,196 @@
       "conflict": "This quiz was changed in another tab. Refresh the page to see the newer version.",
       "not-found": "This quiz no longer exists.",
       "unexpected": "Could not save. Check your connection and try again."
+    },
+    "notify": "Email me about answers to grade"
+  },
+  "taskEditor": {
+    "saved": "✓ Saved",
+    "unsaved": "Unsaved changes",
+    "leaveTitle": "Leave without saving?",
+    "leave": "Leave without saving",
+    "stay": "Stay",
+    "leaveAssignment": "Your changes to the assignment will be lost."
+  },
+  "assignmentEditor": {
+    "context": "{course} · {module} · Assignment",
+    "save": "Save assignment",
+    "instructionsTitle": "Instructions",
+    "name": "Assignment title",
+    "instructions": "Instructions for the student",
+    "instructionsHint": "At least {min} characters. Say what to hand in and how it will be graded. Do not ask about health.",
+    "formsTitle": "What to hand in",
+    "forms": "The student can hand in",
+    "formNames": {
+      "file": "A file",
+      "recording": "A video or audio recording (camera, microphone or file)",
+      "text": "A written answer"
+    },
+    "formats": "Allowed file formats",
+    "megabytes": "Max. file size",
+    "megabytesHint": "1–2048 MB.",
+    "gradingTitle": "Grading and due date",
+    "points": "Max. points",
+    "pointsHint": "1–100.",
+    "pointsUnit": "points",
+    "pass": "Points to pass",
+    "passHint": "Work with this many points passes.",
+    "attempts": "Attempts",
+    "attemptsHint": "1–5.",
+    "due": "Due date",
+    "dueNone": "No due date",
+    "dueAfter": "X days after the lesson opens",
+    "dueDays": "Days to hand in",
+    "dueUnit": "days",
+    "dueHint": "1–90. Late work is still accepted and marked “Late”.",
+    "notify": "Email me about new assignments to grade",
+    "changesNote": "New points and thresholds apply to the next work. Work and grades you already have stay the same.",
+    "lesson": "Assignment in the program",
+    "delete": "Delete assignment",
+    "deleteTitle": "Delete the assignment?",
+    "deleteDescription": "“{title}” will disappear from the course program, and neither you nor your students will see the work handed in. This cannot be undone.",
+    "deleted": "Assignment deleted.",
+    "notices": {
+      "conflict": "This assignment was changed in another tab. Refresh the page to see the newer version.",
+      "not-found": "This assignment no longer exists.",
+      "unexpected": "Saving failed. Check your connection and try again."
+    }
+  },
+  "assignment": {
+    "empty": "This assignment isn’t ready yet. Check back later.",
+    "previewNote": "You’re viewing the course as its creator. Only students hand in work.",
+    "results": {
+      "passed": "Passed: {score}/{points} points",
+      "returned": "Needs changes: {score}/{points} points",
+      "failed": "Not passed: {score}/{points} points",
+      "waiting": "Waiting for a grade"
+    },
+    "resultTexts": {
+      "passed": "The lesson is completed.",
+      "returned": "You need {pass} points to pass. {count, plural, one {You have # attempt left.} other {You have # attempts left.}}",
+      "failed": "You need {pass} points to pass. You have no attempts left. Contact the course author if needed.",
+      "waiting": "The course author will grade your work. We’ll email you the result."
+    },
+    "sentAt": "Handed in {date} · attempt {number}",
+    "late": "Late",
+    "comment": "Comment from the course author",
+    "showWork": "Show the work",
+    "back": "Back to the program",
+    "earlier": "Earlier attempts",
+    "earlierRow": "{sent} · {score}/{points} points",
+    "instructions": "Instructions",
+    "rules": {
+      "label": "Assignment rules",
+      "due": "Due: {date}",
+      "noDue": "No due date",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "left": "{count, plural, one {# attempt left} other {# attempts left}}",
+      "pass": "{pass} of {points} points to pass",
+      "lateNote": "You can still hand in work after the due date. The course author will see that it’s late."
+    },
+    "form": "Your work",
+    "formAgain": "Improve and hand in again",
+    "file": "File",
+    "recording": "Recording",
+    "fileOrRecording": "File or recording",
+    "drop": "Drag a file here or <pick>choose one</pick>",
+    "dropHint": "{types} · up to {max}",
+    "remove": "Remove",
+    "removeFile": "Remove file {name}",
+    "download": "{name} · {size}",
+    "fileLabel": "File {name}",
+    "text": "Written answer",
+    "textOptional": "Written answer (optional)",
+    "message": "Message to the course author",
+    "messageOptional": "Message to the course author (optional)",
+    "submit": "Hand in",
+    "submitNote": "You can’t change the work until it’s graded.",
+    "errors": {
+      "chooseForm": "Choose at least one option.",
+      "chooseFormat": "Choose at least one format.",
+      "passAbovePoints": "Points to pass can’t be higher than the maximum.",
+      "noWork": "Add a file or an answer.",
+      "recordingOpen": "Use the recording or discard it.",
+      "uploading": "Wait until the file is uploaded.",
+      "commentShort": "Say what to improve (at least {min} characters).",
+      "keepPassed": "Work that passed must keep at least {pass} points."
+    },
+    "fileRefusals": {
+      "invalid-type": "{name}: this format can’t be handed in. Allowed: {types}.",
+      "too-large": "{name}: the file is too large. The limit is {max}.",
+      "empty": "{name}: the file is empty."
+    },
+    "refusals": {
+      "not-found": "This file no longer exists. Refresh the page.",
+      "conflict": "That didn’t work. Refresh the page.",
+      "not-available": "This assignment isn’t available now. Refresh the page.",
+      "passed": "This assignment has already passed.",
+      "waiting": "Your earlier work is waiting for a grade.",
+      "no-attempts": "You have no attempts left.",
+      "too-many": "Too many files in a short time. Try again in an hour.",
+      "invalid-type": "This format can’t be handed in.",
+      "too-large": "The file is too large.",
+      "empty": "The file is empty.",
+      "incomplete": "Add a file or an answer.",
+      "invalid-points": "That didn’t work. Try again.",
+      "comment-required": "That didn’t work. Try again.",
+      "superseded": "That didn’t work. Refresh the page.",
+      "not-needed": "That didn’t work. Refresh the page.",
+      "limit-reached": "We can’t accept this file now. Contact the course author.",
+      "invalid-file": "The file didn’t arrive in full. Try again.",
+      "upload-failed": "The upload was interrupted. Check your connection and try again.",
+      "cancelled": "Upload cancelled.",
+      "unexpected": "That didn’t work. Check your connection and try again."
+    },
+    "recorder": {
+      "title": "Recording",
+      "fileName": "recording",
+      "camera": "Record with the camera",
+      "microphone": "Record your voice",
+      "limit": "Up to {max} minutes.",
+      "asking": "Allow your browser to use the camera or microphone.",
+      "preview": "Camera view",
+      "microphoneOn": "The microphone is ready.",
+      "start": "Start recording",
+      "stop": "Stop recording",
+      "elapsed": "{time} of {max}",
+      "giveUp": "Cancel",
+      "recorded": "Recording · {time}",
+      "use": "Use this recording",
+      "again": "Record again",
+      "discard": "Discard",
+      "cut": {
+        "time": "The recording reached the {max}-minute limit and was stopped.",
+        "size": "The recording reached the size limit and was stopped."
+      },
+      "said": {
+        "asking": "The browser is asking for permission to use the camera or microphone.",
+        "ready": "The device is ready to record.",
+        "recording": "Recording, up to {max} minutes.",
+        "review": "Recording finished. You can play it back."
+      },
+      "problems": {
+        "denied": "The browser isn’t allowed to use the camera or microphone. Allow it in the site settings or add a file instead.",
+        "missing": "No camera or microphone was found. You can add a file instead.",
+        "busy": "Another app is using the camera or microphone. Close it and try again.",
+        "failed": "Recording couldn’t start. You can add a file instead."
+      }
+    },
+    "leave": {
+      "title": "Leave without handing in?",
+      "text": "You’ll lose any recording you haven’t added, the text you typed and any unfinished upload.",
+      "confirm": "Leave",
+      "stay": "Stay"
     }
   },
   "grading": {
     "title": "Grades",
-    "filter": "Which attempts",
+    "filter": "What to show",
     "filters": {
       "waiting": "Waiting for a grade ({count})",
       "all": "All"
     },
-    "list": "Students' attempts",
-    "emptyWaiting": "Nothing to grade",
-    "emptyWaitingText": "Open answers that decide the result of a quiz appear here.",
-    "emptyAll": "No one has sent a quiz yet",
-    "emptyAllText": "You will see your students' results here.",
-    "noQuizzes": "This course has no quizzes",
-    "noQuizzesText": "Add a quiz in the course program.",
+    "list": "Students’ work",
     "toProgram": "Go to the program",
     "row": "{quiz} · {time}",
     "gone": "Student without an account",
@@ -4793,9 +4974,55 @@
     "next": "Next page",
     "page": "Page {current} of {total}",
     "notices": {
-      "not-found": "This attempt no longer exists. Refresh the page.",
-      "not-needed": "The student still has an attempt or has passed the quiz.",
-      "unexpected": "Could not save. Check your connection and try again."
+      "not-found": "This work no longer exists. Refresh the page.",
+      "not-needed": "The student still has an attempt or has already passed.",
+      "unexpected": "Could not save. Check your connection and try again.",
+      "superseded": "The student has handed in newer work. Refresh the page.",
+      "passed": "This work has already passed. Refresh the page."
+    },
+    "kind": "Kind",
+    "kinds": {
+      "assignments": "Assignments",
+      "quizzes": "Quizzes"
+    },
+    "empty": {
+      "quizzes": {
+        "waiting": "Nothing to grade",
+        "waitingText": "Open answers that decide the result of a quiz appear here.",
+        "all": "No one has sent a quiz yet",
+        "allText": "You will see your students' results here."
+      },
+      "assignments": {
+        "waiting": "Nothing to grade",
+        "waitingText": "Assignments handed in by students will appear here.",
+        "all": "Nobody has handed in an assignment yet",
+        "allText": "Students’ work and grades will appear here."
+      }
+    },
+    "nothing": "This course has no assignments or quizzes",
+    "nothingText": "Add an assignment or a quiz to the course program.",
+    "work": {
+      "status": {
+        "passed": "Passed · {score}/{points}",
+        "returned": "Needs changes · {score}/{points}",
+        "failed": "Not passed · {score}/{points}",
+        "waiting": "Waiting for a grade"
+      },
+      "late": "Late",
+      "sentDue": "{sent} · due {due}",
+      "fileWarning": "This file comes from a student. Open only files you expect.",
+      "score": "Points",
+      "scoreOf": "/ {points}",
+      "scoreHint": "{pass} points or more pass.",
+      "decision": {
+        "passed": "Passed: the lesson will be completed",
+        "returned": "Needs changes: the student can hand it in again",
+        "failed": "Not passed: this was the last attempt"
+      },
+      "commentHint": "Required below the threshold, at least {min} characters. The student gets it by email.",
+      "superseded": "The student has handed in newer work. You only grade the latest.",
+      "earlier": "Earlier attempts",
+      "earlierRow": "Attempt {number} · {date} · {score}/{points} points"
     }
   }
 }

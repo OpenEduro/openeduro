@@ -34,6 +34,7 @@ import {
   allowAttempt,
   attemptGraded,
   attemptTimeUp,
+  attemptWaiting,
   copyQuizzes,
   deleteStudentAttempts,
   emptyQuizzes,
@@ -525,6 +526,7 @@ describe('grading open answers', () => {
     ]);
     await start();
     const attemptId = await send(answers);
+    expect(told(attemptWaiting.name, attemptId)).toHaveLength(1);
     expect(await see()).toMatchObject({
       refusal: 'waiting',
       last: { status: 'waiting', pending: 1 },
@@ -558,7 +560,8 @@ describe('grading open answers', () => {
   it('gives the result at once when no grade can change it', async () => {
     const { see, start, send } = await place({ pass: 60 }, [CAPITAL, EARTH, ESSAY]);
     await start();
-    await send(answers);
+    const attemptId = await send(answers);
+    expect(told(attemptWaiting.name, attemptId)).toEqual([]);
     expect((await see()).last).toMatchObject({ status: 'passed', pending: 1 });
   });
 

@@ -417,6 +417,72 @@ export function quizGradedEmail(
   });
 }
 
+/** Work for an assignment that was graded (ADR 0056, mockup EmailGraded): the points, the comment and what is next. */
+export function assignmentGradedEmail(
+  input: StudentEmailBase & {
+    name: string;
+    /** The assignment's title. */
+    assignment: string;
+    passed: boolean;
+    score: number;
+    points: number;
+    pass: number;
+    comment: string;
+    /** 0 when no more work can be sent. */
+    attemptsLeft: number;
+    /** `YYYY-MM-DD`; null without a due date. */
+    dueOn: string | null;
+    url: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { assignment, passed, comment, attemptsLeft, dueOn } = input;
+  const again = !passed && attemptsLeft > 0;
+  const state = passed ? 'passed' : again ? 'returned' : 'failed';
+  const points = { score: String(input.score), points: String(input.points) };
+  const date = dueOn
+    ? new Intl.DateTimeFormat(input.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+        new Date(`${dueOn}T00:00:00Z`),
+      )
+    : null;
+  return message(t, input, {
+    subject: t(`assignment.${state}Subject`, { assignment }),
+    preheader: t(comment ? 'assignment.commented' : 'assignment.preheader', points),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(
+        ...withStrong(
+          (value) => t('assignment.body', { assignment, result: value, pass: String(input.pass) }),
+          t(`assignment.${state}`, points),
+        ),
+      ),
+      ...(comment
+        ? [
+            paragraph(
+              comment.length > COMMENT_MAX_LENGTH
+                ? `${comment.slice(0, COMMENT_MAX_LENGTH - 1)}…`
+                : comment,
+            ),
+          ]
+        : []),
+      ...(again
+        ? [
+            paragraph(
+              date
+                ? t('assignment.leftUntil', { count: attemptsLeft, date })
+                : t('assignment.left', { count: attemptsLeft }),
+            ),
+          ]
+        : []),
+      {
+        kind: 'button',
+        label: t(again ? 'assignment.improve' : 'assignment.show'),
+        url: input.url,
+      },
+    ],
+  });
+}
+
 /** The most of a notice's text shown by mail clients after the subject. */
 const PREHEADER_MAX_LENGTH = 110;
 

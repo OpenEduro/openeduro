@@ -18,6 +18,7 @@
     "storage-setup": "tsx src/cli/storage-setup.ts"
   },
   "dependencies": {
+    "@openeduro/assignments": "workspace:*",
     "@openeduro/auth": "workspace:*",
     "@openeduro/comments": "workspace:*",
     "@openeduro/consents": "workspace:*",

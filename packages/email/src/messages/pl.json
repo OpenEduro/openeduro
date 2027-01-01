@@ -88,6 +88,21 @@
     "tryAgain": "Spróbuj ponownie",
     "show": "Zobacz wynik"
   },
+  "assignment": {
+    "passedSubject": "Zadanie „{assignment}”: zaliczone",
+    "returnedSubject": "Zadanie „{assignment}”: do poprawy",
+    "failedSubject": "Zadanie „{assignment}”: niezaliczone",
+    "preheader": "Twoje punkty: {score}/{points}.",
+    "commented": "Twoje punkty: {score}/{points}. W środku komentarz.",
+    "body": "Twoje zadanie „{assignment}” jest już ocenione: {result}. Próg zaliczenia: {pass} pkt.",
+    "passed": "zaliczone ({score}/{points} pkt)",
+    "returned": "do poprawy ({score}/{points} pkt)",
+    "failed": "niezaliczone ({score}/{points} pkt)",
+    "left": "{count, plural, one {Masz jeszcze # podejście.} few {Masz jeszcze # podejścia.} many {Masz jeszcze # podejść.} other {Masz jeszcze # podejścia.}}",
+    "leftUntil": "{count, plural, one {Masz jeszcze # podejście.} few {Masz jeszcze # podejścia.} many {Masz jeszcze # podejść.} other {Masz jeszcze # podejścia.}} Termin: {date}.",
+    "improve": "Popraw zadanie",
+    "show": "Zobacz ocenę"
+  },
   "installments": {
     "overdueSubject": "Nie udało się pobrać raty — zamówienie #{number}",
     "overduePreheader": "Opłać {amount}, aby zachować dostęp.",
@@ -135,5 +150,11 @@
     "subjectMany": "{count, plural, one {# powiadomienie} few {# powiadomienia} many {# powiadomień} other {# powiadomienia}} z lejków ({platform})",
     "intro": "Lejki platformy {platform} proszą o uwagę:",
     "gone": "Osoba bez konta"
+  },
+  "newWork": {
+    "subject": "{count, plural, one {# nowa praca} few {# nowe prace} many {# nowych prac} other {# nowej pracy}} do oceny ({platform})",
+    "intro": "Na platformie {platform} czekają nowe prace do oceny:",
+    "row": "{title} ({course}): {count}",
+    "outro": "Kolejną wiadomość o nowych pracach wyślemy najwcześniej za godzinę. Wyłączysz ją w ustawieniach zadania lub quizu."
   }
 }

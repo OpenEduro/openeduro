@@ -14,7 +14,7 @@ import {
 } from '../../../../../../lib/course-forms';
 import { setCoursePublishedAction } from '../actions';
 
-type EmptyLessons = Extract<CourseFailure, { kind: 'emptyTextLessons' | 'emptyQuizzes' }>;
+type EmptyLessons = Extract<CourseFailure, { lessons: unknown }>;
 
 export type CourseTab = 'program' | 'students' | 'grading' | 'settings';
 
@@ -37,7 +37,7 @@ export function CourseHeader({
   const t = useTranslations('web.courses');
   const snackbar = useSnackbar();
   const [notice, setNotice] = useState<CourseNotice>();
-  // The text lessons (PLAN 2.3c) or quizzes (ADR 0055) to fill before the course can be published.
+  // The text lessons (PLAN 2.3c), quizzes (ADR 0055) or assignments (ADR 0056) to fill before the course can be published.
   const [empty, setEmpty] = useState<EmptyLessons>();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
@@ -64,10 +64,7 @@ export function CourseHeader({
       return;
     }
     const failure = result?.failure;
-    if (
-      (failure?.kind === 'emptyTextLessons' || failure?.kind === 'emptyQuizzes') &&
-      failure.lessons.length > 0
-    ) {
+    if (failure && 'lessons' in failure && failure.lessons.length > 0) {
       setEmpty(failure);
       return;
     }
@@ -131,8 +128,8 @@ export function CourseHeader({
 }
 
 /**
- * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031) or quizzes no questions
- * (ADR 0055): why, then the lessons the refusal names, each once, as a link to where it is filled.
+ * The course cannot be published while text lessons have no content (PLAN 2.3c, ADR 0031), quizzes no questions
+ * (ADR 0055) or assignments no instructions (ADR 0056): why, then the lessons the refusal names, each once, as a link to where it is filled.
  */
 function EmptyLessonsAlert({
   courseId,
@@ -143,9 +140,9 @@ function EmptyLessonsAlert({
 }) {
   const t = useTranslations('web.courses.header');
   const [path, label] =
-    kind === 'emptyQuizzes'
-      ? ([lessonEditorPath, 'fillQuiz'] as const)
-      : ([lessonContentPath, 'fillContent'] as const);
+    kind === 'emptyTextLessons'
+      ? ([lessonContentPath, 'fillContent'] as const)
+      : ([lessonEditorPath, kind === 'emptyQuizzes' ? 'fillQuiz' : 'fillAssignment'] as const);
   return (
     <Alert tone="error" className="flex flex-col gap-2">
       <p>{t(kind)}</p>

@@ -18,6 +18,7 @@
     "@mikro-orm/core": "^7.2.13",
     "@mikro-orm/postgresql": "^7.2.13",
     "@openeduro/app": "workspace:*",
+    "@openeduro/assignments": "workspace:*",
     "@openeduro/auth": "workspace:*",
     "@openeduro/comments": "workspace:*",
     "@openeduro/consents": "workspace:*",

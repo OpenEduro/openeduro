@@ -19,7 +19,8 @@ import {
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ConfirmationAuth } from '../src/order-confirmation';
-import { createCourseWithQuizzes, quizNoticeModule } from '../src/quizzes';
+import { createCourseWithTasks } from '../src/course-tasks';
+import { quizNoticeModule } from '../src/quizzes';
 import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness';
 
 // ADR 0055: the email after a grade.
@@ -73,7 +74,7 @@ describe('the email after a grade', () => {
       inTenant((ctx) => Promise.resolve(listener?.handle({ attemptId: id }, ctx)));
 
     const lessonId = await inTenant(async (ctx) => {
-      const courseId = await createCourseWithQuizzes(ctx, usage, {
+      const courseId = await createCourseWithTasks(ctx, usage, {
         title: 'Kurs',
         slug: 'kurs',
         language: 'pl',
