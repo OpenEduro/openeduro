@@ -44,7 +44,7 @@ import {
   type PlatformValues,
 } from '../../../../lib/onboarding-forms';
 import type { TenantContext } from '@openeduro/platform';
-import { isClosing } from '../../../../lib/platform';
+import { isClosing, platformName } from '../../../../lib/platform';
 import { requireSession } from '../../../../lib/session';
 
 // Server actions of the onboarding wizard (ADR 0014): they validate, call @openeduro/auth and the organization
@@ -216,7 +216,7 @@ export async function saveSellerStep(values: SellerValues): Promise<StepResult> 
 export type FirstCourseResult = { ok: true; courseId: string } | Exclude<StepResult, { ok: true }>;
 
 /**
- * Step "Pierwszy kurs" (PLAN 2.3c, ADR 0014): a draft course from the "Kurs wideo" template or empty, named by the
+ * Step "Pierwszy kurs" (PLAN 2.3c, ADR 0014): a draft course from a template or empty, named by the
  * creator; the courses module picks its address and language (`createFirstCourse`, `@openeduro/app`).
  */
 export async function saveFirstCourse(values: FirstCourseValues): Promise<FirstCourseResult> {
@@ -228,8 +228,12 @@ export async function saveFirstCourse(values: FirstCourseValues): Promise<FirstC
   const course = FIRST_COURSE_SCHEMA.safeParse(firstCoursePayload(input));
   if (!course.success) return { ok: false, failure: 'unexpected' };
   try {
+    const from = {
+      issuer: await platformName(tenantId),
+      signer: (await requireSession()).user.name,
+    };
     const courseId = await withTenant(await getOrm(), tenantId, (em) =>
-      createFirstCourse({ em, tenantId }, usage, course.data),
+      createFirstCourse({ em, tenantId }, usage, course.data, from),
     );
     return { ok: true, courseId };
   } catch (error) {

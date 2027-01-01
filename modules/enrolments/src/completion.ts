@@ -123,3 +123,28 @@ export async function courseCompletedAt(
   const completed = await completedLessons(context, [enrolment.id]);
   return programCompletion(lessonIds, completed.get(enrolment.id)).completedAt;
 }
+
+/** Everybody who completed the course's current program and when, the first ones first, whether or not they still have access. */
+export async function courseCompletions(
+  context: TenantContext,
+  courseId: string,
+): Promise<{ userId: string; completedAt: Date }[]> {
+  const lessonIds = await programLessonIds(context, courseId);
+  const enrolments = await context.em.find(Enrolment, { courseId });
+  const counts = await completedCounts(
+    context,
+    enrolments.map(({ id }) => id),
+    lessonIds,
+  );
+  const done = enrolments.filter(({ id }) => counts.get(id) === lessonIds.length);
+  const completed = await completedLessons(
+    context,
+    done.map(({ id }) => id),
+  );
+  return done
+    .flatMap(({ id, userId }) => {
+      const { completedAt } = programCompletion(lessonIds, completed.get(id));
+      return completedAt ? [{ userId, completedAt }] : [];
+    })
+    .sort((a, b) => a.completedAt.getTime() - b.completedAt.getTime());
+}

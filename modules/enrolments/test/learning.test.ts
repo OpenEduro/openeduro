@@ -32,9 +32,12 @@ import {
   StudentActivity,
   activeStudents,
   completeLesson,
+  courseCompletedAt,
+  courseCompletions,
   courseProgress,
   enrolStudent,
   getEnrolment,
+  isEnrolled,
   learnedIn,
   passLesson,
   lessonAvailability,
@@ -850,6 +853,42 @@ describe("a course's completion follows its current program", () => {
       (await coursesOf(tenant, first.userId)).find((each) => each.courseId === first.courseId),
     ).toMatchObject({ percent: 100, completedAt: seconds(5) });
     expect(await availability(second, lessons[0] ?? '')).toEqual({ state: 'available' });
+  });
+});
+
+describe('everybody who completed a course (ADR 0057)', () => {
+  it('is listed with when, also after the access ended, and not before the last lesson', async () => {
+    const tenant = randomUUID();
+    const first = await student([{ lessons: [{ kind: 'text' }, { kind: 'text' }] }], { tenant });
+    const { courseId, lessons } = first;
+    const [one = '', two = ''] = lessons;
+    const another = async (): Promise<Student> => {
+      const userId = randomUUID();
+      return { ...first, userId, enrolmentId: await enrol(tenant, courseId, { userId }) };
+    };
+    const half = await another();
+    const earlier = await another();
+    await complete(first, one, seconds(5));
+    await complete(half, one, seconds(1));
+    await complete(earlier, one, seconds(2));
+    await complete(earlier, two, seconds(3));
+    await complete(first, two, seconds(9));
+    await inTenant(tenant, (ctx) =>
+      ctx.em.nativeUpdate(Enrolment, { id: earlier.enrolmentId }, { accessUntil: days(-1) }),
+    );
+
+    await inTenant(tenant, async (ctx) => {
+      expect(await courseCompletions(ctx, courseId)).toEqual([
+        { userId: earlier.userId, completedAt: seconds(3) },
+        { userId: first.userId, completedAt: seconds(9) },
+      ]);
+      expect(await courseCompletedAt(ctx, earlier.userId, courseId)).toEqual(seconds(3));
+      expect(await courseCompletedAt(ctx, half.userId, courseId)).toBeNull();
+      expect(await isEnrolled(ctx, earlier.userId, courseId)).toBe(true);
+      expect(await isEnrolled(ctx, randomUUID(), courseId)).toBe(false);
+      expect(await isEnrolled(ctx, 'nobody', courseId)).toBe(false);
+      expect(await courseCompletions(ctx, randomUUID())).toEqual([]);
+    });
   });
 });
 

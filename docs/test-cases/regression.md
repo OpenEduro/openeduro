@@ -133,6 +133,8 @@ Run each file's cases in order, with the data in the second column. "EN" cases f
 | `3-beta-readiness.md`                               | Stripe test keys; TC-3-BETA-01 is one command, on its own database                                                                                     |
 | `4-pages.md`                                        | the two seeded pages                                                                                                                                   |
 | `5-quizzes.md`                                      | a course of your own with a quiz, and Tomasz as its student                                                                                            |
+| `5-assignments.md`                                  | a course of your own with an assignment, and Tomasz as its student                                                                                     |
+| `5-certificates.md`                                 | a course of your own that Tomasz completes, and a student added by email who never typed a name                                                        |
 | `TC-REG-04` … `TC-REG-09` below                     |                                                                                                                                                        |
 
 ## TC-REG-01 — The seeded data in the panel

@@ -367,6 +367,10 @@
           "title": "Video course",
           "description": "3 modules of video lessons to fill in"
         },
+        "certificate": {
+          "title": "Course with a certificate",
+          "description": "program, exam and certificate"
+        },
         "empty": {
           "title": "Empty course",
           "description": "starting from scratch"
@@ -1101,6 +1105,10 @@
           "title": "Video course",
           "description": "3 modules, video lessons"
         },
+        "certificate": {
+          "title": "Course with a certificate",
+          "description": "program, exam and certificate"
+        },
         "copy": {
           "title": "Copy of a course",
           "description": "from an existing course"
@@ -1138,7 +1146,8 @@
       "emptyQuizzes": "The course can't be published while quizzes have no questions.",
       "fillQuiz": "Add questions: {title}",
       "emptyAssignments": "The course can’t be published while assignments have no instructions.",
-      "fillAssignment": "Add instructions: {title}"
+      "fillAssignment": "Add instructions: {title}",
+      "certificate": "Certificate"
     },
     "program": {
       "addModule": "+ Module",
@@ -2431,10 +2440,12 @@
       "cta": {
         "start": "Start",
         "continue": "Continue",
-        "view": "View course"
+        "view": "View course",
+        "certificate": "See certificate"
       },
       "seeStore": "See the offer",
-      "accessUntil": "Access until {date}"
+      "accessUntil": "Access until {date}",
+      "certificateOf": "See certificate: {course}"
     },
     "noAccess": {
       "title": "You have no access to this platform",
@@ -2499,7 +2510,16 @@
         "cta": "Go to “{course}”"
       },
       "noAccessTitle": "You have no access to this course",
-      "questions": "{kind} · {count, plural, one {# question} other {# questions}}"
+      "questions": "{kind} · {count, plural, one {# question} other {# questions}}",
+      "tabs": {
+        "label": "Course sections",
+        "program": "Program",
+        "certificate": "Certificate"
+      },
+      "certificate": {
+        "see": "See certificate",
+        "claim": "Get your certificate"
+      }
     },
     "lesson": {
       "back": "Back: {course}",
@@ -2679,6 +2699,34 @@
       "retry": "Unsubscribe me",
       "badLink": "This link does not work. You can withdraw the consent in your account settings.",
       "account": "Account settings"
+    },
+    "certificates": {
+      "title": "Your certificates",
+      "one": "Certificate",
+      "back": "Back: My courses",
+      "myCourses": "My courses",
+      "line": "{number} · {date}",
+      "lineRevoked": "{number} · {date} · revoked",
+      "revoked": "This certificate was revoked on {date}. The reason is in the email from the course creator.",
+      "expired": "This certificate was valid until {date}.",
+      "pdf": "Download PDF",
+      "linkedIn": "Add to LinkedIn",
+      "newTab": "(opens in a new tab)",
+      "copy": "Copy verification link",
+      "copied": "Link copied. Anyone who has it sees your full name and the course.",
+      "copyByHand": "Copying failed. The link: {url}",
+      "missing": "Still needed for the certificate",
+      "done": "{completed} of {total}",
+      "comingTitle": "Whole program completed",
+      "coming": "The certificate appears here once it is issued. You will get an email too.",
+      "claim": {
+        "title": "Your certificate is waiting",
+        "text": "Enter the full name it should be issued to.",
+        "name": "Full name",
+        "hint": "Check the spelling: later only the course creator can correct it.",
+        "submit": "Issue certificate",
+        "failed": "The certificate could not be issued. Reload the page and try again."
+      }
     }
   },
   "pages": {
@@ -4092,7 +4140,8 @@
     },
     "footer": {
       "sellerTaxId": "{name}, tax ID {taxId}",
-      "madeWith": "Runs on OpenEduro"
+      "madeWith": "Runs on OpenEduro",
+      "verify": "Certificate verification"
     },
     "types": {
       "label": "Type",
@@ -5024,5 +5073,188 @@
       "earlier": "Earlier attempts",
       "earlierRow": "Attempt {number} · {date} · {score}/{points} points"
     }
+  },
+  "certificates": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "status": {
+      "valid": "Valid",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "notices": {
+      "conflict": "Someone changed these settings in another window. Reload the page to see the current ones.",
+      "not-found": "This course or certificate no longer exists. Reload the page.",
+      "not-enabled": "This course does not issue certificates. Turn them on in the “Certificate” tab first.",
+      "already-issued": "This person already has a valid certificate of this course.",
+      "revoked": "This certificate has already been revoked.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "tooLong": "{max, plural, one {At most # character.} other {At most # characters.}}",
+      "tooShort": "{min, plural, one {At least # character.} other {At least # characters.}}",
+      "prefix": "Use 2–12 characters: capital letters A–Z, digits and a dash inside.",
+      "months": "Enter a whole number from 1 to 120.",
+      "reason": "Choose a reason.",
+      "confirm": "Confirm what revoking does.",
+      "confirmAnyway": "Confirm that you want to issue the certificate anyway.",
+      "email": "Enter a valid email address, e.g. anna@domain.com.",
+      "notStudent": "No student of this course has this address.",
+      "wholeName": "Enter your first and last name.",
+      "number": "Format: PREFIX-YYYY-NNNNNN, e.g. PSP-2026-000187."
+    },
+    "editor": {
+      "issued": "Issued certificates ({count})",
+      "issuingSection": "Issuing",
+      "enabled": "Issue certificates for completing this course",
+      "enabledHint": "The course is completed once the student has passed the whole program, with its quizzes and assignments.",
+      "issuing": "When",
+      "issuings": {
+        "auto": "Automatically once the course is completed",
+        "manual": "By hand, when I issue them"
+      },
+      "lookSection": "Look and text",
+      "template": "Template",
+      "templates": {
+        "classic": {
+          "title": "Classic",
+          "description": "a bar in your brand colour"
+        },
+        "minimal": {
+          "title": "Minimal",
+          "description": "no decoration"
+        },
+        "warm": {
+          "title": "Warm",
+          "description": "colours of the Warm theme"
+        }
+      },
+      "heading": "Certificate heading",
+      "issuer": "Issuer",
+      "signer": "Signature (full name)",
+      "prefix": "Number prefix",
+      "prefixHint": "2–12 characters: A–Z, 0–9, dash.",
+      "validity": "Validity",
+      "validities": {
+        "always": "No end date",
+        "months": "For a number of months"
+      },
+      "months": "Number of months",
+      "monthsHint": "1–{max}.",
+      "note": "Every certificate has a unique number, a QR code and a public verification page. Changes apply to new certificates; issued ones stay as they are. You can revoke an issued certificate.",
+      "save": "Save changes",
+      "saved": "✓ Changes saved",
+      "preview": "Certificate preview",
+      "sampleName": "Martha Williams",
+      "sample": "Download a sample PDF",
+      "sampleHint": "With the saved settings and a QR code."
+    },
+    "missing": {
+      "text": "{count, plural, one {# person has already completed this course and has no certificate.} other {# people have already completed this course and have no certificate.}}",
+      "waiting": "{count, plural, one {# certificate waits for the student to enter their name.} other {# certificates wait for the students to enter their names.}}",
+      "issue": "{count, plural, one {Issue certificate} other {Issue their certificates}}",
+      "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+      "description": "Each of them gets a certificate with today’s date and an email with a link. Anyone without a full name in their account will be asked for it.",
+      "done": "{count, plural, one {Issuing # certificate. It will be on the list in a moment.} other {Issuing # certificates. They will be on the list in a moment.}}"
+    },
+    "issued": {
+      "title": "Issued certificates",
+      "breadcrumbs": "Breadcrumbs",
+      "back": "Back: Certificate",
+      "courses": "Courses",
+      "certificate": "Certificate",
+      "summary": "{course} · {count} issued",
+      "issue": "Issue by hand",
+      "off": "This course does not issue certificates now. The ones issued before still work.",
+      "turnOn": "Turn them on in the “Certificate” tab",
+      "search": "Search: number or student…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading certificates…",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search by number.",
+      "clearSearch": "Clear search",
+      "retry": "Try again",
+      "empty": "No certificates yet",
+      "emptyDescription": "They appear here once students complete the course or you issue one by hand.",
+      "dates": "issued {issued}",
+      "datesUntil": "issued {issued}, valid until {expires}",
+      "actions": "Actions: {name}, {number}",
+      "open": "Open the verification page"
+    },
+    "issue": {
+      "title": "Issue a certificate by hand",
+      "description": "The student gets an email with a link to the certificate.",
+      "close": "Close",
+      "email": "Student’s email",
+      "emailHint": "They must be a student of this course.",
+      "name": "Full name on the certificate",
+      "nameHint": "This person’s account has no full name.",
+      "anyway": "This person has not completed the course. Issue the certificate anyway.",
+      "submit": "Issue certificate",
+      "done": "Certificate {number} issued."
+    },
+    "rename": {
+      "action": "Correct the name",
+      "title": "Correct the name",
+      "description": "Certificate {number}: the number, date and link stay the same.",
+      "close": "Close",
+      "name": "Full name on the certificate",
+      "submit": "Save",
+      "done": "Certificate corrected."
+    },
+    "revoke": {
+      "action": "Revoke",
+      "title": "Revoke this certificate?",
+      "description": "{number} · {name}. This cannot be undone, but you can issue a new certificate later.",
+      "close": "Close",
+      "reason": "Reason",
+      "choose": "Choose…",
+      "reasons": {
+        "error": "Issued by mistake",
+        "refund": "Course payment refunded",
+        "fraud": "Breach of the terms",
+        "other": "Other"
+      },
+      "note": "Description",
+      "noteHint": "The student sees this in the email. Do not write about health.",
+      "understood": "I understand that the verification page will show “Revoked”.",
+      "email": "The student gets an email with the reason. The verification page does not show it.",
+      "submit": "Revoke certificate",
+      "done": "Certificate revoked. The student will get an email."
+    }
+  },
+  "verify": {
+    "title": "Certificate verification",
+    "intro": "Check whether a certificate issued on {platform} is genuine and valid.",
+    "number": "Certificate number",
+    "numberHint": "It is at the bottom of the certificate. The certificate’s link and QR code also show the full name.",
+    "check": "Check",
+    "results": {
+      "valid": "✓ Certificate valid",
+      "revoked": "✕ Certificate revoked",
+      "expired": "Certificate expired",
+      "unknown": "Certificate not found"
+    },
+    "revokedOn": "Revoked by the issuer on {date}.",
+    "unknownHint": "Check the number. It is at the bottom of the certificate.",
+    "facts": {
+      "name": "Awarded to",
+      "course": "Course",
+      "issuer": "Issuer",
+      "number": "Number",
+      "issued": "Issued",
+      "validity": "Validity"
+    },
+    "until": "until {date}",
+    "always": "no end date",
+    "another": "Check another certificate",
+    "problems": {
+      "limit": "Too many checks. Try again in an hour, or use the link or QR code on the certificate.",
+      "unexpected": "The certificate could not be checked. Try again."
+    },
+    "numberPlaceholder": "e.g. PSP-2026-000187"
   }
 }

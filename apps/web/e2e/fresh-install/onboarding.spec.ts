@@ -234,11 +234,12 @@ test('a new creator sets up the platform with skips, the dashboard lists what is
   await expectAccessible(page, 'payments');
   await page.getByRole('button', { name: 'Pomiń na razie' }).click();
 
-  // "Pierwszy kurs" (PLAN 2.3c): optional, two ways to start and a name checked inline. Skipped here.
+  // "Pierwszy kurs" (PLAN 2.3c): optional, three ways to start and a name checked inline. Skipped here.
   await expect(heading(page)).toHaveText('Pierwszy kurs');
   await expect(page.getByText('Krok 7 z 7')).toBeVisible();
-  await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio')).toHaveCount(3);
   await expect(page.getByRole('radio', { name: /^Kurs wideo/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Kurs z certyfikatem/ })).not.toBeChecked();
   await expect(page.getByRole('radio', { name: /^Pusty kurs/ })).not.toBeChecked();
   await page.getByRole('button', { name: 'Zakończ' }).click();
   const courseName = page.getByRole('textbox', { name: 'Nazwa kursu' });

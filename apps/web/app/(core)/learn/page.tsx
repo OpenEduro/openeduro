@@ -1,5 +1,10 @@
 import { noticesFor, type StudentNotice } from '@openeduro/app';
 import { STUDENT_ROLE } from '@openeduro/auth';
+import {
+  currentCertificate,
+  studentCertificates,
+  type CertificateDetail,
+} from '@openeduro/certificates';
 import { getCourse, type CourseDetail, type LessonKind } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
@@ -16,6 +21,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { firstParam, type SearchParams } from '../(auth)/auth-page';
+import { ownCertificatePath } from '../../../lib/certificate-forms';
 import { getOrm } from '../../../lib/db';
 import { videoDurations } from '../../../lib/learning';
 import {
@@ -28,6 +34,7 @@ import {
 import { formatDuration } from '../../../lib/media-forms';
 import { STORE_PATH } from '../../../lib/store-seo';
 import { studentPlatform, studentVisitor } from '../../../lib/student-platform';
+import { MyCertificates } from './my-certificates';
 import { MyCoupons } from './my-coupons';
 import { MyNotices } from './my-notices';
 import { MyProducts } from './my-products';
@@ -51,6 +58,13 @@ interface HomeCourse {
   lastActivityAt: Date | null;
   /** The course this one needs first, while it is not completed. */
   prerequisiteTitle: string | null;
+}
+
+interface StudentHome {
+  courses: HomeCourse[];
+  resume: ResumeLesson | null;
+  notices: StudentNotice[];
+  certificates: CertificateDetail[];
 }
 
 /** "Kontynuuj": the lesson of the course the student worked on last. */
@@ -124,14 +138,14 @@ async function resumeLesson(
 }
 
 /**
- * The courses a student sees (published, with access that has not ended; newest enrolment first), "Kontynuuj", and what
- * the creator's funnels tell them.
+ * The courses a student sees (published, with access that has not ended; newest enrolment first), "Kontynuuj", what
+ * the creator's funnels tell them, and their certificates.
  */
 async function homeOf(
   tenantId: string,
   { id: userId, name }: { id: string; name: string },
   timeZone: string,
-): Promise<{ courses: HomeCourse[]; resume: ResumeLesson | null; notices: StudentNotice[] }> {
+): Promise<StudentHome> {
   return withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     const courses: HomeCourse[] = [];
@@ -144,6 +158,7 @@ async function homeOf(
       courses,
       resume: await resumeLesson(context, userId, timeZone, courses),
       notices: await noticesFor(context, { userId, name }),
+      certificates: await studentCertificates(context, userId),
     };
   });
 }
@@ -172,7 +187,7 @@ function firstName(name: string): string {
  * Mockups `StudentHome` and `StudentHomeMobile` (PLAN 2.3a, 2.3b): the greeting, "Kontynuuj" with the lesson the
  * student worked on last, and their courses with their progress. Without a session on this address it is the login
  * page (a link that failed keeps its error); someone signed in who is none of the platform's people may sign out.
- * The search, the notifications, "Do zrobienia" and the certificates come with later phases.
+ * The search, the notifications and "Do zrobienia" come with later phases.
  */
 export default async function StudentHomePage({ searchParams }: { searchParams: SearchParams }) {
   const visit = await studentVisitor();
@@ -186,7 +201,14 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
   const { user } = visit.session;
   if (!visit.role) return <PlatformNoAccess area={area} email={user.email} />;
   if (visit.role === STUDENT_ROLE) await recordVisit(area.platform.id, user.id);
-  const { courses, resume, notices } = await homeOf(area.platform.id, user, area.timeZone);
+  const { courses, resume, notices, certificates } = await homeOf(
+    area.platform.id,
+    user,
+    area.timeZone,
+  );
+  // A course's card leads to its certificate; the others, e.g. of a course no longer open to them, get a list.
+  const valid = certificates.filter(({ revokedAt }) => revokedAt === null);
+  const shown = new Set(courses.map(({ course }) => currentCertificate(valid, course.id)?.id));
   const t = await getTranslations('web.learn.home');
   return (
     <StudentShell area={area} user={{ name: user.name, email: user.email }} section="courses">
@@ -216,12 +238,17 @@ export default async function StudentHomePage({ searchParams }: { searchParams: 
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {courses.map((item) => (
               <li key={item.course.id}>
-                <CourseCard item={item} timeZone={area.timeZone} />
+                <CourseCard
+                  item={item}
+                  timeZone={area.timeZone}
+                  certificate={currentCertificate(valid, item.course.id)}
+                />
               </li>
             ))}
           </ul>
         )}
       </section>
+      <MyCertificates certificates={certificates.filter(({ id }) => !shown.has(id))} />
       <MyProducts tenantId={area.platform.id} userId={user.id} />
     </StudentShell>
   );
@@ -297,7 +324,15 @@ async function ResumeCard({ resume }: { resume: ResumeLesson }) {
 }
 
 /** A course of the student (mockup StudentHome): progress, where they are, and the way on. */
-async function CourseCard({ item, timeZone }: { item: HomeCourse; timeZone: string }) {
+async function CourseCard({
+  item,
+  timeZone,
+  certificate,
+}: {
+  item: HomeCourse;
+  timeZone: string;
+  certificate: CertificateDetail | null;
+}) {
   const t = await getTranslations('web.learn.home');
   const format = await getFormatter();
   const { course, progress, completedAt, accessUntil, startedAt, prerequisiteTitle } = item;
@@ -365,7 +400,18 @@ async function CourseCard({ item, timeZone }: { item: HomeCourse; timeZone: stri
             })}
           </p>
         ) : null}
-        <span className="mt-auto self-end font-medium text-primary">{cta}</span>
+        <span className="mt-auto flex flex-wrap justify-end gap-x-5 gap-y-1 font-medium text-primary">
+          {certificate ? (
+            <Link
+              href={ownCertificatePath(certificate.id)}
+              aria-label={t('certificateOf', { course: course.title })}
+              className="relative z-1 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t('cta.certificate')}
+            </Link>
+          ) : null}
+          <span>{cta}</span>
+        </span>
       </div>
     </article>
   );

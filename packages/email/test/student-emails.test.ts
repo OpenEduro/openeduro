@@ -3,6 +3,8 @@ import type { StudentBrand } from '../src/layout';
 import en from '../src/messages/en.json' with { type: 'json' };
 import pl from '../src/messages/pl.json' with { type: 'json' };
 import {
+  certificateEmail,
+  certificateRevokedEmail,
   freeClaimEmail,
   noticeEmail,
   orderConfirmationEmail,
@@ -501,5 +503,42 @@ describe('a notice of the creator’s funnel (ADR 0054)', () => {
 
   it('needs no button', () => {
     expect(email({ button: null }).text).not.toContain('Wracam');
+  });
+});
+
+describe('certificates (ADR 0057, mockup EmailCertificate)', () => {
+  const input = {
+    locale: 'pl',
+    to: 'ola@example.com',
+    brand: BRAND,
+    name: 'Ola Nowak',
+    course: 'Mini-kurs <b>',
+    number: 'MKN-2027-000412',
+  } as const;
+
+  it('tells the number, the last day and where anyone checks it', () => {
+    const email = certificateEmail({
+      ...input,
+      title: 'Mini-kurs',
+      expiresOn: '2028-01-10',
+      url: 'https://anna.example.com/learn/certificates/1',
+      verifyUrl: 'https://anna.example.com/c/AB',
+    });
+    expect(email.subject).toBe('Gratulacje! Twój certyfikat: Mini-kurs');
+    expect(email.html).toContain('<strong>MKN-2027-000412</strong>');
+    expect(email.html).toContain('Mini-kurs &lt;b&gt;');
+    expect(email.text).toContain('ważny do 10 stycznia 2028');
+    expect(email.text).toContain('https://anna.example.com/c/AB');
+    expect(email.text).toContain(
+      'Zobacz certyfikat: https://anna.example.com/learn/certificates/1',
+    );
+  });
+
+  it("gives the reason of a revoked one, the creator's own when they wrote it", () => {
+    const email = (reason: 'refund' | 'other', note: string) =>
+      certificateRevokedEmail({ ...input, reason, note });
+    expect(email('refund', '').subject).toBe('Certyfikat MKN-2027-000412 został odwołany');
+    expect(email('refund', '').text).toContain('Powód: zwrot płatności za kurs.');
+    expect(email('other', 'zła data').text).toContain('Powód: zła data.');
   });
 });

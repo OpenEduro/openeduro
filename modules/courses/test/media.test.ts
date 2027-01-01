@@ -356,4 +356,28 @@ describe('the "Kurs wideo" template (mockup NewCourse)', () => {
     );
     expect(pl?.status).toBe('draft');
   });
+
+  it('starts a course that ends with an exam for a certificate (ADR 0057)', async () => {
+    const tenantId = randomUUID();
+    const course = await inTenant(tenantId, async (ctx) =>
+      getCourse(
+        ctx,
+        await createCourse(ctx, usage, {
+          title: 'Kurs',
+          slug: 'kurs',
+          language: 'pl',
+          start: 'certificate',
+        }),
+      ),
+    );
+    expect(course?.modules.map((module) => module.title)).toEqual([
+      'Wprowadzenie',
+      'Główna część',
+      'Podsumowanie',
+      'Egzamin',
+    ]);
+    expect(course?.modules.at(-1)?.lessons).toMatchObject([
+      { title: 'Egzamin końcowy', kind: 'quiz', completion: 'pass' },
+    ]);
+  });
 });
