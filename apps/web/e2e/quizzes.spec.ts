@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  TOMASZ,
   addModule,
   addStudent,
   demoStudentArea,
@@ -224,12 +225,36 @@ test('a student fails, sees no correct answers, uses every attempt, and gets one
   await learner.reload();
   await expect(question(learner, 'Stolica').getByRole('radio', { name: 'Warszawa' })).toBeChecked();
   // Going away right after an answer and coming back with Back loses nothing, though the browser keeps an old copy.
-  await question(learner, 'rzeka').getByRole('radio', { name: 'Wisła' }).click();
+  const wisla = question(learner, 'rzeka').getByRole('radio', { name: 'Wisła' });
+  await hydrated(wisla);
+  const lastSave = learner.waitForResponse(`${area}/learn/api/quiz-answers`);
+  await wisla.click();
   await learner.getByRole('link', { name: title }).first().click();
   await expect(learner).toHaveURL(`${area}/learn/courses/${slug}`);
+  expect((await lastSave).status()).toBe(204);
   await learner.goBack();
   await expect(question(learner, 'Stolica').getByRole('radio', { name: 'Warszawa' })).toBeChecked();
   await expect(question(learner, 'rzeka').getByRole('radio', { name: 'Wisła' })).toBeChecked();
+
+  // That save takes nothing from a visitor or another student, even with the attempt's id.
+  const attempt = (await lastSave).request().postData() ?? '';
+  expect(attempt).toContain('"attemptId"');
+  const stranger = await newBrowser(browser, baseURL);
+  const steal = (origin: string) =>
+    stranger.request.post(`${area}/learn/api/quiz-answers`, {
+      headers: { origin, 'content-type': 'text/plain' },
+      data: attempt,
+    });
+  expect((await steal(area)).status()).toBe(422);
+  const signedIn = await stranger.request.post(`${area}/api/auth/sign-in/email`, {
+    headers: { origin: area },
+    data: TOMASZ,
+  });
+  expect(signedIn.ok()).toBe(true);
+  expect((await steal(area)).status()).toBe(422);
+  expect((await steal('https://example.com')).status()).toBe(403);
+  await stranger.context().close();
+
   const send = learner.getByRole('button', { name: 'Wyślij odpowiedzi' });
   await hydrated(send);
   await question(learner, 'rzeka').getByRole('radio', { name: 'Odra' }).click();

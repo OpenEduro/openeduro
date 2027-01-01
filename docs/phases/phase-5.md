@@ -60,3 +60,14 @@
 - **Differences from the mockups:** free times are picked in a calendar with hours; the list is filtered with pills under the links to its sections; a week without open hours can be saved and closes the calendar; the places are on site and an own link until the second pull request.
 - **Open:** the second pull request with Google and Zoom; a lawyer's check of the withdrawal texts for a meeting and for a package (ADR 0058).
 - **After merging:** `pnpm install` (new package), `pnpm db:migrate` (two migrations, the extension `btree_gist` and new job queues), then restart `pnpm dev`. A page of a creator at `/booking` is no longer reachable; the address is reserved.
+
+## 2027-01-01 — Fix: the platform's address on a real server
+
+- **Item:** a fix in Phase 5, "Quizzes", and in the students' emails (ADR 0028, 0036). No ADR: no decision changed.
+- **Problem:** on a server whose public address differs from the one Next.js listens on, and everywhere with more than one platform, `request.url` and a server action passed on by Next.js have the server's own address. The platform was not found there, so a student who left a quiz right after an answer lost it, and the emails for a new password, a new address and its confirmation came in OpenEduro's name. In tests both addresses are `localhost` and there is one platform, which hid it.
+- **Built:**
+  - `@openeduro/auth`: the platform of these emails comes from the link Better Auth built.
+  - `apps/web`: the last answers go to the route handler `/learn/api/quiz-answers`, like the player's last report to `/learn/api/watch`; both share `lib/send-on-leave.ts` and `lib/leave-request.ts`.
+- **Tests:** `packages/auth/test/students.test.ts` calls the way a server does (four of its tests failed before the fix); `lib/quiz-answers-route.test.ts`; e2e `quizzes.spec.ts` (the save on leaving, and nobody else's attempt); manual TC-5-QUIZ-09 and TC-3-EM-04. Also tried on a local server with another public address, and with a second platform in the e2e database.
+- **Open:** the e2e tests still run with one address for both. An answer chosen just before the tab is closed is still only warned about by the browser.
+- **After merging:** nothing to run; restart `pnpm dev`.
