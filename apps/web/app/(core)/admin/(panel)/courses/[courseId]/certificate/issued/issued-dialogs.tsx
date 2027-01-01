@@ -19,7 +19,7 @@ import {
 } from '@openeduro/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   issueErrors,
   personNameError,
@@ -157,6 +157,11 @@ function IssueForm({ courseId, onClose }: { courseId: string; onClose: () => voi
   const ids = useId();
   const [values, setValues] = useState({ email: '', name: '', anyway: false });
   const [asked, setAsked] = useState(NOTHING_ASKED);
+  // The field the server just asked for takes the focus once it is on the page.
+  const [appeared, setAppeared] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (appeared) document.getElementById(appeared.id)?.focus();
+  }, [appeared]);
   const [submitted, setSubmitted] = useState(false);
   const [stranger, setStranger] = useState(false);
   const found = issueErrors(values, asked);
@@ -178,7 +183,7 @@ function IssueForm({ courseId, onClose }: { courseId: string; onClose: () => voi
       setAsked((current) => ({ ...current, [result.asks]: true }));
       // What just appeared is not wrong yet.
       setSubmitted(false);
-      requestAnimationFrame(() => document.getElementById(`${ids}-${result.asks}`)?.focus());
+      setAppeared({ id: `${ids}-${result.asks}` });
     }
     return 'fields';
   }
