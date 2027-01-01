@@ -494,6 +494,24 @@ function givesAccess(order: OrderRow, now: Date): boolean {
   if (!PAYING.some((status) => status === order.status)) return false;
   return !order.overdueSince || accessSuspendedAt(order.overdueSince) > now;
 }
+/**
+ * What an order does for what it bought, for what is counted per order (a package of meetings, ADR 0058): `open`,
+ * `paused` while an installment is unpaid for too long, or `closed` by a refund, a lost dispute or an ended plan. Null
+ * when the platform has no such order.
+ */
+export async function orderAccess(
+  { em }: TenantContext,
+  orderId: string,
+  now: Date = new Date(),
+): Promise<'open' | 'paused' | 'closed' | null> {
+  const order = await em.findOne(PaymentOrder, { id: orderId }, { refresh: true });
+  if (!order) return null;
+  if (givesAccess(order, now)) return 'open';
+  const stopped =
+    order.accessClosed || order.disputeLostAt || !PAYING.some((status) => status === order.status);
+  return stopped ? 'closed' : 'paused';
+}
+
 /** Orders that may give access; `givesAccess` decides. */
 const MAY_GIVE_ACCESS = {
   status: { $in: [...PAYING, 'canceled'] },

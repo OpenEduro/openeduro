@@ -1,3 +1,4 @@
+import { getMeetingType } from '@openeduro/booking';
 import {
   coursePrice,
   getCourseBySlug,
@@ -17,6 +18,7 @@ import {
   catalogStatus,
   courseForSale,
   sellingRows,
+  typeOf,
   type CatalogListRow,
   type CatalogListType,
 } from './catalog-list';
@@ -73,7 +75,7 @@ export interface StorefrontItem extends StorefrontBase {
   accessDays: number | null;
   modules: StorefrontModule[];
   /** What a bundle holds. */
-  contents: { kind: 'course' | 'product'; title: string }[];
+  contents: { kind: StorefrontKind; title: string }[];
 }
 
 /** A course or product as its sales page shows it (ADR 0043): on sale or not, seen by buyers or still a draft. */
@@ -92,9 +94,6 @@ const productPath = (slug: string) => `/products/${slug}`;
 const pathOf = (row: CatalogListRow, pages: ReadonlyMap<string, string>): string =>
   pages.get(itemKey(row.kind, row.id)) ??
   (row.kind === 'course' ? coursePath(row.slug) : productPath(row.slug));
-
-const typeOf = (row: CatalogListRow): Exclude<CatalogListType, 'all'> =>
-  row.kind === 'course' ? 'courses' : row.productKind === 'bundle' ? 'bundles' : 'files';
 
 /** The listed items, the newest first: on sale now, and not hidden. */
 async function listedRows(context: TenantContext): Promise<CatalogListRow[]> {
@@ -158,6 +157,7 @@ export async function storefront(
       courses: count('courses'),
       files: count('files'),
       bundles: count('bundles'),
+      meetings: count('meetings'),
     },
     total: matching.length,
     page: shown,
@@ -220,7 +220,13 @@ export async function productOffer(
       item.kind === 'course'
         ? await coursePrice(context, item.refId)
         : await productSale(context, item.refId, now);
-    if (found) contents.push({ kind: item.kind, title: found.title });
+    if (!found) continue;
+    contents.push({ kind: 'kind' in found ? found.kind : 'course', title: found.title });
+  }
+  const type = product.meetings ? await getMeetingType(context, product.meetings.typeId) : null;
+  if (product.meetings && type) {
+    const title = `${product.meetings.count} × ${type.name} (${type.minutes} min)`;
+    contents.push({ kind: 'meetings', title });
   }
   return {
     kind: product.kind,

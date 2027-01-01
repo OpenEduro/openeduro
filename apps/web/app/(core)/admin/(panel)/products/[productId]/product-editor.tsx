@@ -44,7 +44,8 @@ import { useProductErrorText, withoutField } from '../editor-errors';
 import { saveProductAction } from './actions';
 import { BundleItemsField } from './bundle-items';
 import { EditorSidebar, type SidebarProduct } from './editor-sidebar';
-import type { BundleCandidate, ProductFileView } from './editor-types';
+import type { BundleCandidate, MeetingTypeOption, ProductFileView } from './editor-types';
+import { MeetingsFields } from './meetings-fields';
 import { PricePreview } from './price-preview';
 import type { ProductStats } from './product';
 import { ProductFiles } from './product-files';
@@ -144,6 +145,7 @@ export function ProductEditor({
   initial,
   files,
   candidates,
+  meetingTypes,
   product,
   coverFileId,
   mediaBase,
@@ -157,6 +159,7 @@ export function ProductEditor({
   initial: ProductValues;
   files: readonly ProductFileView[];
   candidates: readonly BundleCandidate[];
+  meetingTypes: readonly MeetingTypeOption[];
   product: SidebarProduct;
   coverFileId: string | null;
   mediaBase: string;
@@ -201,7 +204,7 @@ export function ProductEditor({
   const content: ProductContent = {
     kind,
     files: files.length,
-    savedItems: baseline.items.length,
+    savedItems: kind === 'meetings' ? Number(Boolean(baseline.meetingType)) : baseline.items.length,
     savedStatus: baseline.status,
   };
   const errors: ProductFieldErrors = {
@@ -499,6 +502,13 @@ export function ProductEditor({
   const contents =
     kind === 'file' ? (
       <ProductFiles productId={productId} files={files} />
+    ) : kind === 'meetings' ? (
+      <MeetingsFields
+        types={meetingTypes}
+        values={values}
+        errors={{ meetingType: error('meetingType'), meetingCount: error('meetingCount') }}
+        onChange={change}
+      />
     ) : (
       <BundleItemsField
         id="items"

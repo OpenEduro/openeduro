@@ -1,6 +1,7 @@
 import type { StorefrontItem } from '@openeduro/app';
 import { describe, expect, it } from 'vitest';
 import {
+  bookingStructuredData,
   itemDescription,
   itemMetadata,
   itemStructuredData,
@@ -24,6 +25,21 @@ const item: StorefrontItem = {
   modules: [],
   contents: [],
 };
+
+describe('search engines and the booking page (ADR 0058)', () => {
+  it('lists each meeting as a service at its own address with its price', () => {
+    const types = [
+      { name: 'Konsultacja', slug: 'konsultacja', price: { amount: 35_000, currency: 'PLN' } },
+    ];
+    expect(bookingStructuredData(site, types)['@graph']).toEqual([
+      expect.objectContaining({
+        '@type': 'Service',
+        url: 'https://anna.example.com/booking/konsultacja',
+        offers: expect.objectContaining({ price: '350.00', priceCurrency: 'PLN' }),
+      }),
+    ]);
+  });
+});
 
 describe('search engines and the product pages (ADR 0041)', () => {
   it('describes an item with its short text, else the start of the long one', () => {

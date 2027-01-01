@@ -99,6 +99,8 @@ export async function duplicateProduct(
     promoAmount: source.promoAmount ?? null,
     promoStartsAt: source.promoStartsAt ?? null,
     promoEndsAt: source.promoEndsAt ?? null,
+    meetingCount: source.meetingCount ?? null,
+    meetingTypeId: source.meetingTypeId ?? null,
   });
   for (const file of await productFiles(context, [source.id])) {
     em.create(ProductFile, {

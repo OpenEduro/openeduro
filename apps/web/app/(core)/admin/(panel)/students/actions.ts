@@ -153,8 +153,9 @@ export async function endAccessAction(
   const item = typeof target === 'string' ? parseTarget(target) : null;
   if (!tenantId || !user.success || !item) return UNEXPECTED;
   try {
+    const events = await getBus();
     await withTenant(await getOrm(), tenantId, (em) =>
-      endStudentAccess({ em, tenantId }, { userId: user.data, target: item }),
+      endStudentAccess({ em, tenantId }, events, { userId: user.data, target: item }),
     );
   } catch (error) {
     return failed(error, 'Ending access');

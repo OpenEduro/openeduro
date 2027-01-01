@@ -14,6 +14,8 @@ import {
   PRODUCT_INSTALLMENTS_MIN,
   PRODUCT_KINDS,
   PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
+  PRODUCT_MEETINGS_MAX,
+  PRODUCT_MEETINGS_MIN,
   PRODUCT_PRICE_MAX,
   PRODUCT_SLUG,
   PRODUCT_SLUG_MAX_LENGTH,
@@ -161,7 +163,14 @@ export const PRODUCT_FILE_SCHEMA = z.object({
 });
 export type ProductFileInput = z.input<typeof PRODUCT_FILE_SCHEMA>;
 
-/** A bundle's courses and file products, in order, each once. */
+/** What a product of meetings gives; the app checks that the platform has the type. */
+export const PRODUCT_MEETINGS_SCHEMA = z.object({
+  typeId: z.uuid(),
+  count: z.number().int().min(PRODUCT_MEETINGS_MIN).max(PRODUCT_MEETINGS_MAX),
+});
+export type ProductMeetings = z.output<typeof PRODUCT_MEETINGS_SCHEMA>;
+
+/** A bundle's courses and products, in order, each once. */
 export const BUNDLE_ITEMS_SCHEMA = z
   .array(z.object({ kind: z.enum(BUNDLE_ITEM_KINDS), refId: z.uuid() }))
   .min(BUNDLE_ITEMS_MIN)

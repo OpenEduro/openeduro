@@ -1,3 +1,4 @@
+import { meetingTypes } from '@openeduro/booking';
 import { coursePrice, getCourse, getCourseBySlug } from '@openeduro/courses';
 import {
   PageError,
@@ -104,7 +105,14 @@ export async function sitemapPages(
   }));
   const taken = new Set(pages.map((page) => page.path));
   const items = await storefrontPaths(context);
-  const store = items.length > 0 ? [CATALOGUE_PATH, ...items] : [];
+  const meetings = (await meetingTypes(context, { active: true })).map(
+    ({ slug }) => `/booking/${slug}`,
+  );
+  const store = [
+    ...(items.length + meetings.length > 0 ? [CATALOGUE_PATH] : []),
+    ...items,
+    ...(meetings.length > 0 ? ['/booking', ...meetings] : []),
+  ];
   return [
     ...pages,
     ...store

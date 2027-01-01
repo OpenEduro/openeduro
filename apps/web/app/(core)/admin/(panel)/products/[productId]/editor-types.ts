@@ -11,7 +11,14 @@ export interface ProductFileView {
   url: string | null;
 }
 
-/** A course or a file product of the platform that a bundle may hold. */
+/** A type of meetings a product may give (ADR 0058). */
+export interface MeetingTypeOption {
+  id: string;
+  name: string;
+  minutes: number;
+}
+
+/** A course or a product of the platform that a bundle may hold. */
 export interface BundleCandidate {
   kind: BundleItemKind;
   refId: string;

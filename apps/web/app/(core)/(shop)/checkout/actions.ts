@@ -2,7 +2,6 @@
 
 import {
   cartSale,
-  checkoutBillingOffer,
   recordCheckoutConsents,
   saleItems,
   startCartCheckout,
@@ -11,7 +10,6 @@ import {
 } from '@openeduro/app';
 import { confirmHeldConsents, legalKey } from '@openeduro/consents';
 import { withTenant } from '@openeduro/db';
-import { BILLING_SCHEMA, type Billing } from '@openeduro/invoicing';
 import { confirmFreeClaim, grantFreeProduct, productSaleBySlug } from '@openeduro/products';
 import { getLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -26,12 +24,7 @@ import {
 import { claimFree, type FreeClaimResult } from '../../../../lib/free-claim';
 import { z } from 'zod';
 import { getAuth } from '../../../../lib/auth';
-import {
-  billingErrors,
-  billingFailure,
-  billingPayload,
-  type BillingErrors,
-} from '../../../../lib/billing-forms';
+import { billingFailure, type BillingErrors } from '../../../../lib/billing-forms';
 import { CART_KINDS, CART_MAX, type CartRef } from '../../../../lib/cart';
 import {
   checkoutErrors,
@@ -47,7 +40,13 @@ import {
 import { getOrm } from '../../../../lib/db';
 import { courseBySlug } from '../../../../lib/learning';
 import { legalLinks, tickedTexts } from '../../../../lib/legal';
-import { getPaymentDeps, platformPublishableKey, stripeStubUrl } from '../../../../lib/payments';
+import {
+  BILLING_INPUT,
+  checkedBilling,
+  startedPayment,
+  type PaymentStart,
+} from '../../../../lib/payment-start';
+import { getPaymentDeps } from '../../../../lib/payments';
 import { studentPlatform } from '../../../../lib/student-platform';
 
 /** A line of the cart as the platform sells it now: an item of the cart, or an offer the buyer added. */
@@ -97,22 +96,6 @@ export interface CartQuote {
   installments: number | null;
 }
 
-/** What the browser needs to show Stripe's payment form for the started order. */
-export interface PaymentStart {
-  checkoutSessionId: string;
-  clientSecret: string;
-  publishableKey: string;
-  /** The creator's connected account the payment runs on; null with the platform's own keys. */
-  stripeAccount: string | null;
-  /** What the order costs as the server priced it at the start (it may differ from an older quote). */
-  total: number;
-  currency: string;
-  /** 1 for a payment at once; the number of monthly installments otherwise (the first is paid now). */
-  installments: number;
-  /** The e2e Stripe stub (only with a loopback STRIPE_API_URL): the page pays through it instead of Stripe.js. */
-  stubUrl: string | null;
-}
-
 export type CheckoutStart =
   | { ok: true; payment: PaymentStart }
   /** A cart a coupon discounted to nothing is paid already (ADR 0034 D3): straight to the ThankYou page. */
@@ -133,7 +116,6 @@ const CART = z.object({
   couponCode: z.string().max(40).nullish(),
 });
 const ADDRESS = z.string().max(200);
-const BILLING_TEXT = z.string().max(400);
 /** The consents under both forms (ADR 0042), and which documents the page showed with them. */
 const CONSENTS = {
   terms: z.boolean(),
@@ -146,18 +128,7 @@ const VALUES = z.object({
   name: z.string().max(400),
   plan: z.enum(['once', 'installments']),
   waiver: z.boolean(),
-  // "Kupuję jako" (PLAN 3 invoicing, ADR 0033): only where the checkout offers documents.
-  billing: z
-    .object({
-      kind: z.enum(['person', 'company']),
-      wantsInvoice: z.boolean(),
-      name: BILLING_TEXT,
-      taxId: BILLING_TEXT,
-      street: BILLING_TEXT,
-      postalCode: BILLING_TEXT,
-      city: BILLING_TEXT,
-    })
-    .nullish(),
+  billing: BILLING_INPUT,
 });
 
 /** The platform the address serves, while it is open. */
@@ -292,18 +263,9 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
     if (input.data.legalKey !== legalKey(links)) return { ok: false, notice: 'legalChanged' };
     const fields = checkoutErrors(input.data, { installments: allowed, legal: links.length > 0 });
     if (Object.keys(fields).length > 0) return { ok: false, fields };
-    // The buyer's billing data, checked like the form does against what the checkout offers now (bills to persons
-    // only for an unregistered seller), then with the invoicing module's schema (ADR 0033). Where no document is
-    // offered any more (e.g. the service was disconnected since the page opened), it is not asked for: none is kept.
-    const offer = await withTenant(orm, tenantId, (em) => checkoutBillingOffer({ em, tenantId }));
-    let billing: Billing | null = null;
-    if (input.data.billing && offer.documents) {
-      const errors = billingErrors(input.data.billing, offer.documents);
-      if (Object.keys(errors).length > 0) return { ok: false, billing: errors };
-      const parsed = BILLING_SCHEMA.safeParse(billingPayload(input.data.billing));
-      if (!parsed.success) return { ok: false, notice: 'unexpected' };
-      billing = parsed.data;
-    }
+    const checked = await checkedBilling(tenantId, input.data.billing);
+    if (!checked.ok) return { ok: false, billing: checked.errors };
+    const { billing } = checked;
 
     const email = input.data.email.trim().toLowerCase();
     if (!takeClaim(`checkout-email:${email}`, Date.now(), CHECKOUT_STARTS_PER_EMAIL)) {
@@ -338,21 +300,8 @@ export async function startCheckoutAction(cart: unknown, values: unknown): Promi
       return order;
     });
     if (started.paid) return { ok: true, paid: paidThankYouPath(started.checkoutSessionId) };
-    const publishableKey = started.publishableKey ?? platformPublishableKey();
-    if (!publishableKey || !started.clientSecret) return { ok: false, notice: 'notReady' };
-    return {
-      ok: true,
-      payment: {
-        checkoutSessionId: started.checkoutSessionId,
-        clientSecret: started.clientSecret,
-        publishableKey,
-        stripeAccount: started.stripeAccount,
-        total: started.total,
-        currency: started.currency,
-        installments,
-        stubUrl: stripeStubUrl(),
-      },
-    };
+    const payment = startedPayment(started, installments);
+    return payment ? { ok: true, payment } : { ok: false, notice: 'notReady' };
   } catch (error) {
     const coupon = couponRefusal(error);
     if (coupon) return { ok: false, coupon };

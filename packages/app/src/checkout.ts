@@ -230,8 +230,19 @@ async function saleFor(
   context: TenantContext,
   request: CartRequest & { buyer?: CouponBuyer | null; now?: Date },
 ): Promise<CartSale> {
+  return withCoupon(context, await pricedCart(context, request), request);
+}
+
+/** What is sold, priced: its items before any coupon, and what the cart lost or offers. */
+export type PricedSale = Pick<CartSale, 'unavailable' | 'offers'> & { items: SaleItem[] };
+
+/** The priced items with what the coupon takes off each. */
+export async function withCoupon(
+  context: TenantContext,
+  priced: PricedSale,
+  request: { couponCode?: string | null; buyer?: CouponBuyer | null; now?: Date },
+): Promise<CartSale> {
   const now = request.now ?? new Date();
-  const priced = await pricedCart(context, request);
   const { quote, error } = await couponOf(
     context,
     request.couponCode,
@@ -259,7 +270,10 @@ async function saleFor(
   };
 }
 
-export interface CartCheckoutInput extends CartRequest {
+/** Who pays, how, and what goes with the order. */
+export interface PayInput {
+  /** The code typed in "Kod rabatowy". */
+  couponCode?: string | null;
   buyer: Buyer;
   installments: number;
   returnUrl: string;
@@ -267,6 +281,11 @@ export interface CartCheckoutInput extends CartRequest {
   billing?: BillingInput | null;
   now?: Date;
 }
+
+export type CartCheckoutInput = CartRequest & PayInput;
+
+/** What starting a payment gives: Stripe's part and the sale as it was priced. */
+export type StartedSale = StartedCheckout & { sale: CartSale };
 
 /**
  * Gives up the buyer's earlier orders with the code that nobody paid (ADR 0048): otherwise anyone who knows a code and
@@ -301,16 +320,32 @@ export async function startCartCheckout(
   deps: PaymentDeps,
   events: EventBus,
   input: CartCheckoutInput,
-): Promise<StartedCheckout & { sale: CartSale }> {
+): Promise<StartedSale> {
+  return startSale(context, deps, events, (now) => saleFor(context, { ...input, now }), input);
+}
+
+/**
+ * Starts paying for what `price` prices, a cart or a meeting (ADR 0058): see `startCartCheckout`. `keep` ties the new
+ * order to what it pays for, and `closings` are orders the caller gave up, closed at Stripe with the others.
+ */
+export async function startSale(
+  context: TenantContext,
+  deps: PaymentDeps,
+  events: EventBus,
+  price: (now: Date) => Promise<CartSale>,
+  input: PayInput,
+  {
+    keep,
+    closings: given = [],
+  }: { keep?: (orderId: string) => Promise<void>; closings?: (() => Promise<boolean>)[] } = {},
+): Promise<StartedSale> {
   const now = input.now ?? new Date();
-  let sale = await saleFor(context, { ...input, now });
+  let sale = await price(now);
   if (sale.unavailable.length > 0) throw new CartChangedError();
   const closings = input.couponCode
     ? await giveUpUnpaid(context, deps, { code: input.couponCode, buyer: input.buyer, now })
     : [];
-  if (closings.length > 0) {
-    sale = await saleFor(context, { ...input, now });
-  }
+  if (closings.length > 0) sale = await price(now);
   if (sale.couponError) throw new CouponError(sale.couponError);
   const started = await startCheckout(
     context,
@@ -341,9 +376,13 @@ export async function startCartCheckout(
     }
   }
   if (input.billing) await saveCheckoutBilling(context, started.orderId, input.billing);
+  await keep?.(started.orderId);
   for (const close of closings) {
     // Paid meanwhile: its use stands, and everything here rolls back.
     if (!(await close())) throw new CouponError('used-by-you');
+  }
+  for (const close of given) {
+    if (!(await close())) throw new CartChangedError();
   }
   return { ...started, sale };
 }

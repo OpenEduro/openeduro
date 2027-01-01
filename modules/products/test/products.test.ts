@@ -70,6 +70,7 @@ describe('products (mockups ProductList, ProductEditor; PLAN 3)', () => {
       forSale: false,
       files: [],
       items: [],
+      meetings: null,
       createdAt: expect.any(Date),
     });
     expect(

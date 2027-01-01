@@ -20,13 +20,13 @@ const STATUS_BADGE = { draft: 'neutral', active: 'success', retired: 'warning' }
 
 /**
  * Mockup `ProductEditor` as a workspace (PLAN 3, ADR 0035): breadcrumbs "Produkty › <nazwa>", the title with the kind
- * and the status, the editor's four sections with its sidebar, and the offers. Subscriptions and consultation
- * packages come later.
+ * and the status, the editor's four sections with its sidebar, and the offers. Subscriptions
+ * come later.
  */
 export default async function ProductEditorPage({ params }: { params: Params }) {
   const { tenantId, profile, product } = await loadProduct((await params).productId);
   const t = await getTranslations('web.products.editor');
-  const { files, candidates } = await loadProductContent(tenantId, product);
+  const { files, candidates, meetingTypes } = await loadProductContent(tenantId, product);
   const offers = await loadOffers(tenantId, { kind: 'product', id: product.id });
   const stats = await loadProductStats(tenantId, product.id);
   const timeZone = platformTimeZone(profile);
@@ -53,6 +53,7 @@ export default async function ProductEditorPage({ params }: { params: Params }) 
         initial={productValues(product, timeZone, profile.currency ?? undefined)}
         files={files}
         candidates={candidates}
+        meetingTypes={meetingTypes}
         product={{
           id: product.id,
           title: product.title,

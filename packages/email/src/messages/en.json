@@ -32,7 +32,9 @@
     "magicLinkNote": "Sign in with the button below; the link works for 15 minutes. After that you can sign in with a link sent to this address or set a password.",
     "loginNote": "Sign in with the same email address as usual.",
     "courseButton": "Start the course",
-    "productButton": "Download the files"
+    "productButton": "Download the files",
+    "meetings": "you have meetings to book: {title} on {platform}.",
+    "meetingsButton": "Book a meeting"
   },
   "freeClaim": {
     "greeting": "Hi,",
@@ -50,6 +52,8 @@
       "course": "Course",
       "file": "Product",
       "bundle": "Bundle",
+      "meetings": "Meetings",
+      "booking": "Meeting",
       "other": "Item"
     },
     "item": "{kind}: {title}",
@@ -175,5 +179,71 @@
     "intro": "New work is waiting for a grade on {platform}:",
     "row": "{title} ({course}): {count}",
     "outro": "We’ll send the next email about new work in an hour at the earliest. You can turn it off in the assignment’s or quiz’s settings."
+  },
+  "booking": {
+    "when": "{date}, {from}–{to} ({zone})",
+    "meeting": "{title} · {minutes} min",
+    "position": "Meeting {number} of {total} in your package.",
+    "places": {
+      "online": "Join the meeting: {details}",
+      "onsite": "Address: {details}"
+    },
+    "preheader": "The details of your meeting and a calendar file.",
+    "manage": "Reschedule or cancel",
+    "terms": "{hours, plural, =0 {You can reschedule or cancel free of charge until the meeting starts.} one {You can reschedule or cancel free of charge up to # hour before the meeting.} other {You can reschedule or cancel free of charge up to # hours before the meeting.}}",
+    "confirmed": {
+      "subject": "Confirmed: {title}, {when}",
+      "body": "Your meeting on {platform} is confirmed."
+    },
+    "time": {
+      "subject": "New time: {title}, {when}",
+      "body": "The time of your meeting on {platform} has changed. The new time:"
+    },
+    "place": {
+      "subject": "New meeting place: {title}, {when}",
+      "body": "The place of your meeting on {platform} has changed. The time stays the same."
+    },
+    "reminder": {
+      "subject": "Reminder: {title}, {when}",
+      "body": "This is a reminder of your meeting on {platform}."
+    },
+    "canceled": {
+      "subject": "Cancelled: {title}, {when}",
+      "preheader": "This meeting will not take place.",
+      "body": {
+        "client": "Your meeting has been cancelled.",
+        "team": "{platform} has cancelled this meeting. We are sorry for the change of plans.",
+        "refund": "The meeting has been cancelled because its payment was refunded.",
+        "late": "Your payment came too late and someone else has taken the time, so the meeting will not take place."
+      },
+      "reason": "Reason: {reason}",
+      "refunded": "We are refunding the full payment. The money goes back the way you paid.",
+      "returned": "The meeting goes back to your package and you can pick another time.",
+      "kept": "The free cancellation period was over, so the payment is not refunded.",
+      "again": "Book another time"
+    },
+    "confirm": {
+      "subject": "Confirm your meeting: {title}, {when}",
+      "preheader": "The link works for 30 minutes.",
+      "body": "someone (hopefully you) is booking a meeting on {platform}. Confirm it and the time is yours:",
+      "button": "Confirm the meeting",
+      "note": "The link works for 30 minutes; then the time is free for others. If it was not you, ignore this message."
+    }
+  },
+  "teamBooking": {
+    "gone": "A person whose account is deleted",
+    "subject": {
+      "new": "New meeting: {person}, {when} ({platform})",
+      "moved": "Rescheduled meeting: {person}, {when} ({platform})",
+      "canceled": "Cancelled meeting: {person}, {when} ({platform})"
+    },
+    "body": {
+      "new": "{person} has booked a meeting.",
+      "moved": "{person} has changed the time of a meeting. The new time:",
+      "canceled": "This meeting has been cancelled."
+    },
+    "answer": "The answer to your question is in the panel.",
+    "refunded": "The payment goes back to the client automatically.",
+    "open": "Bookings: {url}"
   }
 }

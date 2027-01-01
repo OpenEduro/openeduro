@@ -5,6 +5,7 @@ import type {
   BundleItem,
   NewProductInput,
   ProductInput,
+  ProductMeetings,
   ProductPrice,
   ProductPriceInput,
 } from '@openeduro/products';
@@ -18,6 +19,8 @@ import {
   PRODUCT_INSTALLMENTS_MIN,
   PRODUCT_KINDS,
   PRODUCT_LONG_DESCRIPTION_MAX_LENGTH,
+  PRODUCT_MEETINGS_MAX,
+  PRODUCT_MEETINGS_MIN,
   PRODUCT_PRICE_MAX,
   PRODUCT_SLUG,
   PRODUCT_SLUG_MAX_LENGTH,
@@ -54,6 +57,7 @@ export type ProductErrorKey =
   | 'activateNoFile'
   | 'notReadyFile'
   | 'notReadyBundle'
+  | 'notReadyMeetings'
   | 'bundleMin'
   | 'bundleMax'
   | 'invalidItem'
@@ -87,6 +91,8 @@ export const PRODUCT_FIELDS = [
   'leadMagnet',
   'requireConfirmation',
   'items',
+  'meetingType',
+  'meetingCount',
   'status',
   'saleFrom',
   'saleTo',
@@ -128,7 +134,7 @@ export interface NewProductValues {
   slug: string;
 }
 
-/** The kind asked for in the link (`?kind=file|bundle`); anything else starts with a file product. */
+/** The kind asked for in the link (`?kind=file|bundle|meetings`); anything else starts with a file product. */
 export function newProductKind(param: string | readonly string[] | undefined): ProductKind {
   const value = Array.isArray(param) ? param[0] : param;
   return PRODUCT_KINDS.find((kind) => kind === value) ?? 'file';
@@ -176,8 +182,11 @@ export interface ProductValues {
   /** "Sprzedaż od" / "Sprzedaż do": dates and times (`YYYY-MM-DDTHH:mm`) of the platform; empty is open. */
   saleFrom: string;
   saleTo: string;
-  /** A bundle's courses and file products, in order. */
+  /** A bundle's courses and products, in order. */
   items: BundleItem[];
+  /** The type of meetings a product gives (ADR 0058) and "Liczba spotkań"; empty until they are set. */
+  meetingType: string;
+  meetingCount: string;
   /** "Długi opis": rich text HTML (ADR 0035); empty is none. */
   longDescription: string;
   /** "Cena promocyjna": empty is no promo; its window is a date and time of the platform. */
@@ -198,6 +207,7 @@ export interface ProductView {
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
   items: readonly BundleItem[];
+  meetings: ProductMeetings | null;
   longDescription: string | null;
   promo: { amount: number; startsAt: Date; endsAt: Date } | null;
 }
@@ -228,6 +238,8 @@ export function productValues(
     saleFrom: product.saleStartsAt ? wallTime(product.saleStartsAt, timeZone) : '',
     saleTo: product.saleEndsAt ? wallTime(product.saleEndsAt, timeZone) : '',
     items: product.items.map(({ kind, refId }) => ({ kind, refId })),
+    meetingType: product.meetings?.typeId ?? '',
+    meetingCount: product.meetings ? String(product.meetings.count) : '',
     longDescription: product.longDescription ?? '',
     promoPrice: product.promo ? moneyText(product.promo.amount) : '',
     promoFrom: product.promo ? wallTime(product.promo.startsAt, timeZone) : '',
@@ -240,7 +252,7 @@ export interface ProductContent {
   kind: ProductKind;
   /** Files the product has (they are uploaded and saved one by one, outside the form). */
   files: number;
-  /** Bundle items saved: once a bundle has them, it keeps 2–20. */
+  /** Bundle items saved: once a bundle has them, it keeps 2–20. For meetings 1 once they are set: they stay set. */
   savedItems: number;
   savedStatus: ProductStatus;
 }
@@ -251,11 +263,13 @@ export function productContent(product: {
   status: ProductStatus;
   files: readonly unknown[];
   items: readonly unknown[];
+  meetings?: unknown;
 }): ProductContent {
   return {
     kind: product.kind,
     files: product.files.length,
-    savedItems: product.items.length,
+    savedItems:
+      product.kind === 'meetings' ? Number(Boolean(product.meetings)) : product.items.length,
     savedStatus: product.status,
   };
 }
@@ -274,18 +288,18 @@ function moneyError(text: string): ProductFieldError | undefined {
   return undefined;
 }
 
+/** A whole number from `min` to `max`. */
+function countError(text: string, min: number, max: number): ProductFieldError | undefined {
+  if (!/^\d+$/.test(text)) return { key: /^\d+[.,]\d*$/.test(text) ? 'integer' : 'number' };
+  const count = Number(text);
+  if (count < min) return { key: 'valueMin', values: { min } };
+  return count > max ? { key: 'valueMax', values: { max } } : undefined;
+}
+
 function installmentsError(text: string, amount: number): ProductFieldError | undefined {
   if (text === '') return undefined;
   if (amount === 0) return { key: 'installmentsFree' };
-  if (!/^\d+$/.test(text)) return { key: /^\d+[.,]\d*$/.test(text) ? 'integer' : 'number' };
-  const count = Number(text);
-  if (count < PRODUCT_INSTALLMENTS_MIN) {
-    return { key: 'valueMin', values: { min: PRODUCT_INSTALLMENTS_MIN } };
-  }
-  if (count > PRODUCT_INSTALLMENTS_MAX) {
-    return { key: 'valueMax', values: { max: PRODUCT_INSTALLMENTS_MAX } };
-  }
-  return undefined;
+  return countError(text, PRODUCT_INSTALLMENTS_MIN, PRODUCT_INSTALLMENTS_MAX);
 }
 
 /** "Cena", "Cena przekreślona" and "Raty"; an empty price leaves the other two unchecked (they are not sent). */
@@ -324,6 +338,30 @@ function itemsError(values: ProductValues, content: ProductContent): ProductFiel
     ? { key: 'bundleMin', values: { min: BUNDLE_ITEMS_MIN } }
     : undefined;
 }
+
+/** "Typ spotkania" and "Liczba spotkań": both or none, and both to sell or once they were saved. */
+function meetingErrors(values: ProductValues, content: ProductContent): ProductFieldErrors {
+  if (content.kind !== 'meetings') return {};
+  const count = values.meetingCount.trim();
+  const empty = !values.meetingType && count === '';
+  if (empty && content.savedItems === 0 && values.status !== 'active') return {};
+  return only({
+    meetingType: values.meetingType ? undefined : { key: 'required' },
+    meetingCount:
+      count === ''
+        ? { key: 'required' }
+        : countError(count, PRODUCT_MEETINGS_MIN, PRODUCT_MEETINGS_MAX),
+  });
+}
+
+/** What `saveProductMeetings` gets, or null while they are not set. */
+export const meetingsPayload = ({
+  meetingType,
+  meetingCount,
+}: Pick<ProductValues, 'meetingType' | 'meetingCount'>): ProductMeetings | null =>
+  meetingType && meetingCount.trim()
+    ? { typeId: meetingType, count: Number(meetingCount.trim()) }
+    : null;
 
 /** Activating a file product needs a file (the module checks it is ready); an active one is left to the module. */
 function statusError(
@@ -405,6 +443,7 @@ export function productErrors(values: ProductValues, content: ProductContent): P
       items: itemsError(values, content),
       status: statusError(values, content),
     }),
+    ...meetingErrors(values, content),
     ...sellingErrors(values),
     ...priceErrors(values),
     ...saleErrors(values),
@@ -566,6 +605,8 @@ const FIELD_SECTION: Readonly<Record<ProductField, ProductSection>> = {
   leadMagnet: 'price',
   requireConfirmation: 'price',
   items: 'content',
+  meetingType: 'content',
+  meetingCount: 'content',
   status: 'availability',
   saleFrom: 'availability',
   saleTo: 'availability',
@@ -657,6 +698,12 @@ function issueField(path: readonly PropertyKey[]): ProductField | undefined {
   return PRODUCT_FIELDS.find((field) => field === first);
 }
 
+const NOT_READY = {
+  file: 'notReadyFile',
+  bundle: 'notReadyBundle',
+  meetings: 'notReadyMeetings',
+} as const satisfies Record<ProductKind, ProductErrorKey>;
+
 /** Turns what a products action caught (ProductError, UsageLimitReached, ZodError or anything else) into its view. */
 export function productFailure(error: unknown, kind?: ProductKind): ProductFailure {
   const refusal = errorNamed(error, 'ProductError');
@@ -665,11 +712,14 @@ export function productFailure(error: unknown, kind?: ProductKind): ProductFailu
       return { kind: 'fields', fields: { slug: { key: 'slugTaken' } } };
     }
     if (refusal.code === 'not-ready') {
-      const key = kind === 'bundle' ? 'notReadyBundle' : 'notReadyFile';
+      const key = NOT_READY[kind ?? 'file'];
       return { kind: 'fields', fields: { status: { key } } };
     }
     if (refusal.code === 'invalid-item') {
-      return { kind: 'fields', fields: { items: { key: 'invalidItem' } } };
+      // A type of meetings deleted since the form loaded, or an item of a bundle.
+      const field = kind === 'meetings' ? 'meetingType' : 'items';
+      const key = kind === 'meetings' ? 'invalid' : 'invalidItem';
+      return { kind: 'fields', fields: { [field]: { key } } };
     }
     if (refusal.code === 'not-found') return { kind: 'notice', notice: 'notFound' };
     return UNEXPECTED;

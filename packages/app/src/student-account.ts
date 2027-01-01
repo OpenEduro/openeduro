@@ -4,6 +4,12 @@ import {
   type ExportedSubmission,
 } from '@openeduro/assignments';
 import {
+  deleteStudentBookings,
+  exportBookings,
+  type ExportedBooking,
+  type ExportedPackage,
+} from '@openeduro/booking';
+import {
   deleteStudentCertificates,
   exportCertificates,
   type ExportedCertificate,
@@ -132,6 +138,8 @@ export interface StudentData {
   /** All work for assignments, with the names of its files (ADR 0056). */
   assignments: (Omit<ExportedSubmission, 'userId'> & { file: string | null })[];
   certificates: Omit<ExportedCertificate, 'userId'>[];
+  /** Meetings with the creator and packages of them (ADR 0058). */
+  meetings: { bookings: ExportedBooking[]; packages: Omit<ExportedPackage, 'userId'>[] };
   consents: ConsentView[];
   /** The creator's funnels the student is or was in (ADR 0046). */
   funnels: Omit<ExportedRun, 'userId'>[];
@@ -161,6 +169,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     buyerUserId: userId,
     pageSize: EXPORTED_ORDERS_MAX,
   });
+  const meetings = await exportBookings(context, { userId });
   return {
     orders,
     courses,
@@ -171,6 +180,7 @@ export async function studentData(context: TenantContext, userId: string): Promi
     certificates: (
       await exportCertificates(context, { userId, timeZone: await platformTimeZone(context) })
     ).map(withoutUserId),
+    meetings: { ...meetings, packages: meetings.packages.map(withoutUserId) },
     consents: (await exportConsents(context, { userId })).map(withoutUserId),
     funnels: (await exportStudentFunnels(context, userId)).map(withoutUserId),
     notices: (await exportNotices(context, { userId })).map(withoutUserId),
@@ -252,6 +262,7 @@ export async function deleteStudentAccount(
     await deleteStudentAttempts(context, userId);
     await deleteStudentSubmissions(context, events, userId);
     await deleteStudentCertificates(context, userId);
+    await deleteStudentBookings(context, events, person);
     await deleteStudentRecords(context, person);
     await deleteStudentConsents(context, userId);
     await auth.removeStudent(tenantId, userId);

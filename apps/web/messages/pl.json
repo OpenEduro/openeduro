@@ -546,6 +546,13 @@
       "all": "Wszystkie ({count})",
       "create": "Utwórz kurs",
       "meta": "{status} · {lessons}"
+    },
+    "meetings": {
+      "title": "Spotkania dziś",
+      "all": "Wszystkie rezerwacje",
+      "hours": "{from}–{to}",
+      "join": "Dołącz",
+      "joinWith": "Dołącz do spotkania: {client}"
     }
   },
   "search": {
@@ -2467,7 +2474,8 @@
       "bottomLabel": "Menu",
       "courses": "Moje kursy",
       "purchases": "Zakupy",
-      "account": "Ustawienia konta"
+      "account": "Ustawienia konta",
+      "meetings": "Spotkania"
     },
     "breadcrumbs": "Okruszki",
     "preview": "Podgląd: tak kursanci widzą ten kurs. Postęp i oglądanie nie są tu zapisywane.",
@@ -2726,6 +2734,39 @@
         "hint": "Sprawdź pisownię: potem poprawi ją tylko twórca kursu.",
         "submit": "Wydaj certyfikat",
         "failed": "Nie udało się wydać certyfikatu. Odśwież stronę i spróbuj ponownie."
+      }
+    },
+    "meetings": {
+      "title": "Spotkania",
+      "timeZone": "Godziny w strefie {timeZone}",
+      "book": "Umów spotkanie",
+      "bookFrom": "Umów spotkanie z pakietu: {title}",
+      "packages": "Twoje pakiety",
+      "left": "Do wykorzystania: {left} z {total}",
+      "empty": "Nie masz jeszcze spotkań",
+      "emptyDescription": "Tu zobaczysz umówione spotkania, link do rozmowy i zasady zmiany terminu.",
+      "tabs": {
+        "label": "Które spotkania",
+        "upcoming": "Nadchodzące ({count})",
+        "past": "Przeszłe ({count})"
+      },
+      "search": "Szukaj spotkania…",
+      "none": {
+        "upcoming": "Nie masz nadchodzących spotkań.",
+        "past": "Nie ma tu jeszcze żadnych spotkań."
+      },
+      "join": "Dołącz do spotkania",
+      "calendar": "Do kalendarza",
+      "calendarOf": "Dodaj do kalendarza: {when}",
+      "changeOf": "Zmień: {when}",
+      "next": "Najbliższe spotkanie",
+      "details": "Szczegóły",
+      "terms": {
+        "move": "Możesz zmienić termin {hours, plural, =0 {do rozpoczęcia spotkania} other {do # h przed spotkaniem}}.",
+        "refund": "Odwołujesz na czas, więc dostaniesz pełny zwrot.",
+        "package": "Odwołujesz na czas, więc spotkanie wróci do pakietu.",
+        "kept": "Na bezpłatną zmianę jest już za późno. Jeśli odwołasz, nie dostaniesz zwrotu ani spotkania z powrotem do pakietu.",
+        "free": "Damy znać drugiej stronie e-mailem."
       }
     }
   },
@@ -3007,7 +3048,10 @@
     "refresh": "Sprawdź ponownie",
     "signIn": "Zalogujesz się linkiem z e-maila, bez hasła.",
     "productItem": "Produkt: {title}",
-    "toProducts": "Przejdź do swoich produktów"
+    "toProducts": "Przejdź do swoich produktów",
+    "paidMeeting": "Zamówienie #{number} opłacone. Potwierdzenie spotkania wysyłamy na {email}.",
+    "meetingItem": "Spotkanie: {title}",
+    "toMeetings": "Przejdź do swoich spotkań"
   },
   "freeClaim": {
     "title": "Odbierz za darmo",
@@ -3050,7 +3094,8 @@
       "newItems": {
         "course": "Kurs",
         "file": "Plik",
-        "bundle": "Pakiet"
+        "bundle": "Pakiet",
+        "meetings": "Spotkania 1:1"
       },
       "atLimit": "{item} (limit planu)",
       "types": {
@@ -3058,7 +3103,8 @@
         "all": "Wszystkie",
         "courses": "Kursy",
         "files": "Ebooki i pliki",
-        "bundles": "Pakiety"
+        "bundles": "Pakiety",
+        "meetings": "Spotkania"
       },
       "table": "Kursy i produkty",
       "columns": {
@@ -3074,7 +3120,8 @@
       "typeLabels": {
         "course": "Kurs",
         "file": "Plik",
-        "bundle": "Pakiet"
+        "bundle": "Pakiet",
+        "meetings": "Spotkania 1:1"
       },
       "lessons": "{count, plural, one {# lekcja} few {# lekcje} many {# lekcji} other {# lekcji}}",
       "noPrice": "Bez ceny",
@@ -3092,7 +3139,7 @@
       "empty": {
         "all": {
           "title": "Dodaj pierwszy produkt",
-          "description": "Kursy, ebooki, pliki i pakiety sprzedajesz bez prowizji OpenEduro.",
+          "description": "Kursy, ebooki, pliki, spotkania i pakiety sprzedajesz bez prowizji OpenEduro.",
           "action": "Dodaj produkt"
         },
         "courses": {
@@ -3109,6 +3156,11 @@
           "title": "Utwórz pierwszy pakiet",
           "description": "Pakiet łączy kursy i pliki w jednej cenie.",
           "action": "Utwórz pakiet"
+        },
+        "meetings": {
+          "title": "Sprzedawaj pakiety spotkań 1:1",
+          "description": "Klient kupuje od 1 do 20 spotkań i sam umawia ich terminy.",
+          "action": "Dodaj spotkania"
         }
       },
       "pagination": {
@@ -3260,6 +3312,10 @@
         "bundle": {
           "title": "Pakiet",
           "description": "kursy i pliki razem"
+        },
+        "meetings": {
+          "title": "Spotkania 1:1",
+          "description": "jedno spotkanie albo pakiet"
         }
       },
       "statuses": {
@@ -3344,12 +3400,12 @@
       },
       "items": {
         "legend": "Produkty w pakiecie (min. {min})",
-        "hint": "Kursy i pliki tej platformy, od {min} do {max} pozycji, w kolejności zaznaczania.",
+        "hint": "Kursy, pliki i spotkania tej platformy, od {min} do {max} pozycji, w kolejności zaznaczania.",
         "groups": {
           "course": "Kursy",
-          "product": "Pliki do pobrania"
+          "product": "Pliki i spotkania"
         },
-        "empty": "Nie masz jeszcze kursów ani plików do pobrania, które mogą trafić do pakietu.",
+        "empty": "Nie masz jeszcze kursów ani produktów, które mogą trafić do pakietu.",
         "missing": "Usunięta pozycja"
       },
       "errors": {
@@ -3382,7 +3438,8 @@
         "promoHigh": "Cena promocyjna musi być niższa od ceny.",
         "promoNoPrice": "Promocja jest możliwa tylko przy płatnej cenie (nie dla lead magnetu).",
         "promoEndBeforeStart": "Koniec promocji musi być po jej początku.",
-        "promoOutsideSale": "Promocja musi mieścić się w oknie sprzedaży."
+        "promoOutsideSale": "Promocja musi mieścić się w oknie sprzedaży.",
+        "notReadyMeetings": "Produkt nie jest gotowy do sprzedaży: potrzebuje ceny, typu i liczby spotkań."
       },
       "preview": {
         "title": "Tak zobaczy to kupujący teraz",
@@ -3406,7 +3463,17 @@
         "manageBuyers": "Zarządzaj kupującymi",
         "deleted": "Usunięto „{title}”."
       },
-      "archived": "Archiwum"
+      "archived": "Archiwum",
+      "meetings": {
+        "type": "Typ spotkania",
+        "typeHint": "Klient umawia terminy tego typu w swojej strefie.",
+        "choose": "Wybierz typ",
+        "option": "{name} · {minutes} min",
+        "count": "Liczba spotkań",
+        "countHint": "Od {min} do {max}. Spotkania z pakietu nie wygasają.",
+        "none": "Nie masz jeszcze typów spotkań. Dodaj pierwszy, a potem wróć tutaj.",
+        "add": "Dodaj typ spotkania"
+      }
     }
   },
   "coupons": {
@@ -4136,7 +4203,8 @@
       "store": "Kursy",
       "cart": "Koszyk",
       "signIn": "Zaloguj się",
-      "myCourses": "Moje kursy"
+      "myCourses": "Moje kursy",
+      "meetings": "Umów spotkanie"
     },
     "footer": {
       "sellerTaxId": "{name}, NIP {taxId}",
@@ -4148,13 +4216,15 @@
       "all": "Wszystko ({count})",
       "courses": "Kursy ({count})",
       "files": "Ebooki i pliki ({count})",
-      "bundles": "Pakiety ({count})"
+      "bundles": "Pakiety ({count})",
+      "meetings": "Spotkania ({count})"
     },
     "freePreview": "Darmowy podgląd",
     "kinds": {
       "course": "Kurs online",
       "file": "Produkt cyfrowy",
-      "bundle": "Pakiet"
+      "bundle": "Pakiet",
+      "meetings": "Spotkania 1:1"
     },
     "lessonKinds": {
       "video": "Wideo",
@@ -4193,7 +4263,13 @@
       "signIn": "Zaloguj się"
     },
     "back": "Wróć do katalogu",
-    "closed": "Sprzedaż zamknięta"
+    "closed": "Sprzedaż zamknięta",
+    "meetings": {
+      "title": "Spotkania 1:1",
+      "minutes": "{minutes} min · {place}",
+      "book": "Umów",
+      "bookOf": "Umów: {name}"
+    }
   },
   "legal": {
     "nav": "Dokumenty",
@@ -5256,5 +5332,361 @@
       "unexpected": "Nie udało się sprawdzić certyfikatu. Spróbuj ponownie."
     },
     "numberPlaceholder": "np. PSP-2026-000187"
+  },
+  "slots": {
+    "none": "W najbliższych 60 dniach nie ma wolnych terminów.",
+    "previousMonth": "Poprzedni miesiąc",
+    "nextMonth": "Następny miesiąc",
+    "day": "{date}, {count, plural, one {# wolna godzina} few {# wolne godziny} many {# wolnych godzin} other {# wolnej godziny}}",
+    "hours": "Wolne godziny · {date}",
+    "hoursNoDay": "Wolne godziny",
+    "pickDay": "Najpierw wybierz dzień w kalendarzu."
+  },
+  "bookingNotices": {
+    "notFound": "Tego spotkania albo typu już nie ma. Odśwież stronę.",
+    "conflict": "Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.",
+    "slotTaken": "Ten termin jest już zajęty. Wybierz inny.",
+    "tooLate": "Na tę zmianę jest już za późno.",
+    "tooMany": "Masz już maksymalną liczbę umówionych spotkań. Umów kolejne, gdy któreś się odbędzie.",
+    "noPackage": "W pakiecie nie ma już wolnych spotkań.",
+    "holdEnded": "Czas na dokończenie rezerwacji minął. Wybierz termin jeszcze raz.",
+    "inUse": "Ten typ ma już rezerwacje albo sprzedaje go produkt, więc nie można go usunąć. Możesz wyłączyć jego rezerwowanie.",
+    "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
+    "tooManyMoves": "Za dużo zmian naraz. Spróbuj ponownie za godzinę."
+  },
+  "changeBooking": {
+    "title": "Zmień spotkanie",
+    "meeting": "{when} · {what}",
+    "close": "Zamknij",
+    "back": "Wróć",
+    "kind": "Co chcesz zrobić?",
+    "kinds": {
+      "move": {
+        "title": "Przełożyć",
+        "description": "na inny termin"
+      },
+      "cancel": {
+        "title": "Odwołać",
+        "description": "zgodnie z zasadami"
+      }
+    },
+    "loading": "Wczytywanie wolnych terminów",
+    "pickTime": "Wybierz nowy termin.",
+    "reason": "Powód (opcjonalnie)",
+    "reasonHint": "Druga strona zobaczy go w e-mailu. Nie podawaj informacji o zdrowiu.",
+    "reasonTooLong": "Maksymalnie {max} znaków.",
+    "counter": "{count}/{max}",
+    "submit": {
+      "move": "Przełóż spotkanie",
+      "cancel": "Odwołaj spotkanie"
+    },
+    "moved": "Spotkanie przełożone. Potwierdzenie wysyłamy e-mailem.",
+    "canceled": "Spotkanie odwołane. Potwierdzenie wysyłamy e-mailem.",
+    "canceledRefund": "Spotkanie odwołane. Płatność zostanie zwrócona.",
+    "canceledPackage": "Spotkanie odwołane i zwrócone do pakietu.",
+    "retry": "Spróbuj ponownie"
+  },
+  "bookings": {
+    "title": "Rezerwacje",
+    "timeZone": "Strefa czasowa: {timeZone}",
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "noClient": "Konto usunięte",
+    "sections": {
+      "label": "Sekcje rezerwacji",
+      "bookings": "Rezerwacje",
+      "availability": "Dostępność i typy spotkań"
+    },
+    "link": {
+      "copy": "Link do rezerwacji",
+      "copied": "Link skopiowany.",
+      "failed": "Nie udało się skopiować. Link: {link}"
+    },
+    "tabs": {
+      "label": "Które rezerwacje",
+      "upcoming": "Nadchodzące ({count})",
+      "past": "Przeszłe ({count})",
+      "canceled": "Odwołane ({count})"
+    },
+    "columns": {
+      "when": "Termin",
+      "client": "Klient",
+      "type": "Typ",
+      "place": "Miejsce"
+    },
+    "what": {
+      "single": "{type} · {minutes} min",
+      "package": "{type} · {minutes} min · pakiet {number}/{total}"
+    },
+    "places": {
+      "online": "Online",
+      "onsite": "Stacjonarnie"
+    },
+    "badges": {
+      "confirmed": "Potwierdzona",
+      "paid": "Opłacona",
+      "awaiting": "Czeka na płatność",
+      "held": "Czeka na potwierdzenie",
+      "moved": "Przełożona",
+      "canceled": "Odwołana",
+      "done": "Odbyta"
+    },
+    "details": {
+      "button": "Szczegóły",
+      "open": "Szczegóły: {client}, {when}",
+      "when": "Termin: {when}",
+      "payment": "Płatność",
+      "order": "Zamówienie na {price}",
+      "noAnswer": "Brak odpowiedzi",
+      "answerKept": "Odpowiedź usuwamy 30 dni po spotkaniu.",
+      "canceledBy": "Kto odwołał",
+      "answerDeleted": "Odpowiedź (jeśli była) została usunięta.",
+      "refund": "Zwracamy całą opłatę. Stan zwrotu zobaczysz w zamówieniu."
+    },
+    "canceledBy": {
+      "client": "Klient",
+      "team": "Ty albo ktoś z zespołu",
+      "refund": "Zwrot płatności",
+      "account": "Klient usunął konto",
+      "late": "Płatność przyszła po zwolnieniu terminu"
+    },
+    "change": {
+      "button": "Zmień",
+      "open": "Zmień: {client}, {when}"
+    },
+    "terms": {
+      "move": "Pokazujemy Twoje wolne godziny. Klient dostanie e-mail z nowym terminem.",
+      "paid": "Klient dostanie e-mail i pełny zwrot płatności.",
+      "package": "Klient dostanie e-mail, a spotkanie wróci do jego pakietu.",
+      "free": "Klient dostanie e-mail."
+    },
+    "list": {
+      "search": "Szukaj klienta lub typu…",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona",
+      "page": "Strona {current} z {total}",
+      "loading": "Wczytywanie",
+      "noResults": "Brak wyników dla „{query}”",
+      "noResultsHint": "Sprawdź pisownię albo wyszukaj po innym polu.",
+      "clearSearch": "Wyczyść wyszukiwanie",
+      "retry": "Spróbuj ponownie",
+      "none": {
+        "upcoming": "Nie masz nadchodzących spotkań.",
+        "past": "Nie ma jeszcze odbytych spotkań.",
+        "canceled": "Żadne spotkanie nie zostało odwołane."
+      },
+      "empty": "Brak rezerwacji",
+      "emptyDescription": "Ustaw dostępność i typ spotkania, a potem wyślij klientom link do rezerwacji albo dodaj go do przycisku na stronie.",
+      "emptyReady": "Skopiuj link do rezerwacji i wyślij go klientom albo dodaj do przycisku na stronie.",
+      "setUp": "Ustaw dostępność",
+      "error": "Nie udało się wczytać danych.",
+      "errorDescription": "Sprawdź połączenie i spróbuj ponownie.",
+      "errorCode": "Kod błędu: {code}"
+    },
+    "availability": {
+      "subtitle": "Kiedy i na co klienci mogą się umówić",
+      "hours": "Godziny dostępności · {timeZone}",
+      "hoursHint": "Klient widzi terminy w swojej strefie czasowej. Umówione już spotkania zostają bez zmian.",
+      "days": {
+        "1": "Poniedziałek",
+        "2": "Wtorek",
+        "3": "Środa",
+        "4": "Czwartek",
+        "5": "Piątek",
+        "6": "Sobota",
+        "7": "Niedziela"
+      },
+      "closed": "Brak spotkań",
+      "from": "{day}, od ({number})",
+      "to": "{day}, do ({number})",
+      "addRange": "Dodaj godziny",
+      "addRangeTo": "Dodaj godziny: {day}",
+      "removeRange": "Usuń godziny: {day} ({number})",
+      "daysOff": "Dni wolne",
+      "daysOffHint": "W te dni nikt nie umówi spotkania. Jeden dzień? Zostaw drugą datę pustą.",
+      "offFrom": "Dni wolne od ({number})",
+      "offTo": "Dni wolne do ({number})",
+      "removeOff": "Usuń dni wolne ({number})",
+      "addOff": "Dodaj dni wolne",
+      "save": "Zapisz zmiany",
+      "saved": "Zapisano dostępność."
+    },
+    "types": {
+      "title": "Typy spotkań",
+      "new": "+ Nowy typ",
+      "empty": "Dodaj pierwszy typ spotkania",
+      "emptyDescription": "Na przykład bezpłatna rozmowa wstępna albo płatna konsultacja. Klient wybierze go na stronie rezerwacji.",
+      "inactive": "Wyłączony",
+      "free": "bezpłatnie",
+      "summary": "{minutes} min · {price} · {place}",
+      "minutes": "{minutes} min",
+      "link": "Link",
+      "linkOf": "Kopiuj link: {name}",
+      "edit": "Edytuj",
+      "editOf": "Edytuj: {name}",
+      "actions": "Więcej: {name}",
+      "close": "Wyłącz rezerwowanie",
+      "open": "Włącz rezerwowanie",
+      "closed": "„{name}”: rezerwowanie wyłączone.",
+      "opened": "„{name}”: rezerwowanie włączone.",
+      "delete": "Usuń typ",
+      "deleteTitle": "Usunąć typ „{name}”?",
+      "deleteDescription": "Usuniesz tylko typ, którego nikt jeszcze nie zarezerwował i którego nie sprzedaje żaden produkt.",
+      "deleted": "Usunięto typ „{name}”.",
+      "newTitle": "Nowy typ spotkania",
+      "editTitle": "Typ spotkania: {name}",
+      "create": "Dodaj typ",
+      "save": "Zapisz zmiany",
+      "created": "Dodano typ „{name}”.",
+      "saved": "Zapisano typ „{name}”.",
+      "counter": "{count}/{max}",
+      "editNote": "Umówione spotkania zachowają cenę, czas i zasady. Nowy link albo adres dostaną też osoby już umówione.",
+      "currencies": {
+        "PLN": "PLN (zł)",
+        "EUR": "EUR (€)"
+      },
+      "placeHints": {
+        "online": "Twój stały link, np. Google Meet lub Zoom",
+        "onsite": "adres w potwierdzeniu"
+      },
+      "fields": {
+        "name": "Nazwa spotkania",
+        "minutes": "Czas trwania",
+        "price": "Cena",
+        "priceHint": "0 = bezpłatne.",
+        "currency": "Waluta",
+        "place": "Miejsce",
+        "link": "Link do spotkania",
+        "linkHint": "Zobaczą go tylko umówione osoby.",
+        "address": "Adres",
+        "addressHint": "Zobaczą go tylko umówione osoby.",
+        "buffer": "Przerwa po (min)",
+        "notice": "Wyprzedzenie (h)",
+        "cancel": "Zmiany do (h)",
+        "range": "0–{max}.",
+        "question": "Pytanie przed spotkaniem (opcjonalnie)",
+        "questionHint": "Np. „Z czym przychodzisz?”. Nie pytaj o zdrowie. Odpowiedź usuwamy 30 dni po spotkaniu.",
+        "before": "Przed spotkaniem, 0–{max}."
+      }
+    },
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "time": "Wpisz godzinę, np. 09:00.",
+      "date": "Wpisz prawdziwą datę.",
+      "timeEnd": "Koniec musi być po początku ({from}).",
+      "overlap": "Te godziny nachodzą na wcześniejsze.",
+      "dateEnd": "Koniec nie może być przed początkiem.",
+      "minLength": "Minimum {min, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}.",
+      "maxLength": "Maksymalnie {max} znaków (teraz {count}).",
+      "number": "Wpisz liczbę.",
+      "integer": "Wpisz liczbę całkowitą.",
+      "valueMax": "Największa wartość to {max}.",
+      "price": "Wpisz kwotę, np. 350 albo 49,99.",
+      "link": "Link musi zaczynać się od https:// i zawierać domenę."
+    },
+    "student": {
+      "title": "Spotkania ({count})",
+      "package": "{title}: zostało {left} z {total}",
+      "more": "Pokazujemy {shown} najnowszych. Resztę znajdziesz w Rezerwacjach."
+    }
+  },
+  "booking": {
+    "title": "Umów konsultację",
+    "description": "Umów spotkanie 1:1: {platform}. Wybierz rodzaj spotkania i wolny termin w swojej strefie czasowej.",
+    "typeDescription": "{name}, {minutes} min, {platform}. Wybierz wolny termin i umów się online.",
+    "type": "Rodzaj spotkania",
+    "typeTitle": "{name} · {minutes} min",
+    "typeSummary": "{price} · {place}",
+    "left": "{count, plural, one {z Twojego pakietu, zostało # spotkanie} few {z Twojego pakietu, zostały # spotkania} many {z Twojego pakietu, zostało # spotkań} other {z Twojego pakietu, zostało # spotkania}}",
+    "free": "bezpłatnie",
+    "places": {
+      "online": "online",
+      "onsite": "stacjonarnie"
+    },
+    "time": "Termin",
+    "timeZone": "Strefa czasowa",
+    "loading": "Wczytywanie wolnych terminów",
+    "details": "Twoje dane",
+    "chosen": "Wybrany termin: {when}",
+    "notChosen": "Wybierz dzień i godzinę w kalendarzu.",
+    "name": "Imię i nazwisko",
+    "email": "E-mail",
+    "emailOwn": "Rezerwujesz na swoje konto.",
+    "question": "{question} (opcjonalnie)",
+    "questionHint": "Nie podawaj informacji o zdrowiu.",
+    "counter": "{count}/{max}",
+    "rules": "Akceptuję zasady: zmiana lub odwołanie bez opłat {hours, plural, =0 {do rozpoczęcia spotkania} other {do # h przed spotkaniem}}.",
+    "rulesPackage": "Akceptuję zasady: zmiana lub odwołanie {hours, plural, =0 {do rozpoczęcia spotkania} other {do # h przed spotkaniem}}, potem spotkanie z pakietu przepada.",
+    "submit": {
+      "package": "Zarezerwuj z pakietu",
+      "pay": "Przejdź do płatności ({price})",
+      "free": "Zarezerwuj bezpłatnie"
+    },
+    "holdNote": "Trzymamy termin przez 15 minut, żeby można było zapłacić.",
+    "errors": {
+      "required": "To pole jest wymagane.",
+      "email": "Wpisz poprawny adres e-mail.",
+      "minLength": "Minimum {min, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}.",
+      "maxLength": "Maksymalnie {max} znaków.",
+      "start": "Wybierz termin.",
+      "rules": "Zaakceptuj zasady, żeby się umówić.",
+      "terms": "Zaakceptuj dokumenty, żeby się umówić."
+    },
+    "notices": {
+      "legalChanged": "Dokumenty właśnie się zmieniły. Przeczytaj je i zaakceptuj ponownie.",
+      "tooManyTries": "Za dużo prób. Spróbuj ponownie za kilkanaście minut.",
+      "notReady": "Płatności są chwilowo niedostępne, więc tego spotkania nie da się teraz umówić.",
+      "conflict": "Cena albo zasady właśnie się zmieniły. Sprawdź je i umów się ponownie."
+    },
+    "done": {
+      "booked": {
+        "title": "Spotkanie umówione",
+        "text": "Potwierdzenie z plikiem do kalendarza wysyłamy na {email}."
+      },
+      "email": {
+        "title": "Potwierdź spotkanie w e-mailu",
+        "text": "Wysłaliśmy link na {email}. Kliknij go w ciągu 30 minut, bo potem zwolnimy termin."
+      },
+      "meeting": "{name}, {when}",
+      "mine": "Moje spotkania"
+    },
+    "pay": {
+      "title": "Płatność za spotkanie",
+      "held": "Termin jest Twój do {time}. Potem znów będzie wolny dla innych.",
+      "doneTitle": "Spotkanie jest umówione",
+      "doneText": "Płatność dotarła. Szczegóły są w e-mailu i w Twoich spotkaniach.",
+      "endedTitle": "Czas na płatność minął",
+      "endedText": "Termin jest znów wolny. Jeśli nadal Ci pasuje, wybierz go jeszcze raz.",
+      "mine": "Moje spotkania",
+      "again": "Wybierz termin",
+      "zone": "Strefa czasowa: {timeZone}",
+      "terms": "Zmiana lub odwołanie bez opłat {hours, plural, =0 {do rozpoczęcia spotkania} other {do # h przed spotkaniem}}.",
+      "withdrawal": "Chcę, żeby spotkanie mogło odbyć się przed upływem 14 dni, i rozumiem, że po jego odbyciu tracę prawo odstąpienia od umowy.",
+      "withdrawalHint": "Bez tej zgody możemy umówić spotkanie dopiero po 14 dniach.",
+      "withdrawalMissing": "Zaznacz tę zgodę, żeby zapłacić za spotkanie.",
+      "notices": {
+        "holdEnded": "Czas na płatność minął i termin jest znów wolny. Wybierz go jeszcze raz.",
+        "underway": "Ta płatność już trwa. Poczekaj na jej wynik, zanim zaczniesz nową.",
+        "notForSale": "Tego spotkania nie da się teraz opłacić. Wybierz termin jeszcze raz.",
+        "notReady": "Płatności są chwilowo niedostępne. Spróbuj później."
+      },
+      "underwayTitle": "Sprawdzamy płatność",
+      "underwayText": "Termin czeka na wynik płatności. Jeśli nie została zaczęta, za chwilę znów będzie wolny.",
+      "refresh": "Sprawdź ponownie"
+    },
+    "confirm": {
+      "title": "Potwierdź spotkanie",
+      "confirmed": "Spotkanie potwierdzone",
+      "text": {
+        "idle": "Kliknij, żeby potwierdzić termin. Założymy Ci też konto, w którym zmienisz albo odwołasz spotkanie.",
+        "confirmed": "Szczegóły i plik do kalendarza wysyłamy e-mailem. Do swoich spotkań zalogujesz się linkiem, bez hasła.",
+        "invalid": "Ten link wygasł albo spotkanie jest już odwołane. Wybierz termin jeszcze raz.",
+        "tooMany": "Masz już maksymalną liczbę umówionych spotkań. Umów kolejne, gdy któreś się odbędzie.",
+        "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+      },
+      "button": "Potwierdzam spotkanie",
+      "mine": "Moje spotkania",
+      "again": "Wybierz termin"
+    }
   }
 }

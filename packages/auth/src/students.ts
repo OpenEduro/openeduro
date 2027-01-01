@@ -36,7 +36,7 @@ export interface WelcomeEmail {
   courseTitle: string;
   accessUntil: Date | null;
   timeZone: string;
-  item?: 'course' | 'product';
+  item?: 'course' | 'product' | 'meetings';
   /** The platform's brand, resolved before the link is made (ADR 0036). */
   brand: StudentBrand;
 }

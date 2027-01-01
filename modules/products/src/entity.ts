@@ -19,7 +19,7 @@ const id = () =>
     .onCreate(() => randomUUID());
 
 /**
- * A product (PLAN 3): downloadable files or a bundle, sold at a price in minor units with its currency (invariant 8),
+ * A product (PLAN 3): downloadable files, a bundle or 1:1 meetings, sold at a price in minor units with its currency (invariant 8),
  * 0 being free. Its address is unique among the platform's products.
  */
 export const Product = defineEntity({
@@ -56,6 +56,9 @@ export const Product = defineEntity({
     promoAmount: p.integer().nullable(),
     promoStartsAt: p.datetime().nullable(),
     promoEndsAt: p.datetime().nullable(),
+    /** How many meetings of which type (booking module, by id) a product of meetings gives (ADR 0058). */
+    meetingCount: p.integer().nullable(),
+    meetingTypeId: p.uuid().nullable(),
     createdAt: p
       .datetime()
       .defaultRaw('current_timestamp')

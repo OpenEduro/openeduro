@@ -91,7 +91,7 @@ function programOf(
     })),
     ...contents.map(({ kind, title }) => ({
       title,
-      description: t(kind === 'course' ? 'kinds.course' : 'kinds.file'),
+      description: t(`kinds.${kind}`),
       lessons: [],
     })),
   ];

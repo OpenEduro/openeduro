@@ -22,6 +22,7 @@ import { platformTimeZone, requirePlatform } from '../../../../../../lib/platfor
 import { formatMoney } from '../../../../../../lib/price-forms';
 import { AccessList, GrantAccess } from './access';
 import { NotesForm } from './notes-form';
+import { StudentMeetings } from './student-meetings';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('web.people');
@@ -184,6 +185,7 @@ export default async function StudentPage({ params }: { params: Promise<{ userId
               ) : null}
             </CardContent>
           </Card>
+          <StudentMeetings tenantId={tenantId} userId={student.userId} timeZone={timeZone} />
         </div>
         <NotesForm userId={student.userId} tags={student.tags} note={student.note} />
       </div>

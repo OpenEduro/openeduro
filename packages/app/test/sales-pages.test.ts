@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { bookingModule, createMeetingType, setMeetingTypeActive } from '@openeduro/booking';
 import {
   addLesson,
   addModule,
@@ -20,6 +21,7 @@ import {
   createProduct,
   productsModule,
   setBundleItems,
+  setProductMeetings,
   setProductStatus,
 } from '@openeduro/products';
 import { videoModule, type VideoDeps } from '@openeduro/video';
@@ -46,6 +48,7 @@ beforeAll(async () => {
     organizationModule,
     coursesModule,
     productsModule,
+    bookingModule,
     pagesModule,
   ]);
 });
@@ -58,6 +61,18 @@ const inTenant = <T>(tenantId: string, work: (ctx: TenantContext) => Promise<T>)
 
 const priced = (amount: number) =>
   ({ sale: 'on', amount, currency: 'PLN', compareAt: null, installments: null }) as const;
+
+const MEETING = {
+  name: 'Konsultacja',
+  minutes: 60,
+  price: { amount: 35_000, currency: 'PLN' },
+  bufferMinutes: 0,
+  noticeHours: 24,
+  cancelHours: 24,
+  place: 'online',
+  placeDetails: 'https://meet.example.com/anna',
+  question: '',
+} as const;
 
 async function newCourse(
   ctx: TenantContext,
@@ -236,6 +251,35 @@ describe('the way to a sales page', () => {
         '/courses',
         '/courses/bez-strony',
         '/zmien-nawyki',
+      ]);
+    });
+  });
+
+  it('names the booking page with its open meeting types, even where nothing else is sold', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      expect(await sitemapPages(ctx)).toEqual([]);
+      await createMeetingType(ctx, MEETING);
+      const closed = await createMeetingType(ctx, { ...MEETING, name: 'Zamknięta' });
+      await setMeetingTypeActive(ctx, closed, false);
+      expect((await sitemapPages(ctx)).map((page) => page.path)).toEqual([
+        '/courses',
+        '/booking',
+        '/booking/konsultacja',
+      ]);
+    });
+  });
+
+  it('says what a package of meetings holds', async () => {
+    await inTenant(randomUUID(), async (ctx) => {
+      const typeId = await createMeetingType(ctx, MEETING);
+      const id = await createProduct(ctx, usage, {
+        title: 'Trzy rozmowy',
+        slug: 'trzy',
+        kind: 'meetings',
+      });
+      await setProductMeetings(ctx, id, { typeId, count: 3 });
+      expect((await pageOffer(ctx, { kind: 'product', id }))?.contents).toEqual([
+        { kind: 'meetings', title: '3 × Konsultacja (60 min)' },
       ]);
     });
   });

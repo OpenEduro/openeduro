@@ -8,10 +8,12 @@ import { PRODUCT_FILES_MAX } from './rules';
 import { lockFiles, productFiles, requireProduct, type ProductRow } from './rows';
 import {
   BUNDLE_ITEMS_SCHEMA,
+  PRODUCT_MEETINGS_SCHEMA,
   PRODUCT_FILE_NAME_SCHEMA,
   PRODUCT_FILE_SCHEMA,
   type BundleItemsInput,
   type ProductFileInput,
+  type ProductMeetings,
 } from './schemas';
 
 /** The file product, locked; files belong to file products only (`wrong-kind`). */
@@ -139,16 +141,14 @@ export async function releaseFiles(
   }
 }
 
-/** Whether `item` may be in `bundle`: a course of the platform, or a file product of it other than the bundle. */
+/** Whether `item` may be in `bundle`: a course of the platform, or a product of it that is no bundle. */
 async function validItem(
   context: TenantContext,
-  bundle: ProductRow,
   { kind, refId }: { kind: 'course' | 'product'; refId: string },
 ): Promise<boolean> {
   if (kind === 'course') return (await getCourse(context, refId)) !== null;
-  if (refId === bundle.id) return false;
   const product = await context.em.findOne(Product, { id: refId });
-  return product?.kind === 'file';
+  return product !== null && product.kind !== 'bundle';
 }
 
 /**
@@ -162,7 +162,7 @@ export async function lockBundles({ em, tenantId }: TenantContext): Promise<void
   ]);
 }
 
-/** Replaces a bundle's items with 2–20 courses and file products of the platform, in order (`invalid-item`). */
+/** Replaces a bundle's items with 2–20 courses and products of the platform, in order (`invalid-item`). */
 export async function setBundleItems(
   context: TenantContext,
   bundleId: string,
@@ -173,7 +173,7 @@ export async function setBundleItems(
   const bundle = await requireProduct(context, bundleId, { lock: true });
   if (bundle.kind !== 'bundle') throw new ProductError('wrong-kind');
   for (const item of items) {
-    if (!(await validItem(context, bundle, item))) throw new ProductError('invalid-item');
+    if (!(await validItem(context, item))) throw new ProductError('invalid-item');
   }
   const { em, tenantId } = context;
   // Removed first: an item kept in the new list would otherwise meet itself in the unique key.
@@ -184,6 +184,27 @@ export async function setBundleItems(
   });
   await em.flush();
 }
+
+/**
+ * Sets what a product of meetings gives (`wrong-kind` for the others). Who already has the product keeps what they
+ * were given. The caller makes sure that the platform has the type.
+ */
+export async function setProductMeetings(
+  context: TenantContext,
+  productId: string,
+  input: ProductMeetings,
+): Promise<void> {
+  const { typeId, count } = PRODUCT_MEETINGS_SCHEMA.parse(input);
+  const product = await requireProduct(context, productId, { lock: true });
+  if (product.kind !== 'meetings') throw new ProductError('wrong-kind');
+  product.meetingTypeId = typeId;
+  product.meetingCount = count;
+  await context.em.flush();
+}
+
+/** Whether a product gives meetings of this type, so the type cannot be deleted. */
+export const sellsMeetingsOf = async ({ em }: TenantContext, typeId: string): Promise<boolean> =>
+  isId(typeId) && (await em.count(Product, { meetingTypeId: typeId })) > 0;
 
 /** The bundles that hold a course or a product (for access through a bundle, ADR 0032). */
 export async function bundlesContaining(

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createAuth, type Auth } from '@openeduro/auth';
 import { consentsModule, recordConsents, withdrawMarketing } from '@openeduro/consents';
+import { bookingModule } from '@openeduro/booking';
 import {
   addLesson,
   addModule,
@@ -93,6 +94,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     productsModule,
+    bookingModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
     studentsModule,
     consentsModule,
@@ -356,7 +358,7 @@ describe('access given and taken away on the student page', () => {
     expect(await codeOf(grant({ kind: 'product', refId: bundle }))).toBe('has-access');
     expect(await codeOf(grant({ kind: 'course', refId: courseId }))).toBe('has-access');
     await inTenant(tenant, (ctx) =>
-      endStudentAccess(ctx, { userId, target: { kind: 'course', refId: courseId } }),
+      endStudentAccess(ctx, bus, { userId, target: { kind: 'course', refId: courseId } }),
     );
     expect(await inTenant(tenant, (ctx) => hasCourseAccess(ctx, userId, courseId))).toBe(false);
     expect(await codeOf(grant({ kind: 'course', refId: courseId }))).toBe('resolved');
@@ -401,7 +403,7 @@ describe('access given and taken away on the student page', () => {
       await paid(tenant, userId, { kind: 'product', refId: ebook }),
     ];
     const end = (target: (typeof targets)[number]) =>
-      codeOf(inTenant(tenant, (ctx) => endStudentAccess(ctx, { userId, target })));
+      codeOf(inTenant(tenant, (ctx) => endStudentAccess(ctx, bus, { userId, target })));
 
     for (const target of targets) expect(await end(target)).toBe('not-revocable');
     const before = await studentView(services(), tenant, userId);
@@ -432,7 +434,8 @@ describe('access after a purchase ran out', () => {
     const { userId } = await auth.ensureStudent(tenant, mail('iza'));
     const target = { kind: 'course' as const, refId: courseId };
     const order = await paid(tenant, userId, target);
-    const end = () => codeOf(inTenant(tenant, (ctx) => endStudentAccess(ctx, { userId, target })));
+    const end = () =>
+      codeOf(inTenant(tenant, (ctx) => endStudentAccess(ctx, bus, { userId, target })));
     await grantStudentAccess(services(), tenant, { userId, target, notify: false });
     expect(await end()).toBe('not-revocable');
 

@@ -1,3 +1,4 @@
+import { meetingTypes } from '@openeduro/booking';
 import { listCourses } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { fileUrl, getFile } from '@openeduro/files';
@@ -15,7 +16,7 @@ import { cache } from 'react';
 import { getOrm } from '../../../../../../lib/db';
 import { getStorage } from '../../../../../../lib/media';
 import { requirePlatform } from '../../../../../../lib/platform';
-import type { BundleCandidate, ProductFileView } from './editor-types';
+import type { BundleCandidate, MeetingTypeOption, ProductFileView } from './editor-types';
 
 /** The product of the page, read once per request; another platform's product (or no product) is not found. */
 export const loadProduct = cache(async (productId: string) => {
@@ -59,36 +60,45 @@ async function everyPage<T>(
   }
 }
 
-/** What a bundle may hold: the platform's courses and its file products, by title. */
+/** What a bundle may hold: the platform's courses and its products that are no bundles, by title. */
 async function bundleCandidates(context: TenantContext): Promise<BundleCandidate[]> {
   const courses = await everyPage(async (page) => {
     const found = await listCourses(context, { page, pageSize: LIST_PAGE_SIZE_MAX });
     return { items: found.courses, total: found.total };
   });
-  const files = await everyPage(async (page) => {
-    const found = await listProducts(context, {
-      kind: 'file',
-      page,
-      pageSize: LIST_PAGE_SIZE_MAX,
-    });
+  const products = await everyPage(async (page) => {
+    const found = await listProducts(context, { page, pageSize: LIST_PAGE_SIZE_MAX });
     return { items: found.products, total: found.total };
   });
   return [
     ...courses.map(({ id, title }) => ({ kind: 'course' as const, refId: id, title })),
-    ...files.map(({ id, title }) => ({ kind: 'product' as const, refId: id, title })),
+    ...products
+      .filter(({ kind }) => kind !== 'bundle')
+      .map(({ id, title }) => ({ kind: 'product' as const, refId: id, title })),
   ];
 }
 
-/** What the editor shows besides the form: a file product's files, or what a bundle may hold. */
+/** What the editor shows besides the form: a product's files, what a bundle may hold, or the types of meetings. */
 export async function loadProductContent(
   tenantId: string,
   product: ProductDetail,
-): Promise<{ files: ProductFileView[]; candidates: BundleCandidate[] }> {
+): Promise<{
+  files: ProductFileView[];
+  candidates: BundleCandidate[];
+  meetingTypes: MeetingTypeOption[];
+}> {
   return withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
-    return product.kind === 'file'
-      ? { files: await fileViews(context, product), candidates: [] }
-      : { files: [], candidates: await bundleCandidates(context) };
+    const none = { files: [], candidates: [], meetingTypes: [] };
+    if (product.kind === 'file') return { ...none, files: await fileViews(context, product) };
+    if (product.kind === 'bundle') {
+      return { ...none, candidates: await bundleCandidates(context) };
+    }
+    const types = await meetingTypes(context);
+    return {
+      ...none,
+      meetingTypes: types.map(({ id, name, minutes }) => ({ id, name, minutes })),
+    };
   });
 }
 

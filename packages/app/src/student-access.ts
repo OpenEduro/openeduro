@@ -1,5 +1,6 @@
 import type { MikroORM } from '@mikro-orm/postgresql';
 import type { Auth } from '@openeduro/auth';
+import { stopPackages } from '@openeduro/booking';
 import { getCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import { EnrolmentError, endCourseAccess, enrolStudent } from '@openeduro/enrolments';
@@ -12,6 +13,7 @@ import {
   grantProductAccess,
   revokeProductAccess,
 } from '@openeduro/products';
+import { accessSource } from './booking';
 import { coursePaidAt } from './purchases';
 
 // Access a creator gives and takes away by hand (ADR 0038), composed over courses, products and payments.
@@ -167,13 +169,22 @@ export async function isPaidFor(
  */
 export async function endStudentAccess(
   context: TenantContext,
+  events: EventBus,
   { userId, target }: { userId: string; target: AccessTarget },
   now: Date = new Date(),
 ): Promise<void> {
   try {
     if (target.kind === 'course') {
       await endCourseAccess(context, { courseId: target.refId, userId }, now);
-    } else await revokeProductAccess(context, { productId: target.refId, userId }, now);
+    } else {
+      const { accessId } = await revokeProductAccess(
+        context,
+        { productId: target.refId, userId },
+        now,
+      );
+      // Meetings it gave go with it (ADR 0058).
+      await stopPackages(context, events, { source: accessSource(accessId), cancel: 'team', now });
+    }
   } catch (error) {
     if (error instanceof EnrolmentError || error instanceof ProductError) {
       if (error.code === 'not-revocable') throw new StudentAccessError('not-revocable');

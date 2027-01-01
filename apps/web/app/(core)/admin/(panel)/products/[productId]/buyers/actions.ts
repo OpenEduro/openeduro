@@ -86,11 +86,12 @@ export async function revokeAccessAction(
   const user = ID.safeParse(userId);
   if (!tenantId || !id.success || !user.success) return UNEXPECTED;
   try {
+    const events = await getBus();
     await withTenant(await getOrm(), tenantId, (em) =>
-      endStudentAccess(
-        { em, tenantId },
-        { userId: user.data, target: { kind: 'product', refId: id.data } },
-      ),
+      endStudentAccess({ em, tenantId }, events, {
+        userId: user.data,
+        target: { kind: 'product', refId: id.data },
+      }),
     );
   } catch (error) {
     return failed(error, 'Revoking a product');

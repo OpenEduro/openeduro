@@ -143,9 +143,7 @@ export async function ItemPage({
                 {item.contents.map((each, index) => (
                   <li key={index} className="flex flex-wrap items-center gap-2 px-4 py-3">
                     {each.title}
-                    <Badge variant="neutral">
-                      {t(each.kind === 'course' ? 'kinds.course' : 'kinds.file')}
-                    </Badge>
+                    <Badge variant="neutral">{t(`kinds.${each.kind}`)}</Badge>
                   </li>
                 ))}
               </ul>

@@ -199,7 +199,7 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
 
     expect(all.total).toBe(5);
     expect(all.page).toBe(1);
-    expect(all.counts).toEqual({ all: 5, courses: 2, files: 2, bundles: 1 });
+    expect(all.counts).toEqual({ all: 5, courses: 2, files: 2, bundles: 1, meetings: 0 });
     expect(all.rows.map((row) => row.title)).toEqual([
       'Asertywność',
       'Ćwiczenia',
@@ -252,7 +252,7 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
     expect(courses.rows.map((row) => row.title)).toEqual(['Asertywność', 'Łagodny start']);
     expect(courses.total).toBe(2);
     // The counts of every type stay, for the filter tabs.
-    expect(courses.counts).toEqual({ all: 5, courses: 2, files: 2, bundles: 1 });
+    expect(courses.counts).toEqual({ all: 5, courses: 2, files: 2, bundles: 1, meetings: 0 });
     expect(await titles({ type: 'files' })).toEqual(['Ćwiczenia', 'Zeszyt']);
     expect(await titles({ type: 'bundles' })).toEqual(['Pakiet Lider']);
   });
@@ -347,7 +347,7 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
 
     const both = await list({ query: 'c' });
     expect(both.rows.map((row) => row.title)).toEqual(['Asertywność', 'Ćwiczenia']);
-    expect(both.counts).toEqual({ all: 2, courses: 1, files: 1, bundles: 0 });
+    expect(both.counts).toEqual({ all: 2, courses: 1, files: 1, bundles: 0, meetings: 0 });
     expect(await titles({ query: 'c', type: 'files' })).toEqual(['Ćwiczenia']);
     expect((await list({ query: 'brak' })).total).toBe(0);
     // The query is plain text, never a pattern.
@@ -385,7 +385,7 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
       rows: [],
       total: 0,
       page: 1,
-      counts: { all: 0, courses: 0, files: 0, bundles: 0 },
+      counts: { all: 0, courses: 0, files: 0, bundles: 0, meetings: 0 },
     });
     expect((await list({}, other)).rows.map((row) => row.title)).toEqual(['Kurs innej platformy']);
     expect(await titles({ query: 'innej' })).toEqual([]);
@@ -402,6 +402,7 @@ describe('the panel list of courses and products (PLAN 3, D4)', () => {
       courses: 1,
       files: 1,
       bundles: 1,
+      meetings: 0,
     });
     await expect(list({ status: 'gone' as never })).rejects.toThrow(RangeError);
   });

@@ -1,4 +1,5 @@
 import { certificatesModule } from '@openeduro/certificates';
+import { bookingModule } from '@openeduro/booking';
 import {
   DEFAULT_SETTINGS as ASSIGNMENT_DEFAULTS,
   assignmentsModule,
@@ -104,6 +105,7 @@ beforeAll(async () => {
     coursesModule,
     enrolmentsModule,
     certificatesModule,
+    bookingModule,
     productsModule,
     couponsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),
@@ -308,7 +310,7 @@ describe('the public catalogue', () => {
         cards: [
           { path: '/courses/publiczny', kind: 'course', lessonCount: 1, price: { amount: 49_700 } },
         ],
-        counts: { all: 1, courses: 1, files: 0, bundles: 0 },
+        counts: { all: 1, courses: 1, files: 0, bundles: 0, meetings: 0 },
         total: 1,
       });
       expect((await storefront(ctx, { type: 'files', page: 9 })).cards).toEqual([]);

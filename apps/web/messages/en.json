@@ -546,6 +546,13 @@
       "all": "All ({count})",
       "create": "Create course",
       "meta": "{status} · {lessons}"
+    },
+    "meetings": {
+      "title": "Meetings today",
+      "all": "All bookings",
+      "hours": "{from}–{to}",
+      "join": "Join",
+      "joinWith": "Join the meeting: {client}"
     }
   },
   "search": {
@@ -2467,7 +2474,8 @@
       "bottomLabel": "Menu",
       "courses": "My courses",
       "purchases": "Purchases",
-      "account": "Account settings"
+      "account": "Account settings",
+      "meetings": "Meetings"
     },
     "breadcrumbs": "Breadcrumbs",
     "preview": "Preview: this is how students see this course. Progress and watching are not saved here.",
@@ -2726,6 +2734,39 @@
         "hint": "Check the spelling: later only the course creator can correct it.",
         "submit": "Issue certificate",
         "failed": "The certificate could not be issued. Reload the page and try again."
+      }
+    },
+    "meetings": {
+      "title": "Meetings",
+      "timeZone": "Times in the time zone {timeZone}",
+      "book": "Book a meeting",
+      "bookFrom": "Book a meeting from the package: {title}",
+      "packages": "Your packages",
+      "left": "Left to use: {left} of {total}",
+      "empty": "You have no meetings yet",
+      "emptyDescription": "Your meetings, the link to join and the terms of changing them will be here.",
+      "tabs": {
+        "label": "Which meetings",
+        "upcoming": "Upcoming ({count})",
+        "past": "Past ({count})"
+      },
+      "search": "Search meetings…",
+      "none": {
+        "upcoming": "You have no upcoming meetings.",
+        "past": "There are no meetings here yet."
+      },
+      "join": "Join the meeting",
+      "calendar": "Add to calendar",
+      "calendarOf": "Add to calendar: {when}",
+      "changeOf": "Change: {when}",
+      "next": "Next meeting",
+      "details": "Details",
+      "terms": {
+        "move": "You can change the time {hours, plural, =0 {until the meeting starts} other {up to # h before the meeting}}.",
+        "refund": "You are cancelling in time, so you get a full refund.",
+        "package": "You are cancelling in time, so the meeting returns to your package.",
+        "kept": "It is too late for a free change. If you cancel, you get no refund and the meeting does not return to the package.",
+        "free": "We will let the other side know by email."
       }
     }
   },
@@ -3007,7 +3048,10 @@
     "refresh": "Check again",
     "signIn": "You sign in with the link from the email, no password needed.",
     "productItem": "Product: {title}",
-    "toProducts": "Go to your products"
+    "toProducts": "Go to your products",
+    "paidMeeting": "Order #{number} is paid. The confirmation of the meeting is on its way to {email}.",
+    "meetingItem": "Meeting: {title}",
+    "toMeetings": "Go to your meetings"
   },
   "freeClaim": {
     "title": "Get it for free",
@@ -3050,7 +3094,8 @@
       "newItems": {
         "course": "Course",
         "file": "File",
-        "bundle": "Bundle"
+        "bundle": "Bundle",
+        "meetings": "1:1 meetings"
       },
       "atLimit": "{item} (plan limit)",
       "types": {
@@ -3058,7 +3103,8 @@
         "all": "All",
         "courses": "Courses",
         "files": "Ebooks and files",
-        "bundles": "Bundles"
+        "bundles": "Bundles",
+        "meetings": "Meetings"
       },
       "table": "Courses and products",
       "columns": {
@@ -3074,7 +3120,8 @@
       "typeLabels": {
         "course": "Course",
         "file": "File",
-        "bundle": "Bundle"
+        "bundle": "Bundle",
+        "meetings": "1:1 meetings"
       },
       "lessons": "{count, plural, one {# lesson} other {# lessons}}",
       "noPrice": "No price",
@@ -3092,7 +3139,7 @@
       "empty": {
         "all": {
           "title": "Add your first product",
-          "description": "Sell courses, ebooks, files and bundles with no OpenEduro commission.",
+          "description": "Sell courses, ebooks, files, meetings and bundles with no OpenEduro commission.",
           "action": "Add a product"
         },
         "courses": {
@@ -3109,6 +3156,11 @@
           "title": "Create your first bundle",
           "description": "A bundle sells courses and files together at one price.",
           "action": "Create a bundle"
+        },
+        "meetings": {
+          "title": "Sell packages of 1:1 meetings",
+          "description": "A client buys 1 to 20 meetings and books the times.",
+          "action": "Add meetings"
         }
       },
       "pagination": {
@@ -3260,6 +3312,10 @@
         "bundle": {
           "title": "Bundle",
           "description": "courses and files together"
+        },
+        "meetings": {
+          "title": "1:1 meetings",
+          "description": "one meeting or a package"
         }
       },
       "statuses": {
@@ -3344,12 +3400,12 @@
       },
       "items": {
         "legend": "Products in the bundle (min. {min})",
-        "hint": "Courses and files of this platform, {min} to {max} items, in the order you tick them.",
+        "hint": "Courses, files and meetings of this platform, {min} to {max} items, in the order you tick them.",
         "groups": {
           "course": "Courses",
-          "product": "Downloadable files"
+          "product": "Files and meetings"
         },
-        "empty": "You have no courses or downloadable files to put in a bundle yet.",
+        "empty": "You have no courses or products to put in a bundle yet.",
         "missing": "Deleted item"
       },
       "errors": {
@@ -3382,7 +3438,8 @@
         "promoHigh": "The promo price must be below the price.",
         "promoNoPrice": "A promotion needs a paid price (not a lead magnet).",
         "promoEndBeforeStart": "The promotion must end after it starts.",
-        "promoOutsideSale": "The promotion must fit inside the sale window."
+        "promoOutsideSale": "The promotion must fit inside the sale window.",
+        "notReadyMeetings": "The product is not ready for sale: it needs a price, a meeting type and the number of meetings."
       },
       "preview": {
         "title": "What a buyer sees now",
@@ -3406,7 +3463,17 @@
         "manageBuyers": "Manage buyers",
         "deleted": "Deleted “{title}”."
       },
-      "archived": "Archive"
+      "archived": "Archive",
+      "meetings": {
+        "type": "Meeting type",
+        "typeHint": "Clients book times of this type in their own area.",
+        "choose": "Choose a type",
+        "option": "{name} · {minutes} min",
+        "count": "Number of meetings",
+        "countHint": "{min} to {max}. Meetings from a package do not expire.",
+        "none": "You have no meeting types yet. Add the first one, then come back here.",
+        "add": "Add a meeting type"
+      }
     }
   },
   "coupons": {
@@ -4136,7 +4203,8 @@
       "store": "Courses",
       "cart": "Cart",
       "signIn": "Sign in",
-      "myCourses": "My courses"
+      "myCourses": "My courses",
+      "meetings": "Book a meeting"
     },
     "footer": {
       "sellerTaxId": "{name}, tax ID {taxId}",
@@ -4148,13 +4216,15 @@
       "all": "Everything ({count})",
       "courses": "Courses ({count})",
       "files": "E-books and files ({count})",
-      "bundles": "Bundles ({count})"
+      "bundles": "Bundles ({count})",
+      "meetings": "Meetings ({count})"
     },
     "freePreview": "Free preview",
     "kinds": {
       "course": "Online course",
       "file": "Digital product",
-      "bundle": "Bundle"
+      "bundle": "Bundle",
+      "meetings": "1:1 meetings"
     },
     "lessonKinds": {
       "video": "Video",
@@ -4193,7 +4263,13 @@
       "signIn": "Sign in"
     },
     "back": "Back to the catalogue",
-    "closed": "Sale closed"
+    "closed": "Sale closed",
+    "meetings": {
+      "title": "1:1 meetings",
+      "minutes": "{minutes} min · {place}",
+      "book": "Book",
+      "bookOf": "Book: {name}"
+    }
   },
   "legal": {
     "nav": "Documents",
@@ -5256,5 +5332,361 @@
       "unexpected": "The certificate could not be checked. Try again."
     },
     "numberPlaceholder": "e.g. PSP-2026-000187"
+  },
+  "slots": {
+    "none": "There are no free times in the next 60 days.",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "day": "{date}, {count, plural, one {# free time} other {# free times}}",
+    "hours": "Free times · {date}",
+    "hoursNoDay": "Free times",
+    "pickDay": "Choose a day in the calendar first."
+  },
+  "bookingNotices": {
+    "notFound": "This meeting or type no longer exists. Reload the page.",
+    "conflict": "Somebody changed this meanwhile. Reload the page and try again.",
+    "slotTaken": "This time has just been taken. Choose another one.",
+    "tooLate": "It is too late for this change.",
+    "tooMany": "You have booked as many meetings as you can for now. Book the next one after one of them takes place.",
+    "noPackage": "The package has no meetings left.",
+    "holdEnded": "The time to finish this booking has run out. Choose a time again.",
+    "inUse": "This type has bookings or a product sells it, so it cannot be deleted. You can close it for booking instead.",
+    "unexpected": "Something went wrong. Try again.",
+    "tooManyMoves": "Too many changes at once. Try again in an hour."
+  },
+  "changeBooking": {
+    "title": "Change the meeting",
+    "meeting": "{when} · {what}",
+    "close": "Close",
+    "back": "Back",
+    "kind": "What would you like to do?",
+    "kinds": {
+      "move": {
+        "title": "Move it",
+        "description": "to another time"
+      },
+      "cancel": {
+        "title": "Cancel it",
+        "description": "on the agreed terms"
+      }
+    },
+    "loading": "Loading free times",
+    "pickTime": "Choose a new time.",
+    "reason": "Reason (optional)",
+    "reasonHint": "The other side sees it in the email. Do not include health information.",
+    "reasonTooLong": "{max} characters at most.",
+    "counter": "{count}/{max}",
+    "submit": {
+      "move": "Move the meeting",
+      "cancel": "Cancel the meeting"
+    },
+    "moved": "The meeting is moved. A confirmation is on its way by email.",
+    "canceled": "The meeting is cancelled. A confirmation is on its way by email.",
+    "canceledRefund": "The meeting is cancelled. The payment will be refunded.",
+    "canceledPackage": "The meeting is cancelled and returned to the package.",
+    "retry": "Try again"
+  },
+  "bookings": {
+    "title": "Bookings",
+    "timeZone": "Time zone: {timeZone}",
+    "close": "Close",
+    "cancel": "Cancel",
+    "noClient": "Deleted account",
+    "sections": {
+      "label": "Booking sections",
+      "bookings": "Bookings",
+      "availability": "Availability and meeting types"
+    },
+    "link": {
+      "copy": "Booking link",
+      "copied": "Link copied.",
+      "failed": "Could not copy. The link: {link}"
+    },
+    "tabs": {
+      "label": "Which bookings",
+      "upcoming": "Upcoming ({count})",
+      "past": "Past ({count})",
+      "canceled": "Cancelled ({count})"
+    },
+    "columns": {
+      "when": "Time",
+      "client": "Client",
+      "type": "Type",
+      "place": "Place"
+    },
+    "what": {
+      "single": "{type} · {minutes} min",
+      "package": "{type} · {minutes} min · package {number}/{total}"
+    },
+    "places": {
+      "online": "Online",
+      "onsite": "In person"
+    },
+    "badges": {
+      "confirmed": "Confirmed",
+      "paid": "Paid",
+      "awaiting": "Awaiting payment",
+      "held": "Awaiting confirmation",
+      "moved": "Moved",
+      "canceled": "Cancelled",
+      "done": "Done"
+    },
+    "details": {
+      "button": "Details",
+      "open": "Details: {client}, {when}",
+      "when": "Time: {when}",
+      "payment": "Payment",
+      "order": "Order for {price}",
+      "noAnswer": "No answer",
+      "answerKept": "We delete the answer 30 days after the meeting.",
+      "canceledBy": "Cancelled by",
+      "answerDeleted": "The answer, if there was one, has been deleted.",
+      "refund": "The whole payment goes back. The order shows the state of the refund."
+    },
+    "canceledBy": {
+      "client": "The client",
+      "team": "You or somebody on your team",
+      "refund": "A refund of the payment",
+      "account": "The client deleted their account",
+      "late": "The payment came after the time was released"
+    },
+    "change": {
+      "button": "Change",
+      "open": "Change: {client}, {when}"
+    },
+    "terms": {
+      "move": "These are your free hours. The client gets an email with the new time.",
+      "paid": "The client gets an email and a full refund.",
+      "package": "The client gets an email and the meeting returns to their package.",
+      "free": "The client gets an email."
+    },
+    "list": {
+      "search": "Search by client or type…",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {current} of {total}",
+      "loading": "Loading",
+      "noResults": "No results for “{query}”",
+      "noResultsHint": "Check the spelling or search by something else.",
+      "clearSearch": "Clear the search",
+      "retry": "Try again",
+      "none": {
+        "upcoming": "You have no upcoming meetings.",
+        "past": "No meetings have taken place yet.",
+        "canceled": "No meeting has been cancelled."
+      },
+      "empty": "No bookings yet",
+      "emptyDescription": "Set your availability and a meeting type, then send clients the booking link or put it on a button on your page.",
+      "emptyReady": "Copy the booking link and send it to clients, or put it on a button on your page.",
+      "setUp": "Set availability",
+      "error": "The data could not be loaded.",
+      "errorDescription": "Check your connection and try again.",
+      "errorCode": "Error code: {code}"
+    },
+    "availability": {
+      "subtitle": "When clients can book, and what",
+      "hours": "Open hours · {timeZone}",
+      "hoursHint": "Clients see the times in their own time zone. Meetings already booked stay as they are.",
+      "days": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "closed": "No meetings",
+      "from": "{day}, from ({number})",
+      "to": "{day}, to ({number})",
+      "addRange": "Add hours",
+      "addRangeTo": "Add hours: {day}",
+      "removeRange": "Remove hours: {day} ({number})",
+      "daysOff": "Days off",
+      "daysOffHint": "Nobody can book on these days. Just one day? Leave the second date empty.",
+      "offFrom": "Days off from ({number})",
+      "offTo": "Days off to ({number})",
+      "removeOff": "Remove days off ({number})",
+      "addOff": "Add days off",
+      "save": "Save changes",
+      "saved": "Availability saved."
+    },
+    "types": {
+      "title": "Meeting types",
+      "new": "+ New type",
+      "empty": "Add your first meeting type",
+      "emptyDescription": "For example a free introductory call or a paid consultation. Clients choose it on the booking page.",
+      "inactive": "Closed",
+      "free": "free",
+      "summary": "{minutes} min · {price} · {place}",
+      "minutes": "{minutes} min",
+      "link": "Link",
+      "linkOf": "Copy the link: {name}",
+      "edit": "Edit",
+      "editOf": "Edit: {name}",
+      "actions": "More: {name}",
+      "close": "Close for booking",
+      "open": "Open for booking",
+      "closed": "“{name}” is closed for booking.",
+      "opened": "“{name}” is open for booking.",
+      "delete": "Delete the type",
+      "deleteTitle": "Delete the type “{name}”?",
+      "deleteDescription": "Only a type nobody has booked and no product sells can be deleted.",
+      "deleted": "The type “{name}” is deleted.",
+      "newTitle": "New meeting type",
+      "editTitle": "Meeting type: {name}",
+      "create": "Add the type",
+      "save": "Save changes",
+      "created": "The type “{name}” is added.",
+      "saved": "The type “{name}” is saved.",
+      "counter": "{count}/{max}",
+      "editNote": "Meetings already booked keep their price, length and terms. People already booked also get a new link or address.",
+      "currencies": {
+        "PLN": "PLN (zł)",
+        "EUR": "EUR (€)"
+      },
+      "placeHints": {
+        "online": "your own fixed link, e.g. Google Meet or Zoom",
+        "onsite": "the address is in the confirmation"
+      },
+      "fields": {
+        "name": "Meeting name",
+        "minutes": "Length",
+        "price": "Price",
+        "priceHint": "0 = free.",
+        "currency": "Currency",
+        "place": "Place",
+        "link": "Meeting link",
+        "linkHint": "Only people who booked see it.",
+        "address": "Address",
+        "addressHint": "Only people who booked see it.",
+        "buffer": "Break after (min)",
+        "notice": "Notice (h)",
+        "cancel": "Changes until (h)",
+        "range": "0–{max}.",
+        "question": "Question before the meeting (optional)",
+        "questionHint": "E.g. “What would you like to talk about?”. Do not ask about health. We delete the answer 30 days after the meeting.",
+        "before": "Before the meeting, 0–{max}."
+      }
+    },
+    "errors": {
+      "required": "This field is required.",
+      "time": "Enter a time, e.g. 09:00.",
+      "date": "Enter a real date.",
+      "timeEnd": "The end must be after the start ({from}).",
+      "overlap": "These hours overlap earlier ones.",
+      "dateEnd": "The end cannot be before the start.",
+      "minLength": "At least {min, plural, one {# character} other {# characters}}.",
+      "maxLength": "{max} characters at most (now {count}).",
+      "number": "Enter a number.",
+      "integer": "Enter a whole number.",
+      "valueMax": "The highest value is {max}.",
+      "price": "Enter an amount, e.g. 350 or 49.99.",
+      "link": "The link must start with https:// and contain a domain."
+    },
+    "student": {
+      "title": "Meetings ({count})",
+      "package": "{title}: {left} of {total} left",
+      "more": "These are the {shown} latest. The rest are in Bookings."
+    }
+  },
+  "booking": {
+    "title": "Book a consultation",
+    "description": "Book a 1:1 meeting: {platform}. Choose the kind of meeting and a free time in your own time zone.",
+    "typeDescription": "{name}, {minutes} min, {platform}. Choose a free time and book online.",
+    "type": "Kind of meeting",
+    "typeTitle": "{name} · {minutes} min",
+    "typeSummary": "{price} · {place}",
+    "left": "{count, plural, one {from your package, # meeting left} other {from your package, # meetings left}}",
+    "free": "free",
+    "places": {
+      "online": "online",
+      "onsite": "in person"
+    },
+    "time": "Time",
+    "timeZone": "Time zone",
+    "loading": "Loading free times",
+    "details": "Your details",
+    "chosen": "Chosen time: {when}",
+    "notChosen": "Choose a day and an hour in the calendar.",
+    "name": "Full name",
+    "email": "Email",
+    "emailOwn": "You are booking for your own account.",
+    "question": "{question} (optional)",
+    "questionHint": "Do not include health information.",
+    "counter": "{count}/{max}",
+    "rules": "I accept the terms: changes and cancellations are free {hours, plural, =0 {until the meeting starts} other {up to # h before the meeting}}.",
+    "rulesPackage": "I accept the terms: I can change or cancel {hours, plural, =0 {until the meeting starts} other {up to # h before the meeting}}; after that the meeting from the package is lost.",
+    "submit": {
+      "package": "Book from the package",
+      "pay": "Go to payment ({price})",
+      "free": "Book for free"
+    },
+    "holdNote": "We hold the time for 15 minutes so that you can pay.",
+    "errors": {
+      "required": "This field is required.",
+      "email": "Enter a valid email address.",
+      "minLength": "At least {min, plural, one {# character} other {# characters}}.",
+      "maxLength": "{max} characters at most.",
+      "start": "Choose a time.",
+      "rules": "Accept the terms to book.",
+      "terms": "Accept the documents to book."
+    },
+    "notices": {
+      "legalChanged": "The documents have just changed. Read them and accept them again.",
+      "tooManyTries": "Too many tries. Try again in about a quarter of an hour.",
+      "notReady": "Payments are unavailable right now, so this meeting cannot be booked.",
+      "conflict": "The price or the terms have just changed. Check them and book again."
+    },
+    "done": {
+      "booked": {
+        "title": "The meeting is booked",
+        "text": "A confirmation with a calendar file is on its way to {email}."
+      },
+      "email": {
+        "title": "Confirm the meeting in your email",
+        "text": "We sent a link to {email}. Click it within 30 minutes; after that we release the time."
+      },
+      "meeting": "{name}, {when}",
+      "mine": "My meetings"
+    },
+    "pay": {
+      "title": "Pay for the meeting",
+      "held": "The time is yours until {time}. After that others can book it again.",
+      "doneTitle": "The meeting is booked",
+      "doneText": "The payment has arrived. The details are in your email and in your meetings.",
+      "endedTitle": "The time to pay has run out",
+      "endedText": "The time is free again. If it still suits you, choose it once more.",
+      "mine": "My meetings",
+      "again": "Choose a time",
+      "zone": "Time zone: {timeZone}",
+      "terms": "Changes and cancellations are free {hours, plural, =0 {until the meeting starts} other {up to # h before the meeting}}.",
+      "withdrawal": "I want the meeting to be able to take place before 14 days pass, and I understand that once it has taken place I lose the right to withdraw from the contract.",
+      "withdrawalHint": "Without this consent the meeting could only take place after 14 days.",
+      "withdrawalMissing": "Give this consent to pay for the meeting.",
+      "notices": {
+        "holdEnded": "The time to pay has run out and the time is free again. Choose it once more.",
+        "underway": "This payment is already under way. Wait for its result before you start another.",
+        "notForSale": "This meeting cannot be paid for now. Choose a time again.",
+        "notReady": "Payments are unavailable right now. Try again later."
+      },
+      "underwayTitle": "We are checking the payment",
+      "underwayText": "The time waits for the result of the payment. If none was started, it will soon be free again.",
+      "refresh": "Check again"
+    },
+    "confirm": {
+      "title": "Confirm the meeting",
+      "confirmed": "The meeting is confirmed",
+      "text": {
+        "idle": "Press the button to confirm the time. We will also create an account where you can change or cancel the meeting.",
+        "confirmed": "The details and a calendar file are on their way by email. You sign in to your meetings with a link, without a password.",
+        "invalid": "This link has expired or the meeting has been cancelled. Choose a time again.",
+        "tooMany": "You have booked as many meetings as you can for now. Book the next one after one of them takes place.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "button": "Confirm the meeting",
+      "mine": "My meetings",
+      "again": "Choose a time"
+    }
   }
 }
