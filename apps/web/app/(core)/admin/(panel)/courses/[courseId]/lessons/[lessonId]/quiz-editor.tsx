@@ -10,7 +10,6 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { LessonDetail } from '@openeduro/courses';
-import { LESSON_TITLE_MAX_LENGTH } from '@openeduro/courses/rules';
 import type { QuizDetail } from '@openeduro/quizzes';
 import { QUESTIONS_MAX, shownCount } from '@openeduro/quizzes/rules';
 import {
@@ -23,7 +22,6 @@ import {
   CardTitle,
   Checkbox,
   cn,
-  ConfirmDialog,
   EmptyState,
   FormField,
   FullScreenEditor,
@@ -41,7 +39,6 @@ import {
   moduleStep,
   type Direction,
   type FieldErrors,
-  type LessonValues,
 } from '../../../../../../../../lib/course-forms';
 import {
   hasQuizErrors,
@@ -57,24 +54,22 @@ import {
 } from '../../../../../../../../lib/quiz-forms';
 import { RequiredLabel } from '../../../../../../(auth)/form-kit';
 import { useLeaveWarning } from '../../../../../media-ui';
-import { useCourseErrorText } from '../../../form-errors';
 import { DragHandle, MoveButtons, sortableStyle } from '../../program-parts';
 import { DeleteLesson } from './lesson-editor';
 import { QuestionForm, useQuizErrorText } from './question-form';
 import { saveQuizAction, type SaveQuizResult } from './quiz-actions';
 import { QuizPreview } from './quiz-preview';
-import { ReleaseDetail, ReleaseSelect } from './release-fields';
+import {
+  EditorState,
+  LeaveDialog,
+  LessonNameField,
+  PlaceCard,
+  lessonFields,
+  type LessonFields,
+} from './task-editor-parts';
 
 const newId = () => crypto.randomUUID();
 const NO_ERRORS: QuizErrors = { settings: {}, questions: {} };
-
-type LessonFields = Pick<LessonValues, 'title' | 'release' | 'days' | 'date'>;
-const lessonFields = ({ title, release, days, date }: LessonValues): LessonFields => ({
-  title,
-  release,
-  days,
-  date,
-});
 
 /**
  * Mockup `QuizEditor` (ADR 0055): the questions, ordered by dragging or ↑ ↓, beside the chosen one, the quiz's
@@ -84,7 +79,6 @@ const lessonFields = ({ title, release, days, date }: LessonValues): LessonField
 export function QuizEditor({ lesson, quiz }: { lesson: LessonDetail; quiz: QuizDetail | null }) {
   const t = useTranslations('web.quizEditor');
   const tLesson = useTranslations('web.courses.lesson');
-  const tCourses = useTranslations('web.courses');
   const router = useRouter();
   const formId = `${useId()}-form`;
   const programPath = `/admin/courses/${lesson.courseId}`;
@@ -206,15 +200,7 @@ export function QuizEditor({ lesson, quiz }: { lesson: LessonDetail; quiz: QuizD
       onClose={close}
       actions={
         <>
-          <span
-            role="status"
-            className={cn(
-              'hidden text-sm sm:inline',
-              dirty ? 'text-text-secondary' : 'text-success-foreground',
-            )}
-          >
-            {dirty ? t('unsaved') : savedOnce ? t('saved') : null}
-          </span>
+          <EditorState dirty={dirty} saved={savedOnce} />
           <Button
             variant="outline"
             size="sm"
@@ -289,37 +275,37 @@ export function QuizEditor({ lesson, quiz }: { lesson: LessonDetail; quiz: QuizD
           <SettingsCard
             settings={settings}
             count={questions.length}
+            open={questions.some(({ type }) => type === 'open')}
             errors={errors.settings}
             onChange={(next) =>
               setDraft((value) => ({ ...value, settings: { ...value.settings, ...next } }))
             }
           />
           <PlaceCard
+            title={t('lesson')}
+            className="lg:col-start-1"
             place={place}
             errors={placeErrors}
             onChange={(next) => setPlace((value) => ({ ...value, ...next }))}
+            name={
+              <LessonNameField
+                label={t('name')}
+                value={place.title}
+                error={placeErrors.title}
+                onChange={(title) => setPlace((value) => ({ ...value, title }))}
+              />
+            }
           >
             <DeleteLesson lesson={lesson} programPath={programPath} />
           </PlaceCard>
         </form>
       )}
-      <ConfirmDialog
+      <LeaveDialog
         open={leaving}
         onOpenChange={setLeaving}
-        title={t('leaveTitle')}
-        description={t('leaveText')}
-        confirmLabel={t('leave')}
-        cancelLabel={t('stay')}
-        closeLabel={tCourses('close')}
-        tone="danger"
-        onConfirm={() => {
-          router.push(programPath);
-          return Promise.resolve();
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          leaveFocusRef.current?.focus();
-        }}
+        text={t('leaveText')}
+        onLeave={() => router.push(programPath)}
+        returnFocus={leaveFocusRef}
       />
     </FullScreenEditor>
   );
@@ -494,11 +480,14 @@ function QuestionRow({
 function SettingsCard({
   settings,
   count,
+  open,
   errors,
   onChange,
 }: {
   settings: SettingsDraft;
   count: number;
+  /** Whether somebody has to grade: then an email may tell about it (ADR 0056). */
+  open: boolean;
   errors: QuizErrors['settings'];
   onChange: (next: Partial<SettingsDraft>) => void;
 }) {
@@ -554,51 +543,16 @@ function SettingsCard({
           />
           {t('shuffle')}
         </label>
-        <p className="text-sm text-text-secondary">{t('attemptsNote')}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function PlaceCard({
-  place,
-  errors,
-  onChange,
-  children,
-}: {
-  place: LessonFields;
-  errors: FieldErrors;
-  onChange: (next: Partial<LessonFields>) => void;
-  children: React.ReactNode;
-}) {
-  const t = useTranslations('web.quizEditor');
-  const tCourses = useTranslations('web.courses');
-  const errorText = useCourseErrorText();
-  const ids = useId();
-  return (
-    <Card aria-labelledby={`${ids}-title`} className="lg:col-start-1">
-      <CardHeader>
-        <CardTitle id={`${ids}-title`}>{t('lesson')}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <FormField
-          id={`${ids}-name`}
-          label={<RequiredLabel>{t('name')}</RequiredLabel>}
-          aside={tCourses('counter', { count: place.title.length, max: LESSON_TITLE_MAX_LENGTH })}
-          error={errorText(errors.title)}
-        >
-          {(field) => (
-            <Input
-              {...field}
-              required
-              value={place.title}
-              onChange={(event) => onChange({ title: event.target.value })}
+        {open ? (
+          <label className="flex items-start gap-3 text-sm font-medium">
+            <Checkbox
+              checked={settings.notify}
+              onCheckedChange={(state) => onChange({ notify: state === true })}
             />
-          )}
-        </FormField>
-        <ReleaseSelect value={place.release} onChange={onChange} />
-        <ReleaseDetail values={place} errors={errors} onChange={onChange} />
-        <div>{children}</div>
+            {t('notify')}
+          </label>
+        ) : null}
+        <p className="text-sm text-text-secondary">{t('attemptsNote')}</p>
       </CardContent>
     </Card>
   );

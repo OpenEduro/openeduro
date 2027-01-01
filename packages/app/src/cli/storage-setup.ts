@@ -1,24 +1,16 @@
-// `pnpm storage:setup`: creates the S3_BUCKET if it is missing and lets browsers on the app's address upload to it
-// and download from it (bucket CORS, ADR 0025). Run it once per bucket, and again when BETTER_AUTH_URL changes.
-// S3_CORS_ORIGINS adds more addresses (comma-separated), e.g. a second e2e server.
+// `pnpm storage:setup`: creates the S3_BUCKET if it is missing and lets browsers on the app's address and in the
+// student areas upload to it and download from it (bucket CORS, ADR 0025, 0056). Run it once per bucket, and again when
+// BETTER_AUTH_URL or PLATFORM_DOMAIN changes. S3_CORS_ORIGINS adds more addresses (comma-separated).
 import { createS3Storage, storageConfigFromEnv } from '@openeduro/files';
+import { uploadOrigins } from '../upload-origins';
 import { loadRootEnv } from './load-env';
 
 loadRootEnv();
 
 try {
-  const appUrl = process.env.BETTER_AUTH_URL;
-  if (!appUrl) throw new Error('BETTER_AUTH_URL is not set (see .env.example)');
-  const origins = [
-    new URL(appUrl).origin,
-    ...(process.env.S3_CORS_ORIGINS ?? '')
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean)
-      .map((origin) => new URL(origin).origin),
-  ];
+  const origins = uploadOrigins(process.env);
   const config = storageConfigFromEnv();
-  await createS3Storage(config).prepareBucket([...new Set(origins)]);
+  await createS3Storage(config).prepareBucket(origins);
   console.log(`Bucket ${config.bucket} accepts uploads from ${origins.join(', ')}.`);
 } catch (error) {
   // The message only; the full error may carry request details.

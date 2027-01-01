@@ -24,7 +24,7 @@ export {
 } from './attempts';
 export { Quiz, QuizAllowance, QuizAttempt } from './entity';
 export { EmptyQuizzesError, QuizError, type QuizErrorCode } from './errors';
-export { attemptGraded, attemptTimeUp } from './events';
+export { attemptGraded, attemptTimeUp, attemptWaiting } from './events';
 export { quizzesModule } from './module';
 export {
   copyQuizzes,

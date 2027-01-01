@@ -23,6 +23,7 @@ export {
   completeLesson,
   courseProgress,
   lessonAvailability,
+  lessonOpenedOn,
   recordWatch,
   passLesson,
   uncompleteLesson,

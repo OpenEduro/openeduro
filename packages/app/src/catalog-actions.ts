@@ -28,7 +28,7 @@ import {
   setProductStatus,
   type AccessSource,
 } from '@openeduro/products';
-import { createCourseWithQuizzes, publishCourseWithQuizzes } from './quizzes';
+import { createCourseWithTasks, publishCourseWithTasks } from './course-tasks';
 import { openProductByHand } from './student-access';
 
 // The products panel's row and bulk actions (ADR 0035): each one composed over the modules' public functions, so the
@@ -132,7 +132,7 @@ export async function duplicateCatalogItem(
   }
   const source = await getCourse(context, ref.id);
   if (!source) throw new CourseError('not-found');
-  return createCourseWithQuizzes(context, usage, {
+  return createCourseWithTasks(context, usage, {
     title,
     slug: await freeCourseSlug(context, title),
     language: source.language,
@@ -147,7 +147,7 @@ export type CatalogStatusAction = (typeof CATALOG_STATUS_ACTIONS)[number];
 
 /**
  * Changes the item's status: publish (a course published, a product active), back to draft, retire (products only),
- * archive or restore. The modules refuse what cannot be done (an empty course, quiz or product); retiring a course is a
+ * archive or restore. The modules refuse what cannot be done (an empty course, quiz, assignment or product); retiring a course is a
  * `RangeError`, as the menu never offers it.
  */
 export async function changeCatalogStatus(
@@ -158,7 +158,7 @@ export async function changeCatalogStatus(
 ): Promise<void> {
   if (!CATALOG_STATUS_ACTIONS.includes(action)) throw new RangeError('Invalid status action');
   if (ref.kind === 'course') {
-    if (action === 'publish') return publishCourseWithQuizzes(context, ref.id);
+    if (action === 'publish') return publishCourseWithTasks(context, ref.id);
     if (action === 'draft') return unpublishCourse(context, ref.id);
     if (action === 'archive') return archiveCourse(context, ref.id, now);
     if (action === 'restore') return restoreCourse(context, ref.id);

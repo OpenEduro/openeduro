@@ -662,7 +662,7 @@ describe('files (ADR 0025)', () => {
     ]);
   });
 
-  it('prepares a bucket for uploads from the app: created if missing, CORS for its address only', async () => {
+  it('prepares a bucket for uploads from the app: created if missing, CORS for its addresses only', async () => {
     // Its own bucket: CORS is per bucket, and the development bucket's must stay as it is.
     const bucket = testStorage(process.env, 'openeduro-test-cors');
     const endpoint = process.env.S3_ENDPOINT ?? 'http://localhost:8333';
@@ -672,14 +672,18 @@ describe('files (ADR 0025)', () => {
         headers: { origin, 'access-control-request-method': 'PUT' },
       });
 
-    await bucket.prepareBucket(['http://localhost:3999']);
-    await bucket.prepareBucket(['http://localhost:3999']);
+    const origins = ['http://localhost:3999', 'http://*.localhost:3999'];
+    await bucket.prepareBucket(origins);
+    await bucket.prepareBucket(origins);
 
     const allowed = await preflight('http://localhost:3999');
     expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:3999');
-    expect(
-      (await preflight('https://elsewhere.example')).headers.get('access-control-allow-origin'),
-    ).toBeNull();
+    // A student area's address (ADR 0056).
+    const area = await preflight('http://anna.localhost:3999');
+    expect(area.headers.get('access-control-allow-origin')).toBe('http://anna.localhost:3999');
+    for (const origin of ['https://elsewhere.example', 'http://anna.localhost:4000']) {
+      expect((await preflight(origin)).headers.get('access-control-allow-origin')).toBeNull();
+    }
   });
 
   it('is an error type modules can tell apart', () => {

@@ -11,6 +11,7 @@ import {
   type LessonAvailability,
   type LessonProgressSummary,
 } from '@openeduro/enrolments';
+import { studentAssignment } from '@openeduro/assignments';
 import { studentQuiz, type StudentQuiz } from '@openeduro/quizzes';
 import type { PageDocument } from '@openeduro/page-document/document';
 import { cn, Link } from '@openeduro/ui';
@@ -57,8 +58,11 @@ import {
 } from '../../../../learning-parts';
 import { PlatformClosed, PlatformNoAccess } from '../../../../platform-frame';
 import { StudentShell } from '../../../../student-shell';
+import type { StudentAssignmentView } from '../../../../../../../lib/assignment-forms';
+import { studentAssignmentView } from '../../../../../../../lib/work-files';
 import { LessonComments } from './lesson-comments';
 import { LessonStage, StepLink, type StageMedia } from './lesson-stage';
+import { StudentAssignmentScreen } from './student-assignment';
 import { StudentQuizView } from './student-quiz';
 
 type Params = Promise<{ slug: string; lessonId: string }>;
@@ -78,6 +82,8 @@ interface LessonContent {
   commentTotal: number;
   /** What a quiz shows instead (ADR 0055), read at `now`. */
   quiz: { view: StudentQuiz; now: number } | null;
+  /** What an assignment shows instead (ADR 0056). */
+  assignment: StudentAssignmentView | null;
 }
 
 interface CourseLesson {
@@ -165,6 +171,18 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
               now: Date.now(),
             }
           : null;
+      const assignment =
+        place.lesson.kind === 'assignment'
+          ? await studentAssignmentView(
+              context,
+              await studentAssignment(context, {
+                userId: learner.user.id,
+                courseId: course.id,
+                lessonId: place.lesson.id,
+                timeZone: learner.area.timeZone,
+              }),
+            )
+          : null;
       const comments = await listComments(context, place.lesson.id, { limit: COMMENTS_PAGE_SIZE });
       content = {
         media: view ? stageMedia(place.lesson.kind, view) : null,
@@ -176,6 +194,7 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
         commentTotal: comments.total,
         raw: comments,
         quiz,
+        assignment,
       };
     }
     return {
@@ -203,6 +222,7 @@ const loadLesson = cache(async (slug: string, lessonId: string): Promise<LessonP
           commentTotal: content.commentTotal,
           comments: await commentViews(learner, content.raw.items),
           quiz: content.quiz,
+          assignment: content.assignment,
         }
       : null,
   };
@@ -241,7 +261,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * the course, completion, "O lekcji" (its content, then its files to download) and comments, beside the module's
  * program. A lesson that is not open yet, needs another course first, or is not the student's shows why instead. The
  * platform's owners and admins preview any lesson and may comment as the course's author. A quiz (mockup StudentQuiz,
- * ADR 0055) shows its questions or result instead, without comments, which would give its answers away.
+ * ADR 0055) shows its questions or result instead, without comments, which would give its answers away; so does an
+ * assignment (mockup StudentAssignment, ADR 0056), which shows its instructions and the student's work.
  */
 export default async function StudentLessonPage({ params }: { params: Params }) {
   const { slug, lessonId } = await params;
@@ -290,7 +311,26 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
       </h1>
     </>
   );
-  if (content.quiz) {
+  const task = content.quiz ? (
+    <StudentQuizView
+      quiz={content.quiz.view}
+      now={content.quiz.now}
+      courseId={course.id}
+      lessonId={place.lesson.id}
+      programHref={coursePagePath(course.slug)}
+      preview={learner.preview}
+    />
+  ) : content.assignment ? (
+    <StudentAssignmentScreen
+      assignment={content.assignment}
+      courseId={course.id}
+      lessonId={place.lesson.id}
+      programHref={coursePagePath(course.slug)}
+      preview={learner.preview}
+      timeZone={learner.area.timeZone}
+    />
+  ) : null;
+  if (task) {
     return (
       <>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -306,14 +346,7 @@ async function OpenLesson({ data, content }: { data: CourseLesson; content: Less
             </StepLink>
           </div>
         </div>
-        <StudentQuizView
-          quiz={content.quiz.view}
-          now={content.quiz.now}
-          courseId={course.id}
-          lessonId={place.lesson.id}
-          programHref={coursePagePath(course.slug)}
-          preview={learner.preview}
-        />
+        {task}
       </>
     );
   }

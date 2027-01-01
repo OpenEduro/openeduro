@@ -54,6 +54,8 @@ export interface SettingsDraft {
   /** Empty is every question. */
   draw: string;
   shuffle: boolean;
+  /** An email about open answers to grade. */
+  notify: boolean;
 }
 
 export interface QuizDraft {
@@ -100,6 +102,7 @@ export function quizDraft(quiz: QuizDetail | null, newId: NewId): QuizDraft {
       attempts: String(settings.attempts),
       draw: settings.draw === null ? '' : String(settings.draw),
       shuffle: settings.shuffle,
+      notify: settings.notify,
     },
     questions: (quiz?.questions ?? []).map((question) => questionDraft(question, newId)),
   };
@@ -261,6 +264,7 @@ export function quizPayload({
       attempts: daysNumber(settings.attempts),
       draw: settings.draw.trim() === '' ? null : daysNumber(settings.draw),
       shuffle: settings.shuffle,
+      notify: settings.notify,
     },
     questions: questions.map(questionPayload),
   };
@@ -318,7 +322,13 @@ export function gradesPayload(drafts: Readonly<Record<string, GradeDraft>>): Gra
 
 export const gradingPath = (courseId: string): string => `/admin/courses/${courseId}/grading`;
 
+/** What is graded: the work for assignments (ADR 0056) or the attempts at quizzes. */
+export const GRADING_KINDS = ['assignments', 'quizzes'] as const;
+export type GradingKind = (typeof GRADING_KINDS)[number];
+
 export interface GradingState {
+  /** Null when the address does not say: the page chooses. */
+  kind: GradingKind | null;
   all: boolean;
   page: number;
   attemptId: string | null;
@@ -330,6 +340,7 @@ export function gradingState(params: Record<string, string | string[] | undefine
   const page = Number.parseInt(String(params.page), 10);
   const attempt = String(params.attempt);
   return {
+    kind: GRADING_KINDS.find((kind) => kind === params.kind) ?? null,
     all: params.show === 'all',
     page: Number.isSafeInteger(page) && page > 1 ? page : 1,
     attemptId: UUID.test(attempt) ? attempt : null,
@@ -338,9 +349,10 @@ export function gradingState(params: Record<string, string | string[] | undefine
 
 export function gradingHref(
   courseId: string,
-  { all, page, attemptId }: Partial<GradingState>,
+  { kind, all, page, attemptId }: Partial<GradingState>,
 ): string {
   const params = new URLSearchParams();
+  if (kind) params.set('kind', kind);
   if (all) params.set('show', 'all');
   if (page && page > 1) params.set('page', String(page));
   if (attemptId) params.set('attempt', attemptId);

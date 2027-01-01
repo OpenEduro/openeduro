@@ -1,5 +1,7 @@
+import { getSubmission, listSubmissions, waitingWork } from '@openeduro/assignments';
 import { withTenant } from '@openeduro/db';
-import { getAttempt, listAttempts } from '@openeduro/quizzes';
+import type { TenantContext } from '@openeduro/platform';
+import { getAttempt, listAttempts, waitingCounts } from '@openeduro/quizzes';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -7,9 +9,10 @@ import { getAuth } from '../../../../../../../lib/auth';
 import { pageCount } from '../../../../../../../lib/course-forms';
 import { getOrm } from '../../../../../../../lib/db';
 import { platformProfile, platformTimeZone } from '../../../../../../../lib/platform';
-import { gradingState } from '../../../../../../../lib/quiz-forms';
+import { gradingState, type GradingKind } from '../../../../../../../lib/quiz-forms';
+import { submissionView } from '../../../../../../../lib/work-files';
 import { loadCourse } from '../course';
-import { CourseGrading } from './course-grading';
+import { CourseGrading, type Graded } from './course-grading';
 
 type Params = Promise<{ courseId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -22,9 +25,93 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: `${t('grading')} · ${course.title}` };
 }
 
+const KIND_OF = { assignment: 'assignments', quiz: 'quizzes' } as const;
+
+interface Listed {
+  graded: Graded;
+  total: number;
+  page: number;
+  waiting: number;
+}
+
+/** A page of the list, or its last one when the asked one is past the end (its last row was graded). */
+async function readPage<T>(
+  asked: number,
+  read: (page: number) => Promise<{ rows: T[]; total: number }>,
+): Promise<{ rows: T[]; total: number; page: number }> {
+  const found = await read(asked);
+  const page = Math.min(asked, pageCount(found.total, PAGE_SIZE));
+  return page === asked ? { ...found, page } : { ...(await read(page)), page };
+}
+
+/** The list of one kind, with the chosen row or the first one; `known` are the lessons still in the program. */
+async function readGraded(
+  context: TenantContext,
+  kind: GradingKind,
+  {
+    courseId,
+    all,
+    page: asked,
+    chosenId,
+    known,
+  }: {
+    courseId: string;
+    all: boolean;
+    page: number;
+    chosenId: string | null;
+    known: (row: { lessonId: string }) => boolean;
+  },
+): Promise<Listed> {
+  const query = { courseId, pageSize: PAGE_SIZE };
+  const one = { courseId, waiting: true, page: 1, pageSize: 1 };
+  if (kind === 'quizzes') {
+    const { rows, total, page } = await readPage(asked, async (page) => {
+      const found = await listAttempts(context, { ...query, waiting: !all, page });
+      return { rows: found.attempts, total: found.total };
+    });
+    const id = chosenId ?? rows[0]?.id;
+    const chosen = id ? await getAttempt(context, id) : null;
+    return {
+      graded: { kind, rows, chosen: chosen && known(chosen) ? chosen : null },
+      total,
+      page,
+      waiting: all ? (await listAttempts(context, one)).total : total,
+    };
+  }
+  const { rows, total, page } = await readPage(asked, async (page) => {
+    const found = await listSubmissions(context, { ...query, waiting: !all, page });
+    return { rows: found.submissions, total: found.total };
+  });
+  const id = chosenId ?? rows[0]?.id;
+  const chosen = id ? await getSubmission(context, id) : null;
+  return {
+    graded: {
+      kind,
+      rows,
+      chosen: chosen && known(chosen) ? await submissionView(context, chosen) : null,
+    },
+    total,
+    page,
+    waiting: all ? (await listSubmissions(context, one)).total : total,
+  };
+}
+
+/** Without a kind in the address: assignments first, unless only quizzes wait. */
+async function firstKind(
+  context: TenantContext,
+  courseId: string,
+  kinds: readonly GradingKind[],
+): Promise<GradingKind> {
+  if (kinds.length < 2) return kinds[0] ?? 'assignments';
+  const waits = (rows: readonly { courseId: string }[]) =>
+    rows.some((row) => row.courseId === courseId);
+  if (waits(await waitingWork(context))) return 'assignments';
+  return waits(await waitingCounts(context)) ? 'quizzes' : 'assignments';
+}
+
 /**
- * Mockup `Grading`, tab "Oceny" (ADR 0055): the attempts that wait for a grade, or all of them, beside the chosen one
- * with its answers. The list, its page and the attempt live in the address.
+ * Mockup `Grading`, tab "Oceny" (ADR 0055, 0056): the work for assignments or the attempts at quizzes that wait for a
+ * grade, or all of them, beside the chosen one. What is listed, its page and the choice live in the address.
  */
 export default async function CourseGradingPage({
   params,
@@ -36,46 +123,47 @@ export default async function CourseGradingPage({
   const { tenantId, course } = await loadCourse((await params).courseId);
   const requested = gradingState(await searchParams);
   const lessons = course.modules.flatMap((module) => module.lessons);
-  const titles = Object.fromEntries(
-    lessons.filter(({ kind }) => kind === 'quiz').map(({ id, title }) => [id, title]),
+  const tasks = lessons.flatMap(({ id, title, kind }) =>
+    kind === 'quiz' || kind === 'assignment' ? [{ id, title, kind: KIND_OF[kind] }] : [],
   );
-  const { list, page, waiting, attempt } = await withTenant(
+  const titles = Object.fromEntries(tasks.map(({ id, title }) => [id, title]));
+  const kinds = (['assignments', 'quizzes'] as const).filter((kind) =>
+    tasks.some((task) => task.kind === kind),
+  );
+  const { graded, total, page, waiting } = await withTenant(
     await getOrm(),
     tenantId,
     async (em) => {
       const context = { em, tenantId };
-      const read = (page: number, all = requested.all, pageSize = PAGE_SIZE) =>
-        listAttempts(context, { courseId: course.id, waiting: !all, page, pageSize });
-      let found = await read(requested.page);
-      // A page past the end (its last attempt was graded) shows the last one.
-      const shown = Math.min(requested.page, pageCount(found.total, PAGE_SIZE));
-      if (shown !== requested.page) found = await read(shown);
-      const id = requested.attemptId ?? found.attempts[0]?.id;
-      const chosen = id ? await getAttempt(context, id) : null;
-      return {
-        list: found,
-        page: shown,
-        waiting: requested.all ? (await read(1, false, 1)).total : found.total,
-        // Of this course only, and of a quiz still in its program.
-        attempt: chosen && titles[chosen.lessonId] ? chosen : null,
-      };
+      const kind =
+        kinds.find((each) => each === requested.kind) ??
+        (await firstKind(context, course.id, kinds));
+      return readGraded(context, kind, {
+        courseId: course.id,
+        all: requested.all,
+        page: requested.page,
+        chosenId: requested.attemptId,
+        known: ({ lessonId }) => titles[lessonId] !== undefined,
+      });
     },
   );
   const auth = getAuth();
-  const userIds = [...list.attempts, ...(attempt ? [attempt] : [])].map(({ userId }) => userId);
+  const userIds = [...graded.rows, ...(graded.chosen ? [graded.chosen] : [])].map(
+    ({ userId }) => userId,
+  );
   const people = userIds.length > 0 ? await auth.studentsOf(tenantId, { userIds }) : [];
   return (
     <CourseGrading
       course={course}
       titles={titles}
       names={Object.fromEntries(people.map(({ userId, name, email }) => [userId, name || email]))}
-      attempts={list.attempts}
-      total={list.total}
+      kinds={kinds}
+      graded={graded}
+      total={total}
       waiting={waiting}
       all={requested.all}
       page={page}
-      pages={pageCount(list.total, PAGE_SIZE)}
-      attempt={attempt}
+      pages={pageCount(total, PAGE_SIZE)}
       canGrade={await auth.canManageOrganization(await headers())}
       now={new Date()}
       timeZone={platformTimeZone(await platformProfile(tenantId))}

@@ -1,3 +1,10 @@
+import {
+  DEFAULT_SETTINGS as ASSIGNMENT_DEFAULTS,
+  assignmentsModule,
+  exportSubmissions,
+  saveAssignment,
+  submitWork,
+} from '@openeduro/assignments';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createAuth, type Auth, type EmailMessage } from '@openeduro/auth';
 import { addComment, commentsModule, exportComments } from '@openeduro/comments';
@@ -102,6 +109,7 @@ beforeAll(async () => {
     studentsModule,
     commentsModule,
     quizzesModule({ events: () => Promise.resolve(bus) }),
+    assignmentsModule({ storage: testStorage }),
     consentsModule,
     pagesModule,
     funnelsModule({ services: () => Promise.resolve(funnelServices(bus)) }),
@@ -163,6 +171,25 @@ async function startQuiz(ctx: TenantContext, courseId: string, userId: string): 
     });
   }
   await startAttempt(ctx, bus, { userId, lessonId, courseId, timeZone: 'UTC' });
+}
+
+/** Work handed in for an assignment of the course (ADR 0056), added to it the first time. */
+async function handIn(ctx: TenantContext, courseId: string, userId: string): Promise<void> {
+  const program = (await getCourse(ctx, courseId))?.modules ?? [];
+  let lessonId = program
+    .flatMap(({ lessons }) => lessons)
+    .find(({ kind }) => kind === 'assignment')?.id;
+  if (!lessonId) {
+    lessonId = await addLesson(ctx, program[0]?.id ?? '', { title: 'Plan', kind: 'assignment' });
+    await saveAssignment(ctx, lessonId, {
+      ...ASSIGNMENT_DEFAULTS,
+      revision: 0,
+      instructions: 'Napisz plan na najbliższy tydzień.',
+      forms: ['text'],
+    });
+  }
+  const work = { text: `Plan ${userId}`, message: '' };
+  await submitWork(ctx, bus, { userId, lessonId, courseId, timeZone: 'UTC', ...work });
 }
 
 /** A code of a funnel (ADR 0053). */
@@ -332,6 +359,7 @@ describe("the student's purchases and data", () => {
         await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
         await addComment(ctx, { courseId: id, lessonId, userId, body: `Od ${userId}` });
         await startQuiz(ctx, id, userId);
+        await handIn(ctx, id, userId);
         await giveCode(ctx, userId);
       }
       await saveStudentProfile(ctx, { userId: ola.userId, tags: ['vip'], note: 'Prywatne' });
@@ -351,6 +379,7 @@ describe("the student's purchases and data", () => {
       orders: [],
       courses: [{ title: 'Kurs nawyki' }],
       comments: [{ body: `Od ${ola.userId}` }],
+      assignments: [{ text: `Plan ${ola.userId}`, status: 'waiting', file: null }],
       coupons: [{ value: 20, status: 'active' }],
       consents: [{ kind: 'marketing', text: 'Zgoda marketing' }],
     });
@@ -374,6 +403,7 @@ describe('deleting the account', () => {
         await enrolStudent(ctx, bus, { courseId: id, userId, accessUntil: null, welcome: false });
         await addComment(ctx, { courseId: id, lessonId, userId, body: 'Hej' });
         await startQuiz(ctx, id, userId);
+        await handIn(ctx, id, userId);
         await saveStudentProfile(ctx, { userId, tags: ['vip'], note: '' });
       }
       return product;
@@ -456,6 +486,7 @@ describe('deleting the account', () => {
       );
       expect((await exportComments(context)).map((row) => row.userId)).toEqual([jan.userId]);
       expect((await exportAttempts(context)).map((row) => row.userId)).toEqual([jan.userId]);
+      expect((await exportSubmissions(context)).map((row) => row.userId)).toEqual([jan.userId]);
       expect([...(await studentProfiles(context, [ola.userId, jan.userId])).keys()]).toEqual([
         jan.userId,
       ]);

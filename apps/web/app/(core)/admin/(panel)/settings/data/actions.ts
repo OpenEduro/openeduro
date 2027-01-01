@@ -1,5 +1,6 @@
 'use server';
 
+import { exportAssignments, exportSubmissions } from '@openeduro/assignments';
 import type { Auth } from '@openeduro/auth';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
 import { exportConsents, getLegalLinks } from '@openeduro/consents';
@@ -208,6 +209,9 @@ export async function exportData(): Promise<ExportResult> {
       // Quizzes with their right answers, and every student's attempts (ADR 0055).
       quizzes: await exportQuizzes(context),
       quizAttempts: await exportAttempts(context),
+      // Assignments and the students' work for them (ADR 0056); their files are among `files`.
+      assignments: await exportAssignments(context),
+      submissions: await exportSubmissions(context),
       studentProfiles: await exportStudentProfiles(context),
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.
       products: await exportProducts(context),

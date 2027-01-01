@@ -8,6 +8,7 @@ import {
   orderConfirmationEmail,
   installmentOverdueEmail,
   installmentsCanceledEmail,
+  assignmentGradedEmail,
   quizGradedEmail,
   refundEmail,
   studentAccessEmail,
@@ -361,6 +362,45 @@ describe('the email about a graded quiz (ADR 0055, mockup EmailGraded)', () => {
     expect(email.text).toContain('You can try again.');
     expect(email.text).toContain(`${'x'.repeat(499)}…`);
     expect(email.text).not.toContain('x'.repeat(500));
+  });
+});
+
+describe('the email about a graded assignment (ADR 0056, mockup EmailGraded)', () => {
+  const GRADED = {
+    locale: 'pl' as const,
+    to: 'm@example.com',
+    brand: BRAND,
+    name: 'Marta',
+    assignment: 'Plan tygodnia',
+    passed: false,
+    score: 4,
+    points: 10,
+    pass: 6,
+    comment: 'Dodaj liczby do planu.',
+    attemptsLeft: 1,
+    dueOn: '2027-01-15',
+    url: 'https://anna.example.com/learn/courses/kurs/lessons/1',
+  };
+
+  it('returns work for changes with the comment, what is left and until when', () => {
+    const email = assignmentGradedEmail(GRADED);
+    expect(email.subject).toBe('Zadanie „Plan tygodnia”: do poprawy');
+    expect(email.html).toContain('<strong>do poprawy (4/10 pkt)</strong>');
+    expect(email.text).toContain('Próg zaliczenia: 6 pkt.');
+    expect(email.text).toContain('Dodaj liczby do planu.');
+    expect(email.text).toContain('Masz jeszcze 1 podejście. Termin: 15 stycznia 2027.');
+    expect(email.text).toContain('Popraw zadanie');
+    expect(email.text).toContain(GRADED.url);
+  });
+
+  it('says that the work passed, or that no attempt is left', () => {
+    const passed = assignmentGradedEmail({ ...GRADED, passed: true, score: 9, comment: '' });
+    expect(passed.subject).toBe('Zadanie „Plan tygodnia”: zaliczone');
+    expect(passed.text).not.toContain('Masz jeszcze');
+    expect(passed.text).toContain('Zobacz ocenę');
+    const failed = assignmentGradedEmail({ ...GRADED, locale: 'en', attemptsLeft: 0 });
+    expect(failed.subject).toBe('Assignment “Plan tygodnia”: not passed');
+    expect(failed.text).not.toContain('left');
   });
 });
 

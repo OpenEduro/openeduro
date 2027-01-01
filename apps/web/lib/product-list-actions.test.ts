@@ -1,6 +1,7 @@
 import { CourseError } from '@openeduro/courses';
 import { UsageLimitReached } from '@openeduro/platform';
 import { ProductError } from '@openeduro/products';
+import { EmptyAssignmentsError } from '@openeduro/assignments';
 import { EmptyQuizzesError } from '@openeduro/quizzes';
 import { describe, expect, it } from 'vitest';
 import {
@@ -38,6 +39,10 @@ describe('listFailure', () => {
     expect(listFailure(new EmptyQuizzesError([]))).toEqual({
       kind: 'notice',
       notice: 'emptyQuizzes',
+    });
+    expect(listFailure(new EmptyAssignmentsError([]))).toEqual({
+      kind: 'notice',
+      notice: 'emptyAssignments',
     });
     expect(listFailure(new ProductError('too-many-views'))).toEqual({
       kind: 'notice',

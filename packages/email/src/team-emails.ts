@@ -42,3 +42,27 @@ export function teamAlertsEmail(input: {
     text: [t('intro', { platform }), ...lines].join('\n\n'),
   };
 }
+
+/** New work that waits for a grade (ADR 0056), by assignment and quiz, without anybody's name. */
+export function newWorkEmail(input: {
+  locale: 'pl' | 'en';
+  to: string;
+  platform: string;
+  /** All of it, also what is not listed. */
+  total: number;
+  work: readonly { title: string; course: string; count: number; url: string }[];
+}): EmailMessage {
+  const { locale, to, platform, total, work } = input;
+  const t = createTranslator({ locale, messages: MESSAGES[locale], namespace: 'newWork' });
+  return {
+    to,
+    subject: t('subject', { count: total, platform }),
+    text: [
+      t('intro', { platform }),
+      ...work.map(
+        ({ title, course, count, url }) => `${t('row', { title, course, count })}\n${url}`,
+      ),
+      t('outro'),
+    ].join('\n\n'),
+  };
+}

@@ -7,6 +7,7 @@ import {
   DELETE_MODULE_SCHEMA,
 } from '@openeduro/courses';
 import { UsageLimitReached } from '@openeduro/platform';
+import { EmptyAssignmentsError } from '@openeduro/assignments';
 import { EmptyQuizzesError } from '@openeduro/quizzes';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -543,6 +544,14 @@ describe('courseFailure (refusals of the courses module)', () => {
     const lessons = [{ id: 'a', title: 'Egzamin' }];
     expect(courseFailure(new EmptyQuizzesError(lessons))).toEqual({
       kind: 'emptyQuizzes',
+      lessons,
+    });
+  });
+
+  it('names the assignments without instructions (ADR 0056)', () => {
+    const lessons = [{ id: 'a', title: 'Plan' }];
+    expect(courseFailure(new EmptyAssignmentsError(lessons))).toEqual({
+      kind: 'emptyAssignments',
       lessons,
     });
   });

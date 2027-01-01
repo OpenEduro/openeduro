@@ -28,6 +28,8 @@ export const Quiz = defineEntity({
     /** How many questions an attempt draws; null takes them all. */
     draw: p.integer().nullable(),
     shuffle: p.boolean(),
+    /** An email to the team about answers that wait for a grade (ADR 0056). */
+    notify: p.boolean().default(true),
     questions: p.json<Question[]>(),
     /** Counts the saves, so a save from a stale editor is refused. */
     revision: p.integer().default(1),

@@ -135,11 +135,12 @@ describe('grading (mockup Grading)', () => {
 
   it('keeps the list in the address', () => {
     const attemptId = newId();
-    const state = { all: true, page: 3, attemptId };
+    const state = { kind: 'quizzes' as const, all: true, page: 3, attemptId };
     const url = new URL(gradingHref('c', state), 'http://x');
     expect(url.pathname).toBe('/admin/courses/c/grading');
     expect(gradingState(Object.fromEntries(url.searchParams))).toEqual(state);
     expect(gradingState({ page: '-1', attempt: 'x', show: ['all'] })).toEqual({
+      kind: null,
       all: false,
       page: 1,
       attemptId: null,

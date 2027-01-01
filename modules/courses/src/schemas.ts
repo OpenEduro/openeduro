@@ -25,6 +25,7 @@ import {
   RELEASE_DAYS_MAX,
   RELEASE_DAYS_MIN,
   completionsFor,
+  isTask,
   isCalendarDate,
 } from './rules';
 
@@ -122,12 +123,12 @@ export const LESSON_SCHEMA = z
         message: 'Not a way to complete this kind of lesson',
       });
     }
-    // Nobody could take it without an account, and it would show the questions.
-    if (lesson.kind === 'quiz' && lesson.freePreview) {
+    // Nobody could take it without an account, and it would show what it asks.
+    if (isTask(lesson.kind) && lesson.freePreview) {
       ctx.addIssue({
         code: 'custom',
         path: ['freePreview'],
-        message: 'A quiz has no free preview',
+        message: 'A quiz or an assignment has no free preview',
       });
     }
   });

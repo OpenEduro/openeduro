@@ -9,6 +9,7 @@ export const FILE_PURPOSES = [
   'lesson-image',
   'logo',
   'product',
+  'submission',
   'video',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
@@ -63,6 +64,28 @@ export const FILE_RULES: Readonly<Record<FilePurpose, FileRule>> = {
       epub: 'application/epub+zip',
       zip: 'application/zip',
       mp3: 'audio/mpeg',
+    },
+    maxBytes: 2 * 1024 * MB,
+    multipart: true,
+  },
+  // What a student hands in for an assignment (ADR 0056): never public, and deleted with their account. No HTML or SVG,
+  // which could hold a script, and always served as a download.
+  submission: {
+    types: {
+      pdf: 'application/pdf',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      zip: 'application/zip',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      mp4: 'video/mp4',
+      mov: 'video/quicktime',
+      webm: 'video/webm',
+      mp3: 'audio/mpeg',
+      m4a: 'audio/mp4',
+      txt: 'text/plain',
     },
     maxBytes: 2 * 1024 * MB,
     multipart: true,

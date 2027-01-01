@@ -59,6 +59,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0053](0053-funnel-access-coupons-and-progress.md)       | Funnel steps: access, personal coupons and course progress            | Accepted                                              |
 | [0054](0054-funnel-notices-alerts-and-entries.md)        | Funnels: messages, alerts, dates and more ways in                     | Accepted                                              |
 | [0055](0055-quizzes.md)                                  | Quizzes                                                               | Accepted                                              |
+| [0056](0056-assignments.md)                              | Assignments                                                           | Accepted                                              |
 
 ## Writing a new ADR
 

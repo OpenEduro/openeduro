@@ -136,7 +136,7 @@ export function calendarDateIn(date: Date, timeZone: string): string {
 }
 
 /** The calendar date `days` after `day` (`YYYY-MM-DD`): calendar days, whatever the clocks do. */
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);

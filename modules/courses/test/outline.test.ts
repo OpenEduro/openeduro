@@ -236,38 +236,45 @@ describe('course program (mockups CourseEditor, ModuleEditor, LessonEditor; ADR 
     await expect(update({ release: 'days', days: 366 })).rejects.toBeInstanceOf(ZodError);
   });
 
-  it('keeps a quiz a quiz, completed by passing and without a free preview (ADR 0055)', async () => {
-    const tenant = randomUUID();
-    const { ids } = await program(tenant);
-    const quiz = await inTenant(tenant, (ctx) =>
-      addLesson(ctx, id(ids, 'A'), { title: 'Sprawdź się', kind: 'quiz' }),
-    );
-    expect(await inTenant(tenant, (ctx) => getLesson(ctx, quiz))).toMatchObject({
-      kind: 'quiz',
-      completion: 'pass',
-    });
-    const update = (lessonId: string, input: object) =>
-      inTenant(tenant, (ctx) =>
-        updateLesson(ctx, lessonId, {
-          title: 'Egzamin',
-          kind: 'quiz',
-          release: 'days',
-          days: 3,
-          completion: 'pass',
-          freePreview: false,
-          ...input,
-        } as never),
+  it.each([
+    ['quiz', 'assignment'],
+    ['assignment', 'quiz'],
+  ] as const)(
+    'keeps a %s what it is, completed by passing and without a free preview',
+    async (kind, other) => {
+      const tenant = randomUUID();
+      const { ids } = await program(tenant);
+      const quiz = await inTenant(tenant, (ctx) =>
+        addLesson(ctx, id(ids, 'A'), { title: 'Sprawdź się', kind }),
       );
-    await update(quiz, {});
-    await expect(update(quiz, { completion: 'button' })).rejects.toBeInstanceOf(ZodError);
-    await expect(update(quiz, { freePreview: true })).rejects.toBeInstanceOf(ZodError);
-    for (const change of [
-      update(quiz, { kind: 'text', completion: 'button' }),
-      update(id(ids, 'a1'), {}),
-    ]) {
-      await expect(change).rejects.toMatchObject({ code: 'invalid-kind' });
-    }
-  });
+      expect(await inTenant(tenant, (ctx) => getLesson(ctx, quiz))).toMatchObject({
+        kind,
+        completion: 'pass',
+      });
+      const update = (lessonId: string, input: object) =>
+        inTenant(tenant, (ctx) =>
+          updateLesson(ctx, lessonId, {
+            title: 'Egzamin',
+            kind,
+            release: 'days',
+            days: 3,
+            completion: 'pass',
+            freePreview: false,
+            ...input,
+          } as never),
+        );
+      await update(quiz, {});
+      await expect(update(quiz, { completion: 'button' })).rejects.toBeInstanceOf(ZodError);
+      await expect(update(quiz, { freePreview: true })).rejects.toBeInstanceOf(ZodError);
+      for (const [lessonId, input] of [
+        [quiz, { kind: 'text', completion: 'button' }],
+        [quiz, { kind: other }],
+        [id(ids, 'a1'), {}],
+      ] as const) {
+        await expect(update(lessonId, input)).rejects.toMatchObject({ code: 'invalid-kind' });
+      }
+    },
+  );
 
   it('deletes a lesson and closes the gap it leaves', async () => {
     const tenant = randomUUID();

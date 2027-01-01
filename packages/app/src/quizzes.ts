@@ -1,54 +1,11 @@
-import {
-  createCourse,
-  getCourse,
-  getLesson,
-  publishCourse,
-  type NewCourseInput,
-} from '@openeduro/courses';
+import { getCourse, getLesson } from '@openeduro/courses';
 import { quizGradedEmail } from '@openeduro/email';
-import {
-  defineModule,
-  on,
-  type EventBus,
-  type ModuleDefinition,
-  type TenantContext,
-  type UsageGate,
-} from '@openeduro/platform';
-import {
-  EmptyQuizzesError,
-  attemptGraded,
-  copyQuizzes,
-  emptyQuizzes,
-  getAttempt,
-  studentQuiz,
-} from '@openeduro/quizzes';
+import { defineModule, on, type EventBus, type ModuleDefinition } from '@openeduro/platform';
+import { attemptGraded, getAttempt, studentQuiz } from '@openeduro/quizzes';
 import type { ConfirmationAuth } from './order-confirmation';
 import { studentBrand } from './student-brand';
 
-// Quizzes with the rest of the app (ADR 0055): the courses module does not know what its quizzes ask.
-
-/** A new course; a copy takes the source's quizzes too, without anybody's results. */
-export async function createCourseWithQuizzes(
-  context: TenantContext,
-  usage: UsageGate,
-  input: NewCourseInput,
-): Promise<string> {
-  const courseId = await createCourse(context, usage, input);
-  if (input.start === 'copy') {
-    await copyQuizzes(context, { sourceId: input.sourceId, copyId: courseId });
-  }
-  return courseId;
-}
-
-/** Publishes the course, unless one of its quizzes has no questions (`EmptyQuizzesError`). */
-export async function publishCourseWithQuizzes(
-  context: TenantContext,
-  courseId: string,
-): Promise<void> {
-  const empty = await emptyQuizzes(context, courseId);
-  if (empty.length > 0) throw new EmptyQuizzesError(empty);
-  await publishCourse(context, courseId);
-}
+// What quizzes tell people (ADR 0055), composed over the modules.
 
 /**
  * Emails the student after a grade (mockup EmailGraded, D7): the result, the comments and the way back to the quiz.

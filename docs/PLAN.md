@@ -267,7 +267,8 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
 
 - [x] **Quizzes.** Question types single, multi, true/false and open. Question pool, attempts, time limit, pass threshold. Open answers are graded by hand.
   - Developer's decisions (ADR 0055): a quiz is an item of the program, completed only by passing; correct answers show after passing or after the last attempt; an open answer is passed, partly passed or failed, and holds the result back only while it can change it; the creator can give one more attempt. `QuizEditor`, `StudentQuiz`, `Grading` and `EmailGraded` are done for quizzes.
-- [ ] **Assignments.** File, recording or text submissions. Grading with points and feedback, "needs changes" with attempts.
+- [x] **Assignments.** File, recording or text submissions. Grading with points and feedback, "needs changes" with attempts.
+  - Developer's decisions (ADR 0056): an item of the program, completed only by passing; recording in the browser with the camera or the microphone, up to 10 minutes; only points are typed and the threshold decides; late work is accepted and marked; the team gets an email about new work at most hourly, also for quizzes with open answers. `AssignmentEditor`, `StudentAssignment`, `Grading` and `EmailGraded` are done for assignments.
 - [ ] **Certificates.** Templates, numbering `PREFIX-YYYY-NNNNNN`, QR code, a public verification page (valid / revoked / expired / not found) and revocation.
 - [ ] **Bookings.**
   - Availability, meeting types, buffers, notice period and cancellation policy.

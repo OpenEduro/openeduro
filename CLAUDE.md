@@ -149,7 +149,7 @@ pnpm db:migrate     # as the owner (DATABASE_ADMIN_URL): core + module migration
 pnpm db:migration <module> <Name>   # a module's next migration, generated from its entities on a throwaway test database (ADR 0023)
 pnpm db:seed        # demo tenant "Akademia Anny" (anna@example.com / Demo12345!) + demo data of installed modules, local only
 pnpm db:seed:qa     # db:seed + the data of the manual regression (docs/test-cases/regression.md) and a second platform, local only
-pnpm storage:setup  # creates the S3_BUCKET if missing and allows uploads from BETTER_AUTH_URL (CORS); once per bucket (ADR 0025)
+pnpm storage:setup  # creates the S3_BUCKET if missing and allows uploads from BETTER_AUTH_URL and the student areas under PLATFORM_DOMAIN (CORS); once per bucket, and after either changes (ADR 0025, 0056)
 ```
 
 ## Conventions

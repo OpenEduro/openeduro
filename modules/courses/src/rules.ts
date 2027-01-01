@@ -62,23 +62,32 @@ export type LessonRelease = (typeof LESSON_RELEASES)[number];
 export const LESSON_TITLE_MIN_LENGTH = 3;
 export const LESSON_TITLE_MAX_LENGTH = 120;
 
-/** What a lesson holds. A quiz stands in the program as a lesson; its questions are the quizzes module's (ADR 0055). */
-export const LESSON_KINDS = ['video', 'text', 'audio', 'quiz'] as const;
+/**
+ * What a lesson holds. A quiz and an assignment stand in the program as lessons; what they ask is the quizzes module's
+ * (ADR 0055) and the assignments module's (ADR 0056).
+ */
+export const LESSON_KINDS = ['video', 'text', 'audio', 'quiz', 'assignment'] as const;
 export type LessonKind = (typeof LESSON_KINDS)[number];
 
-/** How a student completes a lesson: watching 90% of its video, the "Ukończ" button, or passing the quiz it is. */
+/**
+ * How a student completes a lesson: watching 90% of its video, the "Ukończ" button, or passing the quiz or
+ * assignment it is.
+ */
 export const LESSON_COMPLETIONS = ['watch', 'button', 'pass'] as const;
 export type LessonCompletion = (typeof LESSON_COMPLETIONS)[number];
 
+/** Whether the student has to pass it: a quiz or an assignment. */
+export const isTask = (kind: LessonKind): boolean => kind === 'quiz' || kind === 'assignment';
+
 /** The ways a lesson of this kind can be completed; the first is the default. */
 export function completionsFor(kind: LessonKind): readonly LessonCompletion[] {
-  if (kind === 'quiz') return ['pass'];
+  if (isTask(kind)) return ['pass'];
   return kind === 'video' ? ['watch', 'button'] : ['button'];
 }
 
-/** Whether a lesson may turn from one kind into the other: a quiz stays a quiz, and nothing else becomes one. */
+/** Whether a lesson may turn from one kind into the other: a quiz or an assignment stays what it is. */
 export function mayBecome(from: LessonKind, to: LessonKind): boolean {
-  return (from === 'quiz') === (to === 'quiz');
+  return from === to || (!isTask(from) && !isTask(to));
 }
 
 /** A calendar date, `YYYY-MM-DD`. */

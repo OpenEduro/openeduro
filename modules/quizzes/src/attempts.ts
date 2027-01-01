@@ -11,7 +11,7 @@ import type { EventBus, TenantContext } from '@openeduro/platform';
 import { z } from 'zod';
 import { Quiz, QuizAllowance, QuizAttempt } from './entity';
 import { QuizError, isId } from './errors';
-import { attemptGraded, attemptTimeUp } from './events';
+import { attemptGraded, attemptTimeUp, attemptWaiting } from './events';
 import { settingsOf } from './quizzes';
 import {
   GRACE_SECONDS,
@@ -113,6 +113,9 @@ async function send(
   const { endsAt } = attempt;
   attempt.sentAt = endsAt && endsAt < now ? endsAt : now;
   await settle(context, events, attempt, attempt.sentAt);
+  if (attempt.status === 'waiting') {
+    await events.emit(context, attemptWaiting, { attemptId: attempt.id });
+  }
 }
 
 const EVERY_ATTEMPT = { orderBy: { number: 'desc' }, refresh: true } as const;

@@ -40,6 +40,8 @@ export interface QuizSettings {
   draw: number | null;
   /** Questions, and the answers to choose from, in another order each time. */
   shuffle: boolean;
+  /** Whether the team gets an email about answers that wait for a grade (ADR 0056). */
+  notify: boolean;
 }
 
 export const DEFAULT_SETTINGS: QuizSettings = {
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: QuizSettings = {
   attempts: 3,
   draw: null,
   shuffle: true,
+  notify: true,
 };
 
 export interface ChoiceAnswer {

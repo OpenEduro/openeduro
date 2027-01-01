@@ -15,6 +15,7 @@ export type ListNotice =
   | 'noLessons'
   | 'emptyLessons'
   | 'emptyQuizzes'
+  | 'emptyAssignments'
   | 'tooManyViews'
   | 'inBundle'
   | 'slugTaken'
@@ -58,6 +59,9 @@ export function listFailure(error: unknown): ListFailure {
     return notice ? { kind: 'notice', notice } : UNEXPECTED;
   }
   if (errorNamed(error, 'EmptyQuizzesError')) return { kind: 'notice', notice: 'emptyQuizzes' };
+  if (errorNamed(error, 'EmptyAssignmentsError')) {
+    return { kind: 'notice', notice: 'emptyAssignments' };
+  }
   const limit = errorNamed(error, 'UsageLimitReached');
   if (limit && typeof limit.used === 'number' && typeof limit.limit === 'number') {
     return { kind: 'limit', used: limit.used, limit: limit.limit };

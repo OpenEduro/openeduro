@@ -71,6 +71,7 @@ export const SAVE_QUIZ_SCHEMA = z
       attempts: whole(ATTEMPTS_MAX),
       draw: whole(QUESTIONS_MAX, 1).nullable(),
       shuffle: z.boolean(),
+      notify: z.boolean(),
     }),
     questions: z.array(QUESTION_SCHEMA).min(1).max(QUESTIONS_MAX).refine(unique),
   })
