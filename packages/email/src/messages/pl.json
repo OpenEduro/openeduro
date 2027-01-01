@@ -103,6 +103,25 @@
     "improve": "Popraw zadanie",
     "show": "Zobacz ocenę"
   },
+  "certificate": {
+    "subject": "Gratulacje! Twój certyfikat: {title}",
+    "preheader": "Pobierz PDF albo dodaj do LinkedIn.",
+    "greeting": "Gratulacje, {name}!",
+    "body": "Otrzymujesz certyfikat nr {number} za kurs „{course}”. Możesz go pobrać, udostępnić albo dodać do profilu LinkedIn.",
+    "check": "Każdy może sprawdzić jego ważność na stronie weryfikacji: {url}",
+    "validUntil": "Certyfikat jest ważny do {date}.",
+    "show": "Zobacz certyfikat",
+    "revokedSubject": "Certyfikat {number} został odwołany",
+    "revokedPreheader": "Strona weryfikacji pokazuje teraz status „Odwołany”.",
+    "revokedBody": "Certyfikat nr {number} za kurs „{course}” został odwołany przez wystawcę. Powód: {reason}.",
+    "revokedCheck": "Strona weryfikacji pokazuje teraz status „Odwołany”, bez powodu. Jeśli to pomyłka, napisz do autora kursu.",
+    "reasons": {
+      "error": "wydany omyłkowo",
+      "refund": "zwrot płatności za kurs",
+      "fraud": "naruszenie regulaminu",
+      "other": "inny"
+    }
+  },
   "installments": {
     "overdueSubject": "Nie udało się pobrać raty — zamówienie #{number}",
     "overduePreheader": "Opłać {amount}, aby zachować dostęp.",

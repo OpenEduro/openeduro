@@ -2,7 +2,8 @@ import { Breadcrumbs, cn, Link, type Crumb } from '@openeduro/ui';
 import { Check, Circle, Eye, Lock, Play } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import type { LessonMark } from '../../../lib/learning-view';
+import { courseCertificatePath } from '../../../lib/certificate-forms';
+import { coursePagePath, type LessonMark } from '../../../lib/learning-view';
 
 // Pieces shared by the student area's course and lesson pages (PLAN 2.3b; mockups StudentCourse, Lesson).
 
@@ -36,6 +37,38 @@ export async function PageHeading({
       <Breadcrumbs label={t('breadcrumbs')} backLabel={backLabel} items={crumbs} />
       {title ? <h1 className="text-2xl leading-tight font-semibold text-pretty">{title}</h1> : null}
     </div>
+  );
+}
+
+/** "Program" and "Certyfikat" of a course that gives certificates (mockup StudentCourse). */
+export async function CourseTabs({ slug, tab }: { slug: string; tab: 'program' | 'certificate' }) {
+  const t = await getTranslations('web.learn.course.tabs');
+  const tabs = [
+    { id: 'program', href: coursePagePath(slug) },
+    { id: 'certificate', href: courseCertificatePath(slug) },
+  ] as const;
+  return (
+    <nav aria-label={t('label')}>
+      <ul className="flex gap-1 border-b border-border">
+        {tabs.map(({ id, href }) => (
+          <li key={id}>
+            <Link
+              href={href}
+              aria-current={id === tab ? 'page' : undefined}
+              className={cn(
+                '-mb-px block rounded-t-md border-b-2 px-4 py-2 text-sm font-medium',
+                focusRing,
+                id === tab
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary',
+              )}
+            >
+              {t(id)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

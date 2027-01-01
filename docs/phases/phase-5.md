@@ -26,3 +26,19 @@
 - **Differences from the mockups:** file formats are picked, not typed; the decision follows from the points; the microphone alone can be recorded; the file's length is not shown in the list.
 - **Open:** recording on Safari and iPhone is checked by hand (TC-5-ASG-04).
 - **After merging:** `pnpm install` (new package), `pnpm db:migrate` (two migrations and new job queues), `pnpm storage:setup` (uploads from the student areas), then restart `pnpm dev`.
+
+## 2027-01-01 — Certificates
+
+- **Item:** Phase 5, "Certificates", with its screens `CertificateEditor`, `CertificatesIssued`, `StudentCertificate`, `CertificateVerify` and the email `EmailCertificate`. Developer's decisions D1–D10 in ADR 0057.
+- **Built:**
+  - `@openeduro/certificates` (new): a course's settings, issued certificates, the counter of numbers, who waits for a name (migration `CertificatesInit`), the texts shared by the screen and the PDF, the PDF with its QR code, the events `issued`, `revoked` and `due`.
+  - `@openeduro/courses`: the template "Kurs z certyfikatem". `@openeduro/enrolments`: `courseCompletions`, `isEnrolled`. `@openeduro/pages`: the reserved address `/c`.
+  - `@openeduro/app`: issuing when a course is completed, by hand and after the student typed a name, the emails, copying the settings with a course, certificates in a student's data and in account deletion. `@openeduro/email`: `certificateEmail`, `certificateRevokedEmail`.
+  - `apps/web`: the course's tab "Certyfikat" with a live preview, the list of issued certificates, the tab and the certificate in the student area, the public check at `/c`, settings and certificates in the platform's export.
+- **Tests:** `modules/certificates/test` (rules, numbers, issuing, lists, PDF, isolation), the cases in the courses, enrolments, email, app and web tests; e2e `certificates.spec.ts`; manual `docs/test-cases/5-certificates.md`.
+- **Review** (security and React):
+  - Fixed: a stale wait for a name could give a second certificate after the first was revoked; issuing could overlap with the deletion of the account; the certificate was cut off on phones; the form for the name showed while certificates were switched off; focus was lost after issuing; an old error stayed in a reopened dialog; "Anuluj" during a save showed old values as saved.
+  - Left: the limit on checked numbers trusts the proxy's `X-Forwarded-For`, like the other public forms.
+- **Differences from the mockups:** no switch in the course's settings or in the quiz; the number shows initials, not the name; the QR code is in the PDF only; the revoke dialog opens from a row, so the number is not typed; no badge, logo or signature picture.
+- **Open:** the filled-in LinkedIn form and a phone reading the QR code are checked by hand (TC-5-CERT-04).
+- **After merging:** `pnpm install` (new package and library), `pnpm db:migrate` (a migration and new job queues), then restart `pnpm dev`.

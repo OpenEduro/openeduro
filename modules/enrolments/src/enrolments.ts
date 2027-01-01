@@ -371,6 +371,16 @@ export async function ownsCourse(
   );
 }
 
+/** Whether the student is in the course, also once their access ended. */
+export async function isEnrolled(
+  { em }: TenantContext,
+  userId: string,
+  courseId: string,
+): Promise<boolean> {
+  if (!isId(userId) || !isId(courseId)) return false;
+  return (await em.count(Enrolment, { userId, courseId })) > 0;
+}
+
 /** The enrolment, or null when the platform has no such enrolment. */
 export async function getEnrolment(
   { em }: TenantContext,

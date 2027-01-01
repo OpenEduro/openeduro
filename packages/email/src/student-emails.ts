@@ -483,6 +483,70 @@ export function assignmentGradedEmail(
   });
 }
 
+/** A certificate was issued (ADR 0057, mockup EmailCertificate): where it is and where anyone checks it. */
+export function certificateEmail(
+  input: StudentEmailBase & {
+    /** The name on the certificate. */
+    name: string;
+    title: string;
+    course: string;
+    number: string;
+    /** `YYYY-MM-DD`; null without an end. */
+    expiresOn: string | null;
+    url: string;
+    verifyUrl: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { course, number, expiresOn } = input;
+  return message(t, input, {
+    subject: t('certificate.subject', { title: input.title }),
+    preheader: t('certificate.preheader'),
+    blocks: [
+      paragraph(t('certificate.greeting', { name: input.name })),
+      paragraph(...withStrong((value) => t('certificate.body', { course, number: value }), number)),
+      ...(expiresOn
+        ? [
+            paragraph(
+              t('certificate.validUntil', {
+                date: new Intl.DateTimeFormat(INTL_LOCALE[input.locale], {
+                  dateStyle: 'long',
+                  timeZone: 'UTC',
+                }).format(new Date(`${expiresOn}T00:00:00Z`)),
+              }),
+            ),
+          ]
+        : []),
+      paragraph(t('certificate.check', { url: input.verifyUrl })),
+      { kind: 'button', label: t('certificate.show'), url: input.url },
+    ],
+  });
+}
+
+/** A certificate was revoked (ADR 0057, D8): why, in the creator's words when they chose "Inny". */
+export function certificateRevokedEmail(
+  input: StudentEmailBase & {
+    name: string;
+    course: string;
+    number: string;
+    reason: 'error' | 'refund' | 'fraud' | 'other';
+    note: string;
+  },
+): StudentEmail {
+  const t = translator(input.locale);
+  const { course, number, note } = input;
+  const reason = input.reason === 'other' && note ? note : t(`certificate.reasons.${input.reason}`);
+  return message(t, input, {
+    subject: t('certificate.revokedSubject', { number }),
+    preheader: t('certificate.revokedPreheader'),
+    blocks: [
+      paragraph(t('layout.greeting', { name: input.name })),
+      paragraph(t('certificate.revokedBody', { number, course, reason })),
+      paragraph(t('certificate.revokedCheck')),
+    ],
+  });
+}
+
 /** The most of a notice's text shown by mail clients after the subject. */
 const PREHEADER_MAX_LENGTH = 110;
 

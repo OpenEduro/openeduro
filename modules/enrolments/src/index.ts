@@ -7,6 +7,7 @@ export {
   exportEnrolments,
   getEnrolment,
   hasCourseAccess,
+  isEnrolled,
   lastingCourseCounts,
   lockCourse,
   ownsCourse,
@@ -17,7 +18,7 @@ export {
   type ExportedLessonProgress,
   type StudentCourse,
 } from './enrolments';
-export { learnedIn, type Learned } from './completion';
+export { courseCompletedAt, courseCompletions, learnedIn, type Learned } from './completion';
 export { Enrolment, LessonProgress, StudentActivity } from './entity';
 export {
   completeLesson,

@@ -1,6 +1,7 @@
 'use server';
 
 import { exportAssignments, exportSubmissions } from '@openeduro/assignments';
+import { exportCertificates, exportCourseCertificates } from '@openeduro/certificates';
 import type { Auth } from '@openeduro/auth';
 import { exportComments, type ExportedComment } from '@openeduro/comments';
 import { exportConsents, getLegalLinks } from '@openeduro/consents';
@@ -30,7 +31,12 @@ import { headers } from 'next/headers';
 import { getAuth } from '../../../../../../lib/auth';
 import { getBus } from '../../../../../../lib/bus';
 import { getOrm } from '../../../../../../lib/db';
-import { DATA_SETTINGS_PATH, requirePlatform } from '../../../../../../lib/platform';
+import {
+  DATA_SETTINGS_PATH,
+  platformProfile,
+  platformTimeZone,
+  requirePlatform,
+} from '../../../../../../lib/platform';
 import { deletionErrors, type DeletionErrors } from '../../../../../../lib/privacy-forms';
 
 export type DeletionResult =
@@ -193,6 +199,7 @@ export async function exportData(): Promise<ExportResult> {
     query: { organizationId: tenantId },
   });
   if (!organization) return { ok: false };
+  const timeZone = platformTimeZone(await platformProfile(tenantId));
   const data = await withTenant(await getOrm(), tenantId, async (em) => {
     const context = { em, tenantId };
     return {
@@ -211,6 +218,9 @@ export async function exportData(): Promise<ExportResult> {
       quizAttempts: await exportAttempts(context),
       // Assignments and the students' work for them (ADR 0056); their files are among `files`.
       assignments: await exportAssignments(context),
+      // How each course issues certificates, and the ones it issued (ADR 0057).
+      certificateSettings: await exportCourseCertificates(context),
+      certificates: await exportCertificates(context, { timeZone }),
       submissions: await exportSubmissions(context),
       studentProfiles: await exportStudentProfiles(context),
       // What was sold and to whom (PLAN 3): the products, and the orders with their items and payments.

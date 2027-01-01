@@ -1,3 +1,9 @@
+import {
+  currentCertificate,
+  getCourseCertificate,
+  studentCertificates,
+  waitsForName,
+} from '@openeduro/certificates';
 import type { CourseDetail, LessonSummary } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
 import {
@@ -11,6 +17,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import { getOrm } from '../../../../../lib/db';
+import { courseCertificatePath } from '../../../../../lib/certificate-forms';
 import type { StudentPlatform } from '../../../../../lib/student-platform';
 import {
   learnerCourse,
@@ -32,6 +39,7 @@ import {
 } from '../../../../../lib/learning-view';
 import { formatDuration } from '../../../../../lib/media-forms';
 import {
+  CourseTabs,
   focusRing,
   LessonMarkIcon,
   LockCard,
@@ -54,6 +62,8 @@ interface OpenCourse {
   /** How many questions each quiz asks, by lesson. */
   questions: ReadonlyMap<string, number>;
   prerequisite: PrerequisiteView | null;
+  /** The course's certificate for this student: `offered` while there is none yet; null when the course has none. */
+  certificate: 'ready' | 'name' | 'offered' | null;
 }
 
 type CoursePageData =
@@ -97,6 +107,14 @@ const loadCourse = cache(async (slug: string): Promise<CoursePageData> => {
       refused?.state === 'prerequisite'
         ? await prerequisiteView(context, learner, refused.courseId)
         : null;
+    const userId = learner.user.id;
+    const own = learner.preview ? [] : await studentCertificates(context, userId);
+    const settings = await getCourseCertificate(context, course.id);
+    let certificate: OpenCourse['certificate'] = settings?.settings.enabled ? 'offered' : null;
+    if (currentCertificate(own, course.id)?.revokedAt === null) certificate = 'ready';
+    else if (certificate && (await waitsForName(context, { courseId: course.id, userId }))) {
+      certificate = 'name';
+    }
     return {
       kind: 'open',
       learner,
@@ -107,6 +125,7 @@ const loadCourse = cache(async (slug: string): Promise<CoursePageData> => {
       durations,
       questions,
       prerequisite,
+      certificate,
     };
   });
 });
@@ -119,8 +138,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * Mockup `StudentCourse` (PLAN 2.3b): the course's program with the student's progress, what opens when, and the way
- * on. Without the "Społeczność" and "Certyfikat" tabs (their phases), the creator's name and the
- * assignments of a later phase. A course that is not the student's shows the no-access card; the platform's owners and
+ * on, with the tab "Certyfikat" (ADR 0057). Without the "Społeczność" tab (its phase) and the creator's name. A course that is not the student's shows the no-access card; the platform's owners and
  * admins preview any course.
  */
 export default async function StudentCoursePage({ params }: { params: Params }) {
@@ -141,6 +159,7 @@ export default async function StudentCoursePage({ params }: { params: Params }) 
         crumbs={[{ label: t('myCourses'), href: LEARN_HOME }, { label: course.title }]}
         title={course.title}
       />
+      {data.certificate ? <CourseTabs slug={course.slug} tab="program" /> : null}
       <CourseHero data={data} />
       {prerequisite ? (
         <LockCard
@@ -207,11 +226,14 @@ async function CourseNoAccess({
   );
 }
 
+const heroButton =
+  'inline-flex h-10 items-center rounded-lg bg-surface px-5 font-semibold text-primary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground';
+
 /** The course's banner in the brand colour (mockup StudentCourse): access, progress and the way on. */
 async function CourseHero({ data }: { data: OpenCourse }) {
   const t = await getTranslations('web.learn.course');
   const format = await getFormatter();
-  const { learner, course, progress, accessUntil, completedAt, prerequisite } = data;
+  const { learner, course, progress, accessUntil, completedAt, prerequisite, certificate } = data;
   const timeZone = learner.area.timeZone;
   const access = learner.preview
     ? t('access.preview')
@@ -232,21 +254,20 @@ async function CourseHero({ data }: { data: OpenCourse }) {
   let action = null;
   if (completedAt) {
     action = (
-      <span className="font-medium">
+      <span className="flex flex-wrap items-center gap-4 font-medium">
         {t('completed', {
           date: format.dateTime(completedAt, { day: '2-digit', month: '2-digit', timeZone }),
         })}
+        {certificate === 'ready' || certificate === 'name' ? (
+          <Link href={courseCertificatePath(course.slug)} className={heroButton}>
+            {t(certificate === 'ready' ? 'certificate.see' : 'certificate.claim')}
+          </Link>
+        ) : null}
       </span>
     );
   } else if (nextLessonId && !prerequisite) {
     action = (
-      <Link
-        href={lessonPagePath(course.slug, nextLessonId)}
-        className={cn(
-          'inline-flex h-10 items-center rounded-lg bg-surface px-5 font-semibold text-primary hover:bg-surface-muted',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground',
-        )}
-      >
+      <Link href={lessonPagePath(course.slug, nextLessonId)} className={heroButton}>
         {started ? t('continue') : t('start')}
       </Link>
     );

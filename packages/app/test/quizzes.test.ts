@@ -1,3 +1,4 @@
+import { certificatesModule } from '@openeduro/certificates';
 import { randomUUID } from 'node:crypto';
 import { addLesson, addModule, coursesModule, publishCourse } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
@@ -50,6 +51,7 @@ beforeAll(async () => {
     organizationModule,
     coursesModule,
     enrolmentsModule,
+    certificatesModule,
     quizzesModule({ events: () => Promise.resolve(bus) }),
   ]);
 });

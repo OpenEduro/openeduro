@@ -1,3 +1,4 @@
+import { certificatesModule } from '@openeduro/certificates';
 import {
   DEFAULT_SETTINGS as ASSIGNMENT_DEFAULTS,
   assignmentsModule,
@@ -102,6 +103,7 @@ beforeAll(async () => {
     organizationModule,
     coursesModule,
     enrolmentsModule,
+    certificatesModule,
     productsModule,
     couponsModule,
     paymentsModule({ deps: () => deps, events: () => Promise.resolve(bus) }),

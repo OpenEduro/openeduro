@@ -60,6 +60,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0054](0054-funnel-notices-alerts-and-entries.md)        | Funnels: messages, alerts, dates and more ways in                     | Accepted                                              |
 | [0055](0055-quizzes.md)                                  | Quizzes                                                               | Accepted                                              |
 | [0056](0056-assignments.md)                              | Assignments                                                           | Accepted                                              |
+| [0057](0057-certificates.md)                             | Certificates                                                          | Accepted                                              |
 
 ## Writing a new ADR
 

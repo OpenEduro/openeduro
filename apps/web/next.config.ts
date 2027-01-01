@@ -40,6 +40,16 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
+      // A certificate's public page shows a student's name to whoever has its link (ADR 0057): search engines skip it,
+      // and its address, which is that link, goes nowhere else.
+      {
+        source: '/c/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       // The checkout takes payments and its ThankYou page shows the order (PLAN 3): no other site frames them, and
       // search engines skip them.
       {
@@ -73,6 +83,7 @@ const nextConfig: NextConfig = {
     '@openeduro/app',
     '@openeduro/assignments',
     '@openeduro/auth',
+    '@openeduro/certificates',
     '@openeduro/comments',
     '@openeduro/design-tokens',
     '@openeduro/db',
@@ -100,6 +111,7 @@ const nextConfig: NextConfig = {
     'kysely',
     'pg',
     'pg-boss',
+    'pdfkit',
   ],
 };
 

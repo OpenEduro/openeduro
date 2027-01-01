@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { certificatesModule } from '@openeduro/certificates';
 import {
   DEFAULT_SETTINGS,
   Submission,
@@ -82,6 +83,7 @@ beforeAll(async () => {
     organizationModule,
     coursesModule,
     enrolmentsModule,
+    certificatesModule,
     quizzesModule({ events: () => Promise.resolve(bus) }),
     assignmentsModule({ storage: testStorage }),
   ]);

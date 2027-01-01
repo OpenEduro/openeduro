@@ -1,0 +1,12 @@
+{
+  "kind": "Certificate of completion",
+  "awarded": "awarded to",
+  "completed": "for completing the course “{course}” · {date}",
+  "issuedBy": "{issuer} · {signer}",
+  "number": "No. {number}",
+  "validUntil": "valid until {date}",
+  "validAlways": "no expiry date",
+  "verify": "verify at: {address}",
+  "qr": "QR code with the certificate’s verification page",
+  "disclaimer": "This certificate confirms completion of a course. It is not proof of professional qualifications."
+}

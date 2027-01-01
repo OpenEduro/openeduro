@@ -578,7 +578,7 @@ export function FirstCourseStep({ values, onChange, errors }: StepProps<FirstCou
             title: t(`starts.${start}.title`),
             description: t(`starts.${start}.description`),
           }))}
-          className="sm:grid-cols-2"
+          className="sm:grid-cols-3"
         />
       </fieldset>
       <FormField
