@@ -13,6 +13,7 @@ import {
   bookingHoldEnds,
   bookingReminderDue,
 } from './events';
+import { calendarBusy } from './connections';
 import { usablePackage } from './packages';
 import {
   ANSWER_KEPT_DAYS,
@@ -24,6 +25,7 @@ import {
   clientMay,
   endOf,
   freeStarts,
+  serviceOf,
   type BookingTab,
   type BusyTime,
   type MeetingCurrency,
@@ -74,6 +76,8 @@ export interface BookingDetail {
   /** The cancellation gives the order's money back. */
   refundDue: boolean;
   createdAt: Date;
+  /** It has no link yet, though its people were told of it: the service did not make one. */
+  linkMissing: boolean;
 }
 
 const MINUTE_MS = 60_000;
@@ -124,6 +128,7 @@ async function detailsOf({ em }: TenantContext, rows: BookingRow[]): Promise<Boo
       cancelReason: row.cancelReason,
       refundDue: row.refundDue,
       createdAt: row.createdAt,
+      linkMissing: row.linkNews === 'link',
     };
   });
 }
@@ -170,7 +175,8 @@ export async function freeMeetingStarts(
   }: { meeting: MeetingTimes; timeZone: string; now?: Date; except?: string },
 ): Promise<Date[]> {
   const availability = await getAvailability(context);
-  const busy = await busyTimes(context, now, except);
+  const own = await busyTimes(context, now, except);
+  const busy = [...own, ...(await calendarBusy(context, except))];
   return freeStarts({ availability, meeting, busy, timeZone, now });
 }
 
@@ -246,6 +252,11 @@ async function emitConfirmed(
   row: BookingRow,
   now: Date,
 ): Promise<void> {
+  if (serviceOf(row.place as MeetingPlace)) {
+    // The news waits for the link (`syncMeeting`).
+    row.linkNews = 'confirmed';
+    await context.em.flush();
+  }
   await events.emit(context, bookingConfirmed, { bookingId: row.id });
   await queueFollowUps(context, events, row, now);
 }
@@ -340,6 +351,12 @@ export async function book(
     cancelReason: '',
     refundDue: false,
     createdAt: now,
+    calendarId: null,
+    zoomId: null,
+    zoomConnectionId: null,
+    linkNews: null,
+    syncedSequence: null,
+    syncTries: 0,
   });
   await em.flush();
   if (heldUntil) {
@@ -444,7 +461,7 @@ export async function settlePaidBooking(
   if (row.status !== 'held' && row.status !== 'expired') return true;
   // Without an address nobody is there any more: the account was deleted while its payment was on its way.
   if (row.status === 'expired' || !row.clientEmail) {
-    const busy = await busyTimes(context, now, row.id);
+    const busy = [...(await busyTimes(context, now, row.id)), ...(await calendarBusy(context))];
     const free = busy.every(({ from, until }) => row.startsAt >= until || row.busyUntil <= from);
     if (!free || row.startsAt <= now || !row.clientEmail) {
       row.userId = userId;

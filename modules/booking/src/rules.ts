@@ -4,9 +4,29 @@
 export const MEETING_MINUTES = [30, 45, 60, 90] as const;
 export type MeetingMinutes = (typeof MEETING_MINUTES)[number];
 
-/** Where a meeting takes place: behind the creator's own fixed link, or at an address. */
-export const MEETING_PLACES = ['online', 'onsite'] as const;
+/**
+ * Where a meeting takes place: behind a link made for it in Google Meet or Zoom (ADR 0059), at an address, or behind
+ * the creator's own fixed link (`online`).
+ */
+export const MEETING_PLACES = ['meet', 'zoom', 'onsite', 'online'] as const;
 export type MeetingPlace = (typeof MEETING_PLACES)[number];
+
+/** The services a creator connects, and the place each makes links for. */
+export const CALENDAR_SERVICES = ['google', 'zoom'] as const;
+export type CalendarService = (typeof CALENDAR_SERVICES)[number];
+const PLACE_SERVICE = { meet: 'google', zoom: 'zoom', onsite: null, online: null } as const;
+/** What the creator's own Zoom app must be allowed to do. */
+export const ZOOM_SCOPES = [
+  'meeting:write:meeting:admin',
+  'meeting:update:meeting:admin',
+  'meeting:delete:meeting:admin',
+] as const;
+/** The service a place needs; null for none. */
+export const serviceOf = (place: MeetingPlace): CalendarService | null => PLACE_SERVICE[place];
+
+/** Zoom's account id, client id and secret are short texts that go into a header or a form. */
+export const ZOOM_KEY_MAX = 200;
+export const ZOOM_KEY = /^[\x21-\x39\x3b-\x7e]+$/;
 
 export const MEETING_CURRENCIES = ['PLN', 'EUR'] as const;
 export type MeetingCurrency = (typeof MEETING_CURRENCIES)[number];

@@ -147,6 +147,16 @@ describe('a meeting type', () => {
     expect(meetingTypePayload(onsite).placeDetails).toBe('ul. Długa 5, Warszawa');
   });
 
+  it('asks for no details where a service makes the link', () => {
+    expect(meetingTypeValues(null, 'PLN', 'meet').place).toBe('meet');
+    for (const place of ['meet', 'zoom'] as const) {
+      const made = { ...values, place, address: 'ul. Długa 5, Warszawa' };
+      expect(meetingTypeErrors({ ...made, link: '' })).toEqual({});
+      expect(meetingTypePayload(made)).toMatchObject({ place, placeDetails: '' });
+      expect(MEETING_TYPE_SCHEMA.safeParse(meetingTypePayload(made)).success).toBe(true);
+    }
+  });
+
   it('asks for what is missing and names what is wrong', () => {
     const empty = { ...values, name: '', price: '', link: '', bufferMinutes: '' };
     expect(meetingTypeErrors(empty)).toEqual({
@@ -183,6 +193,7 @@ describe('bookingNotice', () => {
   it('turns a refusal into its message and hides everything else', () => {
     expect(bookingNotice(new BookingError('slot-taken'))).toBe('slotTaken');
     expect(bookingNotice(new BookingError('wrong-price'))).toBe('conflict');
+    expect(bookingNotice(new BookingError('not-connected'))).toBe('notConnected');
     expect(bookingNotice(new Error('boom'))).toBe('unexpected');
   });
 });

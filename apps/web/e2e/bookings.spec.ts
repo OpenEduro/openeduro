@@ -361,13 +361,244 @@ test('a package of meetings is a product; its meetings are booked without paying
   await expect(buyer.getByText('Do wykorzystania: 2 z 2')).toBeVisible();
 });
 
+/** What happens at Google and Zoom themselves (e2e/stubs/calendars.ts). */
+const services = `http://localhost:${process.env.E2E_CALENDARS_PORT ?? '3108'}/test`;
+const GOOGLE = `kalendarz-${run}@example.com`;
+const MEET = `Meet ${run}`;
+const ZOOM = `Zoom ${run}`;
+
+const atService = (path: string, params: Record<string, string> = {}) =>
+  `${services}/${path}?${new URLSearchParams(params)}`;
+
+/** Books the first free time of a free type as a guest, and confirms it with the link in the email. */
+async function bookAsGuest(
+  visitor: Page,
+  request: APIRequestContext,
+  area: string,
+  name: string,
+  client: { email: string; name: string },
+): Promise<void> {
+  await bookingPage(visitor, area, name);
+  await pickTime(visitor);
+  await guestDetails(visitor, client);
+  await button(visitor, 'Zarezerwuj bezpłatnie').click();
+  await expect(
+    visitor.getByRole('heading', { name: 'Potwierdź spotkanie w e-mailu' }),
+  ).toBeFocused();
+  const confirm = await emailWithSubject(request, client.email, /^Potwierdź spotkanie: /);
+  await visitor.goto(confirm.link);
+  await hydrated(button(visitor, 'Potwierdzam spotkanie'));
+  await button(visitor, 'Potwierdzam spotkanie').click();
+  await expect(visitor.getByRole('heading', { name: 'Spotkanie potwierdzone' })).toBeFocused();
+}
+
+/** The creator's list narrowed to one client. */
+async function findBooking(page: Page, client: { name: string }): Promise<Locator> {
+  await page.goto('/admin/bookings');
+  await page.getByRole('searchbox', { name: 'Szukaj klienta lub typu…' }).fill(client.name);
+  return page
+    .getByRole('region', { name: 'Rezerwacje' })
+    .getByRole('listitem')
+    .filter({ hasText: client.name });
+}
+
+const connection = (page: Page, name: string) =>
+  page
+    .getByRole('region', { name: 'Kalendarz i spotkania' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+test('Google closes busy times and gives a meeting its own link, and a lost permission shows', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  const area = demoStudentArea(baseURL);
+  const visitor = await newBrowser(browser, baseURL);
+  await visitor.goto(`${area}/booking/${slugOf(FREE)}`);
+  const firstFree = (await freeDays(visitor).first().getAttribute('aria-label')) ?? '';
+  expect(firstFree).not.toBe('');
+
+  // Nobody can send a creator back with a code they did not ask for.
+  await page.goto('/api/calendar/google?code=stolen&state=made-up');
+  await expect(page.getByRole('alert').filter({ hasText: 'w innej przeglądarce' })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/settings\/integrations$/);
+
+  const DAY = 24 * 60 * 60 * 1000;
+  await request.post(atService('account', { email: GOOGLE }));
+  await request.post(
+    atService('busy', {
+      email: GOOGLE,
+      from: new Date().toISOString(),
+      until: new Date(Date.now() + 4 * DAY).toISOString(),
+    }),
+  );
+  await hydrated(button(page, 'Połącz Zoom'));
+  await button(page, 'Połącz z Google').click();
+  await expect(page.getByText('Kalendarz Google połączony.', { exact: false })).toBeVisible();
+  const google = connection(page, 'Google Calendar i Meet');
+  await expect(google).toContainText(GOOGLE);
+  await expectAccessible(page, 'connected calendar');
+
+  await page.goto('/admin/bookings/availability');
+  await expect(page.getByText(`Google Calendar połączony (${GOOGLE})`)).toBeVisible();
+  await hydrated(button(page, '+ Nowy typ'));
+  await button(page, '+ Nowy typ').click();
+  const dialog = page.getByRole('dialog', { name: 'Nowy typ spotkania' });
+  await expect(dialog.getByRole('radio', { name: 'Google Meet' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Zoom' })).toBeDisabled();
+  await expect(textbox(dialog, 'Link do spotkania')).toHaveCount(0);
+  await textbox(dialog, 'Nazwa spotkania').fill(MEET);
+  await dialog.getByRole('radio', { name: '30 min' }).click();
+  await textbox(dialog, 'Cena').fill('0');
+  await expectAccessible(page, 'meeting type with places');
+  await button(dialog, 'Dodaj typ').click();
+  await expect(dialog).toBeHidden();
+
+  // The busy days are gone from the page.
+  await bookingPage(visitor, area, MEET);
+  await expect(freeDays(visitor).first()).toBeVisible();
+  expect(await freeDays(visitor).first().getAttribute('aria-label')).not.toBe(firstFree);
+
+  const client = newStudent(run, 'meet');
+  await bookAsGuest(visitor, request, area, MEET, client);
+  const text = await openMeetings(visitor, request, area, client.email, /^Potwierdzone: /);
+  const link = /https:\/\/meet\.google\.com\/fake-\d+/.exec(text)?.[0] ?? '';
+  expect(link).not.toBe('');
+  await expect(
+    meetings(visitor).getByRole('link', { name: 'Dołącz do spotkania' }),
+  ).toHaveAttribute('href', link);
+  const events = async () =>
+    (
+      (await (await request.get(atService('meetings'))).json()) as {
+        google: { summary: string; status: string }[];
+      }
+    ).google.filter(({ summary }) => summary.includes(client.name));
+  expect(await events()).toMatchObject([
+    { summary: `${MEET}: ${client.name}`, status: 'confirmed' },
+  ]);
+
+  // The creator takes the permission back at Google: bookings go on, and the panel says what is wrong.
+  await request.post(atService('take-back', { email: GOOGLE }));
+  const late = newStudent(run, 'bezlinku');
+  const other = await newBrowser(browser, baseURL);
+  await bookAsGuest(other, request, area, MEET, late);
+  const without = await openMeetings(other, request, area, late.email, /^Potwierdzone: /);
+  expect(without).toContain('Link do spotkania wyślemy w osobnym e-mailu.');
+  await expect(meetings(other)).toContainText('Link przyślemy e-mailem');
+  const row = await findBooking(page, late);
+  await expect(row).toContainText('Brak linku');
+  await expectAccessible(page, 'booking without a link');
+  await page.goto('/admin/settings/integrations');
+  await expect(google).toContainText('Nie działa');
+  await expect(page.getByText(/^1 nadchodzące spotkanie czeka na zapis/)).toBeVisible();
+
+  // Connected again, the client gets the link.
+  await hydrated(button(page, 'Zmień klucze').or(button(page, 'Połącz Zoom')));
+  await button(google, 'Połącz ponownie').click();
+  await expect(google).toContainText('Połączono');
+  const news = await emailWithSubject(request, late.email, /^Link do spotkania: /);
+  expect(news.text).toContain('https://meet.google.com/fake-');
+
+  // Cancelled here, the meeting leaves the calendar.
+  await findBooking(page, client);
+  await button(page, new RegExp(`^Zmień: ${client.name}`)).click();
+  const change = page.getByRole('dialog', { name: 'Zmień spotkanie' });
+  await change.getByRole('radio', { name: /^Odwołać/ }).click();
+  await button(change, 'Odwołaj spotkanie').click();
+  await expect(change).toBeHidden();
+  await expect.poll(async () => (await events())[0]?.status, { timeout: 30_000 }).toBe('cancelled');
+});
+
+test('Zoom takes the creator’s own keys and is not disconnected while a type needs it', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  await page.goto('/admin/settings/integrations');
+  await hydrated(button(page, 'Połącz Zoom'));
+  await button(page, 'Połącz Zoom').click();
+  const keys = page.getByRole('dialog', { name: 'Połącz Zoom' });
+  await button(keys, 'Połącz').click();
+  await expect(textbox(keys, 'Account ID')).toBeFocused();
+  await expect(textbox(keys, 'Account ID')).toHaveAccessibleDescription('To pole jest wymagane.');
+  await expectAccessible(page, 'Zoom keys with errors');
+  await textbox(keys, 'Account ID').fill('zoom-test-account');
+  await textbox(keys, 'Client ID').fill('zoom-test-client');
+  await keys.getByLabel('Client Secret').fill('not-the-secret');
+  await button(keys, 'Połącz').click();
+  await expect(keys.getByRole('alert')).toContainText('Zoom nie przyjął tych danych.');
+  await keys.getByLabel('Client Secret').fill('zoom-test-secret');
+  await button(keys, 'Połącz').click();
+  await expect(keys).toBeHidden();
+  const zoom = connection(page, 'Zoom');
+  await expect(zoom).toContainText('Połączono');
+  await expect(button(page, 'Zmień klucze')).toBeFocused();
+
+  await page.goto('/admin/bookings/availability');
+  await hydrated(button(page, '+ Nowy typ'));
+  await button(page, '+ Nowy typ').click();
+  const dialog = page.getByRole('dialog', { name: 'Nowy typ spotkania' });
+  await textbox(dialog, 'Nazwa spotkania').fill(ZOOM);
+  await textbox(dialog, 'Cena').fill('0');
+  await dialog.getByRole('radio', { name: 'Zoom' }).click();
+  await button(dialog, 'Dodaj typ').click();
+  await expect(dialog).toBeHidden();
+
+  const area = demoStudentArea(baseURL);
+  const visitor = await newBrowser(browser, baseURL);
+  const client = newStudent(run, 'zoom');
+  await bookAsGuest(visitor, request, area, ZOOM, client);
+  const mail = await emailWithSubject(request, client.email, /^Potwierdzone: /);
+  expect(mail.text).toMatch(/https:\/\/zoom\.us\/j\/\d+/);
+
+  // Both services are in use; once their types have another place, they can go.
+  await page.goto('/admin/settings/integrations');
+  await hydrated(button(page, 'Zmień klucze'));
+  await button(page, 'Odłącz: Zoom').click();
+  const leave = page.getByRole('dialog', { name: 'Odłączyć Zoom?' });
+  await button(leave, 'Odłącz').click();
+  await expect(leave.getByRole('alert')).toContainText('Któryś typ spotkania nadal używa');
+  await button(leave, 'Anuluj').click();
+  await expect(button(page, 'Odłącz: Zoom')).toBeFocused();
+
+  await page.goto('/admin/bookings/availability');
+  for (const name of [MEET, ZOOM]) {
+    await hydrated(button(page, `Edytuj: ${name}`));
+    await button(page, `Edytuj: ${name}`).click();
+    const edit = page.getByRole('dialog', { name: `Typ spotkania: ${name}` });
+    await edit.getByRole('radio', { name: 'Własny link' }).click();
+    await textbox(edit, 'Link do spotkania').fill(LINK);
+    await button(edit, 'Zapisz zmiany').click();
+    await expect(edit).toBeHidden();
+  }
+  await page.goto('/admin/settings/integrations');
+  await hydrated(button(page, 'Zmień klucze'));
+  await button(page, 'Połącz ponownie').click();
+  const connected = page.getByText('Kalendarz Google połączony.', { exact: false });
+  await expect(page.locator(':focus')).toContainText('Kalendarz Google połączony.');
+  for (const name of ['Google Calendar i Meet', 'Zoom']) {
+    await hydrated(button(page, 'Połącz Zoom').or(button(page, 'Zmień klucze')));
+    await button(page, `Odłącz: ${name}`).click();
+    await button(page.getByRole('dialog', { name: `Odłączyć ${name}?` }), 'Odłącz').click();
+    await expect(page.getByText(`Odłączono: ${name}.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeFocused();
+  }
+  await expect(button(page, 'Połącz z Google')).toBeVisible();
+  // What was said on the way back from Google is not said again once it is no longer true.
+  await expect(connected).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/settings\/integrations$/);
+});
+
 test('a type closed for booking is gone from the catalogue and its address', async ({
   page,
   browser,
   baseURL,
 }) => {
   await page.goto('/admin/bookings/availability');
-  for (const name of [FREE, PAID]) {
+  for (const name of [FREE, PAID, MEET, ZOOM]) {
     await hydrated(button(page, `Więcej: ${name}`));
     await button(page, `Więcej: ${name}`).click();
     await page.getByRole('menuitem', { name: 'Wyłącz rezerwowanie' }).click();

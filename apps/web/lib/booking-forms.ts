@@ -17,6 +17,7 @@ import {
   TIME,
   isCalendarDate,
   rangeProblem,
+  serviceOf,
   type Availability,
   type BookingTab,
   type MeetingCurrency,
@@ -231,7 +232,12 @@ export interface MeetingTypeValues {
 export type MeetingTypeField = Exclude<keyof MeetingTypeValues, 'minutes' | 'currency' | 'place'>;
 export type MeetingTypeErrors = Partial<Record<MeetingTypeField, BookingFieldError>>;
 
-export function meetingTypeValues(type: MeetingType | null, currency: string): MeetingTypeValues {
+/** A new type starts at `place`: a call the platform makes by itself, when a service for it is connected. */
+export function meetingTypeValues(
+  type: MeetingType | null,
+  currency: string,
+  place: MeetingPlace = 'online',
+): MeetingTypeValues {
   if (!type) {
     return {
       name: '',
@@ -241,7 +247,7 @@ export function meetingTypeValues(type: MeetingType | null, currency: string): M
       bufferMinutes: '15',
       noticeHours: '24',
       cancelHours: '24',
-      place: 'online',
+      place,
       link: '',
       address: '',
       question: '',
@@ -313,7 +319,12 @@ export const meetingTypePayload = (values: MeetingTypeValues): MeetingTypeInput 
   noticeHours: Number(values.noticeHours.trim()),
   cancelHours: Number(values.cancelHours.trim()),
   place: values.place,
-  placeDetails: values.place === 'online' ? values.link : values.address,
+  // Google and Zoom give each meeting its own link.
+  placeDetails: serviceOf(values.place)
+    ? ''
+    : values.place === 'online'
+      ? values.link
+      : values.address,
   question: values.question,
 });
 
@@ -329,6 +340,7 @@ export const BOOKING_NOTICES = [
   'holdEnded',
   'inUse',
   'tooManyMoves',
+  'notConnected',
   'unexpected',
 ] as const;
 export type BookingNotice = (typeof BOOKING_NOTICES)[number];
@@ -344,6 +356,7 @@ const NOTICES: Readonly<Record<string, BookingNotice>> = {
   // The price changed while the page was open: what it shows is old.
   'wrong-price': 'conflict',
   'in-use': 'inUse',
+  'not-connected': 'notConnected',
 };
 
 /** What a booking action caught, as its screen says it. */

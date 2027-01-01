@@ -30,3 +30,15 @@ export const bookingReminderDue = defineEvent(
 
 /** The client's answer is no longer needed (queued for then). */
 export const bookingAnswerEnds = defineEvent('booking.answer-ends', booking);
+
+/**
+ * What waited for a link made in Google Meet or Zoom can be told (ADR 0059): a certain meeting (`confirmed`) or its new
+ * `place`, with the link or, when the service did not answer, without it; then the `link` once it is there.
+ */
+export const bookingLinked = defineEvent(
+  'booking.linked',
+  z.object({ bookingId: z.uuid(), what: z.enum(['confirmed', 'place', 'link']) }),
+);
+
+/** The meeting is to be brought up to date in the connected services (again, or queued for later). */
+export const bookingSyncDue = defineEvent('booking.sync-due', booking);

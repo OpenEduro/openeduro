@@ -71,3 +71,20 @@
 - **Tests:** `packages/auth/test/students.test.ts` calls the way a server does (four of its tests failed before the fix); `lib/quiz-answers-route.test.ts`; e2e `quizzes.spec.ts` (the save on leaving, and nobody else's attempt); manual TC-5-QUIZ-09 and TC-3-EM-04. Also tried on a local server with another public address, and with a second platform in the e2e database.
 - **Open:** the e2e tests still run with one address for both. An answer chosen just before the tab is closed is still only warned about by the browser.
 - **After merging:** nothing to run; restart `pnpm dev`.
+
+## 2027-01-01 — Bookings (2 of 2)
+
+- **Item:** Phase 5, "Bookings": Google Calendar, Google Meet and Zoom (ADR 0059). With it the phase's items are done.
+- **Built:**
+  - `@openeduro/booking`: the clients of Google and Zoom, connections with sealed keys (migration `MeetingServices`), busy times of the primary calendar in the free times, `syncMeeting` with its retries, the places `meet` and `zoom`, the events `linked` and `sync-due`, and a fake of both services for tests (`./testing`).
+  - `@openeduro/app`: a job that keeps the services up to date, and confirmations that wait for their link. `@openeduro/email`: the new places, the link that comes later, and the team's note about a missing one.
+  - `apps/web`: "Kalendarz i spotkania" on "Integracje", the way to Google and back (`/api/calendar/google`), the calendar's card on "Dostępność", four places in a meeting type, and "Brak linku" in the lists.
+  - A guide for the installation and for creators: `docs/integrations/google-zoom.md`.
+- **Tests:** `modules/booking/test/services.test.ts` and `booking.test.ts` (isolation), `packages/app/test/booking.test.ts`, the email and web tests; e2e `bookings.spec.ts` against a stub of both services; manual TC-5-BOOK-08 to 10.
+- **Review** (security and React):
+  - Fixed: a booking could use old busy times while another visitor's question to Google was waiting; a deleted client's name could stay in the calendar when a job was already under way; connecting a service and a running job could block each other; any refusal of Google disconnected the calendar; a Zoom meeting could stay without a link after its type left Zoom and came back; a late payment ignored the calendar; an error while connecting could put the account's address in the log.
+  - Fixed on the screens: the message after connecting came back once Google was disconnected, and a screen reader did not read it; cancelled and past meetings kept "Brak linku"; a broken connection still offered its place for new types; the way to connect a missing service was hard to reach.
+  - Left: two platforms with one Google account lose the permission together (ADR 0059).
+- **Differences from the mockups:** the calendar's card links to "Integracje" instead of connecting there; a place whose service is not connected is shown, but cannot be chosen.
+- **Open:** not yet tried with real accounts of Google and Zoom (TC-5-BOOK-08, 09); whether Zoom's free plan can create the app; Google's verification for an installation with many creators.
+- **After merging:** `pnpm db:migrate` (one migration and new job queues), then restart `pnpm dev`. For Google, the two new variables of `.env.example`.

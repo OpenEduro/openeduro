@@ -186,7 +186,10 @@
     "position": "Spotkanie {number} z {total} w pakiecie.",
     "places": {
       "online": "Dołącz do spotkania: {details}",
-      "onsite": "Adres: {details}"
+      "onsite": "Adres: {details}",
+      "meet": "Dołącz w Google Meet: {details}",
+      "zoom": "Dołącz w Zoomie: {details}",
+      "later": "Link do spotkania wyślemy w osobnym e-mailu. Znajdziesz go też w swoich spotkaniach."
     },
     "preheader": "Szczegóły spotkania i plik do kalendarza.",
     "manage": "Przełóż lub odwołaj",
@@ -202,6 +205,10 @@
     "place": {
       "subject": "Nowe miejsce spotkania: {title}, {when}",
       "body": "Zmieniło się miejsce Twojego spotkania na platformie {platform}. Termin zostaje bez zmian."
+    },
+    "link": {
+      "subject": "Link do spotkania: {title}, {when}",
+      "body": "Mamy link do Twojego spotkania na platformie {platform}. Termin zostaje bez zmian."
     },
     "reminder": {
       "subject": "Przypomnienie: {title}, {when}",
@@ -244,6 +251,7 @@
     },
     "answer": "Odpowiedź na Twoje pytanie jest w panelu.",
     "refunded": "Opłata wraca do klienta automatycznie.",
-    "open": "Rezerwacje: {url}"
+    "open": "Rezerwacje: {url}",
+    "linkMissing": "To spotkanie nie ma jeszcze linku: Google albo Zoom go nie utworzył. Próbujemy dalej i wyślemy go klientowi. Sprawdź połączenie w Ustawieniach → Integracje."
   }
 }

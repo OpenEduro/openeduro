@@ -62,6 +62,7 @@ Each ADR records one architectural choice: the context, the decision, the option
 | [0056](0056-assignments.md)                              | Assignments                                                           | Accepted                                              |
 | [0057](0057-certificates.md)                             | Certificates                                                          | Accepted                                              |
 | [0058](0058-bookings.md)                                 | Bookings                                                              | Accepted                                              |
+| [0059](0059-google-calendar-meet-and-zoom.md)            | Google Calendar, Meet and Zoom for bookings                           | Accepted                                              |
 
 ## Writing a new ADR
 

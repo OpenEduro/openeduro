@@ -153,7 +153,7 @@ async function MeetingsToday({
               </span>
               <span className="text-sm break-words">{meeting.client.name}</span>
               <span className="text-sm break-words text-text-secondary">{meeting.typeName}</span>
-              {meeting.place === 'online' ? (
+              {meeting.place !== 'onsite' && meeting.placeDetails ? (
                 <a
                   href={meeting.placeDetails}
                   target="_blank"
@@ -164,7 +164,7 @@ async function MeetingsToday({
                   {t('join')}
                 </a>
               ) : (
-                <span className="text-sm break-words">{meeting.placeDetails}</span>
+                <span className="text-sm break-words">{meeting.placeDetails || t('noLink')}</span>
               )}
             </li>
           ))}

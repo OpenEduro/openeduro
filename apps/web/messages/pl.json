@@ -552,7 +552,8 @@
       "all": "Wszystkie rezerwacje",
       "hours": "{from}–{to}",
       "join": "Dołącz",
-      "joinWith": "Dołącz do spotkania: {client}"
+      "joinWith": "Dołącz do spotkania: {client}",
+      "noLink": "Link jeszcze nie powstał"
     }
   },
   "search": {
@@ -1027,6 +1028,68 @@
           "rejected": "Dostawca odpowiedział inaczej, niż się spodziewaliśmy. Sprawdź konto i spróbuj ponownie.",
           "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
         }
+      },
+      "calendar": {
+        "title": "Kalendarz i spotkania",
+        "description": "Google i Zoom same tworzą linki do umówionych spotkań. Zajęte godziny z Twojego kalendarza Google znikają z wolnych terminów.",
+        "google": "Google Calendar i Meet",
+        "googleDescription": "Blokuje zajęte godziny, wpisuje spotkania do kalendarza i tworzy linki Google Meet.",
+        "googleConnect": "Połącz z Google",
+        "googleAgain": "Połącz ponownie",
+        "googleUnavailable": "Ta instalacja nie ma jeszcze aplikacji Google. Osoba, która nią zarządza, znajdzie instrukcję w dokumentacji.",
+        "googleConnected": "Kalendarz Google połączony. Przy typie spotkania możesz teraz wybrać Google Meet.",
+        "zoom": "Zoom",
+        "zoomDescription": "Tworzy osobny link Zoom do każdego spotkania, na Twoim koncie.",
+        "zoomConnect": "Połącz Zoom",
+        "zoomChange": "Zmień klucze",
+        "zoomConnected": "Zoom połączony.",
+        "zoomTitle": "Połącz Zoom",
+        "zoomSteps": {
+          "app": "W Zoom App Marketplace utwórz aplikację typu <guide>Server-to-Server OAuth</guide>.",
+          "scopes": "Dodaj jej uprawnienia:",
+          "activate": "Aktywuj aplikację i skopiuj jej trzy klucze tutaj."
+        },
+        "fields": {
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client Secret"
+        },
+        "secretHint": "Przechowujemy go zaszyfrowanego i nie pokażemy ponownie.",
+        "errors": {
+          "required": "To pole jest wymagane.",
+          "format": "Skopiuj klucz dokładnie tak, jak pokazuje go Zoom."
+        },
+        "connect": "Połącz",
+        "checking": "Sprawdzamy…",
+        "cancel": "Anuluj",
+        "close": "Zamknij",
+        "disconnect": "Odłącz",
+        "disconnectOf": "Odłącz: {service}",
+        "disconnectTitle": "Odłączyć {service}?",
+        "disconnectDescription": {
+          "google": "Zajęte godziny z kalendarza przestaną blokować terminy. Wpisy i linki już umówionych spotkań zostaną, ale ich zmian nie zapiszemy w kalendarzu.",
+          "zoom": "Usuniemy zapisane klucze. Linki już umówionych spotkań zostaną, ale ich zmian nie zapiszemy w Zoomie."
+        },
+        "disconnected": "Odłączono: {service}.",
+        "badgeConnected": "Połączono",
+        "badgeBroken": "Nie działa",
+        "account": "{account} · od {date}",
+        "broken": "Dostęp wygasł albo został cofnięty. Połącz ponownie, bo nowe spotkania nie dostaną linków.",
+        "silent": "Brak odpowiedzi od {since}. Terminy pokazujemy według ostatnich znanych danych.",
+        "waiting": "{count, plural, one {# nadchodzące spotkanie czeka} few {# nadchodzące spotkania czekają} many {# nadchodzących spotkań czeka} other {# nadchodzącego spotkania czeka}} na zapis w Google lub Zoomie. Próbujemy dalej.",
+        "privacy": "Do Google trafia imię i nazwisko klienta w tytule spotkania, a do Zooma tylko nazwa spotkania. E-maila i odpowiedzi klienta nie wysyłamy.",
+        "notices": {
+          "denied": "Google nie dostał Twojej zgody, więc nic nie połączyliśmy.",
+          "expired": "Łączenie trwało za długo albo zaczęło się w innej przeglądarce. Spróbuj jeszcze raz.",
+          "missingScopes": "{service} nie dał wszystkich potrzebnych uprawnień. Zaznacz lub dodaj je wszystkie i połącz ponownie.",
+          "apiDisabled": "Aplikacja Google tej instalacji ma wyłączone Google Calendar API. Włączy je osoba, która nią zarządza.",
+          "refused": "{service} nie przyjął tych danych. Sprawdź je i spróbuj ponownie.",
+          "unreachable": "{service} teraz nie odpowiada. Spróbuj za chwilę.",
+          "inUse": "Któryś typ spotkania nadal używa linków z tej usługi. Najpierw zmień jego miejsce w Dostępności.",
+          "unexpected": "Coś poszło nie tak. Spróbuj ponownie."
+        },
+        "googleOpening": "Otwieramy Google…",
+        "waitingBroken": "{count, plural, one {# nadchodzące spotkanie czeka} few {# nadchodzące spotkania czekają} many {# nadchodzących spotkań czeka} other {# nadchodzącego spotkania czeka}} na zapis w Google lub Zoomie. Zapiszemy je, gdy połączysz usługę ponownie."
       }
     }
   },
@@ -2767,7 +2830,14 @@
         "package": "Odwołujesz na czas, więc spotkanie wróci do pakietu.",
         "kept": "Na bezpłatną zmianę jest już za późno. Jeśli odwołasz, nie dostaniesz zwrotu ani spotkania z powrotem do pakietu.",
         "free": "Damy znać drugiej stronie e-mailem."
-      }
+      },
+      "places": {
+        "meet": "Google Meet",
+        "zoom": "Zoom",
+        "online": "Online",
+        "onsite": "Stacjonarnie"
+      },
+      "linkLater": "Link przyślemy e-mailem, gdy tylko będzie gotowy."
     }
   },
   "pages": {
@@ -5352,7 +5422,8 @@
     "holdEnded": "Czas na dokończenie rezerwacji minął. Wybierz termin jeszcze raz.",
     "inUse": "Ten typ ma już rezerwacje albo sprzedaje go produkt, więc nie można go usunąć. Możesz wyłączyć jego rezerwowanie.",
     "unexpected": "Coś poszło nie tak. Spróbuj ponownie.",
-    "tooManyMoves": "Za dużo zmian naraz. Spróbuj ponownie za godzinę."
+    "tooManyMoves": "Za dużo zmian naraz. Spróbuj ponownie za godzinę.",
+    "notConnected": "Ta usługa nie jest już połączona. Połącz ją w Integracjach albo wybierz inne miejsce."
   },
   "changeBooking": {
     "title": "Zmień spotkanie",
@@ -5419,8 +5490,10 @@
       "package": "{type} · {minutes} min · pakiet {number}/{total}"
     },
     "places": {
-      "online": "Online",
-      "onsite": "Stacjonarnie"
+      "online": "Własny link",
+      "onsite": "Stacjonarnie",
+      "meet": "Google Meet",
+      "zoom": "Zoom"
     },
     "badges": {
       "confirmed": "Potwierdzona",
@@ -5429,7 +5502,8 @@
       "held": "Czeka na potwierdzenie",
       "moved": "Przełożona",
       "canceled": "Odwołana",
-      "done": "Odbyta"
+      "done": "Odbyta",
+      "noLink": "Brak linku"
     },
     "details": {
       "button": "Szczegóły",
@@ -5441,7 +5515,9 @@
       "answerKept": "Odpowiedź usuwamy 30 dni po spotkaniu.",
       "canceledBy": "Kto odwołał",
       "answerDeleted": "Odpowiedź (jeśli była) została usunięta.",
-      "refund": "Zwracamy całą opłatę. Stan zwrotu zobaczysz w zamówieniu."
+      "refund": "Zwracamy całą opłatę. Stan zwrotu zobaczysz w zamówieniu.",
+      "linkMissing": "Google lub Zoom jeszcze nie utworzył linku. Sprawdź połączenie w Integracjach.",
+      "noLink": "Bez linku"
     },
     "canceledBy": {
       "client": "Klient",
@@ -5546,8 +5622,11 @@
         "EUR": "EUR (€)"
       },
       "placeHints": {
-        "online": "Twój stały link, np. Google Meet lub Zoom",
-        "onsite": "adres w potwierdzeniu"
+        "online": "jeden stały link do wszystkich spotkań",
+        "onsite": "adres w potwierdzeniu",
+        "meet": "link tworzymy sami",
+        "zoom": "link tworzymy sami",
+        "connect": "po połączeniu w Integracjach"
       },
       "fields": {
         "name": "Nazwa spotkania",
@@ -5566,7 +5645,8 @@
         "range": "0–{max}.",
         "question": "Pytanie przed spotkaniem (opcjonalnie)",
         "questionHint": "Np. „Z czym przychodzisz?”. Nie pytaj o zdrowie. Odpowiedź usuwamy 30 dni po spotkaniu.",
-        "before": "Przed spotkaniem, 0–{max}."
+        "before": "Przed spotkaniem, 0–{max}.",
+        "connect": "Google Meet i Zoom połączysz w <link>Integracjach</link>."
       }
     },
     "errors": {
@@ -5588,6 +5668,16 @@
       "title": "Spotkania ({count})",
       "package": "{title}: zostało {left} z {total}",
       "more": "Pokazujemy {shown} najnowszych. Resztę znajdziesz w Rezerwacjach."
+    },
+    "calendar": {
+      "title": "Kalendarz",
+      "connected": "Google Calendar połączony ({account})",
+      "connectedHint": "Zajęte terminy z kalendarza są blokowane automatycznie.",
+      "trouble": "Google Calendar nie odpowiada ({account})",
+      "troubleHint": "Nowe zajęte godziny mogą nie blokować terminów. Sprawdź połączenie.",
+      "none": "Połącz Google Calendar, a zajęte godziny same znikną z wolnych terminów.",
+      "connect": "Połącz w Integracjach",
+      "manage": "Zarządzaj w Integracjach"
     }
   },
   "booking": {
@@ -5601,7 +5691,9 @@
     "free": "bezpłatnie",
     "places": {
       "online": "online",
-      "onsite": "stacjonarnie"
+      "onsite": "stacjonarnie",
+      "meet": "Google Meet",
+      "zoom": "Zoom"
     },
     "time": "Termin",
     "timeZone": "Strefa czasowa",

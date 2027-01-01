@@ -1,5 +1,6 @@
 'use client';
 
+import type { MeetingPlace } from '@openeduro/booking/rules';
 import { Badge, Button, cn, DataList, SnackbarProvider } from '@openeduro/ui';
 import { CalendarPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -19,7 +20,8 @@ export interface MeetingRow {
   name: string;
   minutes: number;
   position: { number: number; total: number } | null;
-  place: 'online' | 'onsite';
+  place: MeetingPlace;
+  /** Null for a meeting that leads nowhere any more; empty while its link is being made. */
   placeDetails: string | null;
   badge: BookingBadge;
   upcoming: boolean;
@@ -133,7 +135,7 @@ function Meetings({ rows, timeZone }: MeetingListProps) {
                   <span className="font-semibold tabular-nums">{row.when}</span>
                   <span className="text-sm break-words">{what}</span>
                   <span className="text-sm break-words text-text-secondary">
-                    {row.placeDetails && row.place === 'online' ? (
+                    {row.placeDetails && row.place !== 'onsite' ? (
                       <a
                         href={row.placeDetails}
                         target="_blank"
@@ -143,7 +145,7 @@ function Meetings({ rows, timeZone }: MeetingListProps) {
                         {t('join')}
                       </a>
                     ) : (
-                      (row.placeDetails ?? tBookings(`places.${row.place}`))
+                      (row.placeDetails ?? t(`places.${row.place}`)) || t('linkLater')
                     )}
                   </span>
                 </div>

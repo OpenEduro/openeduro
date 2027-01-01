@@ -95,6 +95,11 @@ export WFIRMA_API_URL="http://localhost:${E2E_WFIRMA_PORT:-3106}"
 # One stub answers for both mailing services (apps/web/e2e/stubs/mailing.ts, ADR 0049).
 export MAILERLITE_API_URL="http://localhost:${E2E_MAILING_PORT:-3107}"
 export ACTIVECAMPAIGN_API_URL="http://localhost:${E2E_MAILING_PORT:-3107}"
+# One stub answers for Google and Zoom (apps/web/e2e/stubs/calendars.ts, ADR 0059), with the fake's own test keys.
+export GOOGLE_CALENDAR_CLIENT_ID="google-test-client"
+export GOOGLE_CALENDAR_CLIENT_SECRET="google-test-secret"
+export GOOGLE_CALENDAR_API_URL="http://localhost:${E2E_CALENDARS_PORT:-3108}"
+export ZOOM_API_URL="http://localhost:${E2E_CALENDARS_PORT:-3108}"
 # Uploads go to their own bucket: CORS is per bucket, and the development bucket allows the dev server's address.
 export S3_ENDPOINT="http://localhost:${S3_PORT:-8333}"
 export S3_REGION="us-east-1"

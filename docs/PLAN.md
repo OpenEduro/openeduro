@@ -271,14 +271,14 @@ Developer's decisions (ADR 0031): lessons share the page builder and its documen
   - Developer's decisions (ADR 0056): an item of the program, completed only by passing; recording in the browser with the camera or the microphone, up to 10 minutes; only points are typed and the threshold decides; late work is accepted and marked; the team gets an email about new work at most hourly, also for quizzes with open answers. `AssignmentEditor`, `StudentAssignment`, `Grading` and `EmailGraded` are done for assignments.
 - [x] **Certificates.** Templates, numbering `PREFIX-YYYY-NNNNNN`, QR code, a public verification page (valid / revoked / expired / not found) and revocation.
   - Developer's decisions (ADR 0057): issued for completing the whole program, by itself or by hand, and switched on only in the course's tab; those who completed it before wait for the creator's click; a certificate waits for a name the account does not have; the PDF is made on download; the link shows the whole name, the number only initials; deleted with the account. `CertificateEditor`, `CertificatesIssued`, `StudentCertificate`, `CertificateVerify` and `EmailCertificate` are done.
-- [ ] **Bookings.**
+- [x] **Bookings.**
   - Availability, meeting types, buffers, notice period and cancellation policy.
   - Google Calendar busy-time sync, Meet and Zoom links. Paid bookings go through checkout.
   - Consultation packages as products (X meetings 1:1, moved from PLAN 3 products, ADR 0032).
   - No health data.
-  - Developer's decisions (ADR 0058): one calendar for all meeting types; a paid meeting is its own order with the time held for 15 minutes; a free one needs a sign-in or a click in an email; packages are a product without an expiry; changes in time give everything back, later ones nothing; two pull requests. `Bookings`, `Availability`, `BookingPage`, `StudentBookings` and `EmailBooking` are done with on-site meetings and the creator's own link; left: Google Calendar, Meet and Zoom.
-- [ ] **Creator screens.** `AssignmentEditor`, `QuizEditor`, `Grading`, `CertificateEditor`, `CertificatesIssued`, `Bookings`, `Availability`.
-- [ ] **Student and public screens.** `StudentQuiz`, `StudentAssignment`, `StudentCertificate`, `StudentBookings`, `BookingPage`, `CertificateVerify`. Emails `EmailBooking`, `EmailGraded`, `EmailCertificate`.
+  - Developer's decisions (ADR 0058): one calendar for all meeting types; a paid meeting is its own order with the time held for 15 minutes; a free one needs a sign-in or a click in an email; packages are a product without an expiry; changes in time give everything back, later ones nothing; two pull requests. `Bookings`, `Availability`, `BookingPage`, `StudentBookings` and `EmailBooking` are done. Google is an app of the installation and Zoom an app of the creator; when one of them does not answer, the booking goes through and the link follows (ADR 0059).
+- [x] **Creator screens.** `AssignmentEditor`, `QuizEditor`, `Grading`, `CertificateEditor`, `CertificatesIssued`, `Bookings`, `Availability`.
+- [x] **Student and public screens.** `StudentQuiz`, `StudentAssignment`, `StudentCertificate`, `StudentBookings`, `BookingPage`, `CertificateVerify`. Emails `EmailBooking`, `EmailGraded`, `EmailCertificate`.
 
 ## Phase 6 — Community (weeks 58–63)
 

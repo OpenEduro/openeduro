@@ -1,5 +1,5 @@
 import type { BookingDetail } from '@openeduro/booking';
-import { ANSWER_KEPT_DAYS } from '@openeduro/booking/rules';
+import { ANSWER_KEPT_DAYS, type MeetingPlace } from '@openeduro/booking/rules';
 import { bookingBadge, meetingWhen, type BookingBadge } from '../../../../../lib/booking-forms';
 import { formatMoney } from '../../../../../lib/price-forms';
 
@@ -13,8 +13,10 @@ export interface BookingRow {
   position: { number: number; total: number } | null;
   /** The price of a meeting paid on its own; null for a free one and one of a package. */
   price: string | null;
-  place: 'online' | 'onsite';
+  place: MeetingPlace;
+  /** Empty while Google or Zoom still owes the link. */
   placeDetails: string;
+  linkMissing: boolean;
   badge: BookingBadge;
   /** Certain and not begun: the team may move or cancel it. */
   changeable: boolean;
@@ -48,6 +50,7 @@ export function bookingRow(
     price: amount > 0 && !booking.packageId ? formatMoney(amount, currency, locale) : null,
     place: booking.place,
     placeDetails: booking.placeDetails,
+    linkMissing: booking.linkMissing && booking.status === 'confirmed' && booking.endsAt > now,
     badge: bookingBadge(booking, now),
     changeable: booking.status === 'confirmed' && booking.startsAt > now,
     question: booking.question,

@@ -21,8 +21,8 @@ export interface EmailMeeting {
   endsAt: Date;
   /** The clock the times are told by. */
   timeZone: string;
-  place: 'online' | 'onsite';
-  /** The link or the address. */
+  place: 'meet' | 'zoom' | 'onsite' | 'online';
+  /** The link or the address; empty while Google or Zoom has not made the link (ADR 0059). */
   placeDetails: string;
 }
 
@@ -59,14 +59,19 @@ function meetingBlocks({ meeting, locale }: ClientInput): EmailBlock[] {
   ];
 }
 
-const placeBlock = ({ meeting, locale }: ClientInput): EmailBlock =>
+const placeBlock = ({
+  meeting: { place, placeDetails: details },
+  locale,
+}: ClientInput): EmailBlock =>
   paragraph(
-    translator(locale)(`booking.places.${meeting.place}`, { details: meeting.placeDetails }),
+    details
+      ? translator(locale)(`booking.places.${place}`, { details })
+      : translator(locale)('booking.places.later'),
   );
 
-/** A certain meeting: booked, moved to another time or place, or coming tomorrow. */
+/** A certain meeting: booked, moved to another time or place, its link ready at last, or coming tomorrow. */
 export function bookingEmail(
-  kind: 'confirmed' | 'time' | 'place' | 'reminder',
+  kind: 'confirmed' | 'time' | 'place' | 'link' | 'reminder',
   input: ClientInput & {
     cancelHours: number;
     /** Which of a package's meetings it is. */
@@ -159,13 +164,16 @@ export function teamBookingEmail(
     /** Null when the person's account is gone. */
     client: { name: string; email: string } | null;
     meeting: EmailMeeting;
+    /** Google or Zoom has not made its link. */
+    linkMissing: boolean;
     answered: boolean;
     refunded: boolean;
     url: string;
     calendar: string;
   },
 ): EmailMessage {
-  const { locale, to, platform, client, meeting, answered, refunded, url, calendar } = input;
+  const { locale, to, platform, client, meeting, linkMissing, answered, refunded } = input;
+  const { url, calendar } = input;
   const t = createTranslator({ locale, messages: MESSAGES[locale] });
   const person = client ? oneLine(client.name) : t('teamBooking.gone');
   const { date, from, to: until, zone, short } = timesOf(meeting, locale);
@@ -180,6 +188,7 @@ export function teamBookingEmail(
         t('booking.when', { date, from, to: until, zone }),
         ...(client ? [`${person} <${client.email}>`] : []),
       ].join('\n'),
+      ...(linkMissing ? [t('teamBooking.linkMissing')] : []),
       ...(answered ? [t('teamBooking.answer')] : []),
       ...(refunded ? [t('teamBooking.refunded')] : []),
       t('teamBooking.open', { url }),

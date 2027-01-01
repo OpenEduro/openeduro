@@ -552,7 +552,8 @@
       "all": "All bookings",
       "hours": "{from}–{to}",
       "join": "Join",
-      "joinWith": "Join the meeting: {client}"
+      "joinWith": "Join the meeting: {client}",
+      "noLink": "The link is not ready yet"
     }
   },
   "search": {
@@ -1027,6 +1028,68 @@
           "rejected": "The service answered in a way we did not expect. Check the account and try again.",
           "unexpected": "Something went wrong. Try again."
         }
+      },
+      "calendar": {
+        "title": "Calendar and meetings",
+        "description": "Google and Zoom create the links of booked meetings by themselves. Busy times from your Google calendar disappear from the free ones.",
+        "google": "Google Calendar and Meet",
+        "googleDescription": "Blocks busy times, adds meetings to your calendar and creates Google Meet links.",
+        "googleConnect": "Connect Google",
+        "googleAgain": "Connect again",
+        "googleUnavailable": "This installation has no Google app yet. The person who runs it will find instructions in the documentation.",
+        "googleConnected": "Google Calendar is connected. You can now choose Google Meet for a meeting type.",
+        "zoom": "Zoom",
+        "zoomDescription": "Creates a separate Zoom link for every meeting, on your own account.",
+        "zoomConnect": "Connect Zoom",
+        "zoomChange": "Change keys",
+        "zoomConnected": "Zoom is connected.",
+        "zoomTitle": "Connect Zoom",
+        "zoomSteps": {
+          "app": "In the Zoom App Marketplace, create a <guide>Server-to-Server OAuth</guide> app.",
+          "scopes": "Add these scopes to it:",
+          "activate": "Activate the app and copy its three keys here."
+        },
+        "fields": {
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client Secret"
+        },
+        "secretHint": "We keep it encrypted and will not show it again.",
+        "errors": {
+          "required": "This field is required.",
+          "format": "Copy the key exactly as Zoom shows it."
+        },
+        "connect": "Connect",
+        "checking": "Checking…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "disconnect": "Disconnect",
+        "disconnectOf": "Disconnect: {service}",
+        "disconnectTitle": "Disconnect {service}?",
+        "disconnectDescription": {
+          "google": "Busy times from the calendar will no longer block your free times. Entries and links of meetings already booked stay, but we will not save their changes to the calendar.",
+          "zoom": "We will delete the saved keys. Links of meetings already booked stay, but we will not save their changes to Zoom."
+        },
+        "disconnected": "Disconnected: {service}.",
+        "badgeConnected": "Connected",
+        "badgeBroken": "Not working",
+        "account": "{account} · since {date}",
+        "broken": "Access has expired or was withdrawn. Connect again, because new meetings will get no links.",
+        "silent": "No answer since {since}. Free times follow the last data we have.",
+        "waiting": "{count, plural, one {# upcoming meeting is} other {# upcoming meetings are}} waiting to be saved in Google or Zoom. We keep trying.",
+        "privacy": "Google gets the client's name in the meeting's title, and Zoom only the meeting's name. We never send the client's email or answer.",
+        "notices": {
+          "denied": "Google did not get your permission, so nothing was connected.",
+          "expired": "Connecting took too long or started in another browser. Try again.",
+          "missingScopes": "{service} did not give all the permissions we need. Tick or add all of them and connect again.",
+          "apiDisabled": "The Google Calendar API is turned off in this installation's Google app. The person who runs it can turn it on.",
+          "refused": "{service} did not accept these details. Check them and try again.",
+          "unreachable": "{service} is not answering right now. Try again in a moment.",
+          "inUse": "A meeting type still uses links from this service. Change its place under Availability first.",
+          "unexpected": "Something went wrong. Try again."
+        },
+        "googleOpening": "Opening Google…",
+        "waitingBroken": "{count, plural, one {# upcoming meeting is} other {# upcoming meetings are}} waiting to be saved in Google or Zoom. We will save them once you connect the service again."
       }
     }
   },
@@ -2767,7 +2830,14 @@
         "package": "You are cancelling in time, so the meeting returns to your package.",
         "kept": "It is too late for a free change. If you cancel, you get no refund and the meeting does not return to the package.",
         "free": "We will let the other side know by email."
-      }
+      },
+      "places": {
+        "meet": "Google Meet",
+        "zoom": "Zoom",
+        "online": "Online",
+        "onsite": "In person"
+      },
+      "linkLater": "We will email you the link as soon as it is ready."
     }
   },
   "pages": {
@@ -5352,7 +5422,8 @@
     "holdEnded": "The time to finish this booking has run out. Choose a time again.",
     "inUse": "This type has bookings or a product sells it, so it cannot be deleted. You can close it for booking instead.",
     "unexpected": "Something went wrong. Try again.",
-    "tooManyMoves": "Too many changes at once. Try again in an hour."
+    "tooManyMoves": "Too many changes at once. Try again in an hour.",
+    "notConnected": "This service is no longer connected. Connect it under Integrations or choose another place."
   },
   "changeBooking": {
     "title": "Change the meeting",
@@ -5419,8 +5490,10 @@
       "package": "{type} · {minutes} min · package {number}/{total}"
     },
     "places": {
-      "online": "Online",
-      "onsite": "In person"
+      "online": "Your own link",
+      "onsite": "In person",
+      "meet": "Google Meet",
+      "zoom": "Zoom"
     },
     "badges": {
       "confirmed": "Confirmed",
@@ -5429,7 +5502,8 @@
       "held": "Awaiting confirmation",
       "moved": "Moved",
       "canceled": "Cancelled",
-      "done": "Done"
+      "done": "Done",
+      "noLink": "No link"
     },
     "details": {
       "button": "Details",
@@ -5441,7 +5515,9 @@
       "answerKept": "We delete the answer 30 days after the meeting.",
       "canceledBy": "Cancelled by",
       "answerDeleted": "The answer, if there was one, has been deleted.",
-      "refund": "The whole payment goes back. The order shows the state of the refund."
+      "refund": "The whole payment goes back. The order shows the state of the refund.",
+      "linkMissing": "Google or Zoom has not created the link yet. Check the connection under Integrations.",
+      "noLink": "No link"
     },
     "canceledBy": {
       "client": "The client",
@@ -5546,8 +5622,11 @@
         "EUR": "EUR (€)"
       },
       "placeHints": {
-        "online": "your own fixed link, e.g. Google Meet or Zoom",
-        "onsite": "the address is in the confirmation"
+        "online": "one permanent link for every meeting",
+        "onsite": "the address is in the confirmation",
+        "meet": "we create the link",
+        "zoom": "we create the link",
+        "connect": "once connected under Integrations"
       },
       "fields": {
         "name": "Meeting name",
@@ -5566,7 +5645,8 @@
         "range": "0–{max}.",
         "question": "Question before the meeting (optional)",
         "questionHint": "E.g. “What would you like to talk about?”. Do not ask about health. We delete the answer 30 days after the meeting.",
-        "before": "Before the meeting, 0–{max}."
+        "before": "Before the meeting, 0–{max}.",
+        "connect": "Connect Google Meet and Zoom under <link>Integrations</link>."
       }
     },
     "errors": {
@@ -5588,6 +5668,16 @@
       "title": "Meetings ({count})",
       "package": "{title}: {left} of {total} left",
       "more": "These are the {shown} latest. The rest are in Bookings."
+    },
+    "calendar": {
+      "title": "Calendar",
+      "connected": "Google Calendar connected ({account})",
+      "connectedHint": "Busy times from the calendar are blocked automatically.",
+      "trouble": "Google Calendar is not answering ({account})",
+      "troubleHint": "New busy times may not block your free times. Check the connection.",
+      "none": "Connect Google Calendar and busy times will disappear from the free ones by themselves.",
+      "connect": "Connect under Integrations",
+      "manage": "Manage under Integrations"
     }
   },
   "booking": {
@@ -5601,7 +5691,9 @@
     "free": "free",
     "places": {
       "online": "online",
-      "onsite": "in person"
+      "onsite": "in person",
+      "meet": "Google Meet",
+      "zoom": "Zoom"
     },
     "time": "Time",
     "timeZone": "Time zone",

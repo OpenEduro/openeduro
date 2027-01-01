@@ -33,6 +33,7 @@ import {
   type BookingNotice,
 } from '../../../../../lib/booking-forms';
 import { getBus } from '../../../../../lib/bus';
+import { readCalendar } from '../../../../../lib/calendars';
 import { getOrm } from '../../../../../lib/db';
 import { managedPlatform, platformProfile, platformTimeZone } from '../../../../../lib/platform';
 
@@ -159,6 +160,7 @@ export async function bookingMovesAction(
   if (!tenantId || !id.success) return UNEXPECTED;
   const timeZone = platformTimeZone(await platformProfile(tenantId));
   try {
+    await readCalendar(tenantId);
     const starts = await withTenant(await getOrm(), tenantId, (em) =>
       freeMoves({ em, tenantId }, { bookingId: id.data, by: 'team', timeZone }),
     );
@@ -177,6 +179,7 @@ export async function moveBookingAction(
   const start = z.iso.datetime().safeParse(startsAt);
   if (!tenantId || !id.success || !start.success) return UNEXPECTED;
   const timeZone = platformTimeZone(await platformProfile(tenantId));
+  await readCalendar(tenantId, { fresh: true });
   return inBookings(tenantId, async (context, bus) => {
     await moveBooking(context, bus, {
       bookingId: id.data,

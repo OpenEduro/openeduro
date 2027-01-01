@@ -7,16 +7,21 @@ import {
   bookingHoldEnds,
   bookingModule,
   bookingReminderDue,
+  bookingSyncDue,
   cancelBooking,
+  connectGoogle,
   createMeetingType,
   freeMeetingStarts,
   getBooking,
   getMeetingType,
+  googleAuthorization,
   moveBooking,
   saveAvailability,
   studentPackages,
   type BookInput,
+  type CalendarDeps,
 } from '@openeduro/booking';
+import { createFakeServices, type FakeServices } from '@openeduro/booking/testing';
 import { couponsModule, createCoupon } from '@openeduro/coupons';
 import { coursesModule } from '@openeduro/courses';
 import { withTenant } from '@openeduro/db';
@@ -58,6 +63,7 @@ import {
 import { videoModule, type VideoDeps } from '@openeduro/video';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  bookingCalendarModule,
   bookingNoticeModule,
   bookingPaymentModule,
   bookingSale,
@@ -75,6 +81,8 @@ import { createPlatformTestDatabase, type PlatformTestDatabase } from './harness
 let db: PlatformTestDatabase;
 let stripe: FakeStripe;
 let deps: PaymentDeps;
+let services: FakeServices;
+let calendars: CalendarDeps;
 const box = createSecretBox(randomBytes(32));
 const usage = usageGate(createRegistry([]));
 const RETURN = 'https://anna.example.com/thank-you';
@@ -137,6 +145,7 @@ beforeAll(async () => {
     invoicingModule({ deps: () => ({}) as InvoicingDeps, events }),
     bookingModule,
     bookingPaymentModule({ auth: () => auth, payments: () => deps, events }),
+    bookingCalendarModule({ calendars: () => calendars, events }),
     bookingNoticeModule({ auth: () => auth }),
     bookingTeamNoticeModule({ auth: () => auth }),
   ]);
@@ -145,6 +154,9 @@ beforeAll(async () => {
 beforeEach(() => {
   stripe = fakeStripe();
   deps = { gateway: stripe, box, connect: true };
+  services = createFakeServices();
+  const { google, zoom } = services;
+  calendars = { box, google, zoom, origin: 'https://app.example.com' };
   queue = [];
   toClient = [];
   toTeam = [];
@@ -583,6 +595,61 @@ describe('emails about meetings', () => {
     const after = queue.filter(({ name }) => name === bookingReminderDue.name).at(-1);
     if (after) await handle(after);
     expect(toClient.at(-1)?.subject).toMatch(/^Przypomnienie: Rozmowa, /);
+  });
+
+  it('wait for the link Google makes, and go without it when Google stays silent', async () => {
+    const p = await platform();
+    const redirectUri = 'https://app.example.com/back';
+    const { url, verifier } = googleAuthorization(calendars, { redirectUri });
+    const back = (await services.handle(new Request(url))).headers.get('location') ?? '';
+    const code = new URL(back).searchParams.get('code') ?? '';
+    await connectGoogle((run) => inTenant(p.tenant, run), calendars, bus, {
+      code,
+      verifier,
+      redirectUri,
+    });
+    const meet = await inTenant(p.tenant, (ctx) =>
+      createMeetingType(ctx, {
+        name: 'Meet',
+        minutes: 60,
+        price: { amount: 0, currency: 'PLN' },
+        bufferMinutes: 0,
+        noticeHours: 0,
+        cancelHours: 24,
+        place: 'meet',
+        placeDetails: '',
+        question: '',
+      }),
+    );
+    await reserve(p, 'now', { typeId: meet });
+    await work();
+    const link = services.events()[0]?.meet ?? 'none';
+    expect(toClient).toHaveLength(1);
+    expect(toClient[0]?.text).toContain(`Dołącz w Google Meet: ${link}`);
+    expect(toClient[0]?.calendar?.replaceAll('\r\n ', '')).toContain(`LOCATION:${link}`);
+    expect(toTeam).toHaveLength(1);
+
+    toClient = [];
+    toTeam = [];
+    services.failNext('/calendar/v3/calendars', 'network', 'network');
+    const silent = await reserve(p, 'now', { typeId: meet, startsAt: await timeIn(p, 5) });
+    const later = async () => {
+      await work();
+      const due = queue.findIndex(({ name }) => name === bookingSyncDue.name);
+      const [job] = queue.splice(due, 1);
+      if (job) await handle(job);
+      await work();
+    };
+    await work();
+    expect(toClient).toEqual([]);
+    await later();
+    expect(toClient.at(-1)?.text).toContain('Link do spotkania wyślemy w osobnym e-mailu.');
+    expect(toTeam.at(-1)?.text).toContain('To spotkanie nie ma jeszcze linku');
+    await later();
+    expect(toClient).toHaveLength(2);
+    expect(toClient.at(-1)?.subject).toMatch(/^Link do spotkania: Meet, /);
+    expect(toClient.at(-1)?.text).toContain((await read(p, silent.bookingId)).placeDetails);
+    expect(toTeam).toHaveLength(1);
   });
 
   it('keep the answer out of emails; its deletion waits for its day', async () => {

@@ -18,6 +18,7 @@ import {
   type BookingNotice,
 } from '../../../../lib/booking-forms';
 import { getBus } from '../../../../lib/bus';
+import { readCalendar } from '../../../../lib/calendars';
 import { takeClaim } from '../../../../lib/claim-limit';
 import { getOrm } from '../../../../lib/db';
 import { currentLearner } from '../../../../lib/learning';
@@ -36,6 +37,8 @@ async function withOwn<Value>(
     bus: EventBus,
     own: { booking: BookingDetail; timeZone: string },
   ) => Promise<Value>,
+  /** Reads the creator's calendar first, before any transaction (ADR 0059). */
+  calendar?: { fresh: boolean },
 ): Promise<Result<Value>> {
   const id = z.uuid().safeParse(bookingId);
   const learner = await currentLearner();
@@ -43,6 +46,7 @@ async function withOwn<Value>(
   const tenantId = learner.area.platform.id;
   try {
     const bus = await getBus();
+    if (calendar) await readCalendar(tenantId, calendar);
     const value = await withTenant(await getOrm(), tenantId, async (em) => {
       const context = { em, tenantId };
       const booking = await getBooking(context, id.data);
@@ -61,10 +65,14 @@ async function withOwn<Value>(
 }
 
 export async function myMovesAction(bookingId: unknown): Promise<Result<string[]>> {
-  return withOwn(bookingId, async (context, _bus, { booking, timeZone }) => {
-    const starts = await freeMoves(context, { bookingId: booking.id, by: 'client', timeZone });
-    return starts.map((start) => start.toISOString());
-  });
+  return withOwn(
+    bookingId,
+    async (context, _bus, { booking, timeZone }) => {
+      const starts = await freeMoves(context, { bookingId: booking.id, by: 'client', timeZone });
+      return starts.map((start) => start.toISOString());
+    },
+    { fresh: false },
+  );
 }
 
 export async function moveMineAction(bookingId: unknown, startsAt: unknown): Promise<Result<null>> {
@@ -75,15 +83,19 @@ export async function moveMineAction(bookingId: unknown, startsAt: unknown): Pro
   if (learner && !takeClaim(`booking-move:${learner.user.id}`, Date.now(), MOVES_PER_WINDOW)) {
     return { ok: false, notice: 'tooManyMoves' };
   }
-  const result = await withOwn(bookingId, async (context, bus, { booking, timeZone }) => {
-    await moveBooking(context, bus, {
-      bookingId: booking.id,
-      startsAt: new Date(start.data),
-      by: 'client',
-      timeZone,
-    });
-    return null;
-  });
+  const result = await withOwn(
+    bookingId,
+    async (context, bus, { booking, timeZone }) => {
+      await moveBooking(context, bus, {
+        bookingId: booking.id,
+        startsAt: new Date(start.data),
+        by: 'client',
+        timeZone,
+      });
+      return null;
+    },
+    { fresh: true },
+  );
   if (result.ok) revalidatePath(STUDENT_BOOKINGS_PATH);
   return result;
 }

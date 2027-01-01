@@ -50,11 +50,16 @@
         "E2E_INFAKT_PORT",
         "E2E_WFIRMA_PORT",
         "E2E_MAILING_PORT",
+        "E2E_CALENDARS_PORT",
         "FAKTUROWNIA_API_URL",
         "INFAKT_API_URL",
         "WFIRMA_API_URL",
         "MAILERLITE_API_URL",
-        "ACTIVECAMPAIGN_API_URL"
+        "ACTIVECAMPAIGN_API_URL",
+        "GOOGLE_CALENDAR_CLIENT_ID",
+        "GOOGLE_CALENDAR_CLIENT_SECRET",
+        "GOOGLE_CALENDAR_API_URL",
+        "ZOOM_API_URL"
       ]
     },
     "dev": {
@@ -70,6 +75,8 @@
         "TRUSTED_PROXIES",
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_CALENDAR_CLIENT_ID",
+        "GOOGLE_CALENDAR_CLIENT_SECRET",
         "DEFAULT_TIME_ZONE",
         "ENABLE_UI_SHOWCASE",
         "HELP_URL",

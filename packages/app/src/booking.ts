@@ -8,7 +8,9 @@ import {
   bookingChanged,
   bookingConfirmed,
   bookingHoldEnds,
+  bookingLinked,
   bookingReminderDue,
+  bookingSyncDue,
   calendarFile,
   cancelRefunded,
   deleteAnswer,
@@ -17,9 +19,12 @@ import {
   getMeetingType,
   givePackage,
   releaseHold,
+  serviceOf,
   settlePaidBooking,
   stopPackages,
+  syncMeeting,
   type BookingDetail,
+  type CalendarDeps,
 } from '@openeduro/booking';
 import { returnCouponUse } from '@openeduro/coupons';
 import {
@@ -311,7 +316,10 @@ export const bookingCalendar = (
     startsAt: booking.startsAt,
     endsAt: booking.endsAt,
     title,
-    description: booking.place === 'online' ? `${booking.placeDetails}\n\n${url}` : url,
+    description:
+      booking.place !== 'onsite' && booking.placeDetails
+        ? `${booking.placeDetails}\n\n${url}`
+        : url,
     location: booking.placeDetails,
     canceled: booking.status === 'canceled',
     now: new Date(),
@@ -324,6 +332,32 @@ function moneyOf(booking: BookingDetail): 'refunded' | 'returned' | 'kept' | nul
   if (booking.packageId) return booking.position ? 'kept' : 'returned';
   return booking.orderId ? 'kept' : null;
 }
+
+/** Google and Zoom follow every change of a meeting (ADR 0059). Apart from the emails, so neither repeats the other. */
+export function bookingCalendarModule({
+  calendars,
+  events,
+}: {
+  calendars: () => CalendarDeps;
+  events: () => Promise<EventBus>;
+}): ModuleDefinition {
+  const follow = async ({ bookingId }: { bookingId: string }, context: TenantContext) =>
+    syncMeeting(context, calendars(), await events(), { bookingId });
+  return defineModule({
+    id: 'booking-calendar',
+    version: '1.0.0',
+    dependsOn: ['booking'],
+    listens: [
+      on(bookingConfirmed, 'job', follow),
+      on(bookingChanged, 'job', follow),
+      on(bookingCanceled, 'job', follow),
+      on(bookingSyncDue, 'job', follow),
+    ],
+  });
+}
+
+/** News of a meeting whose link Google or Zoom makes waits for it: `bookingLinked` tells it then. */
+const waitsForLink = ({ place }: BookingDetail) => serviceOf(place) !== null;
 
 /** The meeting while it is certain. */
 async function certain(context: TenantContext, bookingId: string): Promise<BookingDetail | null> {
@@ -339,7 +373,7 @@ export function bookingNoticeModule({
 }): ModuleDefinition {
   const tellClient = async (
     context: TenantContext,
-    kind: 'confirmed' | 'time' | 'place' | 'reminder',
+    kind: 'confirmed' | 'time' | 'place' | 'link' | 'reminder',
     booking: BookingDetail,
   ) => {
     if (!booking.userId) return;
@@ -369,11 +403,16 @@ export function bookingNoticeModule({
     listens: [
       on(bookingConfirmed, 'job', async ({ bookingId }, context) => {
         const booking = await certain(context, bookingId);
-        if (booking) await tellClient(context, 'confirmed', booking);
+        if (booking && !waitsForLink(booking)) await tellClient(context, 'confirmed', booking);
+      }),
+      on(bookingLinked, 'job', async ({ bookingId, what }, context) => {
+        const booking = await certain(context, bookingId);
+        if (booking) await tellClient(context, what, booking);
       }),
       on(bookingChanged, 'job', async ({ bookingId, what }, context) => {
         const booking = await certain(context, bookingId);
-        if (booking) await tellClient(context, what, booking);
+        if (!booking || (what === 'place' && waitsForLink(booking))) return;
+        await tellClient(context, what, booking);
       }),
       on(bookingReminderDue, 'job', async ({ bookingId, startsAt }, context) => {
         const booking = await certain(context, bookingId);
@@ -435,6 +474,7 @@ export function bookingTeamNoticeModule({
           ...recipient,
           client: client.name ? client : null,
           meeting: meetingOf(booking, timeZone),
+          linkMissing: booking.linkMissing,
           answered: kind === 'new' && booking.answer !== '',
           refunded: kind === 'canceled' && moneyOf(booking) === 'refunded',
           url,
@@ -450,6 +490,10 @@ export function bookingTeamNoticeModule({
     listens: [
       on(bookingConfirmed, 'job', async ({ bookingId }, context) => {
         const booking = await certain(context, bookingId);
+        if (booking && !waitsForLink(booking)) await tellTeam(context, 'new', booking);
+      }),
+      on(bookingLinked, 'job', async ({ bookingId, what }, context) => {
+        const booking = what === 'confirmed' ? await certain(context, bookingId) : null;
         if (booking) await tellTeam(context, 'new', booking);
       }),
       on(bookingChanged, 'job', async ({ bookingId, by }, context) => {

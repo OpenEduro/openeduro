@@ -186,7 +186,10 @@
     "position": "Meeting {number} of {total} in your package.",
     "places": {
       "online": "Join the meeting: {details}",
-      "onsite": "Address: {details}"
+      "onsite": "Address: {details}",
+      "meet": "Join in Google Meet: {details}",
+      "zoom": "Join in Zoom: {details}",
+      "later": "We will send the link to the meeting in a separate email. You will also find it among your meetings."
     },
     "preheader": "The details of your meeting and a calendar file.",
     "manage": "Reschedule or cancel",
@@ -202,6 +205,10 @@
     "place": {
       "subject": "New meeting place: {title}, {when}",
       "body": "The place of your meeting on {platform} has changed. The time stays the same."
+    },
+    "link": {
+      "subject": "Meeting link: {title}, {when}",
+      "body": "Here is the link to your meeting on {platform}. The time stays the same."
     },
     "reminder": {
       "subject": "Reminder: {title}, {when}",
@@ -244,6 +251,7 @@
     },
     "answer": "The answer to your question is in the panel.",
     "refunded": "The payment goes back to the client automatically.",
-    "open": "Bookings: {url}"
+    "open": "Bookings: {url}",
+    "linkMissing": "This meeting has no link yet: Google or Zoom has not made one. We keep trying and will send it to the client. Check the connection in Settings → Integrations."
   }
 }

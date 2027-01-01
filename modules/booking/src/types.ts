@@ -2,10 +2,11 @@ import type { InferEntity } from '@mikro-orm/core';
 import { courseSlug } from '@openeduro/courses/rules';
 import type { EventBus, TenantContext } from '@openeduro/platform';
 import { lockCalendar } from './availability';
+import { requireService } from './connections';
 import { Booking, BookingPackage, BookingType } from './entity';
 import { BookingError, isId } from './errors';
 import { bookingChanged } from './events';
-import type { MeetingCurrency, MeetingMinutes, MeetingPlace } from './rules';
+import { serviceOf, type MeetingCurrency, type MeetingMinutes, type MeetingPlace } from './rules';
 import { MEETING_TYPE_SCHEMA, type MeetingTypeInput } from './schemas';
 
 export type TypeRow = InferEntity<typeof BookingType>;
@@ -95,6 +96,7 @@ export async function createMeetingType(
   const data = MEETING_TYPE_SCHEMA.parse(input);
   // Two new types of one name would take the same address.
   await lockCalendar(context);
+  await requireService(context, data.place);
   const { em, tenantId } = context;
   const row = em.create(BookingType, {
     tenantId,
@@ -124,6 +126,8 @@ export async function updateMeetingType(
   const row = await requireType(context, id);
   if (row.revision !== revision) throw new BookingError('conflict');
   const moved = row.place !== data.place || row.placeDetails !== data.placeDetails;
+  // A type keeps its place while the service is away, e.g. to change its price.
+  if (row.place !== data.place) await requireService(context, data.place);
   const { em } = context;
   em.assign(row, { ...fieldsOf(data), revision: revision + 1 });
   await em.flush();
@@ -136,7 +140,11 @@ export async function updateMeetingType(
   for (const booking of upcoming) {
     booking.place = data.place;
     booking.placeDetails = data.placeDetails;
-    if (booking.status === 'confirmed') booking.sequence += 1;
+    if (booking.status !== 'confirmed') continue;
+    booking.sequence += 1;
+    // Whoever has not heard of the meeting yet hears of it as it is now.
+    booking.linkNews =
+      booking.linkNews === 'confirmed' ? 'confirmed' : serviceOf(data.place) && 'place';
   }
   await em.flush();
   for (const { id: bookingId } of upcoming.filter(({ status }) => status === 'confirmed')) {
